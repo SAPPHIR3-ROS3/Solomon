@@ -10,12 +10,25 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
 )
+
+func TestFileChangesShellIgnoresOverlongPathCandidates(t *testing.T) {
+	root := t.TempDir()
+	target := filepath.Join(root, "image.jpg")
+	payload := "/9j/" + strings.Repeat("A", 4096)
+	command := "printf '%s' '" + payload + "' | base64 -d > image.jpg"
+
+	paths := ShellFileChangePaths(root, command)
+	if len(paths) != 1 || paths[0] != target {
+		t.Fatalf("expected only the output file, got %d candidates", len(paths))
+	}
+}
 
 func TestFileChangesIsolateConcurrentChats(t *testing.T) {
 	root := t.TempDir()

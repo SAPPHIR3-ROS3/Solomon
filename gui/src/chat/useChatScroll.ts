@@ -199,6 +199,16 @@ export function useChatScroll({ bottomInset, chatID, composerDockRef, composerRe
   }, [contentKey, dockHeight, scheduleScrollToBottom, viewRef, composerDockRef, composerRef]);
 
   useLayoutEffect(() => {
+    const messages = messagesRef.current;
+    const shell = messagesShellRef.current;
+    if (!messages || !shell || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(scheduleScrollToBottom);
+    observer.observe(messages, { box: "border-box" });
+    observer.observe(shell);
+    return () => observer.disconnect();
+  }, [scheduleScrollToBottom]);
+
+  useLayoutEffect(() => {
     const dock = composerDockRef?.current;
     const view = viewRef?.current;
     if (!dock || !view) return;
