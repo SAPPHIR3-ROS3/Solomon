@@ -6,7 +6,6 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
 	"strings"
 	"time"
 
@@ -41,10 +40,7 @@ func (r *Runtime) toolEnv(inv tooling.Invocation) *agenttools.Env {
 			r.recordChatFileChanges(checkpointSeq, changes, committed)
 		},
 		FileChangesError: func(err error) {
-			logging.Log(logging.WARNING_LOG_LEVEL, "file change tracking unavailable", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
-			if !r.machineMode() {
-				termcolor.WriteSystem(r.Out, "File change tracking unavailable: "+err.Error())
-			}
+			logging.Diagnostic("file change tracking unavailable", map[string]any{"error": err.Error()})
 		},
 		ProjHex:                 r.ProjHex,
 		ProjRoot:                r.ProjRoot,
