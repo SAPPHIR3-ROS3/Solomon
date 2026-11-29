@@ -7,8 +7,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"syscall"
+	"unicode/utf16"
 )
 
 func editInvocationPaths(env *Env, raw json.RawMessage) []string {
@@ -105,6 +107,13 @@ func ShellFileChangePaths(root, command string) []string {
 			word = filepath.Join(root, word)
 		}
 		word = filepath.Clean(word)
+		if runtime.GOOS == "windows" && len(word) > 255 {
+			for _, component := range strings.FieldsFunc(word, func(r rune) bool { return r == '\\' || r == '/' }) {
+				if len(utf16.Encode([]rune(component))) > 255 {
+					return
+				}
+			}
+		}
 		if word == string(filepath.Separator) || word == filepath.Clean(root) {
 			return
 		}
