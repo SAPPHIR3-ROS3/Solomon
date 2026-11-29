@@ -13,9 +13,12 @@ const messages=Array.from({length:60},(_,index)=>({id:String(index),role:index%2
 function Fixture(){
  const [visible,setVisible]=React.useState(true),[id,setID]=React.useState('a'),[projectID,setProject]=React.useState('project-a'),[extra,setExtra]=React.useState(0);
  const [subchatRequest,setSubchatRequest]=React.useState(null);
+ const [toolCount,setToolCount]=React.useState(0);
  window.openSubchat=()=>setSubchatRequest({chatID:id,subchatID:'scroll-child',status:'done',title:'Scroll child'});
  window.addContent=()=>setExtra(n=>n+1);
- const chat={id,projectID,title:id,messages:extra?[...messages,{id:'extra',role:'assistant',content:'New streaming content '.repeat(extra)}]:messages};
+ window.addTools=()=>setToolCount(count=>count+6);
+ const toolMessage={id:'tools',role:'assistant',content:'',workStartedAt:performance.timeOrigin,toolCalls:Array.from({length:toolCount},(_,index)=>({id:'tool-'+index,name:'shell',intent:'Tool '+index,status:'running'}))};
+ const chat={id,projectID,title:id,status:toolCount?'running':undefined,messages:toolCount?[...messages,toolMessage]:extra?[...messages,{id:'extra',role:'assistant',content:'New streaming content '.repeat(extra)}]:messages};
  const send=async(id,text)=>{if(window.failSend)throw new Error('Send unavailable');window.sent.push({id,text});if(window.holdSend)await new Promise(resolve=>window.finishSend=resolve)};
  return React.createElement(React.Fragment,null,
  React.createElement('nav',{style:{position:'fixed',zIndex:100,top:0,right:0}},
@@ -38,6 +41,20 @@ async function openPage(t){
  await page.goto(server.resolvedUrls.local[0]+'__navigation');await input(page).waitFor();return page;
 }
 const input=page=>page.getByRole('textbox',{name:'Message',exact:true});
+test('the work counter stays above the composer as tool calls are appended',async t=>{
+ const page=await openPage(t);
+ await page.evaluate(()=>window.addTools());
+ await page.getByText('Tool 5',{exact:true}).waitFor();
+ await page.evaluate(()=>window.addTools());
+ await page.getByText('Tool 11',{exact:true}).waitFor();
+ await page.waitForFunction(()=>{
+  const shell=document.querySelector('.chat-messages-shell');
+  const counter=document.querySelector('.chat-worked-for.is-live');
+  const dock=document.querySelector('.chat-composer-dock');
+  return shell.scrollHeight-shell.scrollTop-shell.clientHeight<2 &&
+   counter?.getBoundingClientRect().bottom<dock.getBoundingClientRect().top;
+ });
+});
 test('drafts survive view/chat/project changes and reload; clear only after successful send',async t=>{
  const page=await openPage(t);await input(page).fill('Draft A\nKeep whitespace  ');
  await page.locator('#editor').click();await page.locator('#agent').click();assert.equal(await input(page).inputValue(),'Draft A\nKeep whitespace  ');

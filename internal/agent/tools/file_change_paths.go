@@ -2,11 +2,13 @@ package tools
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
 )
 
 func editInvocationPaths(env *Env, raw json.RawMessage) []string {
@@ -117,6 +119,9 @@ func ShellFileChangePaths(root, command string) []string {
 			return
 		}
 		if !seen[word] {
+			if _, err := os.Stat(word); errors.Is(err, syscall.ENAMETOOLONG) {
+				return
+			}
 			seen[word] = true
 			paths = append(paths, word)
 		}
