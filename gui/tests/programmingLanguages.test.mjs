@@ -49,7 +49,7 @@ async function openPage(t, available = false) {
           this.emit({ id: 90, method: "workspace/configuration", params: { items: [{ section: "python" }] } });
           this.emit({ method: "textDocument/publishDiagnostics", params: { uri: message.params.textDocument.uri, version: 1, diagnostics: [{ range: { start: { line: 0, character: 0 }, end: { line: 0, character: 5 } }, message: "Fixture diagnostic", severity: 1 }] } });
         }
-        if (message.method === "textDocument/completion") this.emit({ id: message.id, result: [{ label: "print", insertText: "print" }] });
+        if (message.method === "textDocument/completion") this.emit({ id: message.id, result: [{ label: "print", kind: 14, insertText: "print" }, { label: "printer" }] });
         if (message.method === "textDocument/hover") this.emit({ id: message.id, result: { contents: { kind: "plaintext", value: "Fixture type information" } } });
       }
       close() { if (this.readyState === 3) return; this.readyState = 3; this.dispatchEvent(new Event("close")); }
@@ -122,7 +122,36 @@ test("installed LSP initializes, synchronizes, supplies diagnostics/completion/h
   await page.keyboard.press('Control+End');
   await page.keyboard.insertText('n');
   await page.keyboard.press('Control+Space');
-  await page.getByRole('option', { name: 'print', exact: true }).click();
+  const print = page.getByRole('option', { name: 'print', exact: true });
+  const icon = print.locator('.cm-completionIcon-keyword');
+  await icon.waitFor({ state: 'visible' });
+  const alignment = await icon.evaluate(element => {
+    const style = getComputedStyle(element);
+    const glyph = getComputedStyle(element, '::after');
+    const { left, right } = element.getBoundingClientRect();
+    const row = element.closest('li');
+    const rowLeft = row.getBoundingClientRect().left;
+    const labelLeft = row.querySelector('.cm-completionLabel').getBoundingClientRect().left;
+    return {
+      rowDisplay: getComputedStyle(row).display,
+      iconPadding: style.padding,
+      glyphWidth: glyph.width,
+      glyphHeight: glyph.height,
+      hasMask: glyph.maskImage.startsWith('url('),
+      iconWidth: right - left,
+      leftGap: left - rowLeft,
+      rightGap: labelLeft - right,
+    };
+  });
+  assert.deepEqual(alignment, {
+    rowDisplay: 'flex', iconPadding: '0px', glyphWidth: '14px', glyphHeight: '14px',
+    hasMask: true, iconWidth: 14, leftGap: 8, rightGap: 8,
+  });
+  const untyped = page.getByRole('option', { name: 'printer', exact: true });
+  await untyped.waitFor();
+  assert.equal(await untyped.locator('.cm-completionIcon').evaluate(icon => getComputedStyle(icon).display), 'none');
+  assert.ok((await page.locator('.cm-tooltip-autocomplete > ul').boundingBox()).width < 250);
+  await print.click();
   await page.waitForFunction(() => EditorView.findFromDOM(document.querySelector('.cm-editor')).state.doc.toString() === 'value = 1\nprint');
   await page.waitForFunction(() => languageMessages.some(message => message.method === 'textDocument/didChange' && message.params.contentChanges[0].text === 'value = 1\nprint'));
   const changed = await page.evaluate(() => languageMessages.filter(message => message.method === 'textDocument/didChange').at(-1));
