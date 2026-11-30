@@ -58,7 +58,7 @@ func WithFileChangeTrackingPaths(ctx context.Context, env *Env, paths []string, 
 	result, runErr := run()
 	var changes []filechanges.Change
 	if before != nil {
-		after, captureErr := filechanges.CapturePaths(env.ProjRoot, paths)
+		after, captureErr := before.CaptureAfter(paths)
 		if captureErr != nil {
 			if env.FileChangesError != nil {
 				env.FileChangesError(captureErr)

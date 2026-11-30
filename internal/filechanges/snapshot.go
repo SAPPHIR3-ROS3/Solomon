@@ -32,6 +32,14 @@ func Capture(root string) (*Snapshot, error)        { return CapturePaths(root, 
 // CapturePaths snapshots explicit tool targets, including ignored files and
 // files outside the project. No file is ever copied through a ../ temp path.
 func CapturePaths(root string, targets []string) (*Snapshot, error) {
+	return capturePaths(root, targets, nil)
+}
+
+func (s *Snapshot) CaptureAfter(targets []string) (*Snapshot, error) {
+	return capturePaths(s.root, targets, s.files)
+}
+
+func capturePaths(root string, targets []string, previous map[string]bool) (*Snapshot, error) {
 	dir, err := os.MkdirTemp("", "solomon-changes-")
 	if err != nil {
 		return nil, err
@@ -69,6 +77,13 @@ func CapturePaths(root string, targets []string) (*Snapshot, error) {
 				paths[filepath.Clean(target)] = true
 			}
 		}
+	}
+	for name := range previous {
+		source := name
+		if !filepath.IsAbs(source) {
+			source = filepath.Join(root, source)
+		}
+		paths[source] = true
 	}
 	for source := range paths {
 		if IsInternalSnapshotPath(source) {
