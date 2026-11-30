@@ -66,6 +66,45 @@ func TestFileChangesCompareTurnOnly(t *testing.T) {
 		t.Fatalf("unchanged: %+v %v", same, err)
 	}
 }
+func TestFileChangesAcrossRepositoryInitialization(t *testing.T) {
+	root := t.TempDir()
+	nested := filepath.Join(root, "nested")
+	if err := os.Mkdir(nested, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if output, err := exec.Command("git", "init", "--quiet", nested).CombinedOutput(); err != nil {
+		t.Fatalf("initialize nested repository: %v: %s", err, output)
+	}
+	for _, name := range []string{"kept", "deleted"} {
+		if err := os.WriteFile(filepath.Join(nested, name), []byte("line\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before, err := Capture(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer before.Close()
+	if output, err := exec.Command("git", "init", "--quiet", root).CombinedOutput(); err != nil {
+		t.Fatalf("initialize parent repository: %v: %s", err, output)
+	}
+	if err := os.Remove(filepath.Join(nested, "deleted")); err != nil {
+		t.Fatal(err)
+	}
+	after, err := before.CaptureAfter(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer after.Close()
+	changes, err := Compare(before, after)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(changes) != 1 || changes[0].Name != "nested/deleted" || changes[0].Removed != 1 {
+		t.Fatalf("changes: %+v", changes)
+	}
+}
+
 func TestFileChangesRespectGitIgnore(t *testing.T) {
 	root := t.TempDir()
 	if err := exec.Command("git", "init", "--quiet", root).Run(); err != nil {
