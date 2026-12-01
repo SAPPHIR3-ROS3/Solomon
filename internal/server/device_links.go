@@ -43,16 +43,6 @@ func HandleDeviceLinks(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, http.StatusInternalServerError, err)
 		return
 	}
-	policy, err := networkpolicy.Read()
-	if err != nil {
-		writeAPIError(w, http.StatusInternalServerError, err)
-		return
-	}
-	for _, link := range links {
-		for i := range link.Devices {
-			link.Devices[i].Allowed = policy.AllowedDevices[link.Name][link.Devices[i].IP]
-		}
-	}
 	writeJSON(w, http.StatusOK, links)
 }
 

@@ -2,6 +2,7 @@
 package networkpolicy
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -60,6 +61,26 @@ func Read() (Policy, error) {
 	return p, err
 }
 func List() ([]Interface, error) {
+	rows, err := listDisplayInterfaces()
+	if err != nil {
+		return nil, err
+	}
+	neighbors, _, _ := linkNeighbors(context.Background())
+	hasHosts := make(map[string]bool, len(rows))
+	for _, row := range rows {
+		devices := neighbors[row.Name]
+		if row.Tailscale != nil {
+			devices = row.Tailscale.devices
+		}
+		hasHosts[row.Name] = row.Up && !row.Local && hasIPv4Devices(devices)
+	}
+	sort.SliceStable(rows, func(i, j int) bool {
+		return hasHosts[rows[i].Name] && !hasHosts[rows[j].Name]
+	})
+	return rows, nil
+}
+
+func listDisplayInterfaces() ([]Interface, error) {
 	p, err := Read()
 	if err != nil {
 		return nil, err

@@ -135,6 +135,13 @@ func main() {
 		}
 		return
 	}
+	if len(os.Args) >= 2 && os.Args[1] == "access" {
+		if err := commands.RunAccess(context.Background(), os.Stdout, os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if !daemonTUIChild && desktopSetupRequired(os.Args) {
 		if _, err := prepareDesktop(); err != nil {
 			fmt.Fprintf(os.Stderr, "Unable to complete Solomon desktop setup: %v\nRetry this command when the release download is available.\n", err)

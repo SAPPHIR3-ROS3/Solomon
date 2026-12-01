@@ -28,6 +28,7 @@ Usage:
   solomon acp
   solomon exec [options] <prompt>
   solomon temp exec [options] <prompt>
+  solomon access [<interface> <ipv4> <on|off>]
   solomon server <command>
   solomon image [options] <file>
   solomon instructions restore-global
