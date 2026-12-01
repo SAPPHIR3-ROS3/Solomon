@@ -174,6 +174,7 @@ runs:
           if [[ "$attempt" == 15 ]]; then exit 1; fi
           sleep 2
         done
+        "$GOBIN/solomon" init
         "$GOBIN/solomon" version
         if [[ "$(uname -s)" == Darwin ]]; then
           desktop="$HOME/Applications/Solomon.app/Contents/MacOS/solomon-desktop"
@@ -198,6 +199,8 @@ runs:
           if ($attempt -eq 15) { throw 'go install failed' }
           Start-Sleep -Seconds 2
         }
+        & (Join-Path $env:GOBIN 'solomon.exe') init
+        if ($LASTEXITCODE -ne 0) { throw 'First-launch desktop setup failed' }
         & (Join-Path $env:GOBIN 'solomon.exe') version
         if ($LASTEXITCODE -ne 0) { throw 'First-launch desktop setup failed' }
         $desktop = Join-Path $env:GOBIN 'solomon-desktop.exe'
