@@ -8,10 +8,24 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 const server = await createServer({ root: fileURLToPath(new URL("..", import.meta.url)), configFile: false, server: { middlewareMode: true, hmr: false }, esbuild: { jsx: "automatic" } });
 const { ChatMessageGroups } = await server.ssrLoadModule("/src/chat/ChatMessageGroups.tsx");
-const { liveWorkedForSeconds, indexChatMessages, groupChatTurns, toolActivityCollapsed } = await server.ssrLoadModule("/src/chat/chatMessageUtils.ts");
+const { liveWorkedForSeconds, indexChatMessages, groupChatTurns, rateLimitNoticeForModel, toolActivityCollapsed } = await server.ssrLoadModule("/src/chat/chatMessageUtils.ts");
 const { reconcileHistoryWindow, tailHistoryStart } = await server.ssrLoadModule("/src/chat/useChatHistoryWindow.ts");
 const { chatPresentationKey } = await server.ssrLoadModule("/src/chat/chatPresentationKey.ts");
-const { applyLiveStreamEvent } = await server.ssrLoadModule("/src/chat/chatClient.ts");
+const { applyLiveStreamEvent, liveChatFromPayload, preserveLiveWorkState } = await server.ssrLoadModule("/src/chat/chatClient.ts");
+
+test("the saved rate limit notice follows the interrupted model when selection changes", () => {
+  const previous = { id: "chat", title: "Chat", messages: [], rateLimitResume: { provider: "old", model: "old" } };
+  const chat = preserveLiveWorkState(previous, liveChatFromPayload({
+    ...previous,
+    rateLimitNotice: "Usage limit reached",
+    rateLimitResume: { provider: "subscription", model: "limited-model" },
+  }, "project"));
+  assert.equal(rateLimitNoticeForModel(chat, { provider: "subscription", model: "limited-model" }), chat.rateLimitNotice);
+  assert.equal(rateLimitNoticeForModel(chat, { provider: "subscription", model: "other-model" }), undefined);
+  assert.equal(rateLimitNoticeForModel(chat, { provider: "other-provider", model: "limited-model" }), undefined);
+  assert.equal(rateLimitNoticeForModel(chat, null), chat.rateLimitNotice);
+  assert.equal(rateLimitNoticeForModel({ ...chat, rateLimitResume: undefined }, { provider: "subscription", model: "other-model" }), chat.rateLimitNotice);
+});
 
 test("resend appears only on the latest user turn between delete and copy", () => {
   const messages = indexChatMessages([

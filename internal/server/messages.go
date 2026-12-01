@@ -23,10 +23,20 @@ func apiChatFromSession(projectID string, sess *chatstore.Session, run *chatRun)
 		runStartedAt = run.startedAt.UTC().Format(time.RFC3339Nano)
 	}
 	resetAt := ""
-	if target := sess.RateLimitResume; target != nil && !target.ResetAt.IsZero() {
-		resetAt = target.ResetAt.Format(time.RFC3339Nano)
+	var resume *apiRateLimitTarget
+	if sess.RateLimitNotice != "" {
+		if target, err := savedRateLimitTarget(sess); err == nil {
+			if !target.ResetAt.IsZero() {
+				resetAt = target.ResetAt.Format(time.RFC3339Nano)
+			}
+			resume = &apiRateLimitTarget{
+				Provider: target.Provider, Model: target.Model,
+				ReasoningEffort: target.ReasoningEffort, FastMode: target.FastMode,
+			}
+		}
 	}
 	return apiChat{
+		RateLimitResume:  resume,
 		RateLimitResetAt: resetAt,
 		CreatedAt:        sess.CreatedAt.UTC().Format(time.RFC3339Nano),
 		ID:               sess.ID,

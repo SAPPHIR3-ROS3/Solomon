@@ -3,6 +3,7 @@ import { ScrollToBottom } from "./scroll/Bottom";
 import { SubchatNavigator } from "./subagents/Navigator";
 import { DiagramUnitContext, useDiagramUnit } from "./diagramSizing";
 import "./subagents/style.css";
+import { getCachedCurrentModel } from "../projects/models";
 import { ProviderQuotaControl } from "../home/ProviderQuotaControl";
 import { usePacedChatMessages } from "./usePacedChatMessages";
 import { chatPresentationKey } from "./chatPresentationKey";
@@ -22,7 +23,7 @@ import { updateChat } from "./chatStore";
 import { useChatScroll } from "./useChatScroll";
 import { ModeSwitchNotice, RateLimitResumeCard, SubagentActivityIndicator } from "./ChatMessageParts";
 import { ChatMessageGroups, RateLimitNotice } from "./ChatMessageGroups";
-import { indexChatMessages, liveWorkedForSeconds } from "./chatMessageUtils";
+import { indexChatMessages, liveWorkedForSeconds, rateLimitNoticeForModel } from "./chatMessageUtils";
 import { subagentIsActive, subagentStatus } from "./ChatToolActivity";
 import { BranchIcon, CloseIcon, FolderIcon, WorktreeIcon } from "./ChatIcons";
 import { MessageQueue } from "./queue/MessageQueue";
@@ -67,7 +68,8 @@ type ChatViewProps = {
 
 export function ChatView({ bottomInset = 0, branch, chat, isStreaming = false, loadSubchat, onDeleteMessage, onOpenedSubagentRequest, onRemoveQueuedMessage, onResumeRateLimit, onSend, onStopTool, onStopStreaming, openSubagentRequest, queuedMessages = [], worktree, workspaceName, workspacePath }: ChatViewProps) {
   const { chat: chatPreferences } = useGUIChatPreferencesState();
-  const [quotaProvider, setQuotaProvider] = useState("");
+  const [selectedModel, setSelectedModel] = useState(getCachedCurrentModel);
+  const rateLimitNotice = rateLimitNoticeForModel(chat, selectedModel);
   const [isResumingRateLimit, setIsResumingRateLimit] = useState(false);
   const [composerMenu, setComposerMenu] = useState<ChatComposerMenu>(null);
   const [deleteTarget, setDeleteTarget] = useState<ChatMessage | null>(null);
@@ -268,9 +270,9 @@ export function ChatView({ bottomInset = 0, branch, chat, isStreaming = false, l
               onRequestDelete={setDeleteTarget}
               onStopTool={stopMessageTool}
               pendingWorkedFor={pendingWorkedFor}
-              rateLimitNotice={chat.rateLimitNotice}
+              rateLimitNotice={rateLimitNotice}
             />
-          ) : chat.rateLimitNotice ? <RateLimitNotice raw={chat.rateLimitNotice} /> : <p className="chat-empty">This chat is ready for the first message.</p>}
+          ) : rateLimitNotice ? <RateLimitNotice raw={rateLimitNotice} /> : <p className="chat-empty">This chat is ready for the first message.</p>}
         </div>
       </div>
 		{openSubagentTool ? <SubchatNavigator key={openSubchatID ?? openSubagentTool.id} loadSubchat={loadSubchat} tools={chat.messages.flatMap(message => message.toolCalls ?? [])} root={openSubagentTool} onCollapse={() => { setOpenSubagent(null); setForcedSubagent(null); }} /> : null}
@@ -286,13 +288,13 @@ export function ChatView({ bottomInset = 0, branch, chat, isStreaming = false, l
         ) : null}
         {isModeSwitchPending ? <ModeSwitchNotice progress={modeSwitchProgress} onCancel={cancelModeSwitch} /> : null}
         <MessageQueue messages={queuedMessages} onRemove={(messageID) => onRemoveQueuedMessage(chat.id, messageID)} />
-        {chat.rateLimitNotice && !isChatWorking && onResumeRateLimit ? (
-          <RateLimitResumeCard isResuming={isResumingRateLimit} onToggle={(armed) => void handleResumeRateLimit(armed)} resetAt={chat.rateLimitResetAt} scheduledAt={chat.rateLimitScheduledAt} raw={chat.rateLimitNotice} target={chat.rateLimitResume} />
+        {rateLimitNotice && !isChatWorking && onResumeRateLimit ? (
+          <RateLimitResumeCard isResuming={isResumingRateLimit} onToggle={(armed) => void handleResumeRateLimit(armed)} resetAt={chat.rateLimitResetAt} scheduledAt={chat.rateLimitScheduledAt} raw={rateLimitNotice} target={chat.rateLimitResume} />
         ) : null}
         <div aria-hidden="true" className="chat-composer-background" />
         <div className="chat-composer">
           <ChatComposer
-            onProviderChange={setQuotaProvider}
+            onProviderChange={(provider, model) => setSelectedModel({ provider, model })}
             aria-label="Message"
             formRef={composerRef}
             openMenu={composerMenu === "notifications" ? null : composerMenu}
@@ -315,7 +317,7 @@ export function ChatView({ bottomInset = 0, branch, chat, isStreaming = false, l
           {workspaceName ? <span className="chat-readonly-control is-workspace" title={workspacePath}><FolderIcon />{workspaceName}</span> : null}
           {currentBranch ? <span className="chat-readonly-control"><BranchIcon />{currentBranch}</span> : null}
           {currentWorktree ? <span className="chat-readonly-control"><WorktreeIcon />{currentWorktree}</span> : null}
-          {chatPreferences.composerQuotaBars ? <ProviderQuotaControl provider={quotaProvider} open={composerMenu === "quota"} onOpenChange={(open) => setComposerMenu(open ? "quota" : null)} /> : null}
+          {chatPreferences.composerQuotaBars ? <ProviderQuotaControl provider={selectedModel?.provider ?? ""} open={composerMenu === "quota"} onOpenChange={(open) => setComposerMenu(open ? "quota" : null)} /> : null}
           <NotificationControl open={composerMenu === "notifications"} onOpenChange={(open) => setComposerMenu(open ? "notifications" : null)} />
         </div>
       </div>

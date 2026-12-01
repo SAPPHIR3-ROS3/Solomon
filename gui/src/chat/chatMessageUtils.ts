@@ -179,6 +179,15 @@ export type ChatBannerError = {
   title: string;
 };
 
+export function rateLimitNoticeForModel(chat: Chat, selected: { provider: string; model: string } | null): string | undefined {
+  const target = chat.rateLimitResume;
+  if (target && selected) {
+    if (target.provider && selected.provider && target.provider !== selected.provider) return undefined;
+    if (target.model && selected.model && target.model !== selected.model) return undefined;
+  }
+  return chat.rateLimitNotice;
+}
+
 export function rateLimitNoticeFromEvent(event: Record<string, unknown>): string | undefined {
   const raw = ["detail", "error", "message"]
     .map((key) => typeof event[key] === "string" ? event[key].trim() : "")
