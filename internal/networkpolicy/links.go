@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"runtime"
 	"slices"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -29,7 +30,7 @@ type Link struct {
 }
 
 func ListLinks(ctx context.Context) ([]Link, error) {
-	interfaces, err := List()
+	interfaces, err := listDisplayInterfaces()
 	if err != nil {
 		return nil, err
 	}
@@ -66,8 +67,35 @@ func ListLinks(ctx context.Context) ([]Link, error) {
 		}
 		links = append(links, link)
 	}
+	sort.SliceStable(links, func(i, j int) bool {
+		return hasIPv4Devices(links[i].Devices) && !hasIPv4Devices(links[j].Devices)
+	})
 	resolveNeighborHostnames(ctx, links, gateways)
+	policy, err := Read()
+	if err != nil {
+		return nil, err
+	}
+	for _, link := range links {
+		for i := range link.Devices {
+			link.Devices[i].Allowed = policy.AllowedDevices[link.Name][link.Devices[i].IP]
+		}
+	}
+	hasAllowedDevice := func(link Link) bool {
+		return slices.ContainsFunc(link.Devices, func(device LinkDevice) bool {
+			return device.Allowed
+		})
+	}
+	sort.SliceStable(links, func(i, j int) bool {
+		return hasAllowedDevice(links[i]) && !hasAllowedDevice(links[j])
+	})
 	return links, nil
+}
+
+func hasIPv4Devices(devices []LinkDevice) bool {
+	return slices.ContainsFunc(devices, func(device LinkDevice) bool {
+		ip, err := netip.ParseAddr(device.IP)
+		return err == nil && ip.Is4()
+	})
 }
 
 func resolveNeighborHostnames(ctx context.Context, links []Link, gateways map[string]map[netip.Addr]bool) {

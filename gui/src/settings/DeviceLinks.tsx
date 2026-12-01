@@ -55,7 +55,9 @@ export function DeviceLinks() {
     devices: link.devices
       .filter((device) => !device.ip.includes(":"))
       .sort((a, b) => Number(Boolean(b.allowed)) - Number(Boolean(a.allowed))),
-  })).filter((link) => link.devices.length > 0);
+  }))
+    .filter((link) => link.devices.length > 0)
+    .sort((a, b) => Number(Boolean(b.devices[0].allowed)) - Number(Boolean(a.devices[0].allowed)));
 
   useEffect(() => {
     if (revision === 0 && cachedLinks && !pendingLinks) {
