@@ -214,6 +214,7 @@ export function chatImageInputs(images: ChatImage[] | undefined): ChatImageInput
 
 export function liveChatFromPayload(payload: unknown, projectID: string, imageOrigin = ""): LiveChat {
   const record = objectValue(payload);
+  const resume = objectValue(record.rateLimitResume);
   const messages = arrayValue(record.messages).flatMap((message, index) => {
     const parsed = messageFromPayload(message, index, imageOrigin);
     return parsed ? [parsed] : [];
@@ -225,6 +226,12 @@ export function liveChatFromPayload(payload: unknown, projectID: string, imageOr
     modeSwitchTarget: record.mode === "agent" ? undefined : "agent",
     projectID,
     rateLimitNotice: stringValue(record.rateLimitNotice) || undefined,
+    rateLimitResume: typeof resume.provider === "string" && typeof resume.model === "string" ? {
+      provider: resume.provider,
+      model: resume.model,
+      reasoningEffort: stringValue(resume.reasoningEffort) || undefined,
+      fastMode: typeof resume.fastMode === "boolean" ? resume.fastMode : undefined,
+    } : undefined,
     rateLimitResetAt: dateToMilliseconds(stringValue(record.rateLimitResetAt)),
     rateLimitScheduledAt: dateToMilliseconds(stringValue(record.rateLimitScheduledAt)),
     runStartedAt: dateToMilliseconds(stringValue(record.runStartedAt)),

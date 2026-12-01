@@ -26,7 +26,7 @@ export type ChatComposerProps = {
   mode?: "agent" | "chat";
   modeSwitchPending?: boolean;
   openMenu?: ChatComposerMenu;
-  onProviderChange?: (provider: string) => void;
+  onProviderChange?: (provider: string, model: string) => void;
   onModeChange?: (mode: "agent" | "chat") => void;
   onOpenMenuChange?: (menu: ChatComposerMenu) => void;
   onSend?: (content: string, images: ComposerImageAttachment[], clips?: ComposerTerminalClip[]) => void | Promise<void>;
@@ -255,7 +255,7 @@ export function ChatComposer({
               setFastModeAvailable(available);
             }}
             onModelChange={(choice, modes) => {
-              onProviderChange?.(choice.provider);
+              onProviderChange?.(choice.provider, choice.model);
               if (modes?.reasoningEffort) {
                 const saved = normalizeReasoningEffort(modes.reasoningEffort);
                 setReasoning(saved);
