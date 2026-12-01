@@ -7,6 +7,22 @@ export function normalizeSolomonToolArgs(
   viaCursorName: string,
   raw: unknown,
 ): Record<string, unknown> | null {
+  if (solomonName === "orchestrate") {
+    const args = parseArgsObject(raw);
+    if (!args) {
+      return null;
+    }
+    const source = pickString(args, ["source"]);
+    const positionalSource = [args.p0, args.p1].find(
+      (value): value is string => typeof value === "string" && /^\s*package\s+main\b/.test(value),
+    );
+    return source || positionalSource ? { source: source || positionalSource } : null;
+  }
+  if (solomonName === "switchMode") {
+    const args = parseArgsObject(raw);
+    const mode = args && pickString(args, ["mode", "target_mode_id", "p0"])?.toLowerCase();
+    return mode === "chat" || mode === "agent" ? { mode } : null;
+  }
   if (solomonName === "subagent") {
     return normalizeSubagentArgsFromRaw(raw);
   }
@@ -150,7 +166,7 @@ function normalizeFetchWebArgs(raw: unknown): Record<string, unknown> | null {
   if (!obj) {
     return null;
   }
-  const url = pickString(obj, ["url", "uri", "target_url", "targetUrl", "href"]) ?? "";
+  const url = pickString(obj, ["url", "uri", "target_url", "targetUrl", "href", "p0"]) ?? "";
   if (!url) {
     return null;
   }
@@ -167,7 +183,7 @@ function normalizeWebSearchArgs(raw: unknown): Record<string, unknown> | null {
   if (!obj) {
     return null;
   }
-  const query = pickString(obj, ["query", "search_term", "searchQuery", "q"]) ?? "";
+  const query = pickString(obj, ["query", "search_term", "searchQuery", "q", "p0"]) ?? "";
   if (!query) {
     return null;
   }

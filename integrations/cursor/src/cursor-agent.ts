@@ -33,10 +33,9 @@ export function ensureDefaultSubagentSysPrompt(projRoot: string): void {
   fs.writeFileSync(file, DEFAULT_SUBAGENT_SYS_PROMPT + "\n", "utf8");
 }
 
-async function createAgentWithOptions(
+async function createAgent(
   cfg: ProxyConfig,
   modelSelection: ModelSelection,
-  sandbox: boolean,
   tools?: ChatCompletionTool[],
 ): Promise<SDKAgent> {
   ensureDefaultSubagentSysPrompt(cfg.cwd);
@@ -56,24 +55,8 @@ async function createAgentWithOptions(
   return Agent.create({
     apiKey: cfg.apiKey,
     model: modelSelection,
-    local: { ...localBase, sandboxOptions: { enabled: sandbox } },
+    local: { ...localBase, sandboxOptions: { enabled: true } },
   });
-}
-
-async function createAgent(
-  cfg: ProxyConfig,
-  modelSelection: ModelSelection,
-  tools?: ChatCompletionTool[],
-): Promise<SDKAgent> {
-  try {
-    return await createAgentWithOptions(cfg, modelSelection, true, tools);
-  } catch (err) {
-    const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
-    if (!cfg.allowCursorInternalTools && msg.includes("sandbox")) {
-      return createAgentWithOptions(cfg, modelSelection, false, tools);
-    }
-    throw err;
-  }
 }
 
 export async function disposeAgent(agent: SDKAgent | undefined): Promise<void> {

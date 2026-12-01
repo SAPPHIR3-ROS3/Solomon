@@ -8,8 +8,6 @@ This page documents the **Cursor API** provider: Solomon talks to a local **Node
 
 User setup (TOML, `/connect`, `/integrations`, `/cursortools`): [Configuration — Cursor API integration](../user-guide/configuration.md#cursor-integration-tool-execution).
 
-Proxy requirements and policy tables: [`CURSOR-PROXY-FIX.md`](../../CURSOR-PROXY-FIX.md).
-
 ## Mental model
 
 ```
@@ -90,7 +88,7 @@ Central module: [`tool-policy.ts`](../../integrations/cursor/src/tool-policy.ts)
 | **Block — redirect** | `Read`, `StrReplace`, `Shell`, `Grep`, `Task`, `WebFetch`, deferred `mcp:editFile`, … | `solomon_proxy_correction` → `searchTools` + `orchestrate`; **no** bridge to `readFile`/`editFile`/`shell` |
 | **Hard deny** | `AskQuestion`, `browser_*`, `mcp:external`, `GenerateImage`, `Await`, `ApplyPatch` | Deny with class-specific correction; no host execution |
 
-Full mapping tables: [`CURSOR-PROXY-FIX.md` §3](../../CURSOR-PROXY-FIX.md#tool-policy). Matrix tests: [`policy-matrix.test.ts`](../../integrations/cursor/test/policy-matrix.test.ts).
+Policy matrix tests: [`policy-matrix.test.ts`](../../integrations/cursor/test/policy-matrix.test.ts).
 
 ### Run control
 
@@ -215,7 +213,7 @@ Native event shape: [`cursor-native-tools.ts`](../../integrations/cursor/src/cur
 ## Limits and caveats
 
 - Policy enforcement + `forceStopRun` is the primary execution gate; SDK sandbox is secondary when enabled.
-- Chat mode with the Cursor API provider is **Phase 3** — the current documented policy covers agent mode ([`CURSOR-PROXY-FIX.md`](../../CURSOR-PROXY-FIX.md)).
+- Cursor API chat mode exposes native web research tools. Workspace work uses `orchestrate` after switching to agent mode.
 - Guarantees depend on sidecar + Cursor SDK versions (`@cursor/sdk` 1.0.20+ for `customTools`).
 - Requires **Node.js** when the Cursor API provider is enabled.
 - Manual check after upgrades: Composer should call registered Solomon tools by name; `Read`/`StrReplace` attempts should yield one correction then recovery via `orchestrate` / `searchTools`.
@@ -234,7 +232,6 @@ Native event shape: [`cursor-native-tools.ts`](../../integrations/cursor/src/cur
 
 ## See also
 
-- [`CURSOR-PROXY-FIX.md`](../../CURSOR-PROXY-FIX.md) — product requirements, policy tables, roadmap
 - [Cursor Sub direct Agent connection](llm-layer.md#cursor-sub-direct-agent-connection) — browser sign-in and native subscription backend
 - [Configuration — Cursor API integration](../user-guide/configuration.md#cursor-integration-tool-execution)
 - [Native tools](native-tools.md)

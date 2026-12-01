@@ -105,8 +105,10 @@ func main() {
 	}
 }
 `
-	if _, err := compile.BuildWASM(compile.Options{Source: src}); err != nil {
-		t.Fatal(err)
+	for _, source := range []string{src, strings.Replace(src, "\t\"sdk\"\n", "", 1)} {
+		if _, err := compile.BuildWASM(compile.Options{Source: source}); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
