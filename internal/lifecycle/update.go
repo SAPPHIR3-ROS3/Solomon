@@ -320,6 +320,13 @@ func platformRuntimeUpdateOps(ctx context.Context, tag string, defaults ...serve
 			if err != nil && !errors.Is(err, os.ErrNotExist) {
 				return err
 			}
+			if errors.Is(err, os.ErrNotExist) {
+				shutdownCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+				defer cancel()
+				if err := serverruntime.WaitForShutdown(shutdownCtx); err != nil {
+					return fmt.Errorf("no reachable Solomon daemon, but its shutdown could not be verified: %w", err)
+				}
+			}
 			if err == nil {
 				oldState = state
 				parsed, err := url.Parse(oldState.URL)

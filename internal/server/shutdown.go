@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -17,7 +18,11 @@ func WaitForShutdown(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	lock := flock.New(filepath.Join(home, "run", "server", "daemon.lock"))
+	directory := filepath.Join(home, "run", "server")
+	if err := os.MkdirAll(directory, 0o755); err != nil {
+		return err
+	}
+	lock := flock.New(filepath.Join(directory, "daemon.lock"))
 	defer lock.Close()
 	ticker := time.NewTicker(20 * time.Millisecond)
 	defer ticker.Stop()
