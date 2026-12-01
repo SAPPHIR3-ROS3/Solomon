@@ -1,3 +1,4 @@
+import { clearComposerDraft, composerDraftKey } from "./chat/composerDrafts";
 import { WorkspaceFilesProvider } from "./editor/WorkspaceFiles";
 import { useAgentPages } from "./shell/useAgentPages";
 import { watchImageDrops } from "./home/imageDrops";
@@ -185,8 +186,8 @@ export function App() {
   function handleTerminalHeightChange(height: number) {
     setTerminalPanelHeight(Math.min(maxTerminalPanelHeight, Math.max(MIN_TERMINAL_PANEL_HEIGHT, height)));
   }
-
   function openProjectNewChat(project: Project) {
+    clearComposerDraft(composerDraftKey(project.name === "Home" ? undefined : project.id));
     closeNavigationPanels();
     chatRuntime.clearSelection();
     setWelcomeResetToken((current) => current + 1);
@@ -199,7 +200,6 @@ export function App() {
     setWorkspaceFocus({ project, token: Date.now() });
     setSelectedResearch(null);
   }
-
   function openProjectTerminal(project: Project) {
     closeNavigationPanels();
     chatRuntime.clearSelection();
