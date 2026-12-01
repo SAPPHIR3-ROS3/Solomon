@@ -14,6 +14,7 @@ request() {
       return 0
     fi
     if grep -Eq '^HTTP/[^ ]+ 404' <<< "$output"; then return 0; fi
+    if grep -Eq '^HTTP/[^ ]+ 422' <<< "$output" && grep -Fq 'Reference does not exist' <<< "$output"; then return 0; fi
     printf '%s\n' "$output" >&2
     sleep 1
   done

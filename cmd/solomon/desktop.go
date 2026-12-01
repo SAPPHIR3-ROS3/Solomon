@@ -108,8 +108,13 @@ func desktopSetupRequired(args []string) bool {
 		return true
 	}
 	switch args[1] {
-	case "version", "server", "sandbox-worker", "desktop":
+	case "server", "sandbox-worker", "desktop":
 		return false
+	case "version":
+		if len(args) >= 3 && args[2] == "--binary" {
+			return false
+		}
+		return !updater.IsDevelopmentVersion(commands.LocalVersionString())
 	default:
 		return true
 	}
