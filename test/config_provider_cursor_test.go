@@ -262,15 +262,20 @@ func TestEnsureCursorSubRewritesSidecarBaseURL(t *testing.T) {
 	}
 }
 
-func TestDropCursorAPIWhenSubPresent(t *testing.T) {
+func TestKeepCursorAPIWhenSubPresent(t *testing.T) {
 	home := t.TempDir()
 	setSolomonHome(t, home)
 	cfgPath := filepath.Join(home, "config.toml")
 	raw := `
+[current]
+provider = "Cursor API"
+model = "composer-2.5"
+
 [providers."Cursor API"]
 name = "Cursor API"
 auth_kind = "cursor_api"
-api_key = "crsr_leftover"
+base_url = "http://127.0.0.1:8766/v1/"
+api_key = "cursor-api-test-key"
 
 [providers."Cursor Sub"]
 name = "Cursor Sub"
@@ -284,8 +289,15 @@ oauth_access_token = "session-jwt.example.token"
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Providers[config.ProviderNameCursorAPI] != nil {
-		t.Fatal("expected leftover Cursor API removed when Cursor Sub exists")
+	if err := config.Save(cfg); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err = config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !config.CursorAPIConfigured(cfg) || cfg.Current.Provider != config.ProviderNameCursorAPI {
+		t.Fatal("expected Cursor API to remain configured and selected")
 	}
 	if cfg.Providers[config.ProviderNameCursorSub] == nil {
 		t.Fatal("expected Cursor Sub to remain")

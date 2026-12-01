@@ -39,12 +39,30 @@ func setupCursorAPI(ctx context.Context, pio config.PromptIO, cfg *config.Root, 
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	name, err := config.ReadPromptLine(pio, "Display name for this provider (default Cursor API): ")
+	if err != nil {
+		return nil, err
+	}
+	name = strings.TrimSpace(name)
+	if name == "" {
+		name = config.ProviderNameCursorAPI
+	}
+	if name != config.ProviderNameCursorAPI {
+		if err := config.ValidateCustomProviderName(name); err != nil {
+			return nil, err
+		}
+	}
+	if existing != nil {
+		if provider := config.ProviderByName(existing, name); provider != nil && !provider.IsCursorAPI() {
+			return nil, fmt.Errorf("provider name %q is already used by another provider", name)
+		}
+	}
 	k, err := readCursorAPIKey(pio, opts)
 	if err != nil {
 		return nil, err
 	}
 	prov := config.Provider{
-		Name:        config.ProviderNameCursorAPI,
+		Name:        name,
 		APIKey:      k,
 		AuthKind:    config.AuthKindCursorAPI,
 		APIProtocol: config.APIProtocolOpenAI,
@@ -91,7 +109,7 @@ func finishCursorProvider(ctx context.Context, pio config.PromptIO, cfg *config.
 	}
 	rawURL, err := cursorint.DefaultManager().Ensure(ctx, bearer, cwd, false, bootstrapOut{out: out})
 	if err != nil {
-		logging.Log(logging.ERROR_LOG_LEVEL, "cursor API provider setup failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
+		logging.Log(logging.ERROR_LOG_LEVEL, "Cursor API setup could not start or verify the local sidecar", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
 		return nil, err
 	}
 	baseURL, err := config.NormalizeAPIBase(rawURL)
@@ -101,10 +119,19 @@ func finishCursorProvider(ctx context.Context, pio config.PromptIO, cfg *config.
 	prov.BaseURL = baseURL
 	ids, err := modelsapi.List(prov.BaseURL, bearer)
 	if err != nil {
-		logging.Log(logging.ERROR_LOG_LEVEL, "cursor API connection check failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
+		message := "Cursor API model discovery failed through the local sidecar. Setup is using the built-in model list and the API key remains unverified."
+		if strings.Contains(strings.ToLower(err.Error()), "invalid user api key") {
+			message = "Cursor rejected the User API key. Check that it is active and has the Sign in to the Cursor CLI and SDK permission."
+			logging.Log(logging.ERROR_LOG_LEVEL, message, logging.LogOptions{Params: map[string]any{"sidecar": prov.BaseURL, "err": err.Error()}})
+			return nil, fmt.Errorf("%s", message)
+		}
+		logging.Log(logging.ERROR_LOG_LEVEL, message, logging.LogOptions{Params: map[string]any{"sidecar": prov.BaseURL, "err": err.Error()}})
 		ids = cursorint.DefaultModelIDs()
 	} else {
 		ids = cursorint.FilterModelIDs(ids)
+		message := "Cursor API key verified. The sidecar returned the model catalog."
+		fmt.Fprintln(out, message)
+		logging.Log(logging.INFO_LOG_LEVEL, message, logging.LogOptions{Params: map[string]any{"sidecar": prov.BaseURL, "models": len(ids)}})
 	}
 	return config.FinalizeProviderSetup(pio, cfg, existing, opts, prov, ids)
 }

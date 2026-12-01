@@ -224,7 +224,7 @@ func readCompatibleAPIProvider(pio PromptIO, opts ProviderSetupOpts, protocol, d
 	if provNameLine == "" {
 		return Provider{}, nil, fmt.Errorf("provider display name cannot be empty (type skip to skip provider setup)")
 	}
-	if err := rejectReservedProviderName(provNameLine); err != nil {
+	if err := ValidateCustomProviderName(provNameLine); err != nil {
 		return Provider{}, nil, err
 	}
 	basePrompt := "Base URL e.g. " + defaultBaseHint + " or IP:port (e.g. 192.168.1.10:1234, defaults to HTTP)"
@@ -355,7 +355,7 @@ func FinalizeProviderSetup(pio PromptIO, cfg *Root, existing *Root, opts Provide
 	return res, nil
 }
 
-func rejectReservedProviderName(n string) error {
+func ValidateCustomProviderName(n string) error {
 	switch n {
 	case ProviderNameChatGPTSub:
 		return fmt.Errorf("display name %q is reserved; use option 1 for ChatGPT Sub", n)
