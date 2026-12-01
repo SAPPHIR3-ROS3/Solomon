@@ -485,3 +485,16 @@ test('terminal clips use green image-style badges and atomic keyboard editing', 
  assert.equal(await input.inputValue(),'');
  assert.equal(await badge.count(),0);
 });
+
+test('terminal clips reach only the visible composer and draft reset removes them', async()=>{
+ await load();
+ await page.evaluate(()=>window.showKeptAliveComposers());
+ await page.waitForFunction(()=>document.querySelector('#active-composer textarea'));
+ await page.evaluate(async()=>{(await import('/src/terminal-panel/clips.ts')).addTerminalClip(1,2,'terminal output');});
+ await page.waitForFunction(()=>document.querySelector('#active-composer textarea').value==='[terminal-L1-L2] ');
+ assert.equal(await page.locator('#inactive-composer textarea').inputValue(),'');
+ const key=await page.evaluate(()=> 'active-drop-test-'+performance.timeOrigin);
+ await page.evaluate(async key=>{(await import('/src/chat/composerDrafts.ts')).clearComposerDraft(key);},key);
+ await page.waitForFunction(()=>document.querySelector('#active-composer textarea').value==='');
+ assert.equal(await page.evaluate(key=>localStorage.getItem('solomon.composer-draft.v1.'+key),key),null);
+});

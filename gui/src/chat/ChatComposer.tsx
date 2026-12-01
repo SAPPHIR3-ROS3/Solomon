@@ -132,6 +132,7 @@ export function ChatComposer({
 
   useEffect(() => {
     return onTerminalClip((clip) => {
+      if (!composerRef.current || composerRef.current.closest('[aria-hidden="true"]')) return;
       setClips((current) => current.some((item) => item.tag === clip.tag) ? current.map((item) => item.tag === clip.tag ? clip : item) : [...current, clip]);
       setDraft((current) => {
         if (current.includes(clip.tag)) return current;

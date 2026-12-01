@@ -42,6 +42,10 @@ function writeDraft(key: string, draft: Draft) {
   listeners.forEach(listener => listener());
 }
 
+export function clearComposerDraft(key: string) {
+  writeDraft(key, empty());
+}
+
 export function useComposerDraft(key: string) {
   const draft = useSyncExternalStore(subscribe, () => readDraft(key), () => serverDraft);
   const set = <K extends keyof Draft>(field: K, value: SetStateAction<Draft[K]>) => {
@@ -51,7 +55,7 @@ export function useComposerDraft(key: string) {
   // An async send may finish after navigation. Clear only the snapshot sent,
   // and never the next chat's draft or text typed while the request was pending.
   const clearSentDraft = () => {
-    if (readDraft(key) === draft) writeDraft(key, empty());
+    if (readDraft(key) === draft) clearComposerDraft(key);
   };
   return { draft: draft.text, images: draft.images, clips: draft.clips,
     setDraft: (value: SetStateAction<string>) => set("text", value),
