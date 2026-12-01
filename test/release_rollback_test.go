@@ -11,7 +11,7 @@ import (
 )
 
 func TestReleaseRollback(t *testing.T) {
-	for _, mode := range []string{"present", "missing", "denied"} {
+	for _, mode := range []string{"present", "missing", "denied", "withdrawn"} {
 		t.Run(mode, func(t *testing.T) {
 			log := filepath.Join(t.TempDir(), "calls")
 			fixture := `
@@ -22,7 +22,9 @@ gh() {
    if [[ "$MODE" == missing ]]; then printf 'HTTP/2.0 404 Not Found\n'; return 1; fi
    if [[ "$MODE" == denied ]]; then printf 'HTTP/2.0 403 Forbidden\n'; return 1; fi
    printf 'HTTP/2.0 200 OK\r\nContent-Type: application/json\r\n\r\n{"id":42}\n' ;;;
-  *'--method DELETE'*) printf 'HTTP/2.0 404 Not Found\n'; return 1 ;;;
+  *'--method DELETE'*)
+   if [[ "$MODE" == withdrawn ]]; then printf 'HTTP/2.0 422 Unprocessable Entity\n{"message":"Reference does not exist"}\n'; return 1; fi
+   printf 'HTTP/2.0 404 Not Found\n'; return 1 ;;;
  esac
 }
 sleep() { :; }

@@ -434,15 +434,6 @@ jobs:
         env:
           RELEASE_TAG: ${{ inputs.smoke_release_tag || needs.release.outputs.ver }}
 
-      - name: Withdraw failed release immediately
-        if: ${{ always() && (failure() || cancelled()) && inputs.smoke_release_tag == '' }}
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
-          RELEASE_TAG: ${{ needs.release.outputs.ver }}
-          PREVIOUS_TAG: ${{ needs.release.outputs.previous_tag }}
-        run: bash scripts/release/rollback.sh
-
       - name: Clean failed release build artifacts
         if: ${{ always() && (failure() || cancelled()) && inputs.smoke_release_tag == '' }}
         shell: bash
