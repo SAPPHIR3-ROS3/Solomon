@@ -287,7 +287,6 @@ func Run(ctx context.Context, options Options) error {
 	mux.HandleFunc("POST /_solomon/stop", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusAccepted, map[string]bool{"stopping": true})
 		cancelService()
-		go func() { _ = httpServer.Shutdown(context.Background()) }()
 	})
 	mux.HandleFunc("GET /__solomon/notifications", handleNotifications)
 	mux.HandleFunc("POST /__solomon/report", handleReport)
@@ -397,7 +396,11 @@ func Run(ctx context.Context, options Options) error {
 	shutdownDone := make(chan struct{})
 	go func() {
 		<-serviceCtx.Done()
-		_ = httpServer.Shutdown(context.Background())
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := httpServer.Shutdown(shutdownCtx); err != nil {
+			_ = httpServer.Close()
+		}
 		// HTTP shutdown does not wait for hijacked WebSocket connections. Let
 		// terminal handlers send their restart notice before the daemon exits.
 		terminalAPI.clients.Wait()
