@@ -88,27 +88,19 @@ func migrateMisnamedCursorSub(r *Root) {
 		return
 	}
 	p := r.Providers[ProviderNameCursorAPI]
-	if p != nil && p.EffectiveAuthKind() == AuthKindOAuthCursor && r.Providers[ProviderNameCursorSub] == nil {
-		sub := *p
-		sub.Name = ProviderNameCursorSub
-		sub.APIKey = ""
-		r.Providers[ProviderNameCursorSub] = &sub
+	if p != nil && p.EffectiveAuthKind() == AuthKindOAuthCursor {
+		if r.Providers[ProviderNameCursorSub] == nil {
+			sub := *p
+			sub.Name = ProviderNameCursorSub
+			sub.APIKey = ""
+			r.Providers[ProviderNameCursorSub] = &sub
+		}
+		remapProviderName(r, ProviderNameCursorAPI, ProviderNameCursorSub)
+		delete(r.Providers, ProviderNameCursorAPI)
 	}
-	dropCursorAPIIfSubPresent(r)
 	if sub := r.Providers[ProviderNameCursorSub]; sub != nil {
 		EnsureCursorSubBaseURL(sub)
 	}
-}
-
-func dropCursorAPIIfSubPresent(r *Root) {
-	if r == nil || r.Providers == nil || r.Providers[ProviderNameCursorSub] == nil {
-		return
-	}
-	if r.Providers[ProviderNameCursorAPI] == nil {
-		return
-	}
-	remapProviderName(r, ProviderNameCursorAPI, ProviderNameCursorSub)
-	delete(r.Providers, ProviderNameCursorAPI)
 }
 
 func remapProviderName(r *Root, from, to string) {

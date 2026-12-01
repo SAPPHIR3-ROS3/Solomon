@@ -73,6 +73,7 @@ function catalogWithModelVisibility(catalog: ModelCatalog, provider: string, mod
 export function ModelsPage() {
   const [state, setState] = useState<ModelsPageState>(() => ({ catalog: getCachedModelCatalog() ?? emptyCatalog, error: "", loading: true, quotas: getCachedProviderQuotas() ?? [] }));
   const [query, setQuery] = useState("");
+  const [connectedProvider, setConnectedProvider] = useState("");
   const [isAddingProvider, setIsAddingProvider] = useState(false);
   const [refreshedAt, setRefreshedAt] = useState("");
   const [isSavingModel, setIsSavingModel] = useState("");
@@ -185,6 +186,7 @@ export function ModelsPage() {
     setState((current) => ({ ...current, error: "", loading: true }));
     try {
       await connectProvider(request);
+      setConnectedProvider(request.kind === 6 ? request.name || "Cursor API" : "");
       setIsAddingProvider(false);
       await loadCatalog(true);
     } catch (error) {
@@ -208,8 +210,9 @@ export function ModelsPage() {
             <div>
               <h2 id="settings-add-provider-title">Add provider</h2>
               <p>Connect another provider to use its models in Solomon.</p>
+              {connectedProvider ? <p role="status">{connectedProvider} added.</p> : null}
             </div>
-            <button className="settings-models-add-provider" onClick={() => setIsAddingProvider(true)} type="button">
+            <button className="settings-models-add-provider" onClick={() => { setConnectedProvider(""); setIsAddingProvider(true); }} type="button">
               <PlusIcon />
               <span>Add provider</span>
             </button>
@@ -447,7 +450,7 @@ function ProviderForm({ onCancel, onSubmit }: { onCancel: () => void; onSubmit: 
   const [name, setName] = useState("");
   const [baseURL, setBaseURL] = useState("");
   const [apiKey, setAPIKey] = useState("");
-  const needsName = kind === 2 || kind === 3;
+  const needsName = kind === 2 || kind === 3 || kind === 6;
   const needsAPIFields = kind === 2 || kind === 3;
   const needsAPIKey = needsAPIFields || kind === 6;
 
@@ -467,7 +470,7 @@ function ProviderForm({ onCancel, onSubmit }: { onCancel: () => void; onSubmit: 
             <span>Provider type</span>
             <Select label="Provider type" value={String(kind)} onChange={(value) => setKind(Number(value) as ProviderKind)} options={providerKinds.map((provider) => ({ value: String(provider.kind), label: provider.label }))} />
           </label>
-          {needsName ? <label><span>Display name</span><input onChange={(event) => setName(event.target.value)} placeholder="My provider" required value={name} /></label> : null}
+          {needsName ? <label><span>Display name</span><input onChange={(event) => setName(event.target.value)} placeholder={kind === 6 ? "Cursor API" : "My provider"} required={kind !== 6} value={name} /></label> : null}
         </>
       ) : (
         <>
