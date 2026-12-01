@@ -7,13 +7,19 @@ export type AgentRun = Awaited<ReturnType<SDKAgent["send"]>>;
 
 const runReleaseTimeoutMs = 15_000;
 
-export async function forceStopRun(run: AgentRun | undefined): Promise<void> {
+export async function forceStopRun(run: AgentRun | undefined, required = false): Promise<void> {
   if (!run?.supports("cancel")) {
+    if (required) {
+      throw new Error("Cursor SDK run does not support cancellation");
+    }
     return;
   }
   try {
     await run.cancel();
-  } catch {
+  } catch (error) {
+    if (required) {
+      throw new Error("Cursor SDK run cancellation failed", { cause: error });
+    }
   }
 }
 

@@ -76,25 +76,24 @@ func Run(ctx context.Context, h Host) error {
 	consecutiveProxyCorrections := 0
 	compileRetryState := CompileRetryState{}
 	var budget toolBudget
-	sys, err := h.SystemPrompt(h.Config().ReasoningEffortIsNone())
-	if err != nil {
-		return err
-	}
-	legacyTools := h.LegacyToolsEnabled()
+	var sys string
 	var toolDefs []llm.ToolDef
-	if !h.LegacyToolsForced() {
-		tools, err := h.ToolParams()
-		if err != nil {
-			return err
-		}
-		toolDefs = llm.ToolDefsFromOpenAI(tools)
-	}
-	cursorSub := h.Provider().IsCursorSub()
+	var legacyTools bool
 	var cursorOverhead int64
-	if cursorSub {
-		cursorOverhead = cursorPromptOverhead(sys, toolDefs)
-	}
+	cursorSub := h.Provider().IsCursorSub()
+	refreshInstructions := true
 	for {
+		if refreshInstructions {
+			var err error
+			sys, toolDefs, legacyTools, err = loadTurnInstructions(h)
+			if err != nil {
+				return err
+			}
+			if cursorSub {
+				cursorOverhead = cursorPromptOverhead(sys, toolDefs)
+			}
+			refreshInstructions = false
+		}
 		if _, err := deliverSubagentCompletions(runCtx, h, false); err != nil {
 			return err
 		}
@@ -434,6 +433,9 @@ func Run(ctx context.Context, h Host) error {
 				logging.Log(logging.WARNING_LOG_LEVEL, "tool execution failed", logging.LogOptions{Params: map[string]any{"tool": inv.Name, "err": err.Error()}})
 				res = map[string]any{"error": err.Error()}
 			}
+			if inv.Name == "switchMode" && err == nil {
+				refreshInstructions = true
+			}
 			if inv.Name == "orchestrate" && !stopAfterToolBatch {
 				if terminal, reason := compileRetryState.Observe(res); terminal {
 					stopAfterToolBatch = true
@@ -483,9 +485,10 @@ func Run(ctx context.Context, h Host) error {
 		}
 		if stopAfterToolBatch {
 			flushUsageStats()
-			if !h.MachineMode() {
-				commands.PrintSystemf(out, "orchestrate stopped: %s; correct the Go source and retry the request", stopReason)
+			if h.MachineMode() {
+				return cievents.NewRunError(cievents.ExitTool, "tool_error", errors.New(stopReason))
 			}
+			commands.PrintSystemf(out, "orchestrate stopped: %s; correct the Go source and retry the request", stopReason)
 			return nil
 		}
 	}

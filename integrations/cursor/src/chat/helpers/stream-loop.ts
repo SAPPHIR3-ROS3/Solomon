@@ -63,10 +63,10 @@ export async function drainAgentToolStream(
       handlers.onUnmappedToolEvent,
     );
     if (shouldForceStopProxyRun(state)) {
+      await forceStopRun(run, true);
       if (state.pendingBridged.length > 0) {
         options.onBridgedCollected?.();
       }
-      await forceStopRun(run);
       break;
     }
   }

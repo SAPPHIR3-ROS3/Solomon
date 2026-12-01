@@ -2,9 +2,11 @@ package compile
 
 import (
 	"fmt"
+	"go/ast"
 	"go/parser"
 	"go/scanner"
 	"go/token"
+	"path"
 	"strconv"
 	"strings"
 )
@@ -37,7 +39,7 @@ func RewriteSDKImports(src string) (string, error) {
 		reps = append(reps, span{start: start, end: end})
 	}
 	if len(reps) == 0 {
-		return src, nil
+		return importSDKForUnboundSelectors(src, f, fset), nil
 	}
 	b := []byte(src)
 	for i := len(reps) - 1; i >= 0; i-- {
@@ -48,6 +50,34 @@ func RewriteSDKImports(src string) (string, error) {
 		b = append(append(append([]byte(nil), b[:r.start]...), SDKImportCanonical...), b[r.end:]...)
 	}
 	return string(b), nil
+}
+
+func importSDKForUnboundSelectors(src string, file *ast.File, fset *token.FileSet) string {
+	for _, imp := range file.Imports {
+		importPath, _ := strconv.Unquote(imp.Path.Value)
+		if (imp.Name != nil && imp.Name.Name == "sdk") ||
+			(imp.Name == nil && path.Base(importPath) == "sdk") {
+			return src
+		}
+	}
+	usesSDK := false
+	ast.Inspect(file, func(node ast.Node) bool {
+		if usesSDK {
+			return false
+		}
+		selector, ok := node.(*ast.SelectorExpr)
+		if !ok {
+			return true
+		}
+		id, ok := selector.X.(*ast.Ident)
+		usesSDK = ok && id.Name == "sdk" && id.Obj == nil
+		return !usesSDK
+	})
+	if !usesSDK {
+		return src
+	}
+	offset := fset.Position(file.Name.End()).Offset
+	return src[:offset] + "; import \"" + SDKImportCanonical + "\"; " + src[offset:]
 }
 
 func SourceReferencesSDKAlias(src string) bool {

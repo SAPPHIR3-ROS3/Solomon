@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { proxyToolCorrectionMessage, processStreamEvent } from "../src/chat-helpers.js";
+import { harnessPreamble } from "../src/harness-prompt.js";
+import type { ChatCompletionTool } from "../src/openai-types.js";
+import { forceStopRun, type AgentRun } from "../src/run-control.js";
 import { resolveModelSelection } from "../src/model-selection.js";
 import { bridgeToolInvocation, unwrapSolomonMcpCall } from "../src/legacy.js";
 import {
@@ -38,6 +41,60 @@ function bridgeCtx(...names: string[]) {
   return { allowedNames: new Set(names) };
 }
 
+test("planning harness agrees with the native buildPlan bridge policy (2.19)", () => {
+  for (const exposed of [true, false]) {
+    const names = exposed ? ["orchestrate", "buildPlan", "editPlan"] : ["orchestrate", "editPlan"];
+    const tools: ChatCompletionTool[] = names.map((name) => ({ type: "function", function: { name } }));
+    const prompt = harnessPreamble(tools);
+    const workflow = prompt.split("\n").find((line) => line.startsWith("[Harness] Workflow"));
+    const session = prompt.split("\n").find((line) => line.startsWith("[Harness] Session tools"));
+    const planningRule = /Call buildPlan directly as a native tool only when it is listed in the request catalog/;
+
+    assert.match(workflow ?? "", planningRule);
+    assert.match(session ?? "", planningRule);
+    assert.match(workflow ?? "", /deferred planning tools.*as direct native invocations/);
+    assert.match(session ?? "", /All other deferred tool.*orchestrate SDK use only/);
+    assert.equal(/^- buildPlan$/m.test(prompt), exposed);
+
+    const args = { intent: "plan the implementation" };
+    assert.equal(bridgeToolInvocation("buildPlan", args, bridgeCtx(...names))?.name, exposed ? "buildPlan" : undefined);
+    assert.equal(bridgeToolInvocation("editPlan", args, bridgeCtx(...names)), null);
+  }
+});
+
+test("orchestrate maps Composer positional Go source to the named argument", () => {
+  const source = "package main\nfunc main() {}";
+  const intent = "run a script";
+  const ctx = bridgeCtx("orchestrate");
+  assert.deepEqual(bridgeToolInvocation("orchestrate", { p0: source, p1: "main", intent }, ctx), {
+    name: "orchestrate", args: { source }, intent,
+  });
+  assert.equal(bridgeToolInvocation("orchestrate", { p0: "main", intent }, ctx), null);
+});
+
+test("Composer positional arguments retain the exact native chat tool contracts", () => {
+  const cases = [
+    { name: "switchMode", value: "chat", args: { mode: "chat" } },
+    { name: "fetchWeb", value: "https://go.dev/doc/", args: { url: "https://go.dev/doc/" } },
+    { name: "webSearch", value: "Go documentation", args: { query: "Go documentation" } },
+  ];
+  for (const { name, value, args } of cases) {
+    const intent = "check chat tool arguments";
+    assert.deepEqual(bridgeToolInvocation(name, { p0: value, intent }, bridgeCtx(name)), { name, args, intent });
+  }
+});
+
+test("required cancellation surfaces unsupported and failed SDK cancellation", async () => {
+  const unsupported = { supports: () => false } as unknown as AgentRun;
+  await assert.rejects(forceStopRun(unsupported, true), /does not support cancellation/);
+
+  const failed = {
+    supports: () => true,
+    cancel: async () => { throw new Error("cancel failed"); },
+  } as unknown as AgentRun;
+  await assert.rejects(forceStopRun(failed, true), /run cancellation failed/);
+});
+
 const defaultArgs: Record<string, unknown> = {
   Read: { path: "main.go" },
   Write: { path: "main.go", contents: "x" },
@@ -64,7 +121,7 @@ const defaultArgs: Record<string, unknown> = {
   Await: { task_id: "bg-1" },
   ApplyPatch: { patch: "*** Begin Patch\n*** End Patch" },
   browser_navigate: { url: "https://example.com" },
-  orchestrate: { code: "package main", intent: "run orchestration" },
+  orchestrate: { source: "package main", intent: "run orchestration" },
   searchTools: { query: "shell", intent: "find shell SDK" },
   subagent: { task: "explore auth", intent: "explore auth" },
   switchMode: { target_mode_id: "chat", intent: "switch to chat" },

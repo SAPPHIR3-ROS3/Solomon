@@ -43,7 +43,8 @@ func newHTTPClient(redirectLimit int) *http.Client {
 	return &http.Client{
 		Jar: jar,
 		Transport: networkhttp.New(&http.Transport{
-			Proxy: http.ProxyFromEnvironment,
+			Proxy:             http.ProxyFromEnvironment,
+			ForceAttemptHTTP2: true,
 		}),
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= redirectLimit {

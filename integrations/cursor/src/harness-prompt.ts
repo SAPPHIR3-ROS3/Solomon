@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isChatToolSurface } from "./tool-policy.js";
 import type { ChatCompletionTool } from "./openai-types.js";
 
 let cachedClauses: string[] | undefined;
@@ -92,7 +93,11 @@ export function harnessToolsClause(tools: ChatCompletionTool[] | undefined): str
   if (names.length === 0) {
     return "";
   }
-  return harnessToolsClauseTemplate().replace(/\{\{TOOL_NAMES\}\}/g, names.join(", "));
+  const clause = harnessToolsClauseTemplate().replace(/\{\{TOOL_NAMES\}\}/g, names.join(", "));
+  if (!isChatToolSurface(new Set(names))) {
+    return clause;
+  }
+  return clause + " The current request exposes the CHAT tool surface. For research, call an exposed native webSearch or fetchWeb directly by its exact name before switching to agent for workspace work.";
 }
 
 export function harnessToolCatalog(tools: ChatCompletionTool[] | undefined): string {
