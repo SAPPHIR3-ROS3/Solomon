@@ -11,6 +11,7 @@ export function ProviderQuotaControl({ provider, open, onOpenChange }: { provide
   const [error, setError] = useState("");
   const [now, setNow] = useState(Date.now);
   const [revision, setRevision] = useState(0);
+  const [poolProvider, setPoolProvider] = useState(provider);
 
   useEffect(() => {
     let active = true;
@@ -50,8 +51,16 @@ export function ProviderQuotaControl({ provider, open, onOpenChange }: { provide
     };
   }, [open, onOpenChange]);
 
-  const quota = quotas.find((entry) => entry.provider === provider);
-  const previewBars = quota?.bars.filter((bar) => !bar.hidePercent) ?? [];
+  useEffect(() => { setPoolProvider(provider); }, [open, provider]);
+
+  const pools = quotas;
+  const found = pools.findIndex((entry) => entry.provider === poolProvider);
+  const activeIndex = found >= 0 ? found : 0;
+  const quota = pools[activeIndex];
+  const shownProvider = quota?.provider || provider;
+  const bars = quota?.bars ?? [];
+  const selected = quotas.find((entry) => entry.provider === provider);
+  const previewBars = (selected?.bars ?? []).filter((bar) => !bar.hidePercent);
   const previewTitle = previewBars.map((bar) => `${bar.label}: ${Math.round(bar.percent)}%`).join("; ");
   return <div className="provider-quota-control" ref={ref}>
     <button aria-label="Provider quota" aria-expanded={open} aria-controls={open ? id : undefined} aria-haspopup="dialog" className="notification-bell provider-quota-trigger" title={previewTitle || "Provider quota and credits"} type="button" onMouseEnter={() => setRevision((value) => value + 1)} onClick={() => onOpenChange(!open)}>
@@ -60,17 +69,26 @@ export function ProviderQuotaControl({ provider, open, onOpenChange }: { provide
       </span>
     </button>
     {open ? <section aria-label="Provider quota" aria-busy={loading} className="provider-quota-menu" id={id} role="dialog">
-      <header><strong>{provider || "Provider quota"}</strong>{loading ? <span role="status">Refreshing...</span> : null}</header>
+      <header>
+        <strong>{shownProvider || "Provider quota"}</strong>
+        <span className="provider-quota-header-actions">
+          {loading ? <span role="status">Refreshing...</span> : null}
+          {pools.length > 1 ? <span className="provider-quota-pager">
+            <button aria-label="Previous pool" disabled={activeIndex <= 0} type="button" onClick={() => setPoolProvider(pools[activeIndex - 1].provider)}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6" /></svg></button>
+            <button aria-label="Next pool" disabled={activeIndex >= pools.length - 1} type="button" onClick={() => setPoolProvider(pools[activeIndex + 1].provider)}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6" /></svg></button>
+          </span> : null}
+        </span>
+      </header>
       <div className="provider-quota-content">
         {error ? <p role="alert">{error} {quota ? "Showing cached data." : ""}</p> : null}
         {quota?.error ? <p role="alert">{quota.error}</p> : null}
-        {quota?.bars.map((bar, index) => <div className="provider-quota-bar" key={`${bar.label}:${index}`}>
+        {bars.map((bar, index) => <div className="provider-quota-bar" key={`${bar.label}:${index}`}>
           <div className="provider-quota-label"><span>{bar.label}</span>{bar.hidePercent ? null : <strong>{Math.round(bar.percent)}%</strong>}</div>
           {bar.hidePercent ? null : <div aria-label={bar.label} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(bar.percent)} className={`provider-quota-track${bar.percent >= 100 ? " is-limited" : ""}`}><span style={{ width: `${bar.percent}%` }} /></div>}
           {bar.detail ? <small>{liveQuotaDetail(bar.detail, now)}</small> : null}
-          {(bar.availableResets ?? 0) > 0 ? <BankedResetButton key={provider} provider={provider} available={bar.availableResets!} onUpdated={setQuotas} /> : null}
+          {(bar.availableResets ?? 0) > 0 ? <BankedResetButton provider={shownProvider} available={bar.availableResets!} onUpdated={setQuotas} /> : null}
         </div>)}
-        {!quota?.bars.length && !quota?.error ? <p>{!provider ? "Select a provider to see its quota." : loading ? "Loading quota and credits..." : "Quota and credits are not available for this provider."}</p> : null}
+        {!bars.length && !quota?.error ? <p>{!shownProvider ? "Select a provider to see its quota." : loading ? "Loading quota and credits..." : "Quota and credits are not available for this provider."}</p> : null}
       </div>
     </section> : null}
   </div>;
