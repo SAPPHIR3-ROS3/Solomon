@@ -7,8 +7,11 @@ export function useToolTimeline() {
     const timeline = ref.current;
     if (!timeline) return;
 
+    let frame = 0;
+    const sizing = new ResizeObserver(() => schedule());
+
     function measure() {
-      if (!timeline) return;
+      if (timeline.classList.contains("is-tool-activity-collapsed")) return;
       const dot = timeline.querySelector<HTMLElement>(".chat-tool-status-dot, .chat-subagent-status-dot");
       const previous = timeline.querySelector("[data-timeline-first]");
       const card = dot?.closest<HTMLElement>(".chat-tool-card, .chat-subagent-card");
@@ -23,17 +26,33 @@ export function useToolTimeline() {
       card.style.setProperty("--chat-timeline-card-start", `${center - card.getBoundingClientRect().top}px`);
     }
 
+    function schedule() {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        measure();
+      });
+    }
+
+    function watchSegments() {
+      sizing.disconnect();
+      sizing.observe(timeline);
+      timeline.querySelectorAll(".chat-assistant-segment, .chat-reasoning").forEach(element => sizing.observe(element));
+    }
+
+    watchSegments();
     measure();
-    const sizing = new ResizeObserver(measure);
-    sizing.observe(timeline);
-    timeline.querySelectorAll(".chat-assistant-segment, .chat-reasoning").forEach(element => sizing.observe(element));
-    const changes = new MutationObserver(measure);
-    changes.observe(timeline, { childList: true, subtree: true, characterData: true });
+    const changes = new MutationObserver(() => {
+      watchSegments();
+      schedule();
+    });
+    changes.observe(timeline, { childList: true, subtree: true });
     return () => {
+      cancelAnimationFrame(frame);
       sizing.disconnect();
       changes.disconnect();
     };
-  });
+  }, []);
 
   return ref;
 }

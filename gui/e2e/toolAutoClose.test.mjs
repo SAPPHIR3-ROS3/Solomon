@@ -230,7 +230,7 @@ test("auto-close waits for completion, allows reopening, and persists the settin
   assert.equal(await page.locator(".chat-tool-card details").getAttribute("open"), "");
   await page.evaluate(() => window.renderChat(false, 'shell', true, false, 'turn-2'));
   await show.waitFor();
-  assert.equal(await page.locator(".chat-tool-card").count(), 0);
+  assert.equal(await page.locator(".chat-tool-card:visible").count(), 0);
   assert.equal(await page.getByText("Final response", { exact: true }).count(), 1);
   await show.click();
   await collapse.waitFor();
@@ -319,7 +319,7 @@ test("daemon run_end closes tools even while the stream connection is still acti
   await collapse.waitFor();
   await page.evaluate(() => window.emitChatEvent({ type: "run_end", exit_code: 0 }));
   await page.getByRole("button", { name: "Show 1 tool calls", exact: true }).waitFor();
-  assert.equal(await page.locator(".chat-tool-card").count(), 0);
+  assert.equal(await page.locator(".chat-tool-card:visible").count(), 0);
 });
 
 

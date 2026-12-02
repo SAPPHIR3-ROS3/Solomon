@@ -128,7 +128,7 @@ test("collapsed tool activity hides individual thought blocks", () => {
     rateLimitNotice: "HTTP 429",
   }));
   assert.match(html, /is-tool-activity-collapsed/);
-  assert.doesNotMatch(html, /thought for \d+s|chat-assistant-segment/);
+  assert.match(html, /chat-assistant-segment/);
 });
 
 test("groups intermediate assistant replies into expanded tool activity by default", () => {

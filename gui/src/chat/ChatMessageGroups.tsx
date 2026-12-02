@@ -173,7 +173,6 @@ const AssistantTurn = memo(function AssistantTurn({
     <div className="chat-turn is-assistant">
       <div className={timelineClassName} ref={timelineRef}>
         {shownActivityEntries.map((entry, entryIndex) => {
-          if (hasToolCalls && isToolActivityCollapsed) return null;
           const actions = messageActions(entry, { onOpenSubagent, onStopTool });
           const toolActivity = hasToolCalls ? {
             isCollapsed: isToolActivityCollapsed,
@@ -352,8 +351,6 @@ function ToolActivity({ isCollapsed: controlledIsCollapsed, onOpenSubagent, onSt
     }
     setLocalIsCollapsed(!isCollapsed);
   }
-
-  if (isControlled && isCollapsed) return null;
 
   return (
     <section aria-label="Tool activity" className={"chat-tool-activity" + (isCollapsed ? " is-collapsed" : "")} onClick={(event) => event.stopPropagation()}>
