@@ -22,6 +22,34 @@ type Notification struct {
 
 var notificationMemory []Notification
 
+func formatNotificationDetails(parameters map[string]any) string {
+	keys := make([]string, 0, len(parameters))
+	for key := range parameters {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	fields := make([]string, 0, len(keys))
+	for _, key := range keys {
+		fields = append(fields, fmt.Sprintf("%s: %v", key, parameters[key]))
+	}
+	return strings.Join(fields, ", ")
+}
+
+func joinNotificationDetails(message, details string) string {
+	if details == "" {
+		return message
+	}
+	return message + " | " + details
+}
+
+func readableNotificationMessage(message string) string {
+	summary, details, found := strings.Cut(message, " | map[")
+	if found && strings.HasSuffix(details, "]") {
+		return joinNotificationDetails(summary, strings.TrimSpace(strings.TrimSuffix(details, "]")))
+	}
+	return message
+}
+
 func notification(date, level, message string) Notification {
 	sum := sha256.Sum256([]byte(date + "\x00" + level + "\x00" + message))
 	return Notification{ID: fmt.Sprintf("%x", sum), CreatedAt: date, Level: level, Message: message}
@@ -74,6 +102,7 @@ func ReadNotifications() ([]Notification, error) {
 	entries := make(map[string]Notification)
 	add := func(entry Notification) {
 		if !isGoodbyeNotification(entry) {
+			entry.Message = readableNotificationMessage(entry.Message)
 			entries[entry.ID] = entry
 		}
 	}
