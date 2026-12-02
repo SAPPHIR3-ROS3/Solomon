@@ -50,7 +50,8 @@
   width: 1px;
 }
 
-.chat-assistant-timeline.has-tool-activity.is-tool-activity-collapsed::before {
+.chat-assistant-timeline.has-tool-activity.is-tool-activity-collapsed::before,
+.chat-assistant-timeline.has-tool-activity.is-tool-activity-collapsed > .chat-assistant-segment {
   display: none;
 }
 
