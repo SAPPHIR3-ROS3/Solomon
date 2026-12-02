@@ -118,22 +118,30 @@ func runHotInstallWithRegisteredDesktop(t *testing.T, cancelDuringStop bool, fai
 			t.Logf("cleanup: %v %s", err, output)
 		}
 	})
-	client := exec.Command(desktop, "-test.run=^TestHotInstallClientHelper$")
-	client.Env, client.Dir = os.Environ(), dir
-	if err := client.Start(); err != nil {
-		t.Fatal(err)
+	clientCount := 1
+	if !cancelDuringStop && !failInstall {
+		clientCount = 2
 	}
-	t.Cleanup(func() { _ = client.Process.Kill(); _ = client.Wait() })
+	originalPIDs := make(map[int]bool)
+	for range clientCount {
+		client := exec.Command(desktop, "-test.run=^TestHotInstallClientHelper$")
+		client.Env, client.Dir = os.Environ(), dir
+		if err := client.Start(); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = client.Process.Kill(); _ = client.Wait() })
+		originalPIDs[client.Process.Pid] = true
+	}
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		entries, _ := os.ReadDir(filepath.Join(dir, "home", "run", "clients"))
-		ready := false
+		registered := 0
 		for _, entry := range entries {
 			if strings.HasSuffix(entry.Name(), ".json") {
-				ready = true
+				registered++
 			}
 		}
-		if ready {
+		if registered == clientCount {
 			break
 		}
 		if time.Now().After(deadline) {
@@ -161,8 +169,13 @@ func runHotInstallWithRegisteredDesktop(t *testing.T, cancelDuringStop bool, fai
 		if cancelDuringStop {
 			t.Error("installation ran after cancellation during shutdown")
 		}
-		if lifecycle.ProcessIdentityForTest(old.PID) != "" || lifecycle.ProcessIdentityForTest(client.Process.Pid) != "" {
-			t.Error("install ran while old processes were still alive")
+		if lifecycle.ProcessIdentityForTest(old.PID) != "" {
+			t.Error("install ran while the old daemon was still alive")
+		}
+		for pid := range originalPIDs {
+			if lifecycle.ProcessIdentityForTest(pid) != "" {
+				t.Errorf("install ran while old client %d was still alive", pid)
+			}
 		}
 		if err := updater.CommitInstall(staged, target); err != nil {
 			return err
@@ -217,7 +230,7 @@ func runHotInstallWithRegisteredDesktop(t *testing.T, cancelDuringStop bool, fai
 		t.Fatalf("wrong daemon: %+v", updated)
 	}
 	clients, err := lifecycle.UpdateClientsForTest(desktop)
-	if err != nil || len(clients) != 1 || clients[0].PID == client.Process.Pid {
+	if err != nil || len(clients) != 1 || originalPIDs[clients[0].PID] {
 		t.Fatalf("wrong desktop clients: %+v %v", clients, err)
 	}
 	standaloneBytes, err := os.ReadFile(standalone)

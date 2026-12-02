@@ -173,3 +173,25 @@ func requestClientStop(client desktopUpdateProcess) error {
 	}
 	return stopLegacyDesktop(client.pid)
 }
+
+func waitProcessExit(ctx context.Context, pid int, identity string) error {
+	deadline := time.Now().Add(20 * time.Second)
+	for identity != "" && processIdentity(pid) == identity {
+		if time.Now().After(deadline) {
+			return fmt.Errorf("Solomon process %d did not stop", pid)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+	return nil
+}
+
+func desktopName() string {
+	if runtime.GOOS == "windows" {
+		return "solomon-desktop.exe"
+	}
+	return "solomon-desktop"
+}
