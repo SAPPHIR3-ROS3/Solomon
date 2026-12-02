@@ -66,8 +66,8 @@ export function snapSelectionOutsideImageTag(input: HTMLTextAreaElement, value: 
   }
 }
 
-export function positionImageTags(input: HTMLTextAreaElement | null, shell: HTMLDivElement | null, value: string, images: ComposerImageAttachment[]): ImageTagPosition[] {
-  if (!input || !shell || !images.length) return [];
+export function positionImageTags(input: HTMLTextAreaElement | null, value: string, images: ComposerImageAttachment[]): ImageTagPosition[] {
+  if (!input || !images.length) return [];
   const computed = getComputedStyle(input);
   const mirror = document.createElement("div");
   copyTextareaStyles(computed, mirror);
@@ -91,13 +91,12 @@ export function positionImageTags(input: HTMLTextAreaElement | null, shell: HTML
   }
   mirror.append(document.createTextNode(value.slice(cursor) || "\u200b"));
   document.body.append(mirror);
-  const shellRect = shell.getBoundingClientRect();
   const positions = markers.map(({ id, label }) => {
     const rect = label.getBoundingClientRect();
     return {
       id,
-      left: rect.left - shellRect.left - input.scrollLeft,
-      top: rect.top - shellRect.top - input.scrollTop,
+      left: rect.left - inputRect.left - input.scrollLeft,
+      top: rect.top - inputRect.top - input.scrollTop,
       text: label.textContent ?? "",
       width: rect.width,
     };
