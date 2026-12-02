@@ -10,6 +10,12 @@ function BellIcon() {
 }
 function NotificationBody({ entry }: { entry: Notification }) {
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const separator = entry.message.indexOf("|");
+  const message = separator < 0 ? entry.message : entry.message.slice(0, separator).trim();
+  const rawDetails = separator < 0 ? "" : entry.message.slice(separator + 1).trim();
+  const mapDetails = /^map\[([\s\S]*)\]$/.exec(rawDetails);
+  const details = mapDetails ? mapDetails[1].trim() : rawDetails;
+  const copyText = mapDetails ? [message, details].filter(Boolean).join(" | ") : entry.message;
   useEffect(() => {
     if (copyState === "idle") return;
     const timer = setTimeout(() => setCopyState("idle"), 1400);
@@ -18,15 +24,12 @@ function NotificationBody({ entry }: { entry: Notification }) {
   async function copyNotification() {
     try {
       if (navigator.clipboard?.writeText) {
-        try { await navigator.clipboard.writeText(entry.message); }
-        catch { copyTextFallback(entry.message); }
-      } else copyTextFallback(entry.message);
+        try { await navigator.clipboard.writeText(copyText); }
+        catch { copyTextFallback(copyText); }
+      } else copyTextFallback(copyText);
       setCopyState("copied");
     } catch { setCopyState("failed"); }
   }
-  const separator = entry.message.indexOf("|");
-  const message = separator < 0 ? entry.message : entry.message.slice(0, separator).trim();
-  const details = separator < 0 ? "" : entry.message.slice(separator + 1).trim();
   const copyLabel = copyState === "copied" ? "Notification copied" : copyState === "failed" ? "Unable to copy notification, try again" : "Copy notification text";
   return <><div className="notification-meta"><strong>{entry.level === "error" ? "Error" : entry.level === "warning" ? "Warning" : "System"}</strong><time dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleString()}</time><button aria-label={copyLabel} className="notification-copy" onClick={() => void copyNotification()} title={copyLabel} type="button">{copyState === "copied" ? <CheckIcon /> : <CopyIcon />}</button></div><p>{message}</p>{details ? <details className="notification-details"><summary>Details</summary><p>{details}</p></details> : null}</>;
 }

@@ -233,8 +233,15 @@ func Log(currentLogLevel int, message string, options ...LogOptions) {
 		caller = "main"
 	}
 
-	consoleMessage := renderMessage(date, currentLogLevel, file, line, caller, message, parameters, true)
-	fileMessage := renderMessage(date, currentLogLevel, file, line, caller, message, parameters, false)
+	isNotification := !logOptions.Diagnostic && (currentLogLevel == ERROR_LOG_LEVEL || currentLogLevel == WARNING_LOG_LEVEL)
+	var details string
+	if isNotification {
+		details = formatNotificationDetails(parameters)
+	} else if parameters != nil {
+		details = f.Sprint(parameters)
+	}
+	consoleMessage := renderMessage(date, currentLogLevel, file, line, caller, message, details, true)
+	fileMessage := renderMessage(date, currentLogLevel, file, line, caller, message, details, false)
 	if logOptions.Diagnostic {
 		fileMessage = strings.Replace(fileMessage, "["+logLevel[currentLogLevel]+"]", "[DIAGNOSTIC]", 1)
 	}
@@ -242,12 +249,8 @@ func Log(currentLogLevel int, message string, options ...LogOptions) {
 	logMu.Lock()
 	defer logMu.Unlock()
 
-	if !logOptions.Diagnostic && (currentLogLevel == ERROR_LOG_LEVEL || currentLogLevel == WARNING_LOG_LEVEL) {
-		text := message
-		if parameters != nil {
-			text += f.Sprintf(" | %v", parameters)
-		}
-		recordNotificationLocked(notification(date, strings.ToLower(logLevel[currentLogLevel]), text))
+	if isNotification {
+		recordNotificationLocked(notification(date, strings.ToLower(logLevel[currentLogLevel]), joinNotificationDetails(message, details)))
 	}
 
 	if writeConsole {
@@ -316,7 +319,7 @@ func ReadLast(n int) ([]string, error) {
 	return lines[len(lines)-n:], nil
 }
 
-func renderMessage(date string, currentLogLevel int, file string, line int, caller string, message string, parameters map[string]any, colored bool) string {
+func renderMessage(date string, currentLogLevel int, file string, line int, caller string, message, details string, colored bool) string {
 	color := logColor[currentLogLevel]
 	if !colored {
 		color = func(text string) string { return text }
@@ -327,12 +330,12 @@ func renderMessage(date string, currentLogLevel int, file string, line int, call
 	callerValue := color(caller)
 	messageValue := color(message)
 
-	if parameters != nil {
+	if details != "" {
 		paramsColor := grayText
 		if !colored {
 			paramsColor = func(text string) string { return text }
 		}
-		params := paramsColor(f.Sprintf("| %v", parameters))
+		params := paramsColor("| " + details)
 		return f.Sprintf("[%s][%s][%s][%s] %s %s", date, level, color(f.Sprintf("%s:%d", file, line)), callerValue, messageValue, params)
 	}
 

@@ -36,13 +36,37 @@ func TestNotificationHistorySurvivesRestartAndIncludesOlderLogs(t *testing.T) {
 func TestLoggedErrorIsNotDuplicatedByJournalAndFile(t *testing.T) {
 	dir := t.TempDir()
 	t.Cleanup(logging.IsolateNotificationsForTest(dir))
-	logging.RecordNotificationAtForTest("2025-01-01T10:00:00Z", "error", "Failure")
-	if err := os.WriteFile(filepath.Join(dir, "2025-01-01.log"), []byte("[2025-01-01T10:00:00Z][ERROR][test.go][test] Failure\n"), 0600); err != nil {
+	logging.RecordNotificationAtForTest("2025-01-01T10:00:00Z", "error", "Failure | map[err:permission denied]")
+	if err := os.WriteFile(filepath.Join(dir, "2025-01-01.log"), []byte("[2025-01-01T10:00:00Z][ERROR][test.go][test] Failure | map[err:permission denied]\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	entries, err := logging.ReadNotifications()
-	if err != nil || len(entries) != 1 {
-		t.Fatalf("duplicate history: %#v, %v", entries, err)
+	if err != nil || len(entries) != 1 || entries[0].Message != "Failure | err:permission denied" {
+		t.Fatalf("unexpected historical notifications: %#v, %v", entries, err)
+	}
+}
+
+func TestLoggedWarningsHaveReadableDetails(t *testing.T) {
+	dir := t.TempDir()
+	t.Cleanup(logging.IsolateNotificationsForTest(dir))
+	logging.LogInit(logging.WARNING_LOG_LEVEL)
+	writeFile, writeConsole := true, false
+	options := logging.LogOptions{WriteFile: &writeFile, WriteConsole: &writeConsole, Params: map[string]any{"path": "/tmp/example", "err": "permission denied"}}
+	logging.Log(logging.WARNING_LOG_LEVEL, "Open failed", options)
+	options.Params = map[string]any{}
+	logging.Log(logging.WARNING_LOG_LEVEL, "Retry failed", options)
+	logging.ClearNotificationMemoryForTest()
+
+	entries, err := logging.ReadNotifications()
+	if err != nil || len(entries) != 2 {
+		t.Fatalf("unexpected notification history: %#v, %v", entries, err)
+	}
+	messages := map[string]bool{}
+	for _, entry := range entries {
+		messages[entry.Message] = true
+	}
+	if !messages["Open failed | err: permission denied, path: /tmp/example"] || !messages["Retry failed"] {
+		t.Fatalf("unexpected warning messages: %#v", messages)
 	}
 }
 
