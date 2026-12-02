@@ -27,6 +27,22 @@ var textBasenames = map[string]struct{}{
 	"vagrantfile": {}, "justfile": {}, "taskfile": {},
 }
 
+func supportsDocumentIncludes(sourcePath string) bool {
+	if sourcePath == "" {
+		return true
+	}
+	switch strings.ToLower(filepath.Base(sourcePath)) {
+	case "readme", "license", "changelog":
+		return true
+	}
+	switch strings.ToLower(filepath.Ext(sourcePath)) {
+	case ".md", ".txt":
+		return true
+	default:
+		return false
+	}
+}
+
 func isAllowedTextFile(name string, data []byte) bool {
 	ext := strings.ToLower(filepath.Ext(name))
 	if ext != "" {
