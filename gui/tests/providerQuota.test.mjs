@@ -16,6 +16,16 @@ test("hover triggers a refresh without a manual refresh button", () => {
   assert.doesNotMatch(control, />Refresh<|: "Refresh"/);
 });
 
+test("multiple subscriptions page from the menu header", () => {
+  assert.match(control, /const pools = quotas/);
+  assert.match(control, /pools\.length > 1/);
+  assert.match(control, /aria-label="Previous pool"/);
+  assert.match(control, /aria-label="Next pool"/);
+  assert.match(control, /setPoolProvider\(pools\[activeIndex - 1\]\.provider\)/);
+  assert.match(control, /setPoolProvider\(pools\[activeIndex \+ 1\]\.provider\)/);
+  assert.doesNotMatch(control, /allBars\[activePool\]/);
+});
+
 test("model settings retain their two minute refresh interval", () => {
   assert.match(settings, /2 \* 60 \* 1000/);
 });
