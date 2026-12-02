@@ -292,19 +292,7 @@ func agentRunRequest(model, system, user string, params []AgentModelParam, tools
 		blobs[hex.EncodeToString(id[:])] = append([]byte(nil), message...)
 		state = append(state, pbBytes(1, id[:])...)
 	}
-	msg := append(pbString(1, user), pbString(2, newCursorID())...)
-	if len(images) > 0 {
-		var selected []byte
-		for _, image := range images {
-			id := newCursorID()
-			item := append(pbString(2, id), pbString(3, image.Filename)...)
-			item = append(item, pbString(7, image.Mime)...)
-			item = append(item, pbBytes(8, image.Data)...)
-			selected = append(selected, pbBytes(1, item)...)
-		}
-		msg = append(msg, pbBytes(3, selected)...)
-	}
-	action := pbBytes(1, pbBytes(1, msg))
+	action := pbBytes(1, pbBytes(1, userTurnMessage(user, images)))
 	details := append(pbString(1, model), pbString(3, model)...)
 	details = append(details, pbString(4, model)...)
 	var run []byte
@@ -322,6 +310,25 @@ func agentRunRequest(model, system, user string, params []AgentModelParam, tools
 	run = append(run, pbBytes(9, EncodeRequestedModel(model, params))...)
 	_ = system // supplied in RequestContext, not the RunRequest
 	return pbBytes(1, run), blobs, nil
+}
+
+func userTurnMessage(text string, images []AgentImage) []byte {
+	msg := append(pbString(1, text), pbString(2, newCursorID())...)
+	if len(images) == 0 {
+		return msg
+	}
+	var selected []byte
+	for _, image := range images {
+		item := append(pbString(2, newCursorID()), pbString(3, image.Filename)...)
+		item = append(item, pbString(7, image.Mime)...)
+		item = append(item, pbBytes(8, image.Data)...)
+		selected = append(selected, pbBytes(1, item)...)
+	}
+	return append(msg, pbBytes(3, selected)...)
+}
+
+func (s *AgentSession) Continue(text string, images []AgentImage) error {
+	return s.Write(pbBytes(4, pbBytes(1, pbBytes(1, userTurnMessage(text, images)))))
 }
 
 func (s *AgentSession) Write(payload []byte) error {

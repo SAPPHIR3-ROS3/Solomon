@@ -4,8 +4,9 @@ export function useToolTimeline() {
   const ref = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
-    const timeline = ref.current;
-    if (!timeline) return;
+    const current = ref.current;
+    if (!current) return;
+    const timeline: HTMLDivElement = current;
 
     let frame = 0;
     const sizing = new ResizeObserver(() => schedule());

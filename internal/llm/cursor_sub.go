@@ -237,6 +237,14 @@ func CursorAgentHistoryForTest(messages []chatstore.Message, imageFiles map[int]
 	return agentHistory(messages, imageFiles)
 }
 
+func CursorPackedHistoryForTest(messages []chatstore.Message, imageFiles map[int]string) ([][]byte, error) {
+	history, err := agentHistory(messages, imageFiles)
+	if err != nil {
+		return nil, err
+	}
+	return packHistoryForRun(history), nil
+}
+
 func cursorToolResult(messages []chatstore.Message, id string) (chatstore.Message, bool, bool) {
 	for i := len(messages) - 1; i >= 0; i-- {
 		if messages[i].Role == "tool" && messages[i].ToolCallID == id {
@@ -276,7 +284,7 @@ func cursorAgentParams(effort string, fast bool) []cursorauth.AgentModelParam {
 	return params
 }
 
-func (b *cursorSubBackend) streamAgent(ctx context.Context, model, system string, messages []chatstore.Message, imageFiles map[int]string, defs []ToolDef, out io.Writer, effort string, opts StreamOpts) (cursorauth.ChatResult, error) {
+func (b *cursorSubBackend) streamAgent(ctx context.Context, model, system string, messages []chatstore.Message, imageFiles map[int]string, defs []ToolDef, out io.Writer, effort string, opts StreamOpts, cacheKey string) (cursorauth.ChatResult, error) {
 	if b == nil || b.provider == nil {
 		return cursorauth.ChatResult{}, fmt.Errorf("Cursor Sub backend missing provider")
 	}
@@ -286,28 +294,24 @@ func (b *cursorSubBackend) streamAgent(ctx context.Context, model, system string
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	fast := b.cfg != nil && b.cfg.EffectiveFastMode()
+	model = b.selectAgentModel(model, effort, fast)
 	var session *cursorauth.AgentSession
+	var history [][]byte
 	if b.pending != nil {
 		if result, failed, ok := cursorToolResult(messages, b.pending.call.ID); ok {
 			session = b.pending.session
 			if err := session.ToolResult(b.pending.call, result.Content, failed, cursorToolImages(result.ToolImages)...); err != nil {
-				session.Close()
+				b.closeAgent(session)
 				b.pending = nil
 				return cursorauth.ChatResult{}, err
 			}
 		} else {
-			b.pending.session.Close()
+			b.closeAgent(b.pending.session)
 		}
 		b.pending = nil
 	}
 	if session == nil {
-		key, err := b.cursorAgentKey(ctx)
-		if err != nil {
-			return cursorauth.ChatResult{}, err
-		}
-		fast := b.cfg != nil && b.cfg.EffectiveFastMode()
-		params := cursorAgentParams(effort, fast)
-		model = b.selectAgentModel(model, effort, fast)
 		user, media := latestCursorUser(messages, imageFiles)
 		if user == "" && len(media) == 0 {
 			return cursorauth.ChatResult{}, fmt.Errorf("Cursor Agent: no user message")
@@ -315,20 +319,39 @@ func (b *cursorSubBackend) streamAgent(ctx context.Context, model, system string
 		if user == "" {
 			user = "Analyze the attached image."
 		}
-		history, err := agentHistory(messages, imageFiles)
+		history, err = agentHistory(messages, imageFiles)
 		if err != nil {
 			return cursorauth.ChatResult{}, err
 		}
-		session, err = cursorauth.OpenAgentSession(ctx, key, model, system, user, params, tools, history, media)
-		if err != nil && strings.Contains(err.Error(), "token exchange") && (strings.Contains(err.Error(), "status 401") || strings.Contains(err.Error(), "status 403")) {
-			key, err = b.renewCursorAgentKey(ctx)
+		if b.live != nil && b.live.session != nil && b.live.key == cacheKey && b.live.model == model && b.live.system == system && len(messages) >= b.live.messages && historyPrefix(b.live.sent, history) {
+			if err := b.live.session.Continue(user, media); err != nil {
+				b.closeAgent(b.live.session)
+			} else {
+				session = b.live.session
+				b.remember(session, cacheKey, model, system, history, len(messages))
+			}
+		} else if b.live != nil {
+			b.closeAgent(b.live.session)
+		}
+		if session == nil {
+			key, err := b.cursorAgentKey(ctx)
 			if err != nil {
 				return cursorauth.ChatResult{}, err
 			}
-			session, err = cursorauth.OpenAgentSession(ctx, key, model, system, user, params, tools, history, media)
-		}
-		if err != nil {
-			return cursorauth.ChatResult{}, err
+			params := cursorAgentParams(effort, fast)
+			packed := packHistoryForRun(history)
+			session, err = cursorauth.OpenAgentSession(ctx, key, model, system, user, params, tools, packed, media)
+			if err != nil && strings.Contains(err.Error(), "token exchange") && (strings.Contains(err.Error(), "status 401") || strings.Contains(err.Error(), "status 403")) {
+				key, err = b.renewCursorAgentKey(ctx)
+				if err != nil {
+					return cursorauth.ChatResult{}, err
+				}
+				session, err = cursorauth.OpenAgentSession(ctx, key, model, system, user, params, tools, packed, media)
+			}
+			if err != nil {
+				return cursorauth.ChatResult{}, err
+			}
+			b.remember(session, cacheKey, model, system, history, len(messages))
 		}
 	}
 	result := cursorauth.ChatResult{FinishReason: FinishReasonStop, Usage: cursorauth.ChatUsage{CachedPromptTokens: -1, CacheWriteTokens: -1}}
@@ -336,44 +359,44 @@ func (b *cursorSubBackend) streamAgent(ctx context.Context, model, system string
 	for {
 		event, ok := session.Next(ctx)
 		if !ok {
-			session.Close()
+			b.closeAgent(session)
 			return cursorauth.ChatResult{}, fmt.Errorf("Cursor Agent stream ended before turn completion")
 		}
 		if event.Err != nil {
-			session.Close()
+			b.closeAgent(session)
 			return cursorauth.ChatResult{}, event.Err
 		}
 		if strings.HasPrefix(event.Unknown, "exec:") || strings.Contains(event.Unknown, "InteractionQuery") {
-			session.Close()
+			b.closeAgent(session)
 			return cursorauth.ChatResult{}, fmt.Errorf("Cursor Agent requested unsupported operation %s", event.Unknown)
 		}
 		if event.Context != nil {
 			if err := session.ContextResult(event.Context.ID, event.Context.ExecID, system, tools); err != nil {
-				session.Close()
+				b.closeAgent(session)
 				return cursorauth.ChatResult{}, err
 			}
 		}
 		if event.MCPState != nil {
 			if err := session.MCPStateResult(*event.MCPState, tools); err != nil {
-				session.Close()
+				b.closeAgent(session)
 				return cursorauth.ChatResult{}, err
 			}
 		}
 		if event.Native != nil {
 			if err := session.RejectNative(*event.Native); err != nil {
-				session.Close()
+				b.closeAgent(session)
 				return cursorauth.ChatResult{}, err
 			}
 		}
 		if event.Query != nil {
 			if err := session.RejectQuery(*event.Query); err != nil {
-				session.Close()
+				b.closeAgent(session)
 				return cursorauth.ChatResult{}, err
 			}
 		}
 		if event.KV != nil {
 			if err := session.KVResult(*event.KV); err != nil {
-				session.Close()
+				b.closeAgent(session)
 				return cursorauth.ChatResult{}, err
 			}
 		}
@@ -390,12 +413,12 @@ func (b *cursorSubBackend) streamAgent(ctx context.Context, model, system string
 			if out != nil {
 				stopped, err := streamio.WriteContentLegacy(out, event.Text)
 				if err != nil {
-					session.Close()
+					b.closeAgent(session)
 					return cursorauth.ChatResult{}, err
 				}
 				if stopped {
 					result.Content = streamio.TruncatedContent(out, result.Content)
-					session.Close()
+					b.closeAgent(session)
 					return result, nil
 				}
 			}
@@ -419,11 +442,11 @@ func (b *cursorSubBackend) streamAgent(ctx context.Context, model, system string
 			if !allowed {
 				rejectedTools++
 				if rejectedTools > 8 {
-					session.Close()
+					b.closeAgent(session)
 					return cursorauth.ChatResult{}, fmt.Errorf("Cursor Agent repeated unavailable tool calls")
 				}
 				if err := session.ToolResult(*event.Tool, `{"error":"tool unavailable in Solomon"}`, true); err != nil {
-					session.Close()
+					b.closeAgent(session)
 					return cursorauth.ChatResult{}, err
 				}
 				continue
@@ -436,7 +459,16 @@ func (b *cursorSubBackend) streamAgent(ctx context.Context, model, system string
 		}
 		if event.Ended {
 			result.Usage = event.Usage
-			session.Close()
+			if history == nil {
+				if built, histErr := agentHistory(messages, imageFiles); histErr == nil {
+					history = built
+				}
+			}
+			if history != nil {
+				b.remember(session, cacheKey, model, system, history, len(messages))
+			} else if b.live != nil && b.live.session == session {
+				b.live.messages = len(messages)
+			}
 			return result, nil
 		}
 	}

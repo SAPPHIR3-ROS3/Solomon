@@ -74,11 +74,11 @@ func TestMessageStatsPreserveRecordedTarget(t *testing.T) {
 		t.Fatalf("reported zero lost: %+v", zero)
 	}
 	cursor := opened.Messages[3].Stats
-	if cursor == nil || !cursor.ContextEstimated || cursor.ContextTokens <= 0 || cursor.ContextTokens >= 1000 || cursor.CachedPromptTokens != 560000 || cursor.TotalTokens != 658104 {
+	if cursor == nil || !cursor.ContextEstimated || cursor.ContextTokens <= 0 || cursor.ContextTokens >= 1000 || cursor.CachedPromptTokens != -1 || cursor.TotalTokens != cursor.ContextTokens {
 		t.Fatalf("legacy Cursor stats: %+v", cursor)
 	}
 	cursor = opened.Messages[4].Stats
-	if cursor == nil || !cursor.ContextEstimated || cursor.ContextTokens != 20000 || cursor.TotalTokens != 658104 {
+	if cursor == nil || !cursor.ContextEstimated || cursor.ContextTokens != 20000 || cursor.TotalTokens != 20000 {
 		t.Fatalf("recorded Cursor stats: %+v", cursor)
 	}
 }
