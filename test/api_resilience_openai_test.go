@@ -157,7 +157,7 @@ func TestResilientOpenAI_LogsHTTPPhasesOnHeaderTimeout(t *testing.T) {
 		if !strings.Contains(line, "LLM API retry") {
 			continue
 		}
-		for _, want := range []string{"timeout awaiting response headers", "attempt_duration_ms:", "request_id:trace-test", "http_trace:", "tcp_start", "connection_acquired(reused=false)", "request_written"} {
+		for _, want := range []string{"timeout awaiting response headers", "attempt_duration_ms:", "request_id: trace-test", "http_trace:", "tcp_start", "connection_acquired(reused=false)", "request_written"} {
 			if !strings.Contains(line, want) {
 				t.Errorf("retry log missing %q: %s", want, line)
 			}
