@@ -12,7 +12,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -238,6 +237,8 @@ func platformRuntimeUpdateOps(ctx context.Context, tag string, defaults ...serve
 							return err
 						}
 					}
+					type desktopLaunch struct{ directory, arguments, environment string }
+					launchedDesktops := make(map[desktopLaunch]bool)
 					for _, desktop := range stopped {
 						executable := desktop.executable
 						if requireVersion {
@@ -269,6 +270,17 @@ func platformRuntimeUpdateOps(ctx context.Context, tag string, defaults ...serve
 						}
 						if desktop.kind != "tui" {
 							command.Env = append(command.Env, "SOLOMON_BINARY="+target)
+						}
+						if tag == "" && desktop.kind != "tui" {
+							key := desktopLaunch{
+								directory:   command.Dir,
+								arguments:   strings.Join(command.Args, "\x00"),
+								environment: strings.Join(command.Environ(), "\x00"),
+							}
+							if launchedDesktops[key] {
+								continue
+							}
+							launchedDesktops[key] = true
 						}
 						configureClientProcess(command, desktop.kind)
 						if err := startClientProcess(command, desktop.kind); err != nil {
@@ -432,21 +444,6 @@ func platformRuntimeUpdateOps(ctx context.Context, tag string, defaults ...serve
 	}
 }
 
-func waitProcessExit(ctx context.Context, pid int, identity string) error {
-	deadline := time.Now().Add(20 * time.Second)
-	for identity != "" && processIdentity(pid) == identity {
-		if time.Now().After(deadline) {
-			return fmt.Errorf("Solomon process %d did not stop", pid)
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(50 * time.Millisecond):
-		}
-	}
-	return nil
-}
-
 // ApplyLocalUpdate applies a verified local build using the same runtime handoff.
 func ApplyLocalUpdate(ctx context.Context, tag, staged, target string, desktopStaged ...string) error {
 	ops := platformRuntimeUpdateOps(ctx, tag)
@@ -493,11 +490,4 @@ func ApplyLocalUpdate(ctx context.Context, tag, staged, target string, desktopSt
 		return err
 	}
 	return applyRuntimeUpdate(ctx, tag, ops)
-}
-
-func desktopName() string {
-	if runtime.GOOS == "windows" {
-		return "solomon-desktop.exe"
-	}
-	return "solomon-desktop"
 }
