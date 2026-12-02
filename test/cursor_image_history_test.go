@@ -41,4 +41,11 @@ func TestCursorToolImageReplay(t *testing.T) {
 	if !strings.Contains(string(history[2]), `"toolCallId":"one"`) || !strings.Contains(string(history[3]), `"toolCallId":"two"`) {
 		t.Fatal("image interrupted tool batch")
 	}
+	packed, err := llm.CursorPackedHistoryForTest(msgs, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(packed) != 2 || !strings.Contains(string(packed[1]), `"type":"image"`) || strings.Contains(string(packed[0]), `"type":"image"`) {
+		t.Fatalf("packed history = %d", len(packed))
+	}
 }

@@ -26,12 +26,23 @@ func apiStatsFromMessage(message chatstore.Message, index int, contextEstimate f
 			contextTokens = contextEstimate(index)
 		}
 	}
+	cached := chatstore.CacheTokenCount(message.CachedPromptTokens, message.CacheUsageTracked)
+	written := chatstore.CacheTokenCount(message.CacheCreationPromptTokens, message.CacheUsageTracked)
+	if message.Provider == config.ProviderNameCursorSub && contextTokens > 0 {
+		if cached > contextTokens {
+			cached = -1
+		}
+		if written > contextTokens {
+			written = -1
+		}
+		totalTokens = contextTokens + message.ReasoningTokens + message.ResponseTokens
+	}
 	return &apiStats{
 		Provider: message.Provider, Model: message.Model, ReasoningEffort: message.ReasoningEffort,
 		ContextTokens:             contextTokens,
 		ContextEstimated:          contextEstimated,
-		CachedPromptTokens:        chatstore.CacheTokenCount(message.CachedPromptTokens, message.CacheUsageTracked),
-		CacheCreationPromptTokens: chatstore.CacheTokenCount(message.CacheCreationPromptTokens, message.CacheUsageTracked),
+		CachedPromptTokens:        cached,
+		CacheCreationPromptTokens: written,
 		OutputTokensPerSecond:     message.OutputTPS, PromptTokensPerSecond: message.PromptTPS,
 		ReasoningTokens: message.ReasoningTokens, ResponseTokens: message.ResponseTokens, TotalTokens: totalTokens,
 		TTFTSeconds: message.TTFTSecs, UserTokens: message.UserPromptTokens,
