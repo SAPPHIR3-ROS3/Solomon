@@ -51,6 +51,9 @@ func ExpandDocumentWithMax(ctx context.Context, text, sourceAbsPath, projRoot st
 }
 
 func expandDocumentText(ctx context.Context, text string, opts DocumentOpts) (string, error) {
+	if !supportsDocumentIncludes(opts.SourcePath) {
+		return text, nil
+	}
 	tags := FindDocumentTags(text)
 	if len(tags) == 0 {
 		return text, nil
