@@ -720,6 +720,11 @@
   width: 15px;
 }
 
+.composer-textarea {
+  position: relative;
+  width: calc(100% + var(--composer-inline-padding) - 10px);
+}
+
 .at-mention-input-shell .welcome-input {
   caret-color: var(--color-crown-gold);
   display: block;
@@ -730,7 +735,6 @@
   position: relative;
   scrollbar-gutter: stable;
   scrollbar-width: var(--app-scrollbar-width, thin);
-  width: calc(100% + var(--composer-inline-padding) - 10px);
   z-index: 1;
 }
 

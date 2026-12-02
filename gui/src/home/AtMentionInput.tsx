@@ -82,13 +82,13 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
     const input = inputRef.current;
     if ((images.length || clips.length) && input && document.activeElement !== input) input.focus();
     resizeInput(inputRef.current);
-    setImageTagPositions(positionImageTags(inputRef.current, shellRef.current, value, overlayTags(images, clips)));
+    setImageTagPositions(positionImageTags(inputRef.current, value, overlayTags(images, clips)));
   }, [clips, images, value]);
 
   useEffect(() => {
     const reposition = () => {
       resizeInput(inputRef.current);
-      setImageTagPositions(positionImageTags(inputRef.current, shellRef.current, value, overlayTags(images, clips)));
+      setImageTagPositions(positionImageTags(inputRef.current, value, overlayTags(images, clips)));
     };
     let width = inputRef.current?.clientWidth;
     let frame = 0;
@@ -316,90 +316,92 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
         </button>
       </> : null}
-      <textarea
-        data-text-history="local"
-        aria-label={ariaLabel}
-        aria-autocomplete="list"
-        aria-controls={suggestions.length ? pickerID : undefined}
-        aria-activedescendant={suggestions.length ? `${pickerID}-${selected}` : undefined}
-        className={`${className} at-mention-input`.trim()}
-        onChange={(event) => {
-          const nextValue = event.target.value;
-          textHistory.record(nextValue, event.currentTarget, (event.nativeEvent as InputEvent).inputType ?? "");
-          onChange(nextValue);
-          const remainingImages = images.filter((image) => nextValue.includes(image.tag));
-          if (remainingImages.length !== images.length) onImagesChange?.(remainingImages);
-          const remainingClips = clips.filter((clip) => nextValue.includes(clip.tag));
-          if (remainingClips.length !== clips.length) onClipsChange?.(remainingClips);
-          updateSuggestions(nextValue, event.target.selectionStart ?? nextValue.length);
-        }}
-        onClick={(event) => {
-          updateSuggestions(value, event.currentTarget.selectionStart ?? value.length);
-        }}
-        onFocus={(event) => {
-          updateSuggestions(value, event.currentTarget.selectionStart ?? value.length);
-        }}
-        onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
-          if (textHistory.keyDown(event)) { requestRef.current += 1; setSuggestions([]); contextRef.current = null; return; }
-          if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "v") pasteNativeImage();
-          if (suggestions.length) {
-            if (event.key === "ArrowDown") { event.preventDefault(); setSelected((current) => Math.min(current + 1, suggestions.length - 1)); return; }
-            if (event.key === "ArrowUp") { event.preventDefault(); setSelected((current) => Math.max(current - 1, 0)); return; }
-            if (event.key === "Tab" || (event.key === "Enter" && !event.shiftKey)) {
-              event.preventDefault();
-              selectSuggestion(suggestions[selected]);
-              return;
+      <div className="composer-textarea">
+        <textarea
+          data-text-history="local"
+          aria-label={ariaLabel}
+          aria-autocomplete="list"
+          aria-controls={suggestions.length ? pickerID : undefined}
+          aria-activedescendant={suggestions.length ? `${pickerID}-${selected}` : undefined}
+          className={`${className} at-mention-input`.trim()}
+          onChange={(event) => {
+            const nextValue = event.target.value;
+            textHistory.record(nextValue, event.currentTarget, (event.nativeEvent as InputEvent).inputType ?? "");
+            onChange(nextValue);
+            const remainingImages = images.filter((image) => nextValue.includes(image.tag));
+            if (remainingImages.length !== images.length) onImagesChange?.(remainingImages);
+            const remainingClips = clips.filter((clip) => nextValue.includes(clip.tag));
+            if (remainingClips.length !== clips.length) onClipsChange?.(remainingClips);
+            updateSuggestions(nextValue, event.target.selectionStart ?? nextValue.length);
+          }}
+          onClick={(event) => {
+            updateSuggestions(value, event.currentTarget.selectionStart ?? value.length);
+          }}
+          onFocus={(event) => {
+            updateSuggestions(value, event.currentTarget.selectionStart ?? value.length);
+          }}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+            if (textHistory.keyDown(event)) { requestRef.current += 1; setSuggestions([]); contextRef.current = null; return; }
+            if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "v") pasteNativeImage();
+            if (suggestions.length) {
+              if (event.key === "ArrowDown") { event.preventDefault(); setSelected((current) => Math.min(current + 1, suggestions.length - 1)); return; }
+              if (event.key === "ArrowUp") { event.preventDefault(); setSelected((current) => Math.max(current - 1, 0)); return; }
+              if (event.key === "Tab" || (event.key === "Enter" && !event.shiftKey)) {
+                event.preventDefault();
+                selectSuggestion(suggestions[selected]);
+                return;
+              }
+              if (event.key === "Escape") { event.preventDefault(); requestRef.current += 1; setSuggestions([]); contextRef.current = null; return; }
             }
-            if (event.key === "Escape") { event.preventDefault(); requestRef.current += 1; setSuggestions([]); contextRef.current = null; return; }
-          }
-          const input = event.currentTarget;
-          if (input.selectionStart === input.selectionEnd) {
-            const cursor = input.selectionStart;
-            if (event.key === "ArrowLeft") {
-              const nextCursor = jumpAcrossImageTag(value, overlayTags(images, clips), cursor, "left");
-              if (nextCursor !== null) { event.preventDefault(); input.setSelectionRange(nextCursor, nextCursor); return; }
+            const input = event.currentTarget;
+            if (input.selectionStart === input.selectionEnd) {
+              const cursor = input.selectionStart;
+              if (event.key === "ArrowLeft") {
+                const nextCursor = jumpAcrossImageTag(value, overlayTags(images, clips), cursor, "left");
+                if (nextCursor !== null) { event.preventDefault(); input.setSelectionRange(nextCursor, nextCursor); return; }
+              }
+              if (event.key === "ArrowRight") {
+                const nextCursor = jumpAcrossImageTag(value, overlayTags(images, clips), cursor, "right");
+                if (nextCursor !== null) { event.preventDefault(); input.setSelectionRange(nextCursor, nextCursor); return; }
+              }
+              if (event.key === "Backspace") {
+                const image = imageAtCursor(value, overlayTags(images, clips), cursor, "left");
+                if (image) { removeImageFromKeyboard(image, event); return; }
+              }
+              if (event.key === "Delete") {
+                const image = imageAtCursor(value, overlayTags(images, clips), cursor, "right");
+                if (image) { removeImageFromKeyboard(image, event); return; }
+              }
             }
-            if (event.key === "ArrowRight") {
-              const nextCursor = jumpAcrossImageTag(value, overlayTags(images, clips), cursor, "right");
-              if (nextCursor !== null) { event.preventDefault(); input.setSelectionRange(nextCursor, nextCursor); return; }
-            }
-            if (event.key === "Backspace") {
-              const image = imageAtCursor(value, overlayTags(images, clips), cursor, "left");
-              if (image) { removeImageFromKeyboard(image, event); return; }
-            }
-            if (event.key === "Delete") {
-              const image = imageAtCursor(value, overlayTags(images, clips), cursor, "right");
-              if (image) { removeImageFromKeyboard(image, event); return; }
-            }
-          }
-          onKeyDown?.(event);
-        }}
-        onPaste={pasteImages}
-        onKeyUp={(event) => {
-          if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) updateSuggestions(value, event.currentTarget.selectionStart);
-        }}
-        onScroll={() => {
-          setImageTagPositions(positionImageTags(inputRef.current, shellRef.current, value, overlayTags(images, clips)));
-        }}
-        onSelect={(event) => {
-          snapSelectionOutsideImageTag(event.currentTarget, value, overlayTags(images, clips));
-        }}
-        onBlur={() => { requestRef.current += 1; setSuggestions([]); contextRef.current = null; }}
-        placeholder={placeholder}
-        ref={inputRef}
-        rows={3}
-        value={value}
-      />
-      <div aria-hidden="true" className="composer-image-tag-layer">
-        {imageTagPositions.map((position) => {
-          const image = overlayTags(images, clips).find((candidate) => candidate.id === position.id);
-          return image ? (
-            <span className={image.tag.startsWith("[terminal-") ? "composer-image-tag composer-terminal-tag" : "composer-image-tag"} key={image.id} style={{ left: position.left, top: position.top, width: position.width }}>
-              {position.text}
-            </span>
-          ) : null;
-        })}
+            onKeyDown?.(event);
+          }}
+          onPaste={pasteImages}
+          onKeyUp={(event) => {
+            if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) updateSuggestions(value, event.currentTarget.selectionStart);
+          }}
+          onScroll={() => {
+            setImageTagPositions(positionImageTags(inputRef.current, value, overlayTags(images, clips)));
+          }}
+          onSelect={(event) => {
+            snapSelectionOutsideImageTag(event.currentTarget, value, overlayTags(images, clips));
+          }}
+          onBlur={() => { requestRef.current += 1; setSuggestions([]); contextRef.current = null; }}
+          placeholder={placeholder}
+          ref={inputRef}
+          rows={3}
+          value={value}
+        />
+        <div aria-hidden="true" className="composer-image-tag-layer">
+          {imageTagPositions.map((position) => {
+            const image = overlayTags(images, clips).find((candidate) => candidate.id === position.id);
+            return image ? (
+              <span className={image.tag.startsWith("[terminal-") ? "composer-image-tag composer-terminal-tag" : "composer-image-tag"} key={image.id} style={{ left: position.left, top: position.top, width: position.width }}>
+                {position.text}
+              </span>
+            ) : null;
+          })}
+        </div>
       </div>
       {suggestions.length ? (
         <div id={pickerID} aria-label={contextRef.current?.kind === "command" ? "Command suggestions" : "File suggestions"} className="at-mention-picker" role="listbox" style={pickerPosition ? { left: pickerPosition.left, bottom: pickerPosition.top } satisfies CSSProperties : undefined}>
