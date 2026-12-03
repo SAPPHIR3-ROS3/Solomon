@@ -48,7 +48,18 @@ func handleProgrammingLanguages(w http.ResponseWriter, r *http.Request) {
 	for id, language := range languages {
 		rows = append(rows, programmingLanguageRow{id, language, programming.Resolve(id, language), programming.InstalledServers(id, language)})
 	}
-	sort.Slice(rows, func(i, j int) bool { return rows[i].Name < rows[j].Name })
+	for id, servers := range programming.DetectInstalledLanguages() {
+		if _, exists := languages[id]; !exists {
+			language := config.ProgrammingLanguage{Name: id, Mode: "auto"}
+			rows = append(rows, programmingLanguageRow{id, language, servers[0], servers})
+		}
+	}
+	sort.Slice(rows, func(i, j int) bool {
+		if rows[i].Name == rows[j].Name {
+			return rows[i].ID < rows[j].ID
+		}
+		return rows[i].Name < rows[j].Name
+	})
 	writeJSON(w, 200, rows)
 }
 

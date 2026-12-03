@@ -10,7 +10,7 @@ export type LanguageSettings = LanguageIdentity & {
   servers?: Array<{ available: boolean; command: string[] | null; source: string }>;
 };
 
-const aliases: Record<string, string> = { coffee: "coffeescript", docker: "dockerfile", make: "makefile", proto: "protobuf", jsx: "javascriptreact", tsx: "typescriptreact", pug: "jade", bash: "shellscript", ps1: "powershell", rs: "rust", rb: "ruby", kt: "kotlin", kts: "kotlin", cs: "csharp", env: "dotenv", sh: "shellscript", zsh: "shellscript" };
+const aliases: Record<string, string> = { coffee: "coffeescript", docker: "dockerfile", make: "makefile", proto: "protobuf", jsx: "javascriptreact", tsx: "typescriptreact", pug: "jade", bash: "shellscript", shell: "shellscript", ps1: "powershell", rs: "rust", rb: "ruby", kt: "kotlin", kts: "kotlin", cs: "csharp", env: "dotenv", sh: "shellscript", zsh: "shellscript" };
 
 export async function identifyLanguage(path: string, firstLine = ""): Promise<LanguageIdentity | null> {
   const name = path.replaceAll("\\", "/").split("/").at(-1)?.toLowerCase() ?? "";
@@ -41,6 +41,13 @@ export async function languageRequest<T>(method = "GET", value?: unknown): Promi
   });
   if (!response.ok) throw new Error(await response.text());
   return response.json();
+}
+
+export function languageDisplayName(language: LanguageSettings): string {
+  if (language.name !== language.id) return language.name;
+  const definition = cursorLanguages.find(candidate => candidate.id.replace(/^worktree-/, "") === language.id)
+    ?? cursorLanguages.find(candidate => aliases[candidate.id.replace(/^worktree-/, "")] === language.id);
+  return definition?.aliases?.[0]?.replace(/^Worktree /, "") ?? language.name;
 }
 
 const recorded = new Set<string>();

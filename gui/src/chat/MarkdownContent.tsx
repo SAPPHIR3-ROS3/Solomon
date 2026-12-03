@@ -1,4 +1,5 @@
 import { highlightCursorCode, cursorForeground } from "../syntax/cursorSyntax";
+import { recordHighlightedLanguage } from "../programming/languages";
 import { currentNavigationID, measureNavigationHighlight } from "./navigationPerformance";
 import type { ThemedToken } from "@shikijs/types";
 import { Children, createContext, isValidElement, memo, type ReactNode, useContext, useEffect, useState } from "react";
@@ -100,6 +101,7 @@ function CodeBlock({ children }: { children?: ReactNode }) {
     const navigationID = currentNavigationID();
     // During streaming keep plain code visible; tokenize once updates settle.
     const timer = setTimeout(() => {
+      if (language) recordHighlightedLanguage(language, codeLines[0]);
       void measureNavigationHighlight(navigationID, () => highlightCursorCode(code.replace(/\r\n/g, "\n").replace(/\n$/, ""), language ?? "text")).then(tokens => {
         if (!cancelled) setHighlighted({ source: code, language: language ?? "text", tokens });
       }).catch(error => console.error("Unable to highlight code snippet", error));
