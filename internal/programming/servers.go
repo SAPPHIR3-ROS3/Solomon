@@ -55,6 +55,20 @@ func InstalledServers(id string, language config.ProgrammingLanguage) []Server {
 	return servers
 }
 
+func DetectInstalledLanguages() map[string][]Server {
+	languages := make(map[string][]Server)
+	for id := range automaticServers {
+		switch id {
+		case "docker", "jsx", "proto", "tsx":
+			continue
+		}
+		if servers := InstalledServers(id, config.ProgrammingLanguage{}); len(servers) > 0 {
+			languages[id] = servers
+		}
+	}
+	return languages
+}
+
 func Resolve(id string, language config.ProgrammingLanguage) Server {
 	if language.Mode == "fallback" {
 		return Server{Source: "internal", Reason: "Internal fallback selected"}

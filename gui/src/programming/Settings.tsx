@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Select } from "../Select";
-import { languageRequest, type LanguageSettings } from "./languages";
+import { languageDisplayName, languageRequest, type LanguageSettings } from "./languages";
 import "./settings.css";
 
 type Draft = { mode: LanguageSettings["mode"]; command: string; settings: string; initializationOptions: string; completion: boolean; hover: boolean; diagnostics: boolean };
@@ -30,20 +30,24 @@ export function ProgrammingLanguages({ query }: { query: string }) {
   }, []);
   const search = query.trim().toLowerCase();
   const all = "programming languages language server lsp fallback syntax highlighting".includes(search);
-  const visible = all ? languages : languages.filter(language => `${language.name} ${language.id}`.toLowerCase().includes(search));
+  const visible = languages
+    .map(language => ({ ...language, name: languageDisplayName(language) }))
+    .filter(language => all || `${language.name} ${language.id}`.toLowerCase().includes(search))
+    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
   if (!all && !visible.length) return null;
   return <section aria-label="Programming Languages" className="settings-models">
     <header className="settings-models-header"><h1>Programming Languages</h1></header>
     <div className="settings-models-content">
-      <div className="settings-models-panel-heading"><div><h2>Used languages</h2><p>Languages appear as you open files or view code in Solomon. Installed language servers are detected automatically.</p></div><button type="button" className="settings-chat-retry" disabled={loading} onClick={() => void load()}>Refresh</button></div>
+      <div className="settings-models-panel-heading"><div><h2>Languages and servers</h2><p>Shows languages used in Solomon and compatible servers detected on the host.</p></div><button type="button" className="settings-chat-retry" disabled={loading} onClick={() => void load()}>Refresh</button></div>
       {error ? <p role="alert" className="settings-chat-error">{error}</p> : null}
       {loading && !languages.length ? <p role="status">Loading languages…</p> : null}
-      {!loading && !languages.length && !error ? <p className="settings-models-empty">No programming languages used yet. Open a source file to get started.</p> : null}
+      {!loading && !languages.length && !error ? <p className="settings-models-empty">No languages recorded or servers detected. Open a source file to get started.</p> : null}
       <div className="programming-languages">
         {visible.map(language => <div key={language.id} className="programming-language">
           <button type="button" className="programming-language-heading" aria-expanded={selected === language.id} onClick={() => setSelected(selected === language.id ? null : language.id)}>
-            <span><strong>{language.name}</strong><small>{language.id}</small></span>
-            <span className={language.server.available ? "programming-server-available" : "programming-server-fallback"}>{language.server.available ? "Language server available" : "Internal fallback"}</span>
+            <strong>{language.name}</strong>
+            <span className={language.server.available ? "programming-server-available" : "programming-server-fallback"}>{language.server.available ? language.server.command?.[0]?.split(/[\\/]/).at(-1) ?? "Language server available" : "Internal fallback"}</span>
+            <span className="programming-language-chevron" aria-hidden="true" />
           </button>
           {selected === language.id ? <LanguagePreferences key={`${language.id}:${language.lastUsed}`} language={language} onSaved={rows => { setLanguages(rows); window.dispatchEvent(new Event("solomon:language-settings")); }} /> : null}
         </div>)}
@@ -57,6 +61,7 @@ function LanguagePreferences({ language, onSaved }: { language: LanguageSettings
   const [draft, setDraft] = useState(() => draftFor(language));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const servers = language.servers?.length ? language.servers : language.server.available ? [language.server] : [];
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft(current => ({ ...current, [key]: value }));
   const save = async () => {
     setError(""); setBusy(true);
@@ -70,7 +75,15 @@ function LanguagePreferences({ language, onSaved }: { language: LanguageSettings
     finally { setBusy(false); }
   };
   return <div className="programming-language-preferences">
-    <p>{language.server.available ? `Detected command: ${JSON.stringify(language.server.command)}` : language.server.reason}</p>
+    {!language.server.available ? <p>{language.server.reason}</p> : null}
+    {servers.length > 0 ? <div className="programming-server-details">
+      <h3>Installed servers</h3>
+      <ul aria-label="Installed language servers">
+        {servers.map(server => <li key={JSON.stringify(server.command)}>
+          <code>{server.command?.map(arg => !arg || /\s/.test(arg) ? JSON.stringify(arg) : arg).join(" ")}</code>
+        </li>)}
+      </ul>
+    </div> : null}
     <div className="programming-language-assistance"><label htmlFor={`language-assistance-${language.id}`}>Language assistance</label><Select id={`language-assistance-${language.id}`} label="Language assistance" value={draft.mode} onChange={value => set("mode", value as Draft["mode"])} options={[
       { value: "auto", label: "Automatic · use an installed server" },
       { value: "custom", label: "Custom language server" },

@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -49,6 +50,59 @@ func TestProgrammingLanguageProcess(t *testing.T) {
 				os.Exit(3)
 			}
 		}
+	}
+}
+
+func TestProgrammingLanguagesIncludeInstalledServersBeforeFirstUse(t *testing.T) {
+	bin := t.TempDir()
+	executable := "gopls"
+	if runtime.GOOS == "windows" {
+		executable += ".exe"
+	}
+	server := filepath.Join(bin, executable)
+	if err := os.WriteFile(server, nil, 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	endpoint := projectFileOperationEndpoint(t, t.TempDir())
+	target := strings.Split(endpoint, "/__solomon/")[0] + "/__solomon/programming-languages"
+	readGo := func() config.ProgrammingLanguage {
+		t.Helper()
+		response, err := http.Get(target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		var rows []struct {
+			ID string
+			config.ProgrammingLanguage
+			Server  programming.Server
+			Servers []programming.Server
+		}
+		decodeServerTestJSON(t, response, &rows)
+		for _, row := range rows {
+			if row.ID == "go" {
+				if len(row.Servers) != 1 || row.Servers[0].Command[0] != server || row.Server.Available != (row.Mode == "auto") {
+					t.Fatalf("unexpected Go servers: %+v", row)
+				}
+				return row.ProgrammingLanguage
+			}
+		}
+		t.Fatal("Go missing from language settings")
+		return config.ProgrammingLanguage{}
+	}
+	if language := readGo(); language.Mode != "auto" || language.FirstUsed != "" {
+		t.Fatalf("unexpected discovery defaults: %+v", language)
+	}
+	saved, err := config.ReadProgrammingLanguages()
+	if err != nil || len(saved) != 0 {
+		t.Fatalf("discovery changed settings: %+v, %v", saved, err)
+	}
+	if _, err := config.UpdateProgrammingLanguage("go", config.ProgrammingLanguage{Name: "Go", Mode: "fallback"}, false); err != nil {
+		t.Fatal(err)
+	}
+	if language := readGo(); language.Mode != "fallback" {
+		t.Fatalf("discovery overrode saved settings: %+v", language)
 	}
 }
 

@@ -11,9 +11,10 @@ import { chromium } from "playwright-core";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const fixture = `import React from 'react';import {createRoot} from 'react-dom/client';
-import {SettingsPage} from '/src/settings/SettingsPage.tsx';import {CodeEditor} from '/src/editor/CodeEditor.tsx';import {EditorView} from '@codemirror/view';
+import {MarkdownContent} from '/src/chat/MarkdownContent.tsx';import {SettingsPage} from '/src/settings/SettingsPage.tsx';import {CodeEditor} from '/src/editor/CodeEditor.tsx';import {EditorView} from '@codemirror/view';
 import '/src/styles.css';import '/src/theme/themes.css';import '/src/typography.css';import '/src/editor/editor.css';window.EditorView=EditorView;
-function Harness(){const[content,setContent]=React.useState('value = 1\\npri');const[editor,setEditor]=React.useState(true);const[statusHost,setStatusHost]=React.useState(null);window.closeEditor=()=>setEditor(false);return <><style>{'.editor-page > .editor-code-container{flex:1}'}</style><SettingsPage onHome={()=>{}}/>{editor?<div className='editor-page' style={{position:'fixed',bottom:0,right:0,width:450,height:300,display:'flex',flexDirection:'column',zIndex:50}}><CodeEditor statusBar={statusHost} projectID='project' file={{id:'file',path:'example.py',content,saved:'value = 1\\npri'}} onChange={setContent} onSave={()=>{}} onCursor={()=>{}} onViewState={()=>{}}/><footer className='editor-status'><span>UTF-8</span><div className='editor-language-slot' ref={setStatusHost}/></footer></div>:null}</>};createRoot(document.getElementById('root')).render(<Harness/>);`;
+const showSnippet=location.search.includes('snippet');
+function Harness(){const[content,setContent]=React.useState('value = 1\\npri');const[editor,setEditor]=React.useState(!showSnippet);const[statusHost,setStatusHost]=React.useState(null);window.closeEditor=()=>setEditor(false);return <><style>{'.editor-page > .editor-code-container{flex:1}'}</style><SettingsPage onHome={()=>{}}/>{showSnippet?<MarkdownContent content={'~~~go\\npackage main\\n~~~'}/>:null}{editor?<div className='editor-page' style={{position:'fixed',bottom:0,right:0,width:450,height:300,display:'flex',flexDirection:'column',zIndex:50}}><CodeEditor statusBar={statusHost} projectID='project' file={{id:'file',path:'example.py',content,saved:'value = 1\\npri'}} onChange={setContent} onSave={()=>{}} onCursor={()=>{}} onViewState={()=>{}}/><footer className='editor-status'><span>UTF-8</span><div className='editor-language-slot' ref={setStatusHost}/></footer></div>:null}</>};createRoot(document.getElementById('root')).render(<Harness/>);`;
 let server, browser, cacheDir;
 before(async () => {
   cacheDir = await mkdtemp(path.join(tmpdir(), "solomon-language-tests-"));
@@ -26,7 +27,7 @@ before(async () => {
 });
 after(async () => { await browser?.close(); await server?.close(); if (cacheDir) await rm(cacheDir, { recursive: true, force: true }); });
 
-async function openPage(t, available = false) {
+async function openPage(t, available = false, showSnippet = false) {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
   page.setDefaultTimeout(10000);
   page.on("pageerror", error => console.error("Language fixture page error:", error.message));
@@ -70,17 +71,17 @@ async function openPage(t, available = false) {
     if (url.pathname === "/__solomon/gui-settings") { await route.fulfill({ json: { general: { userName: "Fixture", responseLanguage: "English" }, chat: {}, advanced: {} } }); return; }
     await route.fulfill({ json: { content: "value = 1\npri", isRepo: false, providers: [] } });
   });
-  await page.route("**/language-check", route => route.fulfill({ contentType: "text/html", body: '<div id="root" class="app-shell"></div><script type="module" src="/__languages.jsx"></script>' }));
-  await page.goto(`${server.resolvedUrls.local[0]}language-check`);
-  await page.locator(".cm-editor").waitFor();
+  await page.route(/\/language-check(?:\?snippet)?$/, route => route.fulfill({ contentType: "text/html", body: '<div id="root" class="app-shell"></div><script type="module" src="/__languages.jsx"></script>' }));
+  await page.goto(`${server.resolvedUrls.local[0]}language-check${showSnippet ? "?snippet" : ""}`);
+  if (!showSnippet) await page.locator(".cm-editor").waitFor();
   return { page, rows };
 }
 
-test("Programming Languages appears after Network and persists custom and fallback choices", async t => {
+test("Programming Languages appears after Access and persists custom and fallback choices", async t => {
   const { page, rows } = await openPage(t);
   await page.waitForFunction(() => document.querySelector('.editor-language-status')?.getAttribute("title")?.includes("Python"));
   const labels = await page.locator('.settings-navigation button').allTextContents();
-  assert.equal(labels.indexOf("Programming Languages"), labels.indexOf("Network") + 1);
+  assert.equal(labels.indexOf("Programming Languages"), labels.indexOf("Access") + 1);
   const navigation = await page.getByRole("button", { name: "Programming Languages", exact: true }).evaluate(button => {
     const label = button.querySelector("span"), range = document.createRange();
     range.selectNodeContents(label);
@@ -110,6 +111,13 @@ test("Programming Languages appears after Network and persists custom and fallba
   await page.getByRole("button", { name: "Save language settings", exact: true }).waitFor();
   assert.equal(rows.get("python").mode, "fallback");
   assert.equal(await page.evaluate(() => languageSockets.length), 0);
+});
+
+test("a fenced code snippet registers its language without opening the editor", async t => {
+  const { page, rows } = await openPage(t, false, true);
+  await page.getByRole("button", { name: "Programming Languages", exact: true }).click();
+  await page.getByRole("button", { name: /Go.*Internal fallback/i }).waitFor();
+  assert.equal(rows.get("go").id, "go");
 });
 
 test("installed LSP initializes, synchronizes, supplies diagnostics/completion/hover and closes with editor", async t => {
