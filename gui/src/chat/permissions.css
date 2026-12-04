@@ -22,6 +22,11 @@
   width: 14px;
 }
 
+.composer-permissions-trigger .is-unavailable {
+  color: var(--color-text-muted);
+  opacity: 0.4;
+}
+
 .welcome-reasoning-popover.composer-permissions-panel {
   left: auto;
   right: 0;
@@ -31,10 +36,19 @@
   width: min(214px, calc(100vw - 32px));
 }
 
-.composer-permissions-panel p {
+.composer-permissions-panel small {
   color: var(--color-text-muted);
+  display: block;
   font-size: 11px;
-  margin: 7px 0 0;
+  margin-top: 4px;
+}
+
+.composer-permissions-panel dd + dt {
+  margin-top: 8px;
+}
+
+.composer-permissions-panel dd:not(.composer-permission-levels) {
+  margin-inline-start: 0;
 }
 
 .composer-permission-category {
@@ -73,7 +87,7 @@
   border-radius: 0 7px 7px 0;
 }
 
-.composer-permission-levels button:hover {
+.composer-permission-levels button:enabled:hover {
   background: var(--color-surface);
   color: var(--color-text);
 }
@@ -83,6 +97,11 @@
   border-radius: 7px;
   box-shadow: inset 0 0 0 1px var(--color-accent);
   color: var(--color-accent);
+}
+
+.composer-permission-levels[aria-disabled="true"] button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--color-text-muted);
+  color: var(--color-text-muted);
 }
 
 .composer-permission-levels button:focus-visible {
@@ -104,8 +123,15 @@
   display: grid;
 }
 
-.composer-permission-descriptions p {
+.composer-permission-descriptions > div {
   grid-area: 1 / 1;
+}
+
+.composer-permission-descriptions strong {
+  color: var(--color-text);
+  display: block;
+  font-size: 13px;
+  margin-top: 6px;
 }
 
 .composer-permission-descriptions [aria-hidden="true"] {
