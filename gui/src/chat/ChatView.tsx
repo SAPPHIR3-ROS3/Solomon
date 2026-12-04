@@ -1,3 +1,4 @@
+import type { FileAccessLevel } from "./permissionDefaults";
 import type { LiveChat } from "./chatClient";
 import { ScrollToBottom } from "./scroll/Bottom";
 import { SubchatNavigator } from "./subagents/Navigator";
@@ -224,12 +225,13 @@ export function ChatView({ bottomInset = 0, branch, chat, isStreaming = false, l
     };
   }, [deleteTarget]);
 
-  async function sendFromComposer(content: string, composerImages: ComposerImageAttachment[], composerClips: ComposerTerminalClip[] = []) {
+  async function sendFromComposer(content: string, composerImages: ComposerImageAttachment[], composerClips: ComposerTerminalClip[] = [], fileAccess?: FileAccessLevel) {
     const messageImages = await snapshotComposerImages(composerImages);
     await onSend(chat.id, {
       content,
       createdAt: Date.now(),
       clips: composerClips,
+      fileAccess,
       id: `user-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       images: messageImages,
       role: "user",

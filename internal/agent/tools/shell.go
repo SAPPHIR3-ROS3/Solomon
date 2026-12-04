@@ -65,6 +65,16 @@ func execShell(ctx context.Context, env *Env, raw json.RawMessage) (any, error) 
 	if strings.TrimSpace(intent) == "" {
 		return nil, fmt.Errorf("intent must be a non-empty brief phrase")
 	}
+	paths := ShellFileChangePaths(env.ProjRoot, command)
+	if err := checkProtectedCommand(env.ProjRoot, command, paths); err != nil {
+		return nil, err
+	}
+	return WithFileChangeTrackingPaths(ctx, env, paths, func() (any, error) {
+		return runShell(ctx, env, rawMap, command, intent)
+	})
+}
+
+func runShell(ctx context.Context, env *Env, rawMap map[string]json.RawMessage, command, intent string) (any, error) {
 	if env.ActivateInstructionsFromShellCommand != nil {
 		env.ActivateInstructionsFromShellCommand(command)
 	}

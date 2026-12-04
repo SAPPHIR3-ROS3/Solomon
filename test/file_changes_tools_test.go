@@ -151,6 +151,13 @@ func TestFileChangesExplicitEditOutsideProject(t *testing.T) {
 	var changes []filechanges.Change
 	env := &Env{ProjRoot: root, AllowDeferredTools: true, RecordFileChanges: func(c []filechanges.Change, _ []filechanges.Commit) { changes = append(changes, c...) }}
 	raw, _ := json.Marshal(map[string]any{"path": target, "newString": "own line\n", "intent": "create isolated external fixture"})
+	if _, err := Exec(context.Background(), env, "agent", tooling.Invocation{Name: "editFile", Args: raw}); err == nil {
+		t.Fatal("expected workspace access to reject the external edit")
+	}
+	if len(changes) != 0 {
+		t.Fatalf("rejected edit produced changes: %+v", changes)
+	}
+	env.FileAccess = FileAccessSystem
 	if _, err := Exec(context.Background(), env, "agent", tooling.Invocation{Name: "editFile", Args: raw}); err != nil {
 		t.Fatal(err)
 	}

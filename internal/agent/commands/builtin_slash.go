@@ -142,6 +142,7 @@ func getSlashBuiltins() []slashBuiltin {
 			SlashCheckpointAck(d)
 			return nil
 		}},
+		{[]string{"agent-permissions"}, "/agent-permissions", "show default agent permissions", nil, func(d Deps, parts []string) error { return RunAgentPermissions(d.Out, parts[1:]) }},
 		{[]string{"access"}, "/access", "list devices or set access with /access <interface> <ipv4> <on|off>", nil, func(d Deps, parts []string) error { return RunAccess(d.Ctx, d.Out, parts[1:]) }},
 		{[]string{"mcp"}, "/mcp", "list MCP servers from config (URLs redacted)", nil, func(d Deps, parts []string) error { return SlashMCP(d) }},
 		{[]string{"integrations"}, "/integrations", "Cursor API sidecar URL, health, and install path", nil, func(d Deps, parts []string) error { return SlashIntegrations(d) }},

@@ -1,6 +1,8 @@
+import type { FileAccessLevel } from "./permissionDefaults";
 import { installWorkspaceDrop } from "./workspaceDrop";
 import { fetchProjectAtMentionSuggestions } from "../projects/projects";
 import { ReasoningControl } from "./ReasoningControl";
+import { PermissionsControl } from "./PermissionsControl";
 import { type ReasoningCapability } from "../projects/reasoning";
 import { composerDraftKey, useComposerDraft } from "./composerDrafts";
 import { isSlashCommand } from "./slashCommands";
@@ -29,7 +31,7 @@ export type ChatComposerProps = {
   onProviderChange?: (provider: string, model: string) => void;
   onModeChange?: (mode: "agent" | "chat") => void;
   onOpenMenuChange?: (menu: ChatComposerMenu) => void;
-  onSend?: (content: string, images: ComposerImageAttachment[], clips?: ComposerTerminalClip[]) => void | Promise<void>;
+  onSend?: (content: string, images: ComposerImageAttachment[], clips?: ComposerTerminalClip[], fileAccess?: FileAccessLevel) => void | Promise<void>;
   onStopStreaming?: () => void;
   onFastModeChange?: (enabled: boolean) => void;
   onReasoningChange?: (effort: ReasoningEffort) => void;
@@ -38,7 +40,7 @@ export type ChatComposerProps = {
   draftKey?: string;
 };
 
-export type ChatComposerMenu = "model" | "reasoning" | "notifications" | "quota" | null;
+export type ChatComposerMenu = "model" | "reasoning" | "permissions" | "notifications" | "quota" | null;
 
 export function ChatComposer({
   "aria-label": ariaLabel,
@@ -68,6 +70,7 @@ export function ChatComposer({
   const activeDraftKey = useRef(key);
   activeDraftKey.current = key;
   const { draft, images, clips, setDraft, setImages, setClips, clearSentDraft } = useComposerDraft(key);
+  const [fileAccess, setFileAccess] = useState<FileAccessLevel>();
   const [capability, setCapability] = useState<ReasoningCapability>();
   const [reasoning, setReasoning] = useState<ReasoningEffort>(initialReasoning);
   const [fastOn, setFastOn] = useState(initialFastMode);
@@ -203,7 +206,7 @@ export function ChatComposer({
       setMode(content === "/agent" ? "agent" : "chat");
     }
     try {
-      if (onSend) await onSend(content, images, clips);
+      if (onSend) await onSend(content, images, clips, isCommand ? undefined : fileAccess);
       else {
         if (images.length || clips.length) throw new Error("Send attachments separately from slash commands");
         await sendProjectCommand(projectID ?? "", content);
@@ -212,6 +215,7 @@ export function ChatComposer({
       notifyError(reason instanceof Error ? reason.message : "Unable to run command");
       return;
     }
+    if (!isCommand) setFileAccess(undefined);
     clearSentDraft();
   }
 
@@ -281,6 +285,12 @@ export function ChatComposer({
               onOpenChange={(open) => setOpenMenu(open ? "reasoning" : null)}
               open={openMenu === "reasoning"}
               value={reasoning}
+            />
+            <PermissionsControl
+              value={fileAccess}
+              onChange={setFileAccess}
+              open={openMenu === "permissions"}
+              onOpenChange={(open) => setOpenMenu(open ? "permissions" : null)}
             />
             <button
               aria-pressed={mode === "agent"}

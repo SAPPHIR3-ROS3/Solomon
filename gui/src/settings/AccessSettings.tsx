@@ -1,17 +1,18 @@
 import { useState } from "react";
+import { AgentPermissions } from "./AgentPermissions";
 import { DeviceLinks } from "./DeviceLinks";
 import "./access.css";
 
-const pages = ["Devices", "Environment"] as const;
+const pages = ["Permissions", "Devices", "Environment"] as const;
 type AccessPage = typeof pages[number];
 
 export function accessSettingsMatch(query: string) {
   const term = query.trim().toLowerCase();
   return pages.find((page) => page.toLowerCase().includes(term))
-    ?? ("access links ip mac".includes(term) ? pages[0] : undefined);
+    ?? ("access links ip mac".includes(term) ? "Devices" : undefined);
 }
 
-export function AccessSettings({ initialPage = "Devices" }: { initialPage?: AccessPage }) {
+export function AccessSettings({ initialPage = "Permissions" }: { initialPage?: AccessPage }) {
   const [page, setPage] = useState(initialPage);
 
   return (
@@ -32,7 +33,7 @@ export function AccessSettings({ initialPage = "Devices" }: { initialPage?: Acce
           ))}
         </nav>
         <section aria-label={page}>
-          {page === "Environment" ? <p className="settings-models-empty">Coming soon.</p> : <DeviceLinks />}
+          {page === "Environment" ? <p className="settings-models-empty">Coming soon.</p> : page === "Devices" ? <DeviceLinks /> : <AgentPermissions />}
         </section>
       </div>
     </section>

@@ -1,0 +1,21 @@
+import { serverEndpoint } from "../platform";
+
+export const fileAccessLevels = ["none", "workspace", "user", "system"] as const;
+export const webAccessLevels = ["none", "ask", "ask-new-sites", "open"] as const;
+export const usageAccessLevels = ["read-only", "ask", "ask-execution", "full"] as const;
+
+export type FileAccessLevel = typeof fileAccessLevels[number];
+
+export type PermissionDefaults = {
+  files: FileAccessLevel;
+  maxFiles: FileAccessLevel;
+  web: typeof webAccessLevels[number];
+  usage: typeof usageAccessLevels[number];
+};
+
+export async function fetchPermissionDefaults(signal: AbortSignal): Promise<PermissionDefaults> {
+  const endpoint = await serverEndpoint("/__solomon/agent-permissions");
+  const response = await fetch(endpoint, { signal });
+  if (!response.ok) throw new Error("Could not load permission defaults.");
+  return response.json();
+}

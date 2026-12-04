@@ -62,6 +62,9 @@ func execEditPDF(ctx context.Context, env *Env, raw json.RawMessage, tool string
 }
 
 func writePDFTool(ctx context.Context, env *Env, output string, write func() (int, error)) (any, error) {
+	if err := currentProtectedConfig().check(output, true); err != nil {
+		return nil, err
+	}
 	return WithFileChangeTrackingPaths(ctx, env, []string{output}, func() (any, error) {
 		stageBeforeEdit(env, output)
 		count, err := write()

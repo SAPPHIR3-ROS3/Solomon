@@ -88,6 +88,8 @@ type Tools struct {
 }
 
 type Root struct {
+	AgentPermissions             AgentPermissionDefaults `toml:"agent_permissions"`
+	agentPermissionsSnapshot     AgentPermissionDefaults
 	ProgrammingLanguages         ProgrammingLanguages `toml:"programming_languages,omitempty"`
 	programmingLanguagesSnapshot string
 	GUI                          GUISettings `toml:"gui"`

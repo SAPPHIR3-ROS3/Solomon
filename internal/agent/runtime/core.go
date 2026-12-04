@@ -7,6 +7,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/multiline"
 	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agentpermissions"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/checkpoint"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
@@ -39,6 +40,7 @@ func newRuntimeState(rl *readline.Instance, cfg *config.Root, prov *config.Provi
 		ProjHex:                   projHex,
 		ProjRoot:                  projRoot,
 		Mode:                      "agent",
+		FileAccess:                agentpermissions.Active().Files,
 		Session:                   sess,
 		sessionFileCreated:        sess != nil && sess.ID != "" && !chatstore.IsPlaceholderChatID(sess.ID),
 		CompactionThresholdTokens: config.EffectiveCompactionThresholdTokens(cfg),

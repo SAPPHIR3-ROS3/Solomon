@@ -44,6 +44,8 @@ func (r *Runtime) toolEnv(inv tooling.Invocation) *agenttools.Env {
 		},
 		ProjHex:                 r.ProjHex,
 		ProjRoot:                r.ProjRoot,
+		FileAccess:              r.FileAccess,
+		AllowedPaths:            sessionAllowedPaths(r.Session),
 		Cfg:                     r.Cfg,
 		ReloadSettings:          r.reloadSettings,
 		MCP:                     r.MCP,
@@ -135,6 +137,19 @@ func (r *Runtime) runSubagentFromTool(ctx context.Context, req agenttools.Subage
 		SubchatID: res.SubchatID,
 		Status:    res.Status,
 	}, err
+}
+
+func sessionAllowedPaths(sess *chatstore.Session) []string {
+	if sess == nil || len(sess.ImageFiles) == 0 {
+		return nil
+	}
+	paths := make([]string, 0, len(sess.ImageFiles))
+	for _, path := range sess.ImageFiles {
+		if path != "" {
+			paths = append(paths, path)
+		}
+	}
+	return paths
 }
 
 func (r *Runtime) startResearchFromTool(_ context.Context, query, category string) (research.JobRecord, error) {

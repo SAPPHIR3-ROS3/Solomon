@@ -22,9 +22,9 @@ type dirBrowseOpts struct {
 }
 
 type dirEntry struct {
-	Name  string `json:"name"`
-	Type  string `json:"type"`
-	Size  int64  `json:"size,omitempty"`
+	Name string `json:"name"`
+	Type string `json:"type"`
+	Size int64  `json:"size,omitempty"`
 }
 
 func pushGitignoreStack(stack *gitignore.Stack, projRoot, absDir string) {
@@ -71,6 +71,7 @@ func listDirectoryEntries(projRoot, absDir string, opts dirBrowseOpts) ([]dirEnt
 		return nil, err
 	}
 	stack := gitignoreStackAt(projRoot, absDir, opts.RespectGitignore)
+	protected := currentProtectedConfig()
 	out := make([]dirEntry, 0, len(entries))
 	for _, e := range entries {
 		name := e.Name()
@@ -78,6 +79,9 @@ func listDirectoryEntries(projRoot, absDir string, opts dirBrowseOpts) ([]dirEnt
 			continue
 		}
 		full := filepath.Join(absDir, name)
+		if protected.matches(full, nil) {
+			continue
+		}
 		if stack != nil && stack.Ignored(full, e.IsDir()) {
 			continue
 		}
@@ -88,6 +92,9 @@ func listDirectoryEntries(projRoot, absDir string, opts dirBrowseOpts) ([]dirEnt
 		if e.IsDir() {
 			item.Type = "dir"
 		} else if info, err := e.Info(); err == nil {
+			if protected.matches(full, info) || (info.Mode()&os.ModeSymlink != 0 && protected.check(full, false) != nil) {
+				continue
+			}
 			item.Size = info.Size()
 		}
 		out = append(out, item)
@@ -105,13 +112,13 @@ func listDirectoryEntries(projRoot, absDir string, opts dirBrowseOpts) ([]dirEnt
 }
 
 type treeState struct {
-	lines     []string
-	count     int
-	truncated bool
-	maxDepth  int
+	lines      []string
+	count      int
+	truncated  bool
+	maxDepth   int
 	maxEntries int
-	opts      dirBrowseOpts
-	projRoot  string
+	opts       dirBrowseOpts
+	projRoot   string
 }
 
 func (s *treeState) allowMore() bool {

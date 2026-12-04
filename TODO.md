@@ -28,8 +28,10 @@ Task ordinate con questa **priorità**: (1) **indipendenza** — prima le voci c
 
 ## 5 — Sicurezza
 
-- **Stato:** `shell` è **comando reale** sulla macchina, nella working directory del progetto; `readFile`/`editFile` risolvono path senza **path jail** forte (path assoluti possono uscire dalla root; symlink/`..` non sono trattati come "cage" del workspace). MCP ha allow/deny per nome tool sul server, ma l'host resta potente.
-- **Cosa manca (tipico desiderata):** sandbox o policy (whitelist comandi, blocchi per operazioni distruttive, conferme dove serve); **vincolo percorsi** sotto `ProjRoot` risolvendo e verificando prefisso; limiti più chiari per output sensibili.
+- **Stato:** gli strumenti nativi per i file applicano il profilo Workspace compilato. I messaggi non possono cambiare il livello. I tool nativi bloccano l'accesso diretto a `config.toml`. Shell e MCP rifiutano i riferimenti al file che riescono a risolvere negli argomenti prima dell'esecuzione.
+- **Limite del controllo:** shell e server MCP possono ancora aprire percorsi decisi durante l'esecuzione. Per vietare anche queste aperture serve un controllo a livello filesystem sui processi che le effettuano.
+- **Modifiche ai permessi:** richiedere una verifica online dell'autenticità della release e un'approvazione monouso legata alla modifica esatta e alla revisione precedente. Offline o con verifica fallita, mantenere i permessi in sola lettura. Usare il profilo compilato se manca uno stato attendibile e conservare l'ultima revisione accettata in uno stato protetto dal ripristino.
+- **Cosa manca:** applicare Web e Usage, isolare i processi avviati dall'agente, distinguere i permessi di lettura e scrittura e definire limiti per gli output sensibili.
 - **`intent`** su shell/edit è **solo metadati per il modello**, non un sistema di approvazioni.
 
 ### Perimetro dei permessi

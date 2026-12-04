@@ -1,0 +1,168 @@
+package tools
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+const (
+	FileAccessNone      = "none"
+	FileAccessWorkspace = "workspace"
+	FileAccessUser      = "user"
+	FileAccessSystem    = "system"
+)
+
+func jailedPath(env *Env, p string) (string, error) {
+	return checkedPath(env, p, true)
+}
+
+func checkedPath(env *Env, p string, checkLinkTarget bool) (string, error) {
+	if env == nil {
+		return "", fmt.Errorf("path %q is outside the file access boundary", p)
+	}
+	abs, err := absoluteProjectPath(env.ProjRoot, p)
+	if err != nil {
+		return "", err
+	}
+	access := env.FileAccess
+	if access == "" {
+		access = FileAccessWorkspace
+	}
+	parent, err := existingRealPath(filepath.Dir(abs))
+	if err != nil {
+		return "", err
+	}
+	location := filepath.Join(parent, filepath.Base(abs))
+	if err := currentProtectedConfig().check(location, false); err != nil {
+		return "", err
+	}
+	if access == FileAccessSystem || pathMatchesAny(location, env.AllowedPaths) {
+		return location, nil
+	}
+	info, statErr := os.Lstat(location)
+	if checkLinkTarget && statErr == nil && info.Mode()&os.ModeSymlink != 0 {
+		target, evalErr := filepath.EvalSymlinks(location)
+		if evalErr != nil {
+			return "", evalErr
+		}
+		if pathMatchesAny(target, env.AllowedPaths) || pathAllowed(env, access, target) {
+			return location, nil
+		}
+		return "", fmt.Errorf("path %q is outside the file access boundary", p)
+	}
+	if pathAllowed(env, access, location) {
+		return location, nil
+	}
+	if access == FileAccessNone {
+		return "", fmt.Errorf("path %q is outside the attached files", p)
+	}
+	return "", fmt.Errorf("path %q is outside the file access boundary", p)
+}
+
+func pathAllowed(env *Env, access, path string) bool {
+	if access == FileAccessNone {
+		return pathMatchesAny(path, env.AllowedPaths)
+	}
+	roots := []string{env.ProjRoot}
+	if access == FileAccessUser {
+		if home, err := os.UserHomeDir(); err == nil && home != "" {
+			roots = append(roots, home)
+		}
+	}
+	for _, root := range roots {
+		real, err := existingRealPath(root)
+		if err != nil || real == "" {
+			continue
+		}
+		if pathInside(path, real) {
+			return true
+		}
+	}
+	return false
+}
+
+func absoluteProjectPath(root, p string) (string, error) {
+	p = strings.TrimSpace(p)
+	if p == "" {
+		p = "."
+	}
+	abs := resolveProjectPath(root, p)
+	if !filepath.IsAbs(abs) {
+		var err error
+		abs, err = filepath.Abs(abs)
+		if err != nil {
+			return "", err
+		}
+	}
+	return filepath.Clean(abs), nil
+}
+
+func existingRealPath(abs string) (string, error) {
+	abs = filepath.Clean(abs)
+	if abs == "" {
+		return "", nil
+	}
+	current := abs
+	var pending []string
+	for {
+		_, err := os.Lstat(current)
+		if err == nil {
+			break
+		}
+		if !os.IsNotExist(err) {
+			return "", err
+		}
+		parent := filepath.Dir(current)
+		if parent == current {
+			return abs, nil
+		}
+		pending = append([]string{filepath.Base(current)}, pending...)
+		current = parent
+	}
+	resolved, err := filepath.EvalSymlinks(current)
+	if err != nil {
+		return "", err
+	}
+	for _, name := range pending {
+		resolved = filepath.Join(resolved, name)
+	}
+	return filepath.Clean(resolved), nil
+}
+
+func pathInside(path, root string) bool {
+	path = filepath.Clean(path)
+	root = filepath.Clean(root)
+	if path == "" || root == "" {
+		return false
+	}
+	rel, err := filepath.Rel(root, path)
+	if err != nil {
+		return false
+	}
+	return rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)))
+}
+
+func pathMatchesAny(path string, allowed []string) bool {
+	for _, item := range allowed {
+		if item == "" {
+			continue
+		}
+		if !filepath.IsAbs(item) {
+			absolute, err := filepath.Abs(item)
+			if err != nil {
+				continue
+			}
+			item = absolute
+		}
+		real, err := existingRealPath(item)
+		if err != nil || real == "" {
+			continue
+		}
+		if path == real || path == filepath.Clean(item) {
+			return true
+		}
+	}
+	return false
+}

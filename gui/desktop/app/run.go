@@ -44,6 +44,7 @@ func Run() {
 			EnableFileDrop: true,
 		},
 		OnStartup: func(ctx context.Context) {
+			bridge.ctx = ctx
 			shutdown, stop := signal.NotifyContext(ctx, syscall.SIGTERM, syscall.SIGINT)
 			stopSignals = stop
 			request, cleanup, err := lifecycle.RegisterClient(ctx, "desktop", desktopRestartArgs())

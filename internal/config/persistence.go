@@ -196,6 +196,14 @@ func saveUnlocked(r *Root) error {
 		}
 	}
 
+	if r != nil && r.AgentPermissions == r.agentPermissionsSnapshot {
+		latest, err := readAgentPermissionDefaults()
+		if err != nil {
+			return err
+		}
+		r.AgentPermissions = latest
+	}
+
 	normalizeRoot(r)
 
 	if err := validateRoot(context.Background(), r); err != nil {
@@ -248,6 +256,7 @@ func saveUnlocked(r *Root) error {
 
 	}
 
+	r.agentPermissionsSnapshot = r.AgentPermissions
 	r.guiSnapshot = guiFingerprint(r.GUI)
 	r.programmingLanguagesSnapshot = programmingLanguagesFingerprint(r.ProgrammingLanguages)
 	return nil

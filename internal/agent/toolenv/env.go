@@ -41,6 +41,8 @@ type Env struct {
 	FileChangesError                     func(error)
 	ProjHex                              string
 	ProjRoot                             string
+	FileAccess                           string
+	AllowedPaths                         []string
 	Cfg                                  *config.Root
 	ReloadSettings                       func(context.Context, *config.Root) error
 	MCP                                  *solomonmcp.Manager
