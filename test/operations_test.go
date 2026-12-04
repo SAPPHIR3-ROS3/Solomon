@@ -67,7 +67,7 @@ func TestHTTPRequestOperations(t *testing.T) {
 }
 
 func TestFileMetadataAndCopyOperations(t *testing.T) {
-	root := t.TempDir()
+	root := canonicalTempDir(t)
 	env := &tools.Env{ProjRoot: root, AllowDeferredTools: true}
 	var checkpointPath, checkpointKind string
 	env.CheckpointRecordEdit = func(kind, path, destination string, content []byte) {
@@ -158,4 +158,13 @@ func TestOperationsDiscoveryAndGuards(t *testing.T) {
 			t.Fatalf("tool not discoverable: %s %s", name, raw)
 		}
 	}
+}
+
+func canonicalTempDir(t *testing.T) string {
+	t.Helper()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
 }

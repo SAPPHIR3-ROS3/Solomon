@@ -132,7 +132,7 @@ func TestReadFileGIFUsesSingleFrameVisionSnapshot(t *testing.T) {
 	if err := gif.Encode(&data, im, nil); err != nil {
 		t.Fatal(err)
 	}
-	root := t.TempDir()
+	root := canonicalTempDir(t)
 	path := filepath.Join(root, "image.gif")
 	if err := os.WriteFile(path, data.Bytes(), 0600); err != nil {
 		t.Fatal(err)
