@@ -778,6 +778,12 @@ function Install-Solomon {
         $script:InstallOperation = "Validate installed CLI using $bin version"
         & $bin version
         if ($LASTEXITCODE -ne 0) { throw "Installed Solomon version check failed (exit code $LASTEXITCODE; binary: $bin). See the command output above." }
+        try {
+            & $bin install-permission-helper
+            if ($LASTEXITCODE -ne 0) { Write-Warning "Agent Permissions unchanged. The signed helper may require a newer Solomon release or administrator authorization." }
+        } catch {
+            Write-Warning "Agent Permissions unchanged. $($_.Exception.Message)"
+        }
         $cmd = Get-Command solomon -ErrorAction SilentlyContinue
         if ($cmd) {
             Write-Host "solomon on PATH: $($cmd.Source)"

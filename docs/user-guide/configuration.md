@@ -27,7 +27,7 @@ usage = "ask-execution"
 
 The default and maximum for native file tools are stored in the machine-wide policy. Without a trusted revision the daemon uses the compiled Workspace default and maximum. The composer can choose a level within that maximum for one turn. Web and Usage await enforcement. Shell and MCP calls retain their existing pre-execution checks on recognized paths to the protected configuration.
 
-Install the signed `solomonh` release asset as an administrator at the platform's protected location:
+The installers and `make hot-install` try to install the signed `solomonh` asset from the current public release. They request administrator authorization only after verifying the download. If the release has no helper or authorization is declined, Solomon installation can finish and the existing permission policy stays in effect. The helper is installed at the following protected location:
 
 | Platform | Installed helper | Protected policy |
 | --- | --- | --- |
@@ -38,6 +38,8 @@ Install the signed `solomonh` release asset as an administrator at the platform'
 On Linux and macOS the binary and parent directories must be root-owned and non-writable by groups and other users. On Windows the binary and its parent directories must use administrator-owned ACLs that permit writes only to Administrators, SYSTEM or TrustedInstaller. Keep the installation protected from ordinary user processes.
 
 From an interactive elevated terminal, run the installed helper with `permission files user` to change the maximum or `permission files workspace default` to change the default. Lowering the maximum also lowers the default if needed. The helper displays both values before asking for confirmation and requires the signed current release online before saving. An interrupted or rejected change keeps the previous revision.
+
+On Linux, use `SOLOMON_TEST_UNSIGNED_HELPER=1 make hot-install` to test permission changes before the first signed helper release. This builds the helper from the current checkout and installs it with administrator authorization. Only that installed build can use the protected, digest-bound test marker to skip online release verification. A successful signed helper installation removes the marker.
 
 Solomon Desktop uses the same helper from **Settings → Access → Permissions**, with a native confirmation followed by system elevation. Linux desktop elevation requires a system polkit agent and `pkexec`. The browser settings view can display the policy; use the installed helper from an elevated administrator terminal if desktop elevation is unavailable. The approval assumes the system requires real user authorization for elevation and does not grant passwordless elevation to agent processes.
 

@@ -11,6 +11,11 @@ import (
 
 var permissionDialog sync.Mutex
 
+func (b *ServerBridge) AgentPermissionHelperAvailable() bool {
+	_, err := agentpermissions.InstalledHelper()
+	return err == nil
+}
+
 func (b *ServerBridge) ChangeAgentFilePermission(level, target string) error {
 	if b.ctx == nil || agentpermissions.IsAdministrator() {
 		return fmt.Errorf("open a non-elevated Solomon desktop to change Agent Permissions")
@@ -35,8 +40,10 @@ func (b *ServerBridge) ChangeAgentFilePermission(level, target string) error {
 	if err != nil {
 		return fmt.Errorf("install solomonh in the protected system location: %w", err)
 	}
-	if err := updater.VerifyInstalledPermissionHelper(b.ctx, helper); err != nil {
-		return fmt.Errorf("permission change requires online release verification: %w", err)
+	if !agentpermissions.IsLocalTestHelper(helper) {
+		if err := updater.VerifyInstalledPermissionHelper(b.ctx, helper); err != nil {
+			return fmt.Errorf("permission change requires online release verification: %w", err)
+		}
 	}
 	answer, err := wailsruntime.MessageDialog(b.ctx, wailsruntime.MessageDialogOptions{
 		Type: wailsruntime.QuestionDialog, Title: "Solomon Agent Permissions",

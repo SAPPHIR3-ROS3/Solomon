@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -70,6 +71,21 @@ func resolveREPLWorkingDir(args []string) (string, error) {
 }
 
 func main() {
+	if len(os.Args) == 3 && os.Args[1] == "install-permission-helper" && os.Args[2] == "--local-test" {
+		if err := updater.InstallLocalTestPermissionHelper(context.Background(), os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	if len(os.Args) == 2 && os.Args[1] == "install-permission-helper" {
+		if err := updater.InstallPermissionHelper(context.Background(), os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+
 	if len(os.Args) >= 2 && os.Args[1] == "storage" {
 		var err error
 		switch {
