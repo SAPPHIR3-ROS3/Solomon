@@ -108,15 +108,9 @@ func TestFileAccessSystemDeletesSymlinkWithoutDeletingTarget(t *testing.T) {
 }
 
 func TestFileAccessUserAllowsHomeAndRejectsElsewhere(t *testing.T) {
-	home, err := os.UserHomeDir()
-	if err != nil || home == "" {
-		t.Fatal(err)
-	}
-	dir, err := os.MkdirTemp(home, ".solomon-path-jail-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	dir := t.TempDir()
+	t.Setenv("HOME", dir)
+	t.Setenv("USERPROFILE", dir)
 	note := filepath.Join(dir, "note.txt")
 	if err := os.WriteFile(note, []byte("home"), 0o600); err != nil {
 		t.Fatal(err)
