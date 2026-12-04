@@ -78,7 +78,7 @@ func TestSwitchModeUnchanged(t *testing.T) {
 }
 
 func TestOrchestrateDeferredEditsShareCheckpointSeq(t *testing.T) {
-	dir := t.TempDir()
+	dir := canonicalTempDir(t)
 	proj := filepath.Join(dir, "proj")
 	if err := os.MkdirAll(proj, 0o755); err != nil {
 		t.Fatal(err)
