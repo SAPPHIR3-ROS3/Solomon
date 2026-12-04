@@ -169,3 +169,5 @@ func updateProtected(update func() ([]byte, error)) error {
 	}
 	return key.SetStringValue(policyValue, string(data))
 }
+
+func readLocalTestMarker(string) ([]byte, error) { return nil, os.ErrNotExist }

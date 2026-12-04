@@ -76,8 +76,10 @@ func run(args []string) error {
 			return fmt.Errorf("permission change cancelled")
 		}
 	}
-	if err := updater.VerifyCurrentSignedHelper(context.Background(), version); err != nil {
-		return fmt.Errorf("permission change requires online release verification: %w", err)
+	if version != agentpermissions.LocalTestHelperVersion || !agentpermissions.IsLocalTestHelper(installed) {
+		if err := updater.VerifyCurrentSignedHelper(context.Background(), version); err != nil {
+			return fmt.Errorf("permission change requires online release verification: %w", err)
+		}
 	}
 	return agentpermissions.CommitFileAccess(current.Digest(), args[2], changeDefault)
 }

@@ -1,0 +1,47 @@
+package updater
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agentpermissions"
+)
+
+func InstallLocalTestPermissionHelper(ctx context.Context, output io.Writer) error {
+	if runtime.GOOS != "linux" {
+		return fmt.Errorf("the unsigned helper test mode is available only on Linux")
+	}
+	stage, err := os.MkdirTemp("", "solomonh-local-test-*")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(stage)
+	path := filepath.Join(stage, "solomonh")
+	build := exec.CommandContext(ctx, "go", "build", "-trimpath", "-ldflags=-X main.version="+agentpermissions.LocalTestHelperVersion, "-o", path, "./cmd/solomonh")
+	build.Stdout, build.Stderr = output, output
+	if err := build.Run(); err != nil {
+		return err
+	}
+	digest, err := fileSHA256Hex(path)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(output, "Installing an unsigned local test helper requires administrator authorization.")
+	if err := installProtectedPermissionHelper(ctx, path, digest, true, output); err != nil {
+		return err
+	}
+	installed, err := agentpermissions.InstalledHelper()
+	if err != nil {
+		return err
+	}
+	if !agentpermissions.IsLocalTestHelper(installed) {
+		return fmt.Errorf("the installed helper does not match the protected test marker")
+	}
+	fmt.Fprintln(output, "Unsigned local test helper installed.")
+	return nil
+}

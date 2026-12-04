@@ -18,3 +18,5 @@ func readProtected() ([]byte, error) { return nil, os.ErrNotExist }
 func updateProtected(func() ([]byte, error)) error {
 	return fmt.Errorf("protected storage is unavailable on this system")
 }
+
+func readLocalTestMarker(string) ([]byte, error) { return nil, os.ErrNotExist }

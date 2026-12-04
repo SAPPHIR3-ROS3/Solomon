@@ -56,3 +56,26 @@
   white-space: nowrap;
   width: 7ch;
 }
+
+.settings-model-row.settings-agent-permissions-files {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+}
+
+.settings-agent-permissions-column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 11rem);
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-agent-permissions-select {
+  min-width: 0;
+}
+
+@media (max-width: 680px) {
+  .settings-agent-permissions-column {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
