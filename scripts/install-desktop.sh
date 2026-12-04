@@ -56,4 +56,7 @@ if command -v update-desktop-database >/dev/null; then update-desktop-database "
 if command -v gtk-update-icon-cache >/dev/null; then
   gtk-update-icon-cache -f -t "$data_dir/icons/hicolor" || echo "[install] Warning: icon cache refresh failed for $data_dir/icons/hicolor. Desktop installation succeeded; the icon may appear after the next normal cache refresh." >&2
 fi
+if ! "$bin_dir/solomon" install-permission-helper; then
+  echo "Agent Permissions unchanged. The signed helper may require a newer Solomon release or administrator authorization." >&2
+fi
 printf 'Solomon desktop installed: %s\nApplication entry: %s\n' "$bin_dir/solomon-desktop" "$data_dir/applications/solomon.desktop"

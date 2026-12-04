@@ -1002,6 +1002,9 @@ install_solomon() (
     "$solomon_bin" init
     INSTALL_OPERATION="Validate installed CLI using $solomon_bin version"
     "$solomon_bin" version
+    if ! "$solomon_bin" install-permission-helper; then
+      echo "Agent Permissions unchanged. The signed helper may require a newer Solomon release or administrator authorization." >&2
+    fi
   else
     echo "Expected executable $solomon_bin is missing or not executable after installation. Check filesystem permissions and the download/extraction errors above." >&2
     exit 1

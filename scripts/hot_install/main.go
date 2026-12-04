@@ -134,7 +134,16 @@ func install(ctx context.Context, target, root, stage string, run func(string, .
 	if stopBeforePrepare {
 		fmt.Println("\nGUI dependencies need repair; stopping the development runtime before npm ci to release Windows file locks.")
 	}
-	return lifecycle.PrepareAndInstallSource(stopBeforePrepare, prepare, deploy, handoff)
+	if err := lifecycle.PrepareAndInstallSource(stopBeforePrepare, prepare, deploy, handoff); err != nil {
+		return err
+	}
+	if os.Getenv("SOLOMON_TEST_UNSIGNED_HELPER") == "1" {
+		return updater.InstallLocalTestPermissionHelper(ctx, os.Stdout)
+	}
+	if err := updater.InstallPermissionHelper(ctx, os.Stdout); err != nil {
+		fmt.Fprintf(os.Stderr, "Agent Permissions unchanged: %v\n", err)
+	}
+	return nil
 }
 
 func step(number int, label string) {

@@ -46,6 +46,18 @@ func InstalledHelper() (string, error) {
 	return path, protectedUnixPath(path, false)
 }
 
+func readLocalTestMarker(path string) ([]byte, error) {
+	if err := protectedUnixPath(path, false); err != nil {
+		return nil, err
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	return io.ReadAll(io.LimitReader(file, 128))
+}
+
 func readProtected() ([]byte, error) {
 	_, directory := installedPaths()
 	path := filepath.Join(directory, "policy.json")
