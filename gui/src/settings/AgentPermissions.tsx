@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Select } from "../Select";
 import { nativeBindings } from "../platform";
 import { fetchPermissionDefaults, fileAccessLevels, type FileAccessLevel, type PermissionDefaults } from "../chat/permissionDefaults";
 
@@ -6,7 +7,28 @@ export function AgentPermissions() {
   const [defaults, setDefaults] = useState<PermissionDefaults>();
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const changePermission = nativeBindings()?.ServerBridge?.ChangeAgentFilePermission;
+  const [helperAvailable, setHelperAvailable] = useState<boolean>();
+  const bridge = nativeBindings()?.ServerBridge;
+  const changePermission = bridge?.ChangeAgentFilePermission;
+  const checkHelper = bridge?.AgentPermissionHelperAvailable;
+
+  useEffect(() => {
+    if (!checkHelper) return;
+    let active = true;
+    function refreshHelper() {
+      void checkHelper?.().then((available) => {
+        if (active) setHelperAvailable(available);
+      }).catch(() => {
+        if (active) setHelperAvailable(false);
+      });
+    }
+    refreshHelper();
+    window.addEventListener("focus", refreshHelper);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refreshHelper);
+    };
+  }, [checkHelper]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -34,33 +56,42 @@ export function AgentPermissions() {
 
   if (!defaults) return error ? <p role="alert">{error}</p> : <p role="status">Loading permission defaults…</p>;
 
+  const options = fileAccessLevels.map((value) => ({
+    value,
+    label: { none: "No access", workspace: "Workspace", user: "User", system: "System" }[value],
+  }));
+  const disabled = !changePermission || (checkHelper !== undefined && helperAvailable !== true) || saving;
   return (
-    <>
-      <dl>
-        <dt>Files default</dt>
-        <dd>
-          <select aria-label="Files default" value={defaults.files} disabled={!changePermission || saving}
-            onChange={(event) => void change(event.currentTarget.value as FileAccessLevel, "default")}>
-            {fileAccessLevels.map((level, index) => (
-              <option key={level} value={level} disabled={index > fileAccessLevels.indexOf(defaults.maxFiles)}>{level}</option>
-            ))}
-          </select>
-        </dd>
-        <dt>Files maximum</dt>
-        <dd>
-          <select aria-label="Files maximum" value={defaults.maxFiles} disabled={!changePermission || saving}
-            onChange={(event) => void change(event.currentTarget.value as FileAccessLevel, "maximum")}>
-            {fileAccessLevels.map((level) => <option key={level} value={level}>{level}</option>)}
-          </select>
-        </dd>
-        <dt>Web</dt>
-        <dd>{defaults.web} (not enforced)</dd>
-        <dt>Usage</dt>
-        <dd>{defaults.usage} (not enforced)</dd>
-      </dl>
+    <div aria-busy={saving}>
+      <div className="settings-model-row settings-chat-row settings-agent-permissions-files">
+        {(["default", "maximum"] as const).map((target) => {
+          const label = target === "default" ? "Files default" : "Files maximum";
+          const id = `agent-files-${target}`;
+          return (
+            <div className="settings-agent-permissions-column" key={target}>
+              <div className="settings-model-row-copy"><label htmlFor={id}><strong>{label}</strong></label></div>
+              <div className="settings-input settings-agent-permissions-select">
+                <Select id={id} label={label} disabled={disabled}
+                  value={target === "default" ? defaults.files : defaults.maxFiles}
+                  options={target === "default" ? options.slice(0, fileAccessLevels.indexOf(defaults.maxFiles) + 1) : options}
+                  onChange={(value) => void change(value as FileAccessLevel, target)} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="settings-model-row settings-chat-row">
+        <div className="settings-model-row-copy"><strong>Web</strong></div>
+        <span>{defaults.web} (not enforced)</span>
+      </div>
+      <div className="settings-model-row settings-chat-row">
+        <div className="settings-model-row-copy"><strong>Usage</strong></div>
+        <span>{defaults.usage} (not enforced)</span>
+      </div>
       {saving && <p role="status">Waiting for system authorization…</p>}
-      {error && <p role="alert">{error}</p>}
+      {error && <div className="settings-chat-error" role="alert"><p>{error}</p></div>}
+      {helperAvailable === false && <p role="status">Files permissions are unavailable until solomonh is installed.</p>}
       {!changePermission && <p>Use Solomon Desktop or the administrator terminal to change Files permissions.</p>}
-    </>
+    </div>
   );
 }
