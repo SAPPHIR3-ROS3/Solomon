@@ -146,7 +146,7 @@ func TestFileChangesDesktopShellFromHomeProject(t *testing.T) {
 }
 func TestFileChangesExplicitEditOutsideProject(t *testing.T) {
 	logging.LogInit(logging.INFO_LOG_LEVEL)
-	root, outside := t.TempDir(), t.TempDir()
+	root, outside := t.TempDir(), canonicalTempDir(t)
 	target := filepath.Join(outside, "external.txt")
 	var changes []filechanges.Change
 	env := &Env{ProjRoot: root, AllowDeferredTools: true, RecordFileChanges: func(c []filechanges.Change, _ []filechanges.Commit) { changes = append(changes, c...) }}
