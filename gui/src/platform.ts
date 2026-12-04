@@ -18,6 +18,7 @@ type WailsEnvironment = {
 
 type WailsServerBridge = {
   URL: () => Promise<string>;
+  ChangeAgentFilePermission?: (access: string, target: string) => Promise<void>;
   DaemonRunning?: () => Promise<boolean>;
   SetDaemonEnabled?: (enabled: boolean) => Promise<boolean>;
   ClipboardImage?: () => Promise<string>;

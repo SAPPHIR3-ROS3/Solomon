@@ -21,7 +21,10 @@ func execCreateDir(env *Env, raw json.RawMessage) (any, error) {
 	if a.Path == "" {
 		return nil, fmt.Errorf("createDir: path is required")
 	}
-	path := resolveProjectPath(env.ProjRoot, a.Path)
+	path, err := jailedPath(env, a.Path)
+	if err != nil {
+		return nil, err
+	}
 	if env.ActivateInstructionsFromAbsPath != nil {
 		env.ActivateInstructionsFromAbsPath(path)
 	}
@@ -39,9 +42,9 @@ func execStat(env *Env, raw json.RawMessage) (any, error) {
 	if a.Path == "" {
 		return nil, fmt.Errorf("stat: path is required")
 	}
-	path := resolveProjectPath(env.ProjRoot, a.Path)
-	if env.ActivateInstructionsFromAbsPath != nil {
-		env.ActivateInstructionsFromAbsPath(path)
+	path, err := checkedPath(env, a.Path, false)
+	if err != nil {
+		return nil, err
 	}
 	info, err := os.Lstat(path)
 	if os.IsNotExist(err) {
@@ -49,6 +52,9 @@ func execStat(env *Env, raw json.RawMessage) (any, error) {
 	}
 	if err != nil {
 		return nil, err
+	}
+	if env.ActivateInstructionsFromAbsPath != nil && info.Mode()&os.ModeSymlink == 0 {
+		env.ActivateInstructionsFromAbsPath(path)
 	}
 	kind := "other"
 	if info.Mode().IsRegular() {
@@ -61,12 +67,19 @@ func execStat(env *Env, raw json.RawMessage) (any, error) {
 	return map[string]any{"path": a.Path, "exists": true, "type": kind, "size": info.Size(), "mode": uint32(info.Mode().Perm()), "modified": info.ModTime().UTC().Format("2006-01-02T15:04:05.999999999Z07:00")}, nil
 }
 
-func copyInvocationPaths(env *Env, raw json.RawMessage) []string {
+func copyInvocationPaths(env *Env, raw json.RawMessage) ([]string, error) {
 	var a fileOperationArgs
-	if env == nil || json.Unmarshal(raw, &a) != nil {
-		return nil
+	if err := json.Unmarshal(raw, &a); err != nil {
+		return nil, err
 	}
-	return []string{resolveProjectPath(env.ProjRoot, a.Destination)}
+	if _, err := jailedPath(env, a.Path); err != nil {
+		return nil, err
+	}
+	destination, err := checkedMutationPath(env, a.Destination)
+	if err != nil {
+		return nil, err
+	}
+	return []string{destination}, nil
 }
 
 func execCopyFile(env *Env, raw json.RawMessage) (any, error) {
@@ -77,8 +90,14 @@ func execCopyFile(env *Env, raw json.RawMessage) (any, error) {
 	if a.Path == "" || a.Destination == "" {
 		return nil, fmt.Errorf("copyFile: path and destination are required")
 	}
-	source := resolveProjectPath(env.ProjRoot, a.Path)
-	destination := resolveProjectPath(env.ProjRoot, a.Destination)
+	source, err := jailedPath(env, a.Path)
+	if err != nil {
+		return nil, err
+	}
+	destination, err := checkedMutationPath(env, a.Destination)
+	if err != nil {
+		return nil, err
+	}
 	if env.ActivateInstructionsFromAbsPath != nil {
 		env.ActivateInstructionsFromAbsPath(source)
 		env.ActivateInstructionsFromAbsPath(destination)

@@ -178,7 +178,7 @@ func dispatchInternal(ctx context.Context, env *Env, mode string, inv tooling.In
 	case "deletePlan":
 		return execDeletePlan(env, inv.Args)
 	case "shell":
-		return WithFileChangeTrackingPaths(ctx, env, shellInvocationPaths(env, inv.Args), func() (any, error) { return execShell(ctx, env, inv.Args) })
+		return execShell(ctx, env, inv.Args)
 	case "analyzePDFFast":
 		return execAnalyzePDF(ctx, env, inv.Args, 25)
 	case "analyzePDFFull":
@@ -206,7 +206,11 @@ func dispatchInternal(ctx context.Context, env *Env, mode string, inv tooling.In
 	case "tree":
 		return execTree(env, inv.Args)
 	case "editFile":
-		return WithFileChangeTrackingPaths(ctx, env, editInvocationPaths(env, inv.Args), func() (any, error) { return execEditFile(env, inv.Args) })
+		paths, err := editInvocationPaths(env, inv.Args)
+		if err != nil {
+			return nil, err
+		}
+		return WithFileChangeTrackingPaths(ctx, env, paths, func() (any, error) { return execEditFile(env, inv.Args) })
 	case "subagent":
 		return execSubagent(ctx, env, inv.Args)
 	case "cloakBrowser":
@@ -220,7 +224,11 @@ func dispatchInternal(ctx context.Context, env *Env, mode string, inv tooling.In
 	case "createDir":
 		return execCreateDir(env, inv.Args)
 	case "copyFile":
-		return WithFileChangeTrackingPaths(ctx, env, copyInvocationPaths(env, inv.Args), func() (any, error) { return execCopyFile(env, inv.Args) })
+		paths, err := copyInvocationPaths(env, inv.Args)
+		if err != nil {
+			return nil, err
+		}
+		return WithFileChangeTrackingPaths(ctx, env, paths, func() (any, error) { return execCopyFile(env, inv.Args) })
 	case "webSearch":
 		return execWebSearch(ctx, env, inv.Args)
 	case "deepResearch":
@@ -253,6 +261,9 @@ func dispatchExternal(ctx context.Context, env *Env, mode string, inv tooling.In
 	if env.MCP != nil && env.MCP.HasTool(inv.Name) {
 		if !modeAllowed(env, mode, inv.Name) {
 			return nil, rejectMode(inv.Name, mode)
+		}
+		if err := checkProtectedMCPArguments(env.ProjRoot, inv.Args); err != nil {
+			return nil, err
 		}
 		return env.MCP.CallTool(ctx, inv.Name, inv.Args)
 	}

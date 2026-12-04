@@ -12,6 +12,36 @@ size limits, and fallback behavior.
 
 Path: `~/.solomon/config.toml`. Schema: [`config.Root`](../../internal/config/config.go).
 
+### Agent permissions
+
+```toml
+[agent_permissions]
+files = "workspace"
+web = "ask-new-sites"
+usage = "ask-execution"
+```
+
+- `files` accepts `none`, `workspace`, `user`, or `system`. The composer can request a level up to the daemon maximum for the next turn. The daemon rejects unknown levels and requests above the maximum.
+- `web` accepts `none`, `ask`, `ask-new-sites`, or `open`.
+- `usage` accepts `read-only`, `ask`, `ask-execution`, or `full`.
+
+The default and maximum for native file tools are stored in the machine-wide policy. Without a trusted revision the daemon uses the compiled Workspace default and maximum. The composer can choose a level within that maximum for one turn. Web and Usage await enforcement. Shell and MCP calls retain their existing pre-execution checks on recognized paths to the protected configuration.
+
+Install the signed `solomonh` release asset as an administrator at the platform's protected location:
+
+| Platform | Installed helper | Protected policy |
+| --- | --- | --- |
+| Linux | `/usr/local/libexec/solomon/solomonh` | `/etc/solomon-agent-permissions/policy.json` |
+| macOS | `/Library/PrivilegedHelperTools/org.solomon.solomonh` | `/private/var/db/solomon-agent-permissions/policy.json` |
+| Windows | `Program Files\Solomon\solomonh.exe` | `HKLM\SOFTWARE\SolomonAgentPermissions` |
+
+On Linux and macOS the binary and parent directories must be root-owned and non-writable by groups and other users. On Windows the binary and its parent directories must use administrator-owned ACLs that permit writes only to Administrators, SYSTEM or TrustedInstaller. Keep the installation protected from ordinary user processes.
+
+From an interactive elevated terminal, run the installed helper with `permission files user` to change the maximum or `permission files workspace default` to change the default. Lowering the maximum also lowers the default if needed. The helper displays both values before asking for confirmation and requires the signed current release online before saving. An interrupted or rejected change keeps the previous revision.
+
+Solomon Desktop uses the same helper from **Settings → Access → Permissions**, with a native confirmation followed by system elevation. Linux desktop elevation requires a system polkit agent and `pkexec`. The browser settings view can display the policy; use the installed helper from an elevated administrator terminal if desktop elevation is unavailable. The approval assumes the system requires real user authorization for elevation and does not grant passwordless elevation to agent processes.
+
+
 | Field | Role |
 | ----- | ---- |
 | `current.provider`, `current.model` | Active backend |

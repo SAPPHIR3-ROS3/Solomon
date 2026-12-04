@@ -367,6 +367,11 @@ jobs:
               out="${out}.exe"
             fi
             CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -trimpath -ldflags="-s -w -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.version=$VER -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.commit=$COMMIT -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.sourceTree=$SOURCE_TREE -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.commitTree=$COMMIT_TREE" -o "$out" ./cmd/solomon
+            helper="dist/solomonh-${VER}-${goos}-${goarch}"
+            if [ "$goos" = "windows" ]; then
+              helper="${helper}.exe"
+            fi
+            CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -trimpath -ldflags="-s -w -X main.version=$VER" -o "$helper" ./cmd/solomonh
           done
 
       - uses: actions/download-artifact@v8
@@ -398,8 +403,13 @@ jobs:
           set -e
           (
             cd dist
-            sha256sum solomon-* > checksums.txt
+            sha256sum solomon-* solomonh-* > checksums.txt
           )
+
+      - name: Sign release checksums
+        env:
+          SOLOMON_RELEASE_SIGNING_KEY: ${{ secrets.SOLOMON_RELEASE_SIGNING_KEY }}
+        run: bash scripts/release/sign.sh
 
       - name: Create GitHub release
         env:

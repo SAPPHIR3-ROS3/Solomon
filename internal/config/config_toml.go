@@ -3,6 +3,7 @@ package config
 import "strings"
 
 type rootLegacyFile struct {
+	AgentPermissions          AgentPermissionDefaults         `toml:"agent_permissions"`
 	ProgrammingLanguages      ProgrammingLanguages            `toml:"programming_languages,omitempty"`
 	GUI                       GUISettings                     `toml:"gui"`
 	UserName                  string                          `toml:"user_name"`
@@ -46,6 +47,7 @@ type rootLegacyFile struct {
 }
 
 type rootFile struct {
+	AgentPermissions          AgentPermissionDefaults         `toml:"agent_permissions"`
 	ProgrammingLanguages      ProgrammingLanguages            `toml:"programming_languages,omitempty"`
 	GUI                       GUISettings                     `toml:"gui"`
 	UserName                  string                          `toml:"user_name"`
@@ -108,6 +110,8 @@ func rootFromFile(f *rootFile) *Root {
 		ProgrammingLanguages:         f.ProgrammingLanguages,
 		programmingLanguagesSnapshot: programmingLanguagesFingerprint(f.ProgrammingLanguages),
 		UserName:                     f.UserName,
+		AgentPermissions:             f.AgentPermissions,
+		agentPermissionsSnapshot:     f.AgentPermissions,
 		GUI:                          f.GUI,
 		guiSnapshot:                  guiFingerprint(f.GUI),
 		Current:                      f.Current,
@@ -163,6 +167,7 @@ func rootToFile(r *Root) *rootFile {
 	f := &rootFile{
 		ProgrammingLanguages:      r.ProgrammingLanguages,
 		UserName:                  r.UserName,
+		AgentPermissions:          r.EffectiveAgentPermissions(),
 		GUI:                       r.GUI,
 		Current:                   r.Current,
 		RecentModels:              r.RecentModels,
@@ -241,6 +246,8 @@ func rootFromLegacy(f *rootLegacyFile) *Root {
 		ProgrammingLanguages:         f.ProgrammingLanguages,
 		programmingLanguagesSnapshot: programmingLanguagesFingerprint(f.ProgrammingLanguages),
 		UserName:                     f.UserName,
+		AgentPermissions:             f.AgentPermissions,
+		agentPermissionsSnapshot:     f.AgentPermissions,
 		GUI:                          f.GUI,
 		guiSnapshot:                  guiFingerprint(f.GUI),
 		Current:                      f.Current,

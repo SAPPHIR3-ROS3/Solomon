@@ -13,26 +13,25 @@ import (
 	"unicode/utf16"
 )
 
-func editInvocationPaths(env *Env, raw json.RawMessage) []string {
+func editInvocationPaths(env *Env, raw json.RawMessage) ([]string, error) {
 	var args editArgs
-	if json.Unmarshal(raw, &args) != nil || env == nil {
-		return nil
+	if err := json.Unmarshal(raw, &args); err != nil {
+		return nil, err
 	}
-	paths := []string{resolveProjectPath(env.ProjRoot, args.Path)}
+	path, err := checkedMutationPath(env, args.Path)
+	if err != nil {
+		return nil, err
+	}
+	paths := []string{path}
 	if args.RenameTo != "" {
-		paths = append(paths, resolveProjectPath(env.ProjRoot, args.RenameTo))
+		destination, err := checkedMutationPath(env, args.RenameTo)
+		if err != nil {
+			return nil, err
+		}
+		paths = append(paths, destination)
 	}
 
-	return paths
-}
-func shellInvocationPaths(env *Env, raw json.RawMessage) []string {
-	var args struct {
-		Command string `json:"command"`
-	}
-	if json.Unmarshal(raw, &args) != nil || env == nil {
-		return nil
-	}
-	return ShellFileChangePaths(env.ProjRoot, args.Command)
+	return paths, nil
 }
 
 // Collect literal paths without evaluating substitutions or running the command

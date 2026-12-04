@@ -83,7 +83,10 @@ func execFind(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
 	if a.Pattern == "" {
 		return nil, fmt.Errorf("pattern required")
 	}
-	root := resolveProjectPath(env.ProjRoot, a.Path)
+	root, err := jailedPath(env, a.Path)
+	if err != nil {
+		return nil, err
+	}
 	if a.Files {
 		return execFindPaths(ctx, env, root, &a)
 	}

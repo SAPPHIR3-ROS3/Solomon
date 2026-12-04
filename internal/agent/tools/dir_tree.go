@@ -61,7 +61,10 @@ func execTree(env *Env, raw json.RawMessage) (any, error) {
 	if err := json.Unmarshal(raw, &a); err != nil {
 		return nil, err
 	}
-	abs := resolveProjectPath(env.ProjRoot, a.Path)
+	abs, err := jailedPath(env, a.Path)
+	if err != nil {
+		return nil, err
+	}
 	info, err := os.Stat(abs)
 	if err != nil {
 		return nil, err

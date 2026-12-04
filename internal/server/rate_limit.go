@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agentpermissions"
 	"io"
 	"net/http"
 	"time"
@@ -61,7 +62,7 @@ func rateLimitedSubagents(projectID string, chat *chatstore.Session) ([]*chatsto
 func rateLimitTarget(cfg *config.Root, rt *agentruntime.Runtime) chatstore.RateLimitResume {
 	fastMode := cfg.EffectiveFastMode()
 	return chatstore.RateLimitResume{
-		Provider: rt.Prov.Name, Model: rt.Model, ReasoningEffort: cfg.ReasoningEffort, FastMode: &fastMode,
+		FileAccess: rt.FileAccess, Provider: rt.Prov.Name, Model: rt.Model, ReasoningEffort: cfg.ReasoningEffort, FastMode: &fastMode,
 	}
 }
 
@@ -209,6 +210,10 @@ func (a *chatAPI) resumeRateLimitedChat(run *chatRun, projectID, root, surface s
 	if err != nil {
 		return err
 	}
+	fileAccess, err := agentpermissions.Active().ResolveFileAccess(target.FileAccess)
+	if err != nil {
+		return err
+	}
 	prov := config.ProviderByName(cfg, target.Provider)
 	if prov == nil {
 		return errors.New("the interrupted provider is no longer configured")
@@ -220,6 +225,7 @@ func (a *chatAPI) resumeRateLimitedChat(run *chatRun, projectID, root, surface s
 	cfg.Current.Provider, cfg.Current.Model = target.Provider, target.Model
 	cfg.ReasoningEffort, cfg.FastMode = target.ReasoningEffort, target.FastMode
 	rt := agentruntime.NewRuntime(nil, cfg, prov, projectID, root, sess)
+	rt.FileAccess = fileAccess
 	rt.Out, rt.EventSink, rt.Surface = io.Discard, run, surface
 	a.attachBrowser(rt, projectID, sess.ID)
 	rt.InitMCP(run.ctx)

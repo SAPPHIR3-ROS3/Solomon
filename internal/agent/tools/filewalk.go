@@ -30,6 +30,7 @@ func parallelFileWalk(ctx context.Context, opts fileWalkOpts) (<-chan fileCandid
 	if err != nil {
 		return nil, err
 	}
+	protected := currentProtectedConfig()
 	out := make(chan fileCandidate, 256)
 	go func() {
 		defer close(out)
@@ -58,6 +59,9 @@ func parallelFileWalk(ctx context.Context, opts fileWalkOpts) (<-chan fileCandid
 				}
 			}
 			if d.IsDir() {
+				if protected.matches(path, nil) {
+					return filepath.SkipDir
+				}
 				if path != root {
 					if shouldSkipDir(path, d.Name()) {
 						return filepath.SkipDir
@@ -83,8 +87,14 @@ func parallelFileWalk(ctx context.Context, opts fileWalkOpts) (<-chan fileCandid
 			if stack != nil && strings.HasPrefix(d.Name(), ".") {
 				return nil
 			}
+			if d.Type()&os.ModeSymlink != 0 {
+				target, err := filepath.EvalSymlinks(path)
+				if err != nil || !pathInside(target, root) || protected.check(target, false) != nil {
+					return nil
+				}
+			}
 			info, err := d.Info()
-			if err != nil {
+			if err != nil || protected.matches(path, info) {
 				return nil
 			}
 			if opts.MaxFileBytes > 0 && info.Size() > opts.MaxFileBytes {

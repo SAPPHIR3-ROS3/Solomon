@@ -1,3 +1,4 @@
+import type { FileAccessLevel } from "./permissionDefaults";
 /** Transcript model returned by the real daemon chat API. */
 export type ChatSource = "daemon";
 
@@ -106,6 +107,7 @@ export type ChatFileChange = {
 };
 
 export type ChatMessage = {
+  fileAccess?: FileAccessLevel;
   fileChanges?: ChatFileChange[];
   checkpointBranch?: string;
   checkpointSeq?: number;

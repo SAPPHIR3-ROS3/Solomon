@@ -6,6 +6,7 @@ import (
 	"fmt"
 	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/slash"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agentpermissions"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/atmention"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
@@ -45,6 +46,11 @@ func (a *chatAPI) handleSendChatMessage(w http.ResponseWriter, r *http.Request, 
 			return
 		}
 		a.handleSendSlashCommand(w, r, projectID, projectRoot, chatID, sess, content, clientSurface(r, req.Surface))
+		return
+	}
+	fileAccess, err := agentpermissions.Active().ResolveFileAccess(req.FileAccess)
+	if err != nil {
+		writeAPIError(w, http.StatusBadRequest, err)
 		return
 	}
 	titleInput := chatTitleInput(req.Content, len(req.Images) > 0)
@@ -88,6 +94,7 @@ func (a *chatAPI) handleSendChatMessage(w http.ResponseWriter, r *http.Request, 
 
 	go func() {
 		rt := agentruntime.NewRuntime(nil, cfg, prov, projectID, projectRoot, sess)
+		rt.FileAccess = fileAccess
 		rt.Out = io.Discard
 		rt.EventSink = run
 		rt.Surface = surface

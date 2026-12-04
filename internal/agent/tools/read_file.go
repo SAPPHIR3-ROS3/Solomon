@@ -62,7 +62,10 @@ func execReadFile(env *Env, raw json.RawMessage) (any, error) {
 	if err := json.Unmarshal(raw, &a); err != nil {
 		return nil, err
 	}
-	p := resolveProjectPath(env.ProjRoot, a.Path)
+	p, err := jailedPath(env, a.Path)
+	if err != nil {
+		return nil, err
+	}
 	if env.ActivateInstructionsFromAbsPath != nil {
 		env.ActivateInstructionsFromAbsPath(p)
 	}

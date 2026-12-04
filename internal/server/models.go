@@ -163,10 +163,11 @@ type renameChatRequest struct {
 }
 
 type sendChatRequest struct {
-	Content string          `json:"content"`
-	Images  []incomingImage `json:"images,omitempty"`
-	Clips   []incomingClip  `json:"clips,omitempty"`
-	Surface string          `json:"surface,omitempty"`
+	FileAccess string          `json:"fileAccess,omitempty"`
+	Content    string          `json:"content"`
+	Images     []incomingImage `json:"images,omitempty"`
+	Clips      []incomingClip  `json:"clips,omitempty"`
+	Surface    string          `json:"surface,omitempty"`
 }
 
 type incomingClip struct {

@@ -1,3 +1,4 @@
+import type { FileAccessLevel } from "../chat/permissionDefaults";
 import { ProviderQuotaControl } from "../home/ProviderQuotaControl";
 import { useGUIChatPreferencesState } from "../settings/chatPreferences";
 import { composerDraftKey } from "../chat/composerDrafts";
@@ -36,7 +37,7 @@ type WelcomeProps = {
   onOpenNewProject?: () => void;
   onOpenTemporaryWorkspace?: () => void;
   onTemporaryWorkspacePathChange?: (path: string) => void;
-  onSend?: (content: string, images?: ComposerImageAttachment[], clips?: ComposerTerminalClip[]) => void | Promise<void>;
+  onSend?: (content: string, images?: ComposerImageAttachment[], clips?: ComposerTerminalClip[], fileAccess?: FileAccessLevel) => void | Promise<void>;
   onWorkspaceChange?: (project: Project | null) => void;
   isSending?: boolean;
   isTemporaryWorkspaceActive?: boolean;
@@ -335,7 +336,7 @@ export function Welcome({ bottomInset = 0, isSending = false, isTemporaryWorkspa
               isSending={isSending}
               onOpenMenuChange={(menu) => setOpenMenu(menu)}
               onSend={onSend}
-              openMenu={openMenu === "model" || openMenu === "reasoning" ? openMenu : null}
+              openMenu={openMenu === "model" || openMenu === "reasoning" || openMenu === "permissions" ? openMenu : null}
               projectID={selectedProject?.id}
               draftKey={composerDraftKey(isTemporaryWorkspaceActive ? temporaryWorkspace?.path : (workspaceFocus?.project ?? selectedProject)?.name === "Home" ? undefined : (workspaceFocus?.project ?? selectedProject)?.id)}
               resetKey={resetToken}

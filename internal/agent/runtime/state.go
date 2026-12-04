@@ -32,8 +32,9 @@ type Runtime struct {
 	Cfg     *config.Root
 	Prov    *config.Provider
 
-	ProjHex  string
-	ProjRoot string
+	ProjHex    string
+	ProjRoot   string
+	FileAccess string
 
 	Mode string
 

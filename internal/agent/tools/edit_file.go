@@ -81,7 +81,9 @@ func stageAfterEdit(env *Env, kind, abs, renameTo string) {
 		if renameTo != "" {
 			readPath = renameTo
 		}
-		content, _ = os.ReadFile(readPath)
+		if path, err := jailedPath(env, readPath); err == nil {
+			content, _ = os.ReadFile(path)
+		}
 	}
 	env.CheckpointRecordEdit(kind, abs, renameTo, content)
 }
@@ -99,7 +101,10 @@ func execEditFile(env *Env, raw json.RawMessage) (any, error) {
 	if strings.TrimSpace(a.Intent) == "" {
 		return nil, fmt.Errorf("intent must be a non-empty brief phrase")
 	}
-	p := resolveProjectPath(env.ProjRoot, a.Path)
+	p, err := checkedMutationPath(env, a.Path)
+	if err != nil {
+		return nil, err
+	}
 	if env.ActivateInstructionsFromAbsPath != nil {
 		env.ActivateInstructionsFromAbsPath(p)
 	}
@@ -107,7 +112,10 @@ func execEditFile(env *Env, raw json.RawMessage) (any, error) {
 		if a.Delete || a.OldString != "" || a.NewString != "" {
 			return nil, fmt.Errorf("editFile rename requires empty oldString, newString, and delete=false")
 		}
-		dst := resolveProjectPath(env.ProjRoot, a.RenameTo)
+		dst, err := checkedMutationPath(env, a.RenameTo)
+		if err != nil {
+			return nil, err
+		}
 		if _, err := os.Stat(dst); err == nil {
 			return nil, fmt.Errorf("editFile rename: destination already exists")
 		} else if !os.IsNotExist(err) {

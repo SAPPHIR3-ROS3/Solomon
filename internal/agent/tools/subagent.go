@@ -88,6 +88,9 @@ func execSubagent(ctx context.Context, env *Env, raw json.RawMessage) (any, erro
 	var sys string
 	if a.SysPromptPath != "" {
 		p := ResolveSysPromptPath(env.ProjRoot, a.SysPromptPath)
+		if err := currentProtectedConfig().check(p, false); err != nil {
+			return nil, err
+		}
 		b, err := os.ReadFile(p)
 		if err != nil {
 			return nil, err

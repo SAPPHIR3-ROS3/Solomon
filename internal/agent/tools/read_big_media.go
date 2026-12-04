@@ -26,7 +26,10 @@ func execReadBigMedia(ctx context.Context, env *Env, raw json.RawMessage) (any, 
 	if strings.TrimSpace(args.Path) == "" {
 		return nil, fmt.Errorf("readBigMedia: image path is required")
 	}
-	path := resolveProjectPath(env.ProjRoot, args.Path)
+	path, err := jailedPath(env, args.Path)
+	if err != nil {
+		return nil, err
+	}
 	if env.ActivateInstructionsFromAbsPath != nil {
 		env.ActivateInstructionsFromAbsPath(path)
 	}

@@ -71,7 +71,10 @@ func activatePDFPath(env *Env, path string) (string, error) {
 	if strings.TrimSpace(path) == "" {
 		return "", fmt.Errorf("PDF path is required")
 	}
-	path = resolveProjectPath(env.ProjRoot, path)
+	path, err := jailedPath(env, path)
+	if err != nil {
+		return "", err
+	}
 	if env.ActivateInstructionsFromAbsPath != nil {
 		env.ActivateInstructionsFromAbsPath(path)
 	}

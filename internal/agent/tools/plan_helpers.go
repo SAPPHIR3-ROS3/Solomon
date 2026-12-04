@@ -46,7 +46,14 @@ func planPath(env *Env, name string) (string, error) {
 			name = env.ActivePlanName()
 		}
 	}
-	return plan.ResolvePath(dir, name)
+	path, err := plan.ResolvePath(dir, name)
+	if err != nil {
+		return "", err
+	}
+	if err := currentProtectedConfig().check(path, false); err != nil {
+		return "", err
+	}
+	return path, nil
 }
 
 func resolvePlanName(env *Env, name string) (string, error) {

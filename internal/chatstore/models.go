@@ -142,6 +142,7 @@ type FileChangeSummary struct {
 }
 
 type RateLimitResume struct {
+	FileAccess      string    `json:"file_access,omitempty"`
 	ResetAt         time.Time `json:"reset_at"`
 	Provider        string    `json:"provider"`
 	Model           string    `json:"model"`

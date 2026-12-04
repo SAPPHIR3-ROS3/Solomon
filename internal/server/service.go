@@ -7,6 +7,7 @@ import (
 	"fmt"
 	guibundle "github.com/SAPPHIR3-ROS3/Solomon/v2026/gui"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agentpermissions"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/database"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memoryprofile"
@@ -347,6 +348,11 @@ func Run(ctx context.Context, options Options) error {
 	mux.HandleFunc("/__solomon/globalAgents", customizationAPI.handleGlobalAgents)
 	mux.HandleFunc("/__solomon/gui-settings", handleGUISettings)
 	mux.HandleFunc("/__solomon/network-interfaces", handleNetworkInterfaces)
+	mux.HandleFunc("GET /__solomon/agent-permissions/release-verification", handleAgentPermissionReleaseVerification)
+	mux.HandleFunc("GET /__solomon/agent-permissions", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, http.StatusOK, agentpermissions.Active())
+	})
 	mux.HandleFunc("GET /__solomon/device-links", HandleDeviceLinks)
 	mux.HandleFunc("PATCH /__solomon/device-links", HandleDeviceLinks)
 	mux.HandleFunc("/__solomon/programming-languages", handleProgrammingLanguages)
