@@ -3,10 +3,10 @@ import { fetchPermissionDefaults, fileAccessLevels, usageAccessLevels, webAccess
 import "./permissions.css";
 
 const fileLevels = [
-  { label: "No access", description: "Use only files you attach.", icon: "M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm7 0v5h5M2.5 2.5l19 19m0-19L2.5 21.5" },
-  { label: "Workspace access", description: "Read and write in the project or selected worktree.", icon: "M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" },
-  { label: "User access", description: "Read and write in the workspace and your home directory.", icon: "M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM8 16.6V12.2L12 9.2l4 3v4.4Z" },
-  { label: "System access", description: "Read and write wherever your operating system account allows.", icon: "M6 3.5h12a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 6 3.5M17 10.5a5 5 0 1 1-10 0 5 5 0 0 1 10 0M13.6 10.5a1.6 1.6 0 1 1-3.2 0 1.6 1.6 0 0 1 3.2 0M12.8 11.9 16.2 17.5" },
+  { label: "No access", description: "Only files attached to the chat.", icon: "M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm7 0v5h5M2.5 2.5l19 19m0-19L2.5 21.5" },
+  { label: "Workspace", description: "Only the project or selected worktree.", icon: "M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" },
+  { label: "User", description: "Includes your home directory.", icon: "M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM8 16.6V12.2L12 9.2l4 3v4.4Z" },
+  { label: "System", description: "Follows your account permissions.", icon: "M6 3.5h12a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 6 3.5M17 10.5a5 5 0 1 1-10 0 5 5 0 0 1 10 0M13.6 10.5a1.6 1.6 0 1 1-3.2 0 1.6 1.6 0 0 1 3.2 0M12.8 11.9 16.2 17.5" },
 ];
 
 const webLevels = [
@@ -23,6 +23,32 @@ const sandboxLevels = [
   { label: "Full access", description: "Allow edits and commands without asking, within the Files and Web limits.", icon: "M3 4h18v13H3Zm5 17h8m-4-4v4" },
 ];
 
+function PermissionLevels({ label, levels, selected, maximum, onSelect, onHover, onFocus }: {
+  label: string;
+  levels: typeof fileLevels;
+  selected: number;
+  maximum?: number;
+  onSelect?: (index: number) => void;
+  onHover?: (index?: number) => void;
+  onFocus?: (index?: number) => void;
+}) {
+  return (
+    <dd className="composer-permission-levels" role="group" aria-label={label}
+      aria-disabled={onSelect ? undefined : true}>
+      {levels.map((level, index) => (
+        <button key={level.label} type="button" aria-label={level.label}
+          aria-pressed={selected === index} disabled={maximum === undefined || index > maximum}
+          title={onSelect ? undefined : level.label}
+          onPointerEnter={() => onHover?.(index)} onPointerLeave={() => onHover?.()}
+          onFocus={() => onFocus?.(index)} onBlur={() => onFocus?.()}
+          onClick={onSelect ? () => onSelect(index) : undefined}>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d={level.icon} /></svg>
+        </button>
+      ))}
+    </dd>
+  );
+}
+
 export function PermissionsControl({ open, onOpenChange, value, onChange }: {
   open: boolean;
   value?: FileAccessLevel;
@@ -34,8 +60,11 @@ export function PermissionsControl({ open, onOpenChange, value, onChange }: {
   const trigger = useRef<HTMLButtonElement>(null);
   const [defaultLevel, setDefaultLevel] = useState(1);
   const [maxLevel, setMaxLevel] = useState<number>();
+  const [hoveredFileLevel, setHoveredFileLevel] = useState<number>();
+  const [focusedFileLevel, setFocusedFileLevel] = useState<number>();
   const selectedLevel = value === undefined ? defaultLevel : fileAccessLevels.indexOf(value);
   const fileLevel = maxLevel !== undefined && selectedLevel > maxLevel ? defaultLevel : selectedLevel;
+  const previewFileLevel = hoveredFileLevel ?? focusedFileLevel ?? fileLevel;
   const [webLevel, setWebLevel] = useState(0);
   const [sandboxLevel, setSandboxLevel] = useState(2);
 
@@ -56,7 +85,11 @@ export function PermissionsControl({ open, onOpenChange, value, onChange }: {
   }, [open]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setHoveredFileLevel(undefined);
+      setFocusedFileLevel(undefined);
+      return;
+    }
     function closeOutside(event: PointerEvent) {
       if (!control.current?.contains(event.target as Node)) onOpenChange(false);
     }
@@ -79,28 +112,32 @@ export function PermissionsControl({ open, onOpenChange, value, onChange }: {
         aria-label={`Access. Files, ${fileLevels[fileLevel].label}. Web, ${webLevels[webLevel].label}. Usage, ${sandboxLevels[sandboxLevel].label}.`}
         className="welcome-reasoning-label composer-permissions-trigger" onClick={() => onOpenChange(!open)}
         ref={trigger} type="button">
-        {[fileLevels[fileLevel], webLevels[webLevel], sandboxLevels[sandboxLevel]].map((level, index) => (
-          <svg aria-hidden="true" key={index} viewBox="0 0 24 24"><path d={level.icon} /></svg>
-        ))}
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d={fileLevels[fileLevel].icon} /></svg>
+        <svg aria-hidden="true" className="is-unavailable" viewBox="0 0 24 24"><path d={webLevels[webLevel].icon} /></svg>
+        <svg aria-hidden="true" className="is-unavailable" viewBox="0 0 24 24"><path d={sandboxLevels[sandboxLevel].icon} /></svg>
       </button>
       {open ? (
         <section aria-label="Access" className="welcome-reasoning-popover composer-permissions-panel" id={panelID}>
           <dl>
             <dt>Files</dt>
-            <dd className="composer-permission-levels" role="group" aria-label="Files for this turn">
+            <PermissionLevels label="Files for this turn" levels={fileLevels} selected={fileLevel}
+              maximum={maxLevel} onSelect={(index) => onChange(index === defaultLevel ? undefined : fileAccessLevels[index])}
+              onHover={setHoveredFileLevel} onFocus={setFocusedFileLevel} />
+            <dd className="composer-permission-descriptions">
               {fileLevels.map((level, index) => (
-                <button key={level.label} type="button" aria-label={level.label}
-                  aria-pressed={fileLevel === index} disabled={maxLevel === undefined || index > maxLevel}
-                  title={level.description}
-                  onClick={() => onChange(index === defaultLevel ? undefined : fileAccessLevels[index])}>
-                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d={level.icon} /></svg>
-                </button>
+                <div key={level.label} aria-hidden={index !== previewFileLevel}>
+                  <strong>{level.label}</strong>
+                  <small>{level.description}</small>
+                </div>
               ))}
             </dd>
-            <dt>Web</dt><dd>{webLevels[webLevel].label} (not enforced)</dd>
-            <dt>Usage</dt><dd>Not enforced</dd>
+            <dt>Web</dt>
+            <PermissionLevels label="Web" levels={webLevels} selected={webLevel} />
+            <dd><small>Not enforced yet</small></dd>
+            <dt>Usage</dt>
+            <PermissionLevels label="Usage" levels={sandboxLevels} selected={sandboxLevel} />
+            <dd><small>Not enforced yet</small></dd>
           </dl>
-          {maxLevel !== undefined && <p>Maximum: {fileLevels[maxLevel].label}</p>}
         </section>
       ) : null}
     </div>

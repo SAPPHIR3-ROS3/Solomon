@@ -783,6 +783,8 @@
 .welcome-composer-dock:has(.at-mention-picker) { z-index: 16; }
 .welcome-composer:has(.at-mention-picker) { z-index: 16; }
 
+.welcome-composer-dock:has(.composer-permissions-panel) { z-index: 3; }
+
 .at-mention-picker {
   background: var(--color-surface-raised);
   opacity: 1;
