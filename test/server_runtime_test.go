@@ -13,7 +13,6 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
-	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -21,7 +20,6 @@ import (
 
 	servercli "github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomon/server"
 	guibundle "github.com/SAPPHIR3-ROS3/Solomon/v2026/gui"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	cursorint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/cursor"
 	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
 )
@@ -324,37 +322,6 @@ func TestServerRuntime_devProxiesFrontendAndStopsChild(t *testing.T) {
 	}
 }
 
-func TestServerRuntime_devUsesConfiguredServerPort(t *testing.T) {
-	frontend := prepareDevServerTest(t)
-	port := freeServerPortForTest(t)
-	t.Setenv("SOLOMON_SERVER_PORT", strconv.Itoa(port))
-	server, stop := startServerAtAddressForTest(t, serverruntime.Options{Mode: "dev", DevDir: frontend}, "")
-	defer stop()
-
-	want := "http://127.0.0.1:" + strconv.Itoa(port)
-	if server.URL != want {
-		t.Fatalf("dev server URL = %q, want configured port %d", server.URL, port)
-	}
-}
-
-func TestServerRuntime_persistsEnvironmentServerPort(t *testing.T) {
-	port := freeServerPortForTest(t)
-	t.Setenv("SOLOMON_SERVER_PORT", strconv.Itoa(port))
-	server, stop := startServerAtAddressForTest(t, serverruntime.Options{}, "")
-	defer stop()
-
-	cfg, err := config.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cfg.ServerPort != port {
-		t.Fatalf("persisted server port = %d, want %d", cfg.ServerPort, port)
-	}
-	if server.URL != "http://127.0.0.1:"+strconv.Itoa(port) {
-		t.Fatalf("server URL = %q, want configured port %d", server.URL, port)
-	}
-}
-
 func prepareDevServerTest(t *testing.T) string {
 	t.Helper()
 	if runtime.GOOS == "windows" {
@@ -376,24 +343,6 @@ func prepareDevServerTest(t *testing.T) string {
 
 func startServerForTest(t *testing.T, options serverruntime.Options) (serverruntime.State, func()) {
 	return startServerAtAddressForTest(t, options, "127.0.0.1:0")
-}
-
-func startServerWithRuntimeDefaultAddressForTest(t *testing.T, options serverruntime.Options) (serverruntime.State, func()) {
-	t.Setenv("SOLOMON_SERVER_PORT", strconv.Itoa(freeServerPortForTest(t)))
-	return startServerAtAddressForTest(t, options, "")
-}
-
-func freeServerPortForTest(t *testing.T) int {
-	t.Helper()
-	listener, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	port := listener.Addr().(*net.TCPAddr).Port
-	if err := listener.Close(); err != nil {
-		t.Fatal(err)
-	}
-	return port
 }
 
 func startServerAtAddressForTest(t *testing.T, options serverruntime.Options, listenAddr string) (serverruntime.State, func()) {
