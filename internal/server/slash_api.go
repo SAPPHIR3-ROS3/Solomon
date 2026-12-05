@@ -48,14 +48,34 @@ func (a *chatAPI) handleProjectSlashCommands(w http.ResponseWriter, r *http.Requ
 var slashANSI = regexp.MustCompile(`\x1b\[[0-?]*[ -/]*[@-~]`)
 
 func (a *chatAPI) handleSendSlashCommand(w http.ResponseWriter, r *http.Request, projectID, root, chatID string, sess *chatstore.Session, content, surface string) {
-	cfg, prov, err := loadChatRuntimeConfig()
-	if err != nil {
+	regenerateCommand := strings.EqualFold(strings.Fields(content)[0], "/regenerate")
+	var provider, model string
+	if regenerateCommand {
+		provider, model = sess.RegenerationTarget()
+	}
+	var cfg *config.Root
+	var prov *config.Provider
+	var err error
+	if provider != "" && model != "" {
+		cfg, err = config.LoadOptional()
+		if err == nil {
+			prov = config.ProviderByName(cfg, provider)
+			if prov == nil {
+				writeAPIError(w, http.StatusBadRequest, fmt.Errorf("the original provider %q is no longer configured", provider))
+				return
+			}
+			cfg.Current.Provider, cfg.Current.Model = provider, model
+		}
+	} else {
+		cfg, prov, err = loadChatRuntimeConfig()
+	}
+	if err != nil && !regenerateCommand {
 		// Informational commands also work before a model is configured.
 		cfg, err = config.LoadOptional()
-		if err != nil {
-			writeAPIError(w, http.StatusServiceUnavailable, err)
-			return
-		}
+	}
+	if err != nil {
+		writeAPIError(w, http.StatusServiceUnavailable, err)
+		return
 	}
 	key := projectID + "\x00" + chatID
 	run, ok := a.beginRun(key)
@@ -65,7 +85,6 @@ func (a *chatAPI) handleSendSlashCommand(w http.ResponseWriter, r *http.Request,
 	}
 	// A skill sends the typed line as the visible request of its agent turn.
 	skillTurn := slash.RunsSkill(content, projectID, root)
-	regenerateCommand := strings.EqualFold(strings.Fields(content)[0], "/regenerate")
 	generateTitle := skillTurn && needsChatTitleGeneration(sess)
 	start := map[string]any{"chat": apiChatFromSession(projectID, sess, run)}
 	if skillTurn {
