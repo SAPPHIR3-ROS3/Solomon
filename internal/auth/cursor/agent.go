@@ -120,6 +120,7 @@ func OpenAgentSession(ctx context.Context, apiKey, model, system, user string, p
 	req.ContentLength = -1
 	req.Header.Set("Content-Type", "application/connect+proto")
 	req.Header.Set("Connect-Protocol-Version", "1")
+	req.Header.Set("X-Request-Id", newCursorID())
 	req.Header.Set("TE", "trailers")
 	req.Header.Set("Authorization", "Bearer "+access)
 	req.Header.Set("X-Ghost-Mode", "true")
@@ -400,18 +401,20 @@ func (s *AgentSession) emit(ctx context.Context, event AgentEvent) bool {
 
 func (s *AgentSession) readResponse(req *http.Request) {
 	defer close(s.events)
+	client := req.Header.Get("X-Cursor-Client-Version")
 	resp, err := agentTransport.RoundTrip(req)
 	if err != nil {
-		s.emit(req.Context(), AgentEvent{Err: fmt.Errorf("Cursor Agent transport: %w", err)})
+		s.emit(req.Context(), AgentEvent{Err: fmt.Errorf("Cursor Agent transport (model=%q host=%q client=%q): %w", s.sentModel, s.host, client, err)})
 		return
 	}
 	defer resp.Body.Close()
+	resp.Request = req
 	if resp.StatusCode != http.StatusOK {
 		if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
 			clearAgentAccess()
 		}
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		s.emit(req.Context(), AgentEvent{Err: fmt.Errorf("Cursor Agent HTTP %d: %s", resp.StatusCode, clipChatBody(body))})
+		s.emit(req.Context(), AgentEvent{Err: &AgentResponseError{StatusCode: resp.StatusCode, message: fmt.Sprintf("Cursor Agent HTTP (%s): %s", s.responseContext(resp, client, nil), cursorDiagnosticText(string(body)))}})
 		return
 	}
 	for {
@@ -446,20 +449,8 @@ func (s *AgentSession) readResponse(req *http.Request) {
 			}
 		}
 		if header[0]&2 != 0 {
-			var trailer struct {
-				Error *struct {
-					Code, Message string
-					Details       []struct {
-						Type string `json:"type"`
-					} `json:"details"`
-				} `json:"error"`
-			}
-			if json.Unmarshal(payload, &trailer) == nil && trailer.Error != nil {
-				kinds := make([]string, 0, len(trailer.Error.Details))
-				for _, detail := range trailer.Error.Details {
-					kinds = append(kinds, detail.Type)
-				}
-				s.emit(req.Context(), AgentEvent{Err: fmt.Errorf("Cursor Agent: %s: %s (sent model %s host %s detail types: %v)", trailer.Error.Code, trailer.Error.Message, s.sentModel, s.host, kinds)})
+			if err := s.trailerError(payload, resp, client); err != nil {
+				s.emit(req.Context(), AgentEvent{Err: err})
 			}
 			return
 		}

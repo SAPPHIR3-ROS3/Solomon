@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	cursorauth "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/cursor"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/transport"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
@@ -51,6 +52,13 @@ func ClassifyAPIError(err error, circuitOpen bool) (ErrorClass, int, time.Durati
 	}
 	if errors.Is(err, ErrStreamAccumulatorRejected) {
 		return ErrorPermanent, 0, 0
+	}
+	var cursorErr *cursorauth.AgentResponseError
+	if errors.As(err, &cursorErr) {
+		if retryableStatus(cursorErr.StatusCode) {
+			return ErrorRetryable, cursorErr.StatusCode, 0
+		}
+		return ErrorPermanent, cursorErr.StatusCode, 0
 	}
 	var phe *transport.ProviderHTTPError
 	if errors.As(err, &phe) {
