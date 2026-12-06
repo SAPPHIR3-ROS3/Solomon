@@ -144,7 +144,13 @@ export function PermissionsControl({ open, onOpenChange, value, onChange, webVal
             <PermissionLevels label="Web for this turn" levels={webLevels} selected={webLevel} maximum={maxWeb}
               onSelect={(index) => onWebChange(index === defaultWeb ? undefined : webAccessLevels[index])}
               onHover={setPreviewWeb} onFocus={setPreviewWeb} />
-            <dd><small>{webLevels[previewWeb ?? webLevel].description}</small></dd>
+            <dd className="composer-permission-descriptions">
+              {webLevels.map((level, index) => (
+                <div key={level.label} aria-hidden={index !== (previewWeb ?? webLevel)}>
+                  <small>{level.description}</small>
+                </div>
+              ))}
+            </dd>
             <dt>Usage</dt>
             <PermissionLevels label="Usage" levels={sandboxLevels} selected={sandboxLevel} />
             <dd><small>Not enforced yet</small></dd>
