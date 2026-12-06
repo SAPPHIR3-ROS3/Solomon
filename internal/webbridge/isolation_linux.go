@@ -1,12 +1,17 @@
 package webbridge
 
 import (
+	"context"
 	"fmt"
 	"golang.org/x/sys/unix"
 	"os"
 	"os/exec"
 	"syscall"
 )
+
+func isolateProxy(context.Context, *exec.Cmd) (func(), error) {
+	return nil, fmt.Errorf("proxy isolation is not used on linux")
+}
 
 func isolateNetwork(cmd *exec.Cmd, _ string, browser bool) error {
 	if cmd.SysProcAttr == nil {

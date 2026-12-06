@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/cgi"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -304,5 +305,172 @@ func TestManagedRemoteMCPRedirectDenied(t *testing.T) {
 	defer manager.Close()
 	if approvals.Load() < 2 || destinationVisits.Load() != 0 || manager.FirstSessionForTest() != nil {
 		t.Fatalf("MCP redirect approvals=%d destination visits=%d", approvals.Load(), destinationVisits.Load())
+	}
+}
+
+func TestManagedWindowsProxyGitPush(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows managed proxy integration")
+	}
+	gitPath, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("requires Git")
+	}
+	setSolomonHome(t, t.TempDir())
+	gitRun := func(dir string, args ...string) string {
+		t.Helper()
+		cmd := exec.Command(gitPath, args...)
+		cmd.Dir = dir
+		output, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, output)
+		}
+		return strings.TrimSpace(string(output))
+	}
+	remotes, workspace := t.TempDir(), t.TempDir()
+	remotePath := filepath.Join(remotes, "repo.git")
+	gitRun(remotes, "init", "--bare", remotePath)
+	gitRun(remotePath, "config", "http.receivepack", "true")
+	gitRun(workspace, "init")
+	gitRun(workspace, "-c", "user.name=Solomon Test", "-c", "user.email=test@example.test", "commit", "--allow-empty", "-m", "first")
+	branch := gitRun(workspace, "symbolic-ref", "--short", "HEAD")
+	firstCommit := gitRun(workspace, "rev-parse", "HEAD")
+
+	var serverHits atomic.Int32
+	cgiHandler := &cgi.Handler{Path: gitPath, Args: []string{"http-backend"}, Env: []string{
+		"GIT_PROJECT_ROOT=" + remotes, "GIT_HTTP_EXPORT_ALL=1",
+	}}
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		serverHits.Add(1)
+		cgiHandler.ServeHTTP(w, r)
+	}))
+	defer server.Close()
+	prevTransport := http.DefaultTransport
+	http.DefaultTransport = server.Client().Transport
+	t.Cleanup(func() { http.DefaultTransport = prevTransport })
+
+	remoteURL := server.URL + "/repo.git"
+	gitRun(workspace, "remote", "add", "origin", remoteURL)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	runIsolatedGit := func(policyCtx context.Context, args ...string) ([]byte, error) {
+		cmd := exec.CommandContext(policyCtx, gitPath, args...)
+		cmd.Dir = workspace
+		closeWeb, err := webbridge.Isolate(policyCtx, cmd)
+		if err != nil {
+			return nil, err
+		}
+		defer closeWeb()
+		return cmd.CombinedOutput()
+	}
+
+	noneCtx := webaccess.WithPolicy(ctx, "none", nil)
+	if out, err := runIsolatedGit(noneCtx, "status"); err != nil {
+		t.Fatalf("local git status failed under none policy: %v: %s", err, out)
+	}
+
+	deniedCtx := webaccess.WithPolicy(ctx, "ask-new-links", func(_ context.Context, req webaccess.Request, mode string) error {
+		if req.URL != remoteURL+"/info/refs?service=git-receive-pack" || !req.Reusable || mode != "ask-new-links" {
+			t.Errorf("unexpected git push approval request: %+v mode=%s", req, mode)
+		}
+		return webaccess.ErrDenied
+	})
+	if out, err := runIsolatedGit(deniedCtx, "push", "origin", branch); err == nil || serverHits.Load() != 0 {
+		t.Fatalf("denied git push succeeded or reached server: err=%v hits=%d out=%s", err, serverHits.Load(), out)
+	}
+
+	var broker webaccess.Broker
+	askCtx := webaccess.WithPolicy(ctx, "ask-new-links", broker.Approver("chat-git"))
+	done := make(chan error, 1)
+	go func() {
+		out, err := runIsolatedGit(askCtx, "push", "origin", branch)
+		if err != nil {
+			done <- fmt.Errorf("%w: %s", err, out)
+			return
+		}
+		done <- nil
+	}()
+	pending := waitForWebApproval(t, &broker, "chat-git")
+	if pending.URL != remoteURL+"/info/refs?service=git-receive-pack" || !pending.Reusable {
+		t.Fatalf("unexpected pending approval: %+v", pending.Request)
+	}
+	if err := broker.Decide("chat-git", pending.ID, "section", remoteURL); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatalf("approved git push failed: %v", err)
+	}
+	if got := gitRun(remotePath, "rev-parse", "refs/heads/"+branch); got != firstCommit {
+		t.Fatalf("remote commit = %s, want %s", got, firstCommit)
+	}
+
+	gitRun(workspace, "-c", "user.name=Solomon Test", "-c", "user.email=test@example.test", "commit", "--allow-empty", "-m", "second")
+	secondCommit := gitRun(workspace, "rev-parse", "HEAD")
+	if out, err := runIsolatedGit(askCtx, "push", "origin", branch); err != nil {
+		t.Fatalf("second git push with saved section grant failed: %v: %s", err, out)
+	}
+	if got := gitRun(remotePath, "rev-parse", "refs/heads/"+branch); got != secondCommit {
+		t.Fatalf("remote commit after second push = %s, want %s", got, secondCommit)
+	}
+}
+
+func TestManagedWindowsProxyHTTPAndCurl(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows managed proxy integration")
+	}
+	curlPath, err := exec.LookPath("curl.exe")
+	if err != nil {
+		t.Skip("requires curl.exe")
+	}
+	setSolomonHome(t, t.TempDir())
+	var hits atomic.Int32
+	plain := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		fmt.Fprint(w, "plain-ok:"+r.URL.Path)
+	}))
+	defer plain.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	runCurl := func(policyCtx context.Context, targetURL string) ([]byte, error) {
+		cmd := exec.CommandContext(policyCtx, curlPath, "-fsS", targetURL)
+		closeWeb, err := webbridge.Isolate(policyCtx, cmd)
+		if err != nil {
+			return nil, err
+		}
+		defer closeWeb()
+		return cmd.CombinedOutput()
+	}
+
+	noneCtx := webaccess.WithPolicy(ctx, "none", nil)
+	if out, err := runCurl(noneCtx, plain.URL+"/blocked"); err == nil || hits.Load() != 0 {
+		t.Fatalf("curl under none policy succeeded or reached server: err=%v hits=%d out=%s", err, hits.Load(), out)
+	}
+
+	var broker webaccess.Broker
+	askCtx := webaccess.WithPolicy(ctx, "ask-new-links", broker.Approver("chat-curl"))
+	done := make(chan string, 1)
+	go func() {
+		out, err := runCurl(askCtx, plain.URL+"/docs/page")
+		if err != nil {
+			done <- "ERR:" + err.Error() + ":" + string(out)
+			return
+		}
+		done <- string(out)
+	}()
+	pending := waitForWebApproval(t, &broker, "chat-curl")
+	if pending.URL != plain.URL+"/docs/page" || !pending.Reusable {
+		t.Fatalf("unexpected curl approval: %+v", pending.Request)
+	}
+	if err := broker.Decide("chat-curl", pending.ID, "link", ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-done; got != "plain-ok:/docs/page" {
+		t.Fatalf("curl output = %q", got)
+	}
+	if out, err := runCurl(askCtx, plain.URL+"/docs/page"); err != nil || string(out) != "plain-ok:/docs/page" {
+		t.Fatalf("second curl with saved link grant failed: err=%v out=%q", err, out)
 	}
 }

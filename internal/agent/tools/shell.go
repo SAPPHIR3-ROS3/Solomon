@@ -91,28 +91,19 @@ func runShell(ctx context.Context, env *Env, rawMap map[string]json.RawMessage, 
 	if p, err := filepath.Abs(env.ProjRoot); err == nil {
 		wd = p
 	}
-	needsShellApproval := runtime.GOOS == "windows" && webaccess.Managed(ctx)
-	if needsShellApproval {
-		// Windows cannot intercept individual requests from the shell or its children.
-		if err := webaccess.Check(ctx, webaccess.Request{Command: command, OneTime: true}); err != nil {
-			return nil, fmt.Errorf("authorize Windows shell command: %w", err)
-		}
-	}
 	cctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	c := NewShellCommand(cctx, wd, command)
-	if !needsShellApproval {
-		closeWeb, err := webbridge.Isolate(cctx, c)
-		if err != nil {
-			return nil, err
-		}
-		defer closeWeb()
+	closeWeb, err := webbridge.Isolate(cctx, c)
+	if err != nil {
+		return nil, err
 	}
+	defer closeWeb()
 	started := time.Now()
 	out, err := c.CombinedOutput()
 	logging.ProcessFinished(cctx, c, "tool.shell", started, err)
 	if err != nil && c.Process == nil && webaccess.Managed(cctx) {
-		return nil, fmt.Errorf("start managed shell: %w", err)
+		return nil, fmt.Errorf("start Web-isolated shell: %w", err)
 	}
 	exit := 0
 	if err != nil {

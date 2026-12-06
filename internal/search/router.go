@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/weblimit"
 )
 
@@ -219,6 +220,9 @@ func (r *Router) Search(ctx context.Context, req Request) (Response, error) {
 		usedFallback := index > 0 || (len(r.primaryOrder) > 0 && !r.isPrimary(backend))
 		started := time.Now()
 		response, callErr := r.adapters[backend].Search(ctx, req)
+		if errors.Is(callErr, webaccess.ErrDenied) {
+			return Response{}, callErr
+		}
 		if callErr == nil && len(response.Hits) == 0 {
 			callErr = ErrNoResults
 		}

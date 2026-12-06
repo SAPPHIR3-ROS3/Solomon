@@ -19,30 +19,31 @@ func doSearchRequest(req *http.Request) (*http.Response, error) {
 		return nil, err
 	}
 	blocked := config.EffectiveWebFetchBlockedDomains(cfg)
-	if denied, rule := webaccess.DomainBlocked(req.URL.Hostname(), blocked); denied {
-		return nil, fmt.Errorf("search domain blocked (%s): %s", rule, req.URL.Host)
-	}
-	client := *networkhttp.DefaultClient
-	client.CheckRedirect = func(next *http.Request, via []*http.Request) error {
+	approve := func(next *http.Request, via []*http.Request) error {
 		if len(via) >= config.EffectiveWebFetchMaxRedirects(cfg) {
 			return fmt.Errorf("search redirect limit reached")
 		}
 		if denied, rule := webaccess.DomainBlocked(next.URL.Hostname(), blocked); denied {
-			return fmt.Errorf("search redirect domain blocked (%s): %s", rule, next.URL.Host)
+			return fmt.Errorf("search domain blocked (%s): %s", rule, next.URL.Host)
 		}
 		approval := webaccess.ForRequest(next, via)
-		approval.OneTime = true
-		approval.URL = searchRedirectDisplayURL(approval.URL)
+		// Scope search approvals to the endpoint without storing query text or API keys.
+		approval.URL = searchApprovalURL(approval.URL)
 		for i := range approval.Redirects {
-			approval.Redirects[i].From = searchRedirectDisplayURL(approval.Redirects[i].From)
-			approval.Redirects[i].To = searchRedirectDisplayURL(approval.Redirects[i].To)
+			approval.Redirects[i].From = searchApprovalURL(approval.Redirects[i].From)
+			approval.Redirects[i].To = searchApprovalURL(approval.Redirects[i].To)
 		}
 		return webaccess.Check(next.Context(), approval)
 	}
+	if err := approve(req, nil); err != nil {
+		return nil, err
+	}
+	client := *networkhttp.DefaultClient
+	client.CheckRedirect = approve
 	return client.Do(webaccess.TrackRedirects(req))
 }
 
-func searchRedirectDisplayURL(raw string) string {
+func searchApprovalURL(raw string) string {
 	parsed, err := url.Parse(raw)
 	if err != nil {
 		return ""
