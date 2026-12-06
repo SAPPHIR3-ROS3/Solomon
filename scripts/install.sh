@@ -344,6 +344,69 @@ ensure_go() {
   ensure_go_bin_in_path
 }
 
+# Shared by the standalone installer and source builds.
+ensure_linux_desktop_libraries() {
+  [[ "$(uname -s)" == Linux ]] || return 0
+  local mode="$1" cache manager
+  local -a packages elevate=()
+  case "$mode" in
+    runtime)
+      cache="$(ldconfig -p 2>/dev/null || true)"
+      if [[ "$cache" == *'libgtk-3.so.0 '* && "$cache" == *'libwebkit2gtk-4.1.so.0 '* ]]; then
+        return 0
+      fi
+      ;;
+    build)
+      if pkg-config --exists gtk+-3.0 webkit2gtk-4.1 2>/dev/null; then
+        return 0
+      fi
+      ;;
+    *) return 2 ;;
+  esac
+
+  # Match package names to the native package manager. On apt the WebKit
+  # package pulls in GTK3, including the t64 variant where applicable.
+  if command -v apt-get >/dev/null; then
+    manager=apt-get
+    packages=(libwebkit2gtk-4.1-0)
+    [[ "$mode" != build ]] || packages=(pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev)
+  elif command -v dnf >/dev/null; then
+    manager=dnf
+    packages=(gtk3 webkit2gtk4.1)
+    [[ "$mode" != build ]] || packages=(pkgconf-pkg-config gtk3-devel webkit2gtk4.1-devel)
+  elif command -v pacman >/dev/null; then
+    manager=pacman
+    packages=(gtk3 webkit2gtk-4.1)
+    [[ "$mode" != build ]] || packages+=(pkgconf)
+  elif command -v zypper >/dev/null; then
+    manager=zypper
+    packages=(libgtk-3-0 libwebkit2gtk-4_1-0)
+    [[ "$mode" != build ]] || packages=(pkg-config gtk3-devel webkit2gtk4.1-devel)
+  else
+    echo '[install] No supported Linux package manager found. Install GTK3 and WebKitGTK 4.1 manually (including development packages for a source build).' >&2
+    return 1
+  fi
+
+  if (( EUID != 0 )); then
+    if ! command -v sudo >/dev/null; then
+      echo "[install] sudo is unavailable. Ask an administrator to install: ${packages[*]}" >&2
+      return 1
+    fi
+    elevate=(sudo)
+  fi
+  echo "[install] Installing Linux desktop dependencies ($mode): ${packages[*]}" >&2
+  case "$manager" in
+    apt-get) "${elevate[@]}" apt-get update && "${elevate[@]}" apt-get install -y "${packages[@]}" ;;
+    dnf) "${elevate[@]}" dnf install -y "${packages[@]}" ;;
+    pacman) "${elevate[@]}" pacman -S --needed --noconfirm "${packages[@]}" ;;
+    zypper) "${elevate[@]}" zypper --non-interactive install "${packages[@]}" ;;
+  esac || return $?
+  if [[ "$mode" == build ]] && ! pkg-config --exists gtk+-3.0 webkit2gtk-4.1; then
+    echo '[install] GTK3 and WebKitGTK 4.1 are still not visible to pkg-config. Check PKG_CONFIG_PATH and the installed development packages.' >&2
+    return 1
+  fi
+}
+
 linux_install_packages() {
   local id="" id_like="" pkgs=("$@")
   INSTALL_OPERATION="Install Linux packages: ${pkgs[*]} (check package-manager output and sudo permissions)"
@@ -1035,6 +1098,10 @@ main() {
   setup_shell
   installer_step 'Runtime configuration' 'Correct the reported port or JSON error; check configuration directory permissions.'
   configure_runtime_defaults
+  if [[ "$(uname -s)" == Linux ]]; then
+    installer_step 'Linux desktop libraries' 'Check sudo permissions and that GTK3 and WebKitGTK 4.1 are available in the enabled repositories.'
+    ensure_linux_desktop_libraries runtime
+  fi
   installer_step 'Solomon CLI and desktop setup' 'Check the reported release URL, checksum, active daemon or desktop setup error. Use solomon upgrade if Solomon is running.'
   install_solomon
   echo "Done."
