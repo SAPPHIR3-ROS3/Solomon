@@ -24,11 +24,15 @@ bin_dir="${1:-$(go env GOBIN)}"
 mkdir -p "$bin_dir"
 bin_dir="$(cd "$bin_dir" && pwd)"
 [[ -x "$bin_dir/solomon" ]] || { echo "Install the Solomon CLI in $bin_dir first" >&2; exit 1; }
+desktop_binary="$repo_dir/gui/desktop/build/bin/solomon-desktop"
+install_binary_operation="Install desktop binary from $desktop_binary into $bin_dir"
+operation="$install_binary_operation"
+[[ -f "$desktop_binary" && -r "$desktop_binary" ]] || { echo "Desktop build missing or unreadable: $desktop_binary" >&2; exit 1; }
 operation='Install GTK3 and WebKitGTK 4.1 runtime dependencies'
 (source "$repo_dir/scripts/install.sh"; ensure_linux_desktop_libraries runtime)
-operation="Install desktop binary from $repo_dir/gui/desktop/build/bin/solomon-desktop into $bin_dir"
+operation="$install_binary_operation"
 temporary="$(mktemp "$bin_dir/.solomon-desktop.XXXXXX")"
-install -m 755 "$repo_dir/gui/desktop/build/bin/solomon-desktop" "$temporary"
+install -m 755 "$desktop_binary" "$temporary"
 mv -f "$temporary" "$bin_dir/solomon-desktop"
 data_dir="${XDG_DATA_HOME:-$HOME/.local/share}"
 operation="Install application menu entry and icon under $data_dir"

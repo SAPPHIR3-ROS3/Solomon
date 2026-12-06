@@ -124,14 +124,21 @@ ensure_make() { steps="${steps}make "; }
 install_cloakbrowser() { steps="${steps}browser "; }
 setup_shell() { steps="${steps}path "; }
 configure_runtime_defaults() { steps="${steps}config "; }
+ensure_linux_desktop_libraries() {
+  [[ "$scenario" == Linux && "$1" == runtime ]] || return 1
+  steps="${steps}desktop-libraries "
+}
 install_solomon() { steps="${steps}solomon "; }
 if [[ "$scenario" == 'bootstrap failure' ]]; then
   if main; then exit 7; fi
   [[ "$steps" == 'brew ' ]]
 else
   main
-  expected='go make browser path config solomon '
-  [[ "$scenario" != Darwin ]] || expected="brew $expected"
+  if [[ "$scenario" == Linux ]]; then
+    expected='go make browser path config desktop-libraries solomon '
+  else
+    expected='brew go make browser path config solomon '
+  fi
   [[ "$steps" == "$expected" ]]
 fi
 `, "installer-test", filepath.ToSlash(installerScriptFixture(t)), scenario)
