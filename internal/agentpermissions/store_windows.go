@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -112,7 +113,10 @@ func verifyPolicyKey(key registry.Key) error {
 	if err != nil {
 		return err
 	}
-	if security.String() != expected.String() {
+	// Windows can retain the auto-inherited flag on a protected DACL.
+	// The flag records its history and does not change the access entries.
+	actual := strings.Replace(security.String(), "D:PAI(", "D:P(", 1)
+	if actual != expected.String() {
 		return fmt.Errorf("Agent Permissions registry key has unexpected access controls")
 	}
 	return nil
