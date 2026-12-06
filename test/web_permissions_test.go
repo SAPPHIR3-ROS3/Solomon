@@ -127,6 +127,49 @@ func TestWebPermissionSectionAndGlobalRevocation(t *testing.T) {
 	}
 }
 
+func TestWebPermissionLinkApprovalPersistsForExactURL(t *testing.T) {
+	setSolomonHome(t, t.TempDir())
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+	defer cancel()
+	const approved = "https://example.com/docs/install"
+	check := func(b *webaccess.Broker, chat, target string) <-chan error {
+		done := make(chan error, 1)
+		go func() {
+			done <- webaccess.Check(webaccess.WithPolicy(ctx, "ask-new-links", b.Approver(chat)), webaccess.Request{URL: target})
+		}()
+		return done
+	}
+	var broker webaccess.Broker
+	done := check(&broker, "original", approved)
+	pending := waitForWebApproval(t, &broker, "original")
+	parallel := check(&broker, "parallel", approved)
+	waitForWebApproval(t, &broker, "parallel")
+	if pending.URL != approved || !pending.Reusable {
+		t.Fatalf("expected URL approval, got %+v", pending.Request)
+	}
+	if err := broker.Decide("original", pending.ID, "link", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if err := <-parallel; err != nil {
+		t.Fatalf("concurrent request for approved URL: %v", err)
+	}
+	var restarted webaccess.Broker
+	if err := <-check(&restarted, "another", approved); err != nil {
+		t.Fatalf("saved URL required approval again: %v", err)
+	}
+	done = check(&restarted, "another", "https://example.com/docs/update")
+	pending = waitForWebApproval(t, &restarted, "another")
+	if err := restarted.Decide("another", pending.ID, "deny", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err == nil {
+		t.Fatal("approval for install URL also allowed update URL")
+	}
+}
+
 func waitForWebApproval(t *testing.T, b *webaccess.Broker, chat string) webaccess.Pending {
 	t.Helper()
 	timer := time.NewTimer(time.Second)

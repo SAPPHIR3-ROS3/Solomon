@@ -22,9 +22,9 @@ import (
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-func sendSurfaceGUIMessage(t *testing.T, serverURL, projectID, chatID string, content string, trustedEndpoints ...string) []byte {
+func sendSurfaceGUIMessage(t *testing.T, serverURL, projectID, chatID string, content string, approvedLinks map[string]bool) []byte {
 	t.Helper()
-	body, err := json.Marshal(map[string]string{"content": content, "webAccess": "ask"})
+	body, err := json.Marshal(map[string]string{"content": content, "webAccess": "ask-new-links"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,12 +70,10 @@ func sendSurfaceGUIMessage(t *testing.T, serverURL, projectID, chatID string, co
 			var pending []webaccess.Pending
 			decodeServerTestJSON(t, pendingResponse, &pending)
 			for _, approval := range pending {
-				for _, endpoint := range trustedEndpoints {
-					if approval.URL == endpoint || approval.URL == endpoint+"/" {
-						t.Fatalf("integrated search transport requested approval for %s", approval.URL)
-					}
+				if approval.URL == "" || !approval.Reusable {
+					t.Fatalf("expected reusable URL approval, got %+v", approval.Request)
 				}
-				payload, err := json.Marshal(map[string]string{"id": approval.ID, "action": "once"})
+				payload, err := json.Marshal(map[string]string{"id": approval.ID, "action": "link"})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -97,6 +95,10 @@ func sendSurfaceGUIMessage(t *testing.T, serverURL, projectID, chatID string, co
 				if acknowledged.StatusCode != http.StatusNoContent {
 					t.Fatalf("approval status=%d: %s", acknowledged.StatusCode, body)
 				}
+				if approvedLinks[approval.URL] {
+					t.Fatalf("requested approval again for %s", approval.URL)
+				}
+				approvedLinks[approval.URL] = true
 			}
 		}
 	}
@@ -212,14 +214,20 @@ api_protocol = "anthropic"
 	}
 	projectID, chatID := createServerTestChat(t, server.URL)
 
+	approvedLinks := make(map[string]bool)
 	for i, prompt := range []string{"GUI search one", "GUI search two", "GUI fetch one", "GUI fetch two"} {
-		body := sendSurfaceGUIMessage(t, server.URL, projectID, chatID, prompt, exaHTTP.URL, parallelHTTP.URL)
+		body := sendSurfaceGUIMessage(t, server.URL, projectID, chatID, prompt, approvedLinks)
 		if !bytes.Contains(body, []byte(`"type":"chat_snapshot"`)) {
 			t.Fatalf("GUI response %d has no final snapshot: %s", i+1, body)
 		}
 		wantAdapter := []string{search.ExaAdapterName, search.ParallelAdapterName, "Direct content /exa-gui", "Direct content /parallel-gui"}[i]
 		if !bytes.Contains(body, []byte(wantAdapter)) {
 			t.Fatalf("GUI response %d does not contain adapter %q: %s", i+1, wantAdapter, body)
+		}
+	}
+	for _, link := range []string{exaHTTP.URL + "/", parallelHTTP.URL + "/", target.URL + "/exa-gui", target.URL + "/parallel-gui"} {
+		if !approvedLinks[link] {
+			t.Errorf("missing approval for %s", link)
 		}
 	}
 	if providerCalls.Load() != 8 {

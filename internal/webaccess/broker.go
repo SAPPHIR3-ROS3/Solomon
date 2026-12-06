@@ -24,6 +24,8 @@ type Broker struct {
 	pending map[string][]Pending
 }
 
+var ErrDenied = errors.New("web request denied")
+
 func (b *Broker) Approver(chat string) Approver {
 	return func(ctx context.Context, req Request, mode string) error {
 		return b.approve(ctx, chat, req, mode)
@@ -65,7 +67,7 @@ func (b *Broker) approve(ctx context.Context, chat string, req Request, mode str
 		return ctx.Err()
 	case allowed := <-pending.reply:
 		if !allowed {
-			return errors.New("web request denied")
+			return ErrDenied
 		}
 		return ctx.Err()
 	}
@@ -91,6 +93,7 @@ func (b *Broker) Decide(chat, id, action, section string) error {
 			return err
 		}
 	}
+	var grant Grant
 	switch action {
 	case "deny":
 	case "once":
@@ -101,7 +104,7 @@ func (b *Broker) Decide(chat, id, action, section string) error {
 		if pending.Mode != "ask-new-links" || !pending.Reusable {
 			return fmt.Errorf("approval scope is unavailable")
 		}
-		grant := Grant{URL: pending.URL}
+		grant = Grant{URL: pending.URL}
 		if action != "link" {
 			if !slices.Contains(pending.Sections, section) {
 				return fmt.Errorf("section does not cover the requested URL")
@@ -125,6 +128,20 @@ func (b *Broker) Decide(chat, id, action, section string) error {
 	}
 	b.pending[chat] = slices.Delete(entries, index, index+1)
 	pending.reply <- action != "deny"
+	if grant != (Grant{}) {
+		for key, requests := range b.pending {
+			if grant.Chat != "" && grant.Chat != key {
+				continue
+			}
+			b.pending[key] = slices.DeleteFunc(requests, func(request Pending) bool {
+				if request.Mode != "ask-new-links" || request.ctx.Err() != nil || !grant.Matches(request.Request) {
+					return false
+				}
+				request.reply <- true
+				return true
+			})
+		}
+	}
 	return nil
 }
 

@@ -89,13 +89,14 @@ func (t *commandTransport) Connect(ctx context.Context) (sdkmcp.Connection, erro
 		close(waitDone)
 	}()
 	connected = true
-	return &processConnection{Connection: conn, cmd: cmd, waitDone: waitDone}, nil
+	return &processConnection{Connection: conn, cmd: cmd, waitDone: waitDone, closeWeb: closeWeb}, nil
 }
 
 type processConnection struct {
 	sdkmcp.Connection
 	cmd      *exec.Cmd
 	waitDone chan struct{}
+	closeWeb func()
 }
 
 func (c *processConnection) Close() error {
@@ -105,17 +106,19 @@ func (c *processConnection) Close() error {
 		_ = c.cmd.Process.Kill()
 	}
 	<-c.waitDone
+	if c.closeWeb != nil {
+		c.closeWeb()
+	}
 	return err
 }
 
 type headerTransport struct {
-	trustedAdapter bool
-	policy         context.Context
-	endpoint       *url.URL
-	base           http.RoundTripper
-	headers        map[string]string
-	manager        *Manager
-	rateKey        string
+	policy   context.Context
+	endpoint *url.URL
+	base     http.RoundTripper
+	headers  map[string]string
+	manager  *Manager
+	rateKey  string
 }
 
 // persistentSSETransport keeps the initial connection timeout from cancelling
@@ -153,10 +156,7 @@ func (t *headerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		}
 	}
 	if t.policy != nil {
-		trusted := t.trustedAdapter && t.endpoint != nil && t.endpoint.User == nil && req.URL.User == nil &&
-			t.endpoint.Scheme == req.URL.Scheme && strings.EqualFold(t.endpoint.Host, req.URL.Host) &&
-			t.endpoint.RequestURI() == req.URL.RequestURI()
-		if err := approveRemoteRequest(req, t.policy, trusted); err != nil {
+		if err := approveRemoteRequest(req, t.policy); err != nil {
 			return nil, err
 		}
 	}
@@ -194,7 +194,6 @@ func (m *Manager) httpClient(sc ServerConfig) *http.Client {
 	endpoint, _ := url.Parse(sc.URL)
 	return &http.Client{Transport: &headerTransport{
 		base: base, headers: sc.Headers, manager: m, rateKey: internalRateLimitKey(sc), policy: m.options.WebPolicy, endpoint: endpoint,
-		trustedAdapter: sc.Internal && (sc.Adapter == "exa" || sc.Adapter == "parallel"),
 	}}
 }
 

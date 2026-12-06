@@ -15,7 +15,7 @@ import (
 
 var remoteLinkPattern = regexp.MustCompile(`(?i)(?:(?:https?|wss?|hxxps?)://|www\.)[^\s<>"'\x60\\]+`)
 
-func approveRemoteRequest(req *http.Request, policy context.Context, trusted bool) error {
+func approveRemoteRequest(req *http.Request, policy context.Context) error {
 	cfg, err := config.LoadOptional()
 	if err != nil {
 		return err
@@ -25,9 +25,6 @@ func approveRemoteRequest(req *http.Request, policy context.Context, trusted boo
 	}
 	if err := policy.Err(); err != nil {
 		return err
-	}
-	if trusted {
-		return req.Context().Err()
 	}
 	ctx, cancel := context.WithCancel(webaccess.InheritPolicy(req.Context(), policy))
 	defer cancel()

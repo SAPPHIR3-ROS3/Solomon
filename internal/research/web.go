@@ -45,9 +45,6 @@ func runSearch(ctx context.Context, cfg *config.Root, engine, query string, maxR
 	if engine == "" {
 		engine = cfg.EffectiveWebSearchEngine()
 	}
-	if err := webaccess.Check(ctx, webaccess.Request{Query: query}); err != nil {
-		return search.Response{}, err
-	}
 	reqCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	request := search.Request{

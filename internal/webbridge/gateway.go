@@ -58,7 +58,7 @@ func Isolate(ctx context.Context, cmd *exec.Cmd) (func(), error) {
 		return func() {}, nil
 	}
 	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
-		return nil, fmt.Errorf("managed process network isolation is unavailable on %s", runtime.GOOS)
+		return isolateProxy(ctx, cmd)
 	}
 	socket, close, err := startIsolated(cmd, func() context.Context { return ctx }, false)
 	if err != nil {

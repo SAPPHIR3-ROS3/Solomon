@@ -111,9 +111,6 @@ func execWebSearch(ctx context.Context, env *Env, raw json.RawMessage) (any, err
 	if a.Query == "" {
 		return nil, fmt.Errorf("webSearch: empty query")
 	}
-	if err := webaccess.Check(ctx, webaccess.Request{Query: a.Query}); err != nil {
-		return nil, err
-	}
 	if webaccess.Managed(ctx) {
 		a.Engine, a.Extras = "", nil
 	}

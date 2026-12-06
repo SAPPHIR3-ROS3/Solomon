@@ -12,12 +12,9 @@ import (
 )
 
 type Request struct {
-	OneTime   bool       `json:"-"`
 	URL       string     `json:"url,omitempty"`
 	Sections  []string   `json:"sections,omitempty"`
 	Reusable  bool       `json:"reusable,omitempty"`
-	Query     string     `json:"query,omitempty"`
-	Command   string     `json:"command,omitempty"`
 	Method    string     `json:"method,omitempty"`
 	Redirects []Redirect `json:"redirects,omitempty"`
 }
@@ -82,20 +79,16 @@ func Check(ctx context.Context, req Request) error {
 	if access.level == "none" {
 		return fmt.Errorf("web access is disabled")
 	}
-	if req.URL != "" {
-		normalized, err := canonical(req.URL)
-		if err != nil {
-			return err
-		}
-		req.URL = normalized
-		if req.Method == "" {
-			req.Method = http.MethodGet
-		}
-		if !req.OneTime {
-			req.Reusable = true
-			req.Sections = sections(normalized)
-		}
+	normalized, err := canonical(req.URL)
+	if err != nil {
+		return err
 	}
+	req.URL = normalized
+	if req.Method == "" {
+		req.Method = http.MethodGet
+	}
+	req.Reusable = true
+	req.Sections = sections(normalized)
 	if access.level == "open" {
 		return nil
 	}

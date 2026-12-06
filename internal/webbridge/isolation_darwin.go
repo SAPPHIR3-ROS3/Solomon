@@ -1,11 +1,16 @@
 package webbridge
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 )
+
+func isolateProxy(context.Context, *exec.Cmd) (func(), error) {
+	return nil, fmt.Errorf("proxy isolation is not used on darwin")
+}
 
 func isolateNetwork(cmd *exec.Cmd, socket string, browser bool) error {
 	const seatbelt = "/usr/bin/sandbox-exec"
