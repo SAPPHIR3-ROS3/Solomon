@@ -1,0 +1,271 @@
+package test
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"net/url"
+	"os"
+	"path/filepath"
+
+	"context"
+	"fmt"
+	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"net/http"
+	"net/http/httptest"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webfetch"
+)
+
+func TestWebPermissionDefaultsAndCeiling(t *testing.T) {
+	policy := config.CompiledAgentPermissionPolicy()
+	if policy.Web != "ask" || policy.MaxWeb != "ask-new-links" || policy.Files != "workspace" {
+		t.Fatalf("unexpected defaults: %+v", policy)
+	}
+	if _, err := policy.ResolveWebAccess("open"); err == nil {
+		t.Fatal("Open web exceeds the initial maximum")
+	}
+}
+
+func TestWebPermissionRedirectWaitsForDecision(t *testing.T) {
+	var visits atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		visits.Add(1)
+		fmt.Fprint(w, "destination")
+	}))
+	defer target.Close()
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL+"/docs/example", http.StatusFound)
+	}))
+	defer origin.Close()
+
+	var broker webaccess.Broker
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	ctx = webaccess.WithPolicy(ctx, "ask", broker.Approver("chat"))
+	done := make(chan error, 1)
+	go func() { _, err := webfetch.FetchURL(ctx, origin.URL, 3, nil); done <- err }()
+	initial := waitForWebApproval(t, &broker, "chat")
+	if len(initial.Redirects) != 0 {
+		t.Fatalf("initial request: %+v", initial)
+	}
+	if err := broker.Decide("chat", initial.ID, "once", ""); err != nil {
+		t.Fatal(err)
+	}
+	redirect := waitForWebApproval(t, &broker, "chat")
+	if visits.Load() != 0 || len(redirect.Redirects) != 1 || redirect.Redirects[0].Status != http.StatusFound {
+		t.Fatalf("redirect visited before approval or missing trace: %+v, visits=%d", redirect, visits.Load())
+	}
+	if err := broker.Decide("chat", redirect.ID, "deny", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err == nil || visits.Load() != 0 {
+		t.Fatalf("denied redirect returned %v, visits=%d", err, visits.Load())
+	}
+}
+
+func TestWebPermissionSectionAndGlobalRevocation(t *testing.T) {
+	setSolomonHome(t, t.TempDir())
+	var broker webaccess.Broker
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+	defer cancel()
+	check := func(b *webaccess.Broker, chat, url string) error {
+		return webaccess.Check(webaccess.WithPolicy(ctx, "ask-new-links", b.Approver(chat)), webaccess.Request{URL: url})
+	}
+	done := make(chan error, 1)
+	go func() { done <- check(&broker, "one", "https://project.example.com/docs/install/linux") }()
+	prompt := waitForWebApproval(t, &broker, "one")
+	if err := broker.Decide("one", prompt.ID, "section", "https://example.com"); err == nil {
+		t.Fatal("accepted a section outside the approval candidates")
+	}
+	if err := broker.Decide("one", prompt.ID, "section", "https://project.example.com/docs"); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	var restarted webaccess.Broker
+	if err := check(&restarted, "two", "https://project.example.com/docs/install/mac"); err != nil {
+		t.Fatal(err)
+	}
+	for _, raw := range []string{"https://other.example.com/docs/install/mac", "https://project.example.com/docs-old", "https://project.example.com/docs/%2e%2e/private"} {
+		go func() { done <- check(&restarted, "two", raw) }()
+		blocked := waitForWebApproval(t, &restarted, "two")
+		if err := restarted.Decide("two", blocked.ID, "deny", ""); err != nil {
+			t.Fatal(err)
+		}
+		if err := <-done; err == nil {
+			t.Fatalf("approved %s outside allowed scope", raw)
+		}
+	}
+	grants, err := restarted.Grants()
+	if err != nil || len(grants) != 1 {
+		t.Fatalf("global approvals = %v, %v", grants, err)
+	}
+	if err := restarted.Revoke(grants[0]); err != nil {
+		t.Fatal(err)
+	}
+	go func() { done <- check(&restarted, "two", "https://project.example.com/docs/install/mac") }()
+	revoked := waitForWebApproval(t, &restarted, "two")
+	if err := restarted.Decide("two", revoked.ID, "chat-section", revoked.Sections[0]); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	var reopened webaccess.Broker
+	if err := check(&reopened, "two", "https://project.example.com/docs/install/windows"); err != nil {
+		t.Fatal(err)
+	}
+	if grants, err := restarted.Grants(); err != nil || len(grants) != 0 {
+		t.Fatalf("chat approval persisted globally: %v, %v", grants, err)
+	}
+}
+
+func waitForWebApproval(t *testing.T, b *webaccess.Broker, chat string) webaccess.Pending {
+	t.Helper()
+	timer := time.NewTimer(time.Second)
+	defer timer.Stop()
+	poll := time.NewTicker(5 * time.Millisecond)
+	defer poll.Stop()
+	for {
+		if pending := b.Pending(chat); len(pending) > 0 {
+			return pending[0]
+		}
+		select {
+		case <-poll.C:
+		case <-timer.C:
+			t.Fatal("no pending web request")
+		}
+	}
+}
+
+func TestWebPermissionDaemonChatApproval(t *testing.T) {
+	var visits, calls atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		visits.Add(1)
+		fmt.Fprint(w, "Approved page content")
+	}))
+	defer target.Close()
+	first := surfaceAnthropicToolSSE("orchestrate", "web-fetch", map[string]any{
+		"source": surfaceWebOrchestrateSource("fetch", target.URL+"/docs/start", "read the requested documentation"),
+		"intent": "read the requested documentation",
+	})
+	second := surfaceAnthropicFinalSSE("done")
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		if calls.Add(1) == 1 {
+			_, _ = io.WriteString(w, first)
+			return
+		}
+		_, _ = io.WriteString(w, second)
+	}))
+	defer provider.Close()
+
+	daemon, stop := startServerForTest(t, serverruntime.Options{})
+	defer stop()
+	cfg := fmt.Sprintf(`[current]
+provider = "test"
+model = "claude-test"
+
+[providers.test]
+base_url = %q
+api_key = "test"
+api_protocol = "anthropic"
+`, provider.URL)
+	if err := os.WriteFile(filepath.Join(os.Getenv("SOLOMON_HOME"), "config.toml"), []byte(cfg), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	var project struct{ Project struct{ ID string } }
+	projects := daemon.URL + "/__solomon/projects"
+	decodeServerTestJSON(t, postJSONForServerTest(t, projects, map[string]string{"path": t.TempDir()}), &project)
+	var chat struct{ ID string }
+	decodeServerTestJSON(t, postJSONForServerTest(t, projects+"/"+project.Project.ID+"/chats", map[string]string{"title": "Web permission"}), &chat)
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	client := &http.Client{Timeout: 8 * time.Second}
+	messages, err := http.NewRequestWithContext(ctx, http.MethodPost, projects+"/"+project.Project.ID+"/chats/"+chat.ID+"/messages", bytes.NewBufferString(`{"content":"Fetch the documentation","webAccess":"ask-new-links"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	messages.Header.Set("Content-Type", "application/json")
+	stream, err := client.Do(messages)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stream.Body.Close()
+	if stream.StatusCode != http.StatusOK {
+		t.Fatalf("send status %d", stream.StatusCode)
+	}
+	approvals := daemon.URL + "/__solomon/web-access/pending?" + url.Values{"project": {project.Project.ID}, "chat": {chat.ID}}.Encode()
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	var pending []webaccess.Pending
+	for len(pending) == 0 {
+		r, err := client.Get(approvals)
+		if err != nil {
+			t.Fatal(err)
+		}
+		decodeServerTestJSON(t, r, &pending)
+		if len(pending) > 0 {
+			break
+		}
+		select {
+		case <-ticker.C:
+		case <-ctx.Done():
+			t.Fatal("daemon did not publish an approval request")
+		}
+	}
+	if visits.Load() != 0 || pending[0].URL != target.URL+"/docs/start" || pending[0].Mode != "ask-new-links" {
+		t.Fatalf("approval before request = %+v, visits=%d", pending, visits.Load())
+	}
+	payload, err := json.Marshal(map[string]string{"id": pending[0].ID, "action": "link"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	approve, err := http.NewRequestWithContext(ctx, http.MethodPost, approvals, bytes.NewReader(payload))
+	if err != nil {
+		t.Fatal(err)
+	}
+	approve.Header.Set("Content-Type", "application/json")
+	approve.Header.Set("Authorization", "Bearer invalid")
+	refused, err := client.Do(approve)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refused.Body.Close()
+	if refused.StatusCode != http.StatusForbidden || visits.Load() != 0 {
+		t.Fatalf("invalid client authorization returned %d and %d visits", refused.StatusCode, visits.Load())
+	}
+	tokenPath := filepath.Join(os.Getenv("SOLOMON_HOME"), "run", "server", "web-approval-token")
+	token, err := os.ReadFile(tokenPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	approve, err = http.NewRequestWithContext(ctx, http.MethodPost, approvals, bytes.NewReader(payload))
+	if err != nil {
+		t.Fatal(err)
+	}
+	approve.Header.Set("Content-Type", "application/json")
+	approve.Header.Set("Authorization", "Bearer "+string(token))
+	approved, err := client.Do(approve)
+	if err != nil {
+		t.Fatal(err)
+	}
+	approved.Body.Close()
+	if approved.StatusCode != http.StatusNoContent {
+		t.Fatalf("approval status %d", approved.StatusCode)
+	}
+	if _, err := io.Copy(io.Discard, stream.Body); err != nil {
+		t.Fatal(err)
+	}
+	if visits.Load() != 1 {
+		t.Fatalf("approved page visits = %d", visits.Load())
+	}
+}

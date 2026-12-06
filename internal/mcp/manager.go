@@ -262,7 +262,11 @@ func (m *Manager) openAndInstallSession(ctx context.Context, ss *serverSession, 
 	if m.closed.Load() {
 		return nil, ErrManagerClosed
 	}
-	connectCtx, cancel := context.WithTimeout(ctx, timeoutFor(ss.cfg, defaultConnectTimeout))
+	connectTimeout := defaultConnectTimeout
+	if m.options.WebPolicy != nil {
+		connectTimeout = defaultCallTimeout
+	}
+	connectCtx, cancel := context.WithTimeout(ctx, timeoutFor(ss.cfg, connectTimeout))
 	defer cancel()
 	if m.lifecycleCtx != nil {
 		stop := context.AfterFunc(m.lifecycleCtx, cancel)

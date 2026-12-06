@@ -22,7 +22,7 @@ func (r *Runtime) startResearchJob(ctx context.Context, query, category string) 
 	}
 	out := r.Out
 	webSearch, webFetch, release := r.researchWebResources()
-	record, err := research.GlobalManager().Start(ctx, research.StartRequest{
+	record, err := research.GlobalManager().Start(r.webContext(ctx), research.StartRequest{
 		Question:     query,
 		Category:     category,
 		ProjectHex:   r.ProjHex,
@@ -83,7 +83,7 @@ func (r *Runtime) ResumeResearch(target string) (research.JobRecord, error) {
 	}
 	out := r.Out
 	webSearch, webFetch, release := r.researchWebResources()
-	record, err := research.GlobalManager().Resume(context.Background(), r.ProjHex, target, research.StartRequest{
+	record, err := research.GlobalManager().Resume(r.webContext(context.Background()), r.ProjHex, target, research.StartRequest{
 		ProjectHex: r.ProjHex,
 		Model:      r.Model,
 		Cfg:        r.Cfg,

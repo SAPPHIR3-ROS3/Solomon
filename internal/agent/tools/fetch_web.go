@@ -1,6 +1,8 @@
 package tools
 
 import (
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+
 	"context"
 	"encoding/json"
 	"fmt"
@@ -21,7 +23,7 @@ func signatureFetchWeb(targetURL, intent string) {}
 const (
 	fetchWebDefaultTimeoutS  = webfetch.DefaultTimeoutS
 	fetchWebMaxTimeoutSecs   = webfetch.MaxTimeoutSecs
-	fetchMarkdownDescription = `Fetch a URL and return its content as Markdown. With web_search_engine = internal, use the host-managed Exa/Parallel MCP fetchers with the native CloakBrowser fallback; otherwise use the legacy HTTP fetcher. HTML pages are converted to CommonMark-style Markdown (headings, links, lists, code). Other common text types (plain, JSON, XML) are returned as fenced code blocks. Maximum legacy response body is 5MB. Only http(s) URLs. Optional timeoutSeconds (default 30, max 120).`
+	fetchMarkdownDescription = `Fetch a URL and return its content as Markdown. Daemon chats use direct HTTP so permissions can be checked before accessing the URL and each redirect. The standalone runtime can use its configured fetch adapters. HTML pages are converted to CommonMark-style Markdown (headings, links, lists, code). Other common text types (plain, JSON, XML) are returned as fenced code blocks. Maximum direct HTTP response body is 5MB. Only http(s) URLs. Optional timeoutSeconds (default 30, max 120).`
 )
 
 type fetchWebArgs struct {
@@ -82,7 +84,9 @@ func execFetchWeb(ctx context.Context, env *Env, raw json.RawMessage) (any, erro
 	defer cancel()
 	var res webfetch.Result
 	internalEngine := cfg == nil || strings.EqualFold(cfg.EffectiveWebSearchEngine(), search.InternalEngineName)
-	if env != nil && env.WebFetch != nil && internalEngine {
+	if webaccess.Managed(ctx) {
+		res, err = webfetch.FetchURL(reqCtx, a.URL, sec, cfg)
+	} else if env != nil && env.WebFetch != nil && internalEngine {
 		res, err = env.WebFetch.Fetch(reqCtx, webfetch.Request{
 			URL:            a.URL,
 			TimeoutSeconds: sec,
@@ -102,6 +106,9 @@ func execFetchWeb(ctx context.Context, env *Env, raw json.RawMessage) (any, erro
 		"status":      res.Status,
 		"contentType": res.ContentType,
 		"markdown":    res.Markdown,
+	}
+	if len(res.Redirects) > 0 {
+		out["redirects"] = res.Redirects
 	}
 	if res.Title != "" {
 		out["title"] = res.Title

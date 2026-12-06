@@ -16,6 +16,9 @@ func (m model) renderView() string {
 	if m.width < 42 || m.height < 24 {
 		return "Solomon\nResize to at least 42 × 24.\nCtrl+C to exit."
 	}
+	if m.webApproval.request != nil {
+		return m.webApprovalDialog()
+	}
 	if m.componentOpen {
 		return m.componentMap()
 	}

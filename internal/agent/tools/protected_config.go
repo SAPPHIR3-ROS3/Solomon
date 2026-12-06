@@ -8,33 +8,47 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 )
 
-type protectedConfig struct {
+type protectedPath struct {
 	path     string
 	location string
 	info     os.FileInfo
 }
+type protectedConfig []protectedPath
 
 func currentProtectedConfig() protectedConfig {
-	path, err := paths.ConfigPath()
-	if err != nil {
-		return protectedConfig{}
+	var files protectedConfig
+	for _, getPath := range []func() (string, error){paths.ConfigPath, paths.WebApprovalsPath, paths.WebApprovalClientPath} {
+		path, err := getPath()
+		if err != nil {
+			continue
+		}
+		path, err = filepath.Abs(path)
+		if err != nil {
+			continue
+		}
+		location, _ := existingRealPath(path)
+		info, _ := os.Stat(path)
+		files = append(files, protectedPath{path, location, info})
 	}
-	path, err = filepath.Abs(path)
-	if err != nil {
-		return protectedConfig{}
-	}
-	location, _ := existingRealPath(path)
-	info, _ := os.Stat(path)
-	return protectedConfig{path: path, location: location, info: info}
+	return files
 }
 
 func (config protectedConfig) matches(path string, info os.FileInfo) bool {
+	for _, file := range config {
+		if file.matches(path, info) {
+			return true
+		}
+	}
+	return false
+}
+
+func (config protectedPath) matches(path string, info os.FileInfo) bool {
 	return path == config.path || path == config.location ||
 		(config.info != nil && info != nil && os.SameFile(config.info, info))
 }
 
 func (config protectedConfig) check(path string, protectAncestors bool) error {
-	if config.path == "" {
+	if len(config) == 0 {
 		return nil
 	}
 	abs, err := filepath.Abs(path)
@@ -43,11 +57,13 @@ func (config protectedConfig) check(path string, protectAncestors bool) error {
 	}
 	location, _ := existingRealPath(abs)
 	info, _ := os.Stat(abs)
-	if config.matches(abs, info) || pathInside(abs, config.path) ||
-		(config.location != "" && location != "" && pathInside(location, config.location)) ||
-		(protectAncestors && (pathInside(config.path, abs) ||
-			(config.location != "" && location != "" && pathInside(config.location, location)))) {
-		return config.denied()
+	for _, file := range config {
+		if file.matches(abs, info) || pathInside(abs, file.path) ||
+			(file.location != "" && location != "" && pathInside(location, file.location)) ||
+			(protectAncestors && (pathInside(file.path, abs) ||
+				(file.location != "" && location != "" && pathInside(file.location, location)))) {
+			return config.denied()
+		}
 	}
 	return nil
 }

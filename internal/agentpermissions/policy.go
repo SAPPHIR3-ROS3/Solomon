@@ -16,6 +16,8 @@ type State struct {
 	Previous string `json:"previous,omitempty"`
 	Files    string `json:"files"`
 	MaxFiles string `json:"maxFiles"`
+	Web      string `json:"web,omitempty"`
+	MaxWeb   string `json:"maxWeb,omitempty"`
 }
 
 func fallback() State {
@@ -26,6 +28,12 @@ func fallback() State {
 func (state State) Policy() config.AgentPermissionPolicy {
 	policy := config.CompiledAgentPermissionPolicy()
 	policy.Files, policy.MaxFiles = state.Files, state.MaxFiles
+	if state.Web != "" {
+		policy.Web = state.Web
+	}
+	if state.MaxWeb != "" {
+		policy.MaxWeb = state.MaxWeb
+	}
 	return policy
 }
 
@@ -49,6 +57,9 @@ func Read() (State, error) {
 	}
 	if _, err := state.Policy().ResolveFileAccess(""); err != nil || state.Revision == 0 || !validDigest(state.Previous) {
 		return State{}, fmt.Errorf("invalid protected Agent Permissions state")
+	}
+	if _, err := state.Policy().ResolveWebAccess(""); err != nil {
+		return State{}, err
 	}
 	return state, nil
 }
@@ -94,6 +105,10 @@ func (state State) WithFileAccess(level string, changeDefault bool) (State, erro
 }
 
 func CommitFileAccess(expected, level string, changeDefault bool) error {
+	return CommitPermission(expected, "files", level, changeDefault)
+}
+
+func CommitPermission(expected, category, level string, changeDefault bool) error {
 	if !IsAdministrator() {
 		return fmt.Errorf("an elevated administrator session is required")
 	}
@@ -105,10 +120,50 @@ func CommitFileAccess(expected, level string, changeDefault bool) error {
 		if current.Digest() != expected {
 			return nil, fmt.Errorf("Agent Permissions changed; review and confirm the new values")
 		}
-		next, err := current.WithFileAccess(level, changeDefault)
+		next, err := current.WithPermission(category, level, changeDefault)
 		if err != nil || next == current {
 			return nil, err
 		}
 		return json.Marshal(next)
 	})
+}
+
+func (state State) WithPermission(category, level string, changeDefault bool) (State, error) {
+	if category == "files" {
+		return state.WithFileAccess(level, changeDefault)
+	}
+	if category != "web" || !config.ValidWebAccess(level) {
+		return State{}, fmt.Errorf("invalid %s permission level %q", category, level)
+	}
+	current := state.Policy()
+	next := state
+	next.Web, next.MaxWeb = current.Web, current.MaxWeb
+	if changeDefault {
+		next.Web = level
+	} else {
+		next.MaxWeb = level
+		if _, err := next.Policy().ResolveWebAccess(""); err != nil {
+			next.Web = level
+		}
+	}
+	if _, err := next.Policy().ResolveWebAccess(""); err != nil {
+		return State{}, err
+	}
+	if next.Web == current.Web && next.MaxWeb == current.MaxWeb {
+		return state, nil
+	}
+	if state.Revision == ^uint64(0) {
+		return State{}, fmt.Errorf("Agent Permissions revision exhausted")
+	}
+	next.Revision++
+	next.Previous = state.Digest()
+	return next, nil
+}
+
+func (state State) ChangeSummary(category string, next State) string {
+	before, after := state.Policy(), next.Policy()
+	if category == "web" {
+		return fmt.Sprintf("Web default: %s → %s\nWeb maximum: %s → %s", before.Web, after.Web, before.MaxWeb, after.MaxWeb)
+	}
+	return fmt.Sprintf("Files default: %s → %s\nFiles maximum: %s → %s", before.Files, after.Files, before.MaxFiles, after.MaxFiles)
 }

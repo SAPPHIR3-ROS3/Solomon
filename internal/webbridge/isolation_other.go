@@ -1,0 +1,16 @@
+//go:build !linux && !darwin
+
+package webbridge
+
+import (
+	"fmt"
+	"os/exec"
+)
+
+func isolateNetwork(*exec.Cmd, string, bool) error {
+	return fmt.Errorf("managed process network isolation is unavailable on this platform")
+}
+
+func RunBrowserChild([]string) error {
+	return fmt.Errorf("browser namespace child is available only on Linux")
+}

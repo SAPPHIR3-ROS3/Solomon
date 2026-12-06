@@ -79,3 +79,43 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.settings-web-grants {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 8px;
+  min-width: 0;
+}
+
+.settings-web-grants-toggle {
+  justify-self: start;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.settings-web-grants input,
+.settings-web-grant button {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-text);
+  padding: 6px 10px;
+}
+
+.settings-web-grant {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-web-grant > div > div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

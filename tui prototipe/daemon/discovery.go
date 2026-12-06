@@ -24,6 +24,7 @@ type State struct {
 
 type Client struct {
 	base string
+	home string
 	http *http.Client
 }
 
@@ -58,7 +59,7 @@ func Discover(ctx context.Context, home string) (*Client, error) {
 		return nil, errors.New("invalid daemon identity")
 	}
 	transport := &http.Transport{Proxy: nil, DialContext: (&net.Dialer{Timeout: time.Second}).DialContext, ResponseHeaderTimeout: 10 * time.Second}
-	client := &Client{base: strings.TrimRight(state.URL, "/"), http: &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	client := &Client{home: home, base: strings.TrimRight(state.URL, "/"), http: &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 	healthCtx, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(healthCtx, http.MethodGet, client.base+"/health", nil)

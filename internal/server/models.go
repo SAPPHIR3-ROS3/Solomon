@@ -163,6 +163,7 @@ type renameChatRequest struct {
 }
 
 type sendChatRequest struct {
+	WebAccess  string          `json:"webAccess,omitempty"`
 	FileAccess string          `json:"fileAccess,omitempty"`
 	Content    string          `json:"content"`
 	Images     []incomingImage `json:"images,omitempty"`

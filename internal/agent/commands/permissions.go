@@ -18,6 +18,6 @@ func RunAgentPermissions(out io.Writer, args []string) error {
 	}
 	defaults := cfg.EffectiveAgentPermissions()
 	active := agentpermissions.Active()
-	_, err = fmt.Fprintf(out, "Active policy: Files %s (maximum %s), Web %s, Usage %s (not enforced)\nStored preferences: Files %s, Web %s, Usage %s\n", active.Files, active.MaxFiles, active.Web, active.Usage, defaults.Files, defaults.Web, defaults.Usage)
+	_, err = fmt.Fprintf(out, "Active policy: Files %s (maximum %s), Web %s (maximum %s), Usage %s (not enforced)\nStored preferences: Files %s, Web %s, Usage %s\n", active.Files, active.MaxFiles, active.Web, active.MaxWeb, active.Usage, defaults.Files, defaults.Web, defaults.Usage)
 	return err
 }

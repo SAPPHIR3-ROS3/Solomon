@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	"io"
 	"net/http"
 	"net/url"
@@ -54,7 +53,7 @@ func (bingEngine) Search(ctx context.Context, req Request) (Response, error) {
 	httpReq.Header.Set("Accept", "application/json")
 	httpReq.Header.Set("Ocp-Apim-Subscription-Key", apiKey)
 
-	resp, err := networkhttp.DefaultClient.Do(httpReq)
+	resp, err := doSearchRequest(httpReq)
 	if err != nil {
 		return Response{}, fmt.Errorf("bing: request: %w", err)
 	}

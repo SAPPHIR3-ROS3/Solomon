@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { fetchPermissionDefaults, fileAccessLevels, usageAccessLevels, webAccessLevels, type FileAccessLevel } from "./permissionDefaults";
+import { fetchPermissionDefaults, fileAccessLevels, usageAccessLevels, webAccessLevels, type FileAccessLevel, type WebAccessLevel } from "./permissionDefaults";
 import "./permissions.css";
 
 const fileLevels = [
@@ -12,7 +12,7 @@ const fileLevels = [
 const webLevels = [
   { label: "No access", description: "Block web searches and site visits.", icon: "M3 12h18M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 0a16 16 0 0 1 0 18m0-18a16 16 0 0 0 0 18M2.5 2.5l19 19m0-19L2.5 21.5" },
   { label: "Ask first", description: "Ask before every new navigation.", icon: "M4 4h16v13H9l-5 4V4Zm5 5a3 3 0 0 1 6 0c0 2-3 2-3 4m0 2v.1" },
-  { label: "Ask for new sites", description: "Ask when a domain has no valid approval.", icon: "M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Zm-4-10 3 3 5-6" },
+  { label: "Ask for new links", description: "Ask when no approved link or section covers the destination.", icon: "M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Zm-4-10 3 3 5-6" },
   { label: "Open web", description: "Browse web normally. Explicit blocks still apply.", icon: "M3 12h18M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 0a16 16 0 0 1 0 18m0-18a16 16 0 0 0 0 18" },
 ];
 
@@ -49,11 +49,13 @@ function PermissionLevels({ label, levels, selected, maximum, onSelect, onHover,
   );
 }
 
-export function PermissionsControl({ open, onOpenChange, value, onChange }: {
+export function PermissionsControl({ open, onOpenChange, value, onChange, webValue, onWebChange }: {
   open: boolean;
   value?: FileAccessLevel;
   onChange: (access?: FileAccessLevel) => void;
   onOpenChange: (open: boolean) => void;
+  webValue?: WebAccessLevel;
+  onWebChange: (access?: WebAccessLevel) => void;
 }) {
   const panelID = useId();
   const control = useRef<HTMLDivElement>(null);
@@ -65,7 +67,11 @@ export function PermissionsControl({ open, onOpenChange, value, onChange }: {
   const selectedLevel = value === undefined ? defaultLevel : fileAccessLevels.indexOf(value);
   const fileLevel = maxLevel !== undefined && selectedLevel > maxLevel ? defaultLevel : selectedLevel;
   const previewFileLevel = hoveredFileLevel ?? focusedFileLevel ?? fileLevel;
-  const [webLevel, setWebLevel] = useState(0);
+  const [defaultWeb, setDefaultWeb] = useState(1);
+  const [maxWeb, setMaxWeb] = useState<number>();
+  const [previewWeb, setPreviewWeb] = useState<number>();
+  const requestedWeb = webValue === undefined ? defaultWeb : webAccessLevels.indexOf(webValue);
+  const webLevel = maxWeb !== undefined && requestedWeb > maxWeb ? defaultWeb : requestedWeb;
   const [sandboxLevel, setSandboxLevel] = useState(2);
 
   useEffect(() => {
@@ -78,7 +84,9 @@ export function PermissionsControl({ open, onOpenChange, value, onChange }: {
       if (files >= 0) setDefaultLevel(files);
       const limit = fileAccessLevels.indexOf(defaults.maxFiles);
       if (limit >= 0) setMaxLevel(limit);
-      if (web >= 0) setWebLevel(web);
+      if (web >= 0) setDefaultWeb(web);
+      const webLimit = webAccessLevels.indexOf(defaults.maxWeb);
+      if (webLimit >= 0) setMaxWeb(webLimit);
       if (usage >= 0) setSandboxLevel(usage);
     }).catch(() => {});
     return () => controller.abort();
@@ -88,6 +96,7 @@ export function PermissionsControl({ open, onOpenChange, value, onChange }: {
     if (!open) {
       setHoveredFileLevel(undefined);
       setFocusedFileLevel(undefined);
+      setPreviewWeb(undefined);
       return;
     }
     function closeOutside(event: PointerEvent) {
@@ -113,7 +122,7 @@ export function PermissionsControl({ open, onOpenChange, value, onChange }: {
         className="welcome-reasoning-label composer-permissions-trigger" onClick={() => onOpenChange(!open)}
         ref={trigger} type="button">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d={fileLevels[fileLevel].icon} /></svg>
-        <svg aria-hidden="true" className="is-unavailable" viewBox="0 0 24 24"><path d={webLevels[webLevel].icon} /></svg>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d={webLevels[webLevel].icon} /></svg>
         <svg aria-hidden="true" className="is-unavailable" viewBox="0 0 24 24"><path d={sandboxLevels[sandboxLevel].icon} /></svg>
       </button>
       {open ? (
@@ -132,8 +141,10 @@ export function PermissionsControl({ open, onOpenChange, value, onChange }: {
               ))}
             </dd>
             <dt>Web</dt>
-            <PermissionLevels label="Web" levels={webLevels} selected={webLevel} />
-            <dd><small>Not enforced yet</small></dd>
+            <PermissionLevels label="Web for this turn" levels={webLevels} selected={webLevel} maximum={maxWeb}
+              onSelect={(index) => onWebChange(index === defaultWeb ? undefined : webAccessLevels[index])}
+              onHover={setPreviewWeb} onFocus={setPreviewWeb} />
+            <dd><small>{webLevels[previewWeb ?? webLevel].description}</small></dd>
             <dt>Usage</dt>
             <PermissionLevels label="Usage" levels={sandboxLevels} selected={sandboxLevel} />
             <dd><small>Not enforced yet</small></dd>

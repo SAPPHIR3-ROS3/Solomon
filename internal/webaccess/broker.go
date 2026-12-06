@@ -1,0 +1,161 @@
+package webaccess
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"slices"
+	"sync"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agentpermissions"
+)
+
+type Pending struct {
+	Request
+	ID    string `json:"id"`
+	Mode  string `json:"mode"`
+	reply chan bool
+	ctx   context.Context
+}
+
+type Broker struct {
+	mu      sync.Mutex
+	pending map[string][]Pending
+}
+
+func (b *Broker) Approver(chat string) Approver {
+	return func(ctx context.Context, req Request, mode string) error {
+		return b.approve(ctx, chat, req, mode)
+	}
+}
+
+func (b *Broker) approve(ctx context.Context, chat string, req Request, mode string) error {
+	b.mu.Lock()
+	if mode == "ask-new-links" && req.Reusable {
+		grants, err := readGrants()
+		if err != nil {
+			b.mu.Unlock()
+			return err
+		}
+		allowed := slices.ContainsFunc(grants, func(grant Grant) bool {
+			return (grant.Chat == "" || grant.Chat == chat) && grant.Matches(req)
+		})
+		if allowed {
+			b.mu.Unlock()
+			return nil
+		}
+	}
+	pending := Pending{Request: req, ID: rand.Text(), Mode: mode, reply: make(chan bool, 1), ctx: ctx}
+	if b.pending == nil {
+		b.pending = make(map[string][]Pending)
+	}
+	b.pending[chat] = append(b.pending[chat], pending)
+	b.mu.Unlock()
+	defer func() {
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		b.pending[chat] = slices.DeleteFunc(b.pending[chat], func(p Pending) bool { return p.ID == pending.ID })
+		if len(b.pending[chat]) == 0 {
+			delete(b.pending, chat)
+		}
+	}()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case allowed := <-pending.reply:
+		if !allowed {
+			return errors.New("web request denied")
+		}
+		return ctx.Err()
+	}
+}
+
+func (b *Broker) Pending(chat string) []Pending {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return slices.DeleteFunc(slices.Clone(b.pending[chat]), func(p Pending) bool { return p.ctx.Err() != nil })
+}
+
+func (b *Broker) Decide(chat, id, action, section string) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	entries := b.pending[chat]
+	index := slices.IndexFunc(entries, func(p Pending) bool { return p.ID == id })
+	if index < 0 || entries[index].ctx.Err() != nil {
+		return fmt.Errorf("web request is no longer pending")
+	}
+	pending := entries[index]
+	if action != "deny" {
+		if _, err := agentpermissions.Active().ResolveWebAccess(pending.Mode); err != nil {
+			return err
+		}
+	}
+	switch action {
+	case "deny":
+	case "once":
+		if pending.Mode == "ask-new-links" && pending.Reusable {
+			return fmt.Errorf("choose a link or section approval")
+		}
+	case "link", "section", "chat-section":
+		if pending.Mode != "ask-new-links" || !pending.Reusable {
+			return fmt.Errorf("approval scope is unavailable")
+		}
+		grant := Grant{URL: pending.URL}
+		if action != "link" {
+			if !slices.Contains(pending.Sections, section) {
+				return fmt.Errorf("section does not cover the requested URL")
+			}
+			grant = Grant{URL: section, Section: true}
+		}
+		if action == "chat-section" {
+			grant.Chat = chat
+		}
+		grants, err := readGrants()
+		if err != nil {
+			return err
+		}
+		if !slices.Contains(grants, grant) {
+			if err := saveGrants(append(grants, grant)); err != nil {
+				return err
+			}
+		}
+	default:
+		return fmt.Errorf("unknown web approval action")
+	}
+	b.pending[chat] = slices.Delete(entries, index, index+1)
+	pending.reply <- action != "deny"
+	return nil
+}
+
+func (b *Broker) Grants() ([]Grant, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	grants, err := readGrants()
+	return slices.DeleteFunc(grants, func(grant Grant) bool { return grant.Chat != "" }), err
+}
+
+func (b *Broker) Revoke(grant Grant) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	grant.Chat = ""
+	return revokeGrants(func(saved Grant) bool { return saved == grant })
+}
+
+func (b *Broker) ForgetChat(chat string) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return revokeGrants(func(grant Grant) bool { return grant.Chat == chat })
+}
+
+func revokeGrants(match func(Grant) bool) error {
+	grants, err := readGrants()
+	if err != nil {
+		return err
+	}
+	remaining := slices.DeleteFunc(grants, match)
+	if len(remaining) == len(grants) {
+		return nil
+	}
+	return saveGrants(remaining)
+}

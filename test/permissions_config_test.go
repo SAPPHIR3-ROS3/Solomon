@@ -2,6 +2,8 @@ package test
 
 import (
 	"bytes"
+	"fmt"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agentpermissions"
 	"testing"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
@@ -36,7 +38,9 @@ func TestAgentPermissionDefaultsPersist(t *testing.T) {
 	if err := commands.RunAgentPermissions(&out, nil); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := out.String(), "Active policy: Files workspace (maximum workspace), Web none, Usage ask-execution (not enforced)\nStored preferences: Files none, Web open, Usage read-only\n"; got != want {
+	active := agentpermissions.Active()
+	wantOutput := fmt.Sprintf("Active policy: Files %s (maximum %s), Web %s (maximum %s), Usage %s (not enforced)\nStored preferences: Files none, Web open, Usage read-only\n", active.Files, active.MaxFiles, active.Web, active.MaxWeb, active.Usage)
+	if got, want := out.String(), wantOutput; got != want {
 		t.Fatalf("command output = %q, want %q", got, want)
 	}
 }

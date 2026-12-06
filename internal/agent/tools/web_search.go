@@ -1,6 +1,8 @@
 package tools
 
 import (
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+
 	"context"
 	"encoding/json"
 	"fmt"
@@ -108,6 +110,12 @@ func execWebSearch(ctx context.Context, env *Env, raw json.RawMessage) (any, err
 	a.Engine = strings.TrimSpace(a.Engine)
 	if a.Query == "" {
 		return nil, fmt.Errorf("webSearch: empty query")
+	}
+	if err := webaccess.Check(ctx, webaccess.Request{Query: a.Query}); err != nil {
+		return nil, err
+	}
+	if webaccess.Managed(ctx) {
+		a.Engine, a.Extras = "", nil
 	}
 	engine := strings.TrimSpace(a.Engine)
 	if engine == "" {

@@ -1,0 +1,53 @@
+.chat-rate-limit-resume-card.web-approval {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 2px;
+  padding: 14px 14px 28px;
+}
+
+.web-approval-info { gap: 10px; }
+.web-approval-info > span { flex: none; }
+.web-approval-target { flex: 1; min-width: 0; position: relative; }
+.web-approval-target .chat-rate-limit-resume-models { display: block; max-width: none; }
+.web-approval-tooltip {
+  display: none;
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(100% + 6px);
+  pointer-events: none;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  box-shadow: 0 10px 24px rgb(0 0 0 / 32%);
+  padding: 10px;
+  overflow-wrap: anywhere;
+  font: 11px/1.45 "Geist Mono", ui-monospace, monospace;
+  z-index: 1;
+}
+.web-approval-target:is(:hover, :focus-within) .web-approval-tooltip { display: block; }
+.chat-rate-limit-resume-card.web-approval:has(.web-approval-target:is(:hover, :focus-within)) { z-index: 3; }
+.web-approval-section {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font: 11px/1.4 "Geist Mono", ui-monospace, monospace;
+  color: var(--color-text-muted);
+}
+.web-approval-redirects { color: var(--color-text-muted); font: 500 12px/1.4 "Geist", sans-serif; }
+.web-approval-redirects summary { cursor: pointer; }
+.web-approval-redirects ol { margin: 4px 0; max-height: 100px; overflow: auto; overflow-wrap: anywhere; }
+.web-approval-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 3px; }
+.web-approval-actions [data-action="deny"] { background: transparent; border-color: var(--color-border); }
+.chat-rate-limit-resume-card.web-approval ~ .chat-composer .welcome-composer {
+  background: color-mix(in srgb, var(--color-canvas) 72%, transparent);
+  backdrop-filter: blur(18px);
+}
+
+.web-approval-section select {
+  max-width: 85%;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  font: inherit;
+}

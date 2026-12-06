@@ -15,14 +15,18 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/prompt"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 
 	"github.com/openai/openai-go/v2"
 )
 
+const shellDescription = "Run a shell command in the harness working directory. In daemon sessions, use solomon web-request URL for HTTP(S) access subject to Web permissions."
+
 func signatureShell(command string) {}
 
 func shellOpenAI() openai.ChatCompletionToolUnionParam {
-	return nativeToolUnion("shell", "Run a shell command in the harness working directory.", map[string]any{
+	return nativeToolUnion("shell", shellDescription, map[string]any{
 		"command": map[string]any{"type": "string", "description": "Shell command to run"},
 		"intent":  map[string]any{"type": "string", "description": "Brief phrase describing why this command is being run"},
 		"timeoutSeconds": map[string]any{
@@ -37,7 +41,7 @@ func appendShellDump(b *dumpBuilder) error {
 	if err != nil {
 		return err
 	}
-	b.addBlock("shell", "Run a shell command in the harness working directory. Requires intent (brief purpose). Optional JSON fields may tweak behavior.", sig)
+	b.addBlock("shell", shellDescription+" Requires intent (brief purpose). Optional JSON fields may tweak behavior.", sig)
 	return nil
 }
 
@@ -90,9 +94,17 @@ func runShell(ctx context.Context, env *Env, rawMap map[string]json.RawMessage, 
 	cctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	c := NewShellCommand(cctx, wd, command)
+	closeWeb, err := webbridge.Isolate(cctx, c)
+	if err != nil {
+		return nil, err
+	}
+	defer closeWeb()
 	started := time.Now()
 	out, err := c.CombinedOutput()
 	logging.ProcessFinished(cctx, c, "tool.shell", started, err)
+	if err != nil && c.Process == nil && webaccess.Managed(cctx) {
+		return nil, fmt.Errorf("start Web-isolated shell: %w", err)
+	}
 	exit := 0
 	if err != nil {
 		var ee *exec.ExitError

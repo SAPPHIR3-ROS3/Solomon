@@ -3,6 +3,7 @@ package search
 import (
 	"context"
 	"fmt"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 	"net/http"
 	"net/url"
 	"strings"
@@ -39,6 +40,12 @@ func (a *NativeCloakAdapter) Search(ctx context.Context, req Request) (Response,
 	}
 	if ctx == nil {
 		ctx = context.Background()
+	}
+	if webaccess.Managed(ctx) {
+		guarded, ok := a.browser.(interface{ EnforcesWebPolicy() bool })
+		if !ok || !guarded.EnforcesWebPolicy() {
+			return Response{}, fmt.Errorf("browser-based search requires a permission-checked browser")
+		}
 	}
 	query := strings.TrimSpace(req.Query)
 	if query == "" {

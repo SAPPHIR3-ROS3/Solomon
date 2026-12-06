@@ -142,3 +142,15 @@ func normalizeBM25Score(raw, ceil float64) float64 {
 	}
 	return n
 }
+
+func BestTextMatches(documents []string, query string, limit int) []int {
+	if limit <= 0 {
+		return nil
+	}
+	ranked := newBM25Corpus(documents).rankedDocs(tokenizeSearchText(query))
+	matches := make([]int, min(limit, len(ranked)))
+	for i := range matches {
+		matches[i] = ranked[i].index
+	}
+	return matches
+}

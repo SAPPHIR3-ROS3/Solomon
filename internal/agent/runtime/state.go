@@ -1,6 +1,8 @@
 package agentruntime
 
 import (
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/atmention"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
@@ -35,6 +37,8 @@ type Runtime struct {
 	ProjHex    string
 	ProjRoot   string
 	FileAccess string
+	WebAccess  string
+	ApproveWeb webaccess.Approver
 
 	Mode string
 

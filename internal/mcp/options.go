@@ -15,6 +15,7 @@ import (
 // updates. The manager wraps the list-change handlers so its own catalogs are
 // refreshed asynchronously without blocking the SDK's notification reader.
 type ManagerOptions struct {
+	WebPolicy     context.Context
 	ClientOptions sdkmcp.ClientOptions
 
 	// LazyInternalAdapters connects Exa/Parallel only for an adapter call and

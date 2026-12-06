@@ -52,6 +52,7 @@ type model struct {
 	mouseEvents                                     *mouseQueue
 	componentCache                                  *componentRenderCache
 	backend                                         backendState
+	webApproval                                     webApprovalState
 }
 
 func newModel(variant int) model {
@@ -77,12 +78,18 @@ func pulse() tea.Cmd {
 }
 func (m model) Init() tea.Cmd {
 	if len(m.streaming) > 0 || m.workedForActive() || m.notificationActive() || m.notificationActive() {
-		return tea.Batch(m.pollInterface(), pulse())
+		return tea.Batch(m.pollInterface(), m.pollWebApproval(), pulse())
 	}
-	return m.pollInterface()
+	return tea.Batch(m.pollInterface(), m.pollWebApproval())
 }
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
+	case webApprovalPoll:
+		return m.updateWebApprovals(v)
+	case webApprovalDecision:
+		return m.finishWebApproval(v)
+	case backendMsg:
+		return m.updateBackend(v)
 	case interfaceMsg:
 		index, offset := m.scrollAnchor()
 		atBottom := m.scroll == 0
@@ -150,6 +157,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case tea.MouseMsg:
+		if m.webApproval.request != nil {
+			return m, nil
+		}
 		if !m.liveCfg.Mouse {
 			return m, nil
 		}
@@ -178,6 +188,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if v.String() == "ctrl+c" || m.liveCfg.Action("global", v.String()) == "quit" {
 			return m, tea.Quit
+		}
+		if m.webApproval.request != nil {
+			return m.webApprovalKey(v)
 		}
 		if m.componentOpen {
 			return m.handleComponentKey(v)

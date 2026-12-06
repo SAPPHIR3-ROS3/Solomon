@@ -48,7 +48,13 @@ func (a *chatAPI) handleSendChatMessage(w http.ResponseWriter, r *http.Request, 
 		a.handleSendSlashCommand(w, r, projectID, projectRoot, chatID, sess, content, clientSurface(r, req.Surface))
 		return
 	}
-	fileAccess, err := agentpermissions.Active().ResolveFileAccess(req.FileAccess)
+	policy := agentpermissions.Active()
+	webAccess, err := policy.ResolveWebAccess(req.WebAccess)
+	if err != nil {
+		writeAPIError(w, http.StatusBadRequest, err)
+		return
+	}
+	fileAccess, err := policy.ResolveFileAccess(req.FileAccess)
 	if err != nil {
 		writeAPIError(w, http.StatusBadRequest, err)
 		return
@@ -95,10 +101,11 @@ func (a *chatAPI) handleSendChatMessage(w http.ResponseWriter, r *http.Request, 
 	go func() {
 		rt := agentruntime.NewRuntime(nil, cfg, prov, projectID, projectRoot, sess)
 		rt.FileAccess = fileAccess
+		rt.WebAccess, rt.ApproveWeb = webAccess, a.webAccess.Approver(key)
 		rt.Out = io.Discard
 		rt.EventSink = run
 		rt.Surface = surface
-		a.attachBrowser(rt, projectID, chatID)
+		a.attachBrowser(run.ctx, rt, projectID, chatID)
 		rt.InitMCP(run.ctx)
 
 		// Start title generation only after the assistant request is on the

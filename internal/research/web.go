@@ -9,6 +9,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/search"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webfetch"
 )
 
@@ -44,6 +45,9 @@ func runSearch(ctx context.Context, cfg *config.Root, engine, query string, maxR
 	if engine == "" {
 		engine = cfg.EffectiveWebSearchEngine()
 	}
+	if err := webaccess.Check(ctx, webaccess.Request{Query: query}); err != nil {
+		return search.Response{}, err
+	}
 	reqCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	request := search.Request{
@@ -68,7 +72,9 @@ func runSearch(ctx context.Context, cfg *config.Root, engine, query string, maxR
 func fetchPage(ctx context.Context, cfg *config.Root, pageURL string, internalFetcher webfetch.Fetcher) (webfetch.Result, error) {
 	var res webfetch.Result
 	var err error
-	if cfg != nil && strings.EqualFold(cfg.EffectiveWebSearchEngine(), search.InternalEngineName) {
+	if webaccess.Managed(ctx) {
+		res, err = webfetch.FetchURL(ctx, pageURL, webfetch.DefaultTimeoutS, cfg)
+	} else if cfg != nil && strings.EqualFold(cfg.EffectiveWebSearchEngine(), search.InternalEngineName) {
 		if internalFetcher == nil {
 			err = fmt.Errorf("internal web-fetch router unavailable")
 		} else {

@@ -29,6 +29,22 @@ func ConfigPath() (string, error) {
 	return filepath.Join(root, "config.toml"), nil
 }
 
+func WebApprovalClientPath() (string, error) {
+	root, err := SolomonHome()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(root, "run", "server", "web-approval-token"), nil
+}
+
+func WebApprovalsPath() (string, error) {
+	root, err := SolomonHome()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(root, "web-approvals.json"), nil
+}
+
 func MCPConfigPath() (string, error) {
 	if p := os.Getenv("SOLOMON_MCP_CONFIG"); p != "" {
 		return p, nil

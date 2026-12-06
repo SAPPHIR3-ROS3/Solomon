@@ -1,6 +1,7 @@
 import readline from "node:readline";
 import * as interaction from './interaction.mjs';
 import * as navigation from './navigation.mjs';
+import * as web from './web.mjs';
 import * as diagnostics from './diagnostics/index.mjs';
 
 let browser;
@@ -33,7 +34,7 @@ async function ensureContext() {
         headers: token ? { Authorization: 'Bearer ' + token } : {},
         timeout: 5000,
       });
-      context = await browser.newContext();
+      context = await web.newContext(browser);
       usingObscura = true;
       return;
     } catch (error) {
@@ -44,9 +45,10 @@ async function ensureContext() {
   }
   usingObscura = false;
   try {
-    const { launch } = await import("cloakbrowser");
-    browser = await launch({ headless: true, humanize: false, geoip: false });
-    context = await browser.newContext();
+    const { launch, binaryInfo } = await import("cloakbrowser");
+    if (web.managed && !binaryInfo().installed) throw new Error("Install the CloakBrowser binary before starting a managed browser");
+    browser = await launch({ headless: true, humanize: false, geoip: false, args: web.browserArguments });
+    context = await web.newContext(browser);
   } catch (error) {
     if (browser) await browser.close().catch(() => undefined);
     browser = undefined;
@@ -68,7 +70,7 @@ async function newTab(contextName) {
   if (contextName) {
     if (!contexts.has(contextName)) {
       if (contexts.size >= 8) throw new Error('Cloak context limit reached');
-      contexts.set(contextName, await browser.newContext());
+      contexts.set(contextName, await web.newContext(browser));
     }
     target = contexts.get(contextName);
   }
@@ -85,6 +87,7 @@ async function newTab(contextName) {
     metadata.delete(tabID);
   });
   try {
+    await web.attach(page);
     await navigation.attach(page, tabID, !usingObscura);
     diagnostics.attach(page, tabID);
   } catch (error) {

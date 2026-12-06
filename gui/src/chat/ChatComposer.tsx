@@ -1,4 +1,4 @@
-import type { FileAccessLevel } from "./permissionDefaults";
+import type { FileAccessLevel, WebAccessLevel } from "./permissionDefaults";
 import { installWorkspaceDrop } from "./workspaceDrop";
 import { fetchProjectAtMentionSuggestions } from "../projects/projects";
 import { ReasoningControl } from "./ReasoningControl";
@@ -31,7 +31,7 @@ export type ChatComposerProps = {
   onProviderChange?: (provider: string, model: string) => void;
   onModeChange?: (mode: "agent" | "chat") => void;
   onOpenMenuChange?: (menu: ChatComposerMenu) => void;
-  onSend?: (content: string, images: ComposerImageAttachment[], clips?: ComposerTerminalClip[], fileAccess?: FileAccessLevel) => void | Promise<void>;
+  onSend?: (content: string, images: ComposerImageAttachment[], clips?: ComposerTerminalClip[], fileAccess?: FileAccessLevel, webAccess?: WebAccessLevel) => void | Promise<void>;
   onStopStreaming?: () => void;
   onFastModeChange?: (enabled: boolean) => void;
   onReasoningChange?: (effort: ReasoningEffort) => void;
@@ -71,6 +71,7 @@ export function ChatComposer({
   activeDraftKey.current = key;
   const { draft, images, clips, setDraft, setImages, setClips, clearSentDraft } = useComposerDraft(key);
   const [fileAccess, setFileAccess] = useState<FileAccessLevel>();
+  const [webAccess, setWebAccess] = useState<WebAccessLevel>();
   const [capability, setCapability] = useState<ReasoningCapability>();
   const [reasoning, setReasoning] = useState<ReasoningEffort>(initialReasoning);
   const [fastOn, setFastOn] = useState(initialFastMode);
@@ -206,7 +207,7 @@ export function ChatComposer({
       setMode(content === "/agent" ? "agent" : "chat");
     }
     try {
-      if (onSend) await onSend(content, images, clips, isCommand ? undefined : fileAccess);
+      if (onSend) await onSend(content, images, clips, isCommand ? undefined : fileAccess, isCommand ? undefined : webAccess);
       else {
         if (images.length || clips.length) throw new Error("Send attachments separately from slash commands");
         await sendProjectCommand(projectID ?? "", content);
@@ -215,7 +216,10 @@ export function ChatComposer({
       notifyError(reason instanceof Error ? reason.message : "Unable to run command");
       return;
     }
-    if (!isCommand) setFileAccess(undefined);
+    if (!isCommand) {
+      setFileAccess(undefined);
+      setWebAccess(undefined);
+    }
     clearSentDraft();
   }
 
@@ -288,6 +292,8 @@ export function ChatComposer({
             />
             <PermissionsControl
               value={fileAccess}
+              webValue={webAccess}
+              onWebChange={setWebAccess}
               onChange={setFileAccess}
               open={openMenu === "permissions"}
               onOpenChange={(open) => setOpenMenu(open ? "permissions" : null)}

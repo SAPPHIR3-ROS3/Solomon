@@ -17,7 +17,7 @@ type AgentPermissionDefaults struct {
 }
 
 func CompiledAgentPermissions() AgentPermissionDefaults {
-	return AgentPermissionDefaults{Files: "workspace", Web: "none", Usage: "ask-execution"}
+	return AgentPermissionDefaults{Files: "workspace", Web: "ask", Usage: "ask-execution"}
 }
 
 var fileAccessOrder = [...]string{"none", "workspace", "user", "system"}
@@ -25,10 +25,11 @@ var fileAccessOrder = [...]string{"none", "workspace", "user", "system"}
 type AgentPermissionPolicy struct {
 	AgentPermissionDefaults
 	MaxFiles string `json:"maxFiles"`
+	MaxWeb   string `json:"maxWeb"`
 }
 
 func CompiledAgentPermissionPolicy() AgentPermissionPolicy {
-	return AgentPermissionPolicy{AgentPermissionDefaults: CompiledAgentPermissions(), MaxFiles: "workspace"}
+	return AgentPermissionPolicy{AgentPermissionDefaults: CompiledAgentPermissions(), MaxFiles: "workspace", MaxWeb: "ask-new-links"}
 }
 
 func ValidFileAccess(value string) bool {
@@ -54,8 +55,11 @@ func (r *Root) EffectiveAgentPermissions() AgentPermissionDefaults {
 	if !ValidFileAccess(permissions.Files) {
 		permissions.Files = "workspace"
 	}
-	if !slices.Contains([]string{"none", "ask", "ask-new-sites", "open"}, permissions.Web) {
-		permissions.Web = "ask-new-sites"
+	if permissions.Web == "ask-new-sites" {
+		permissions.Web = "ask-new-links"
+	}
+	if !ValidWebAccess(permissions.Web) {
+		permissions.Web = "ask"
 	}
 	if !slices.Contains([]string{"read-only", "ask", "ask-execution", "full"}, permissions.Usage) {
 		permissions.Usage = "ask-execution"
@@ -80,4 +84,22 @@ func readAgentPermissionDefaults() (AgentPermissionDefaults, error) {
 	}
 	err = toml.Unmarshal(data, &file)
 	return file.AgentPermissions, err
+}
+
+var webAccessOrder = [...]string{"none", "ask", "ask-new-links", "open"}
+
+func ValidWebAccess(value string) bool { return slices.Contains(webAccessOrder[:], value) }
+
+func (policy AgentPermissionPolicy) ResolveWebAccess(requested string) (string, error) {
+	if requested == "" {
+		requested = policy.Web
+	}
+	level := slices.Index(webAccessOrder[:], requested)
+	if level < 0 {
+		return "", fmt.Errorf("unknown web access level %q", requested)
+	}
+	if level > slices.Index(webAccessOrder[:], policy.MaxWeb) {
+		return "", fmt.Errorf("web access level %q exceeds the authorized maximum %q", requested, policy.MaxWeb)
+	}
+	return requested, nil
 }

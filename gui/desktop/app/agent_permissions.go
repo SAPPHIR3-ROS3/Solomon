@@ -17,11 +17,19 @@ func (b *ServerBridge) AgentPermissionHelperAvailable() bool {
 }
 
 func (b *ServerBridge) ChangeAgentFilePermission(level, target string) error {
+	return b.changeAgentPermission("files", level, target)
+}
+
+func (b *ServerBridge) ChangeAgentWebPermission(level, target string) error {
+	return b.changeAgentPermission("web", level, target)
+}
+
+func (b *ServerBridge) changeAgentPermission(category, level, target string) error {
 	if b.ctx == nil || agentpermissions.IsAdministrator() {
 		return fmt.Errorf("open a non-elevated Solomon desktop to change Agent Permissions")
 	}
 	if target != "default" && target != "maximum" {
-		return fmt.Errorf("invalid Files permission target")
+		return fmt.Errorf("invalid Agent Permissions target")
 	}
 	if !permissionDialog.TryLock() {
 		return fmt.Errorf("an Agent Permissions change is already pending")
@@ -32,7 +40,7 @@ func (b *ServerBridge) ChangeAgentFilePermission(level, target string) error {
 	if err != nil {
 		return err
 	}
-	next, err := current.WithFileAccess(level, target == "default")
+	next, err := current.WithPermission(category, level, target == "default")
 	if err != nil || next == current {
 		return err
 	}
@@ -47,7 +55,7 @@ func (b *ServerBridge) ChangeAgentFilePermission(level, target string) error {
 	}
 	answer, err := wailsruntime.MessageDialog(b.ctx, wailsruntime.MessageDialogOptions{
 		Type: wailsruntime.QuestionDialog, Title: "Solomon Agent Permissions",
-		Message: fmt.Sprintf("Files default: %s → %s\nFiles maximum: %s → %s", current.Files, next.Files, current.MaxFiles, next.MaxFiles),
+		Message: current.ChangeSummary(category, next),
 		Buttons: []string{"Yes", "No"}, DefaultButton: "No", CancelButton: "No",
 	})
 	if err != nil {
@@ -56,5 +64,5 @@ func (b *ServerBridge) ChangeAgentFilePermission(level, target string) error {
 	if answer != "Yes" {
 		return fmt.Errorf("permission change cancelled")
 	}
-	return launchPermissionHelper(b.ctx, helper, []string{"permission", "files", level, target, current.Digest()})
+	return launchPermissionHelper(b.ctx, helper, []string{"permission", category, level, target, current.Digest()})
 }
