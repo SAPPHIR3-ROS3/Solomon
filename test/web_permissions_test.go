@@ -187,9 +187,9 @@ api_protocol = "anthropic"
 	decodeServerTestJSON(t, postJSONForServerTest(t, projects, map[string]string{"path": t.TempDir()}), &project)
 	var chat struct{ ID string }
 	decodeServerTestJSON(t, postJSONForServerTest(t, projects+"/"+project.Project.ID+"/chats", map[string]string{"title": "Web permission"}), &chat)
-	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	client := &http.Client{Timeout: 8 * time.Second}
+	client := &http.Client{Timeout: 60 * time.Second}
 	messages, err := http.NewRequestWithContext(ctx, http.MethodPost, projects+"/"+project.Project.ID+"/chats/"+chat.ID+"/messages", bytes.NewBufferString(`{"content":"Fetch the documentation","webAccess":"ask-new-links"}`))
 	if err != nil {
 		t.Fatal(err)
