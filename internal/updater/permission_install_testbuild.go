@@ -13,8 +13,8 @@ import (
 )
 
 func InstallLocalTestPermissionHelper(ctx context.Context, output io.Writer) error {
-	if runtime.GOOS != "linux" {
-		return fmt.Errorf("the unsigned helper test mode is available only on Linux")
+	if runtime.GOOS != "linux" && runtime.GOOS != "windows" {
+		return fmt.Errorf("the unsigned helper test mode is available only on Linux and Windows")
 	}
 	stage, err := os.MkdirTemp("", "solomonh-local-test-*")
 	if err != nil {
@@ -22,6 +22,9 @@ func InstallLocalTestPermissionHelper(ctx context.Context, output io.Writer) err
 	}
 	defer os.RemoveAll(stage)
 	path := filepath.Join(stage, "solomonh")
+	if runtime.GOOS == "windows" {
+		path += ".exe"
+	}
 	build := exec.CommandContext(ctx, "go", "build", "-trimpath", "-ldflags=-X main.version="+agentpermissions.LocalTestHelperVersion, "-o", path, "./cmd/solomonh")
 	build.Stdout, build.Stderr = output, output
 	if err := build.Run(); err != nil {

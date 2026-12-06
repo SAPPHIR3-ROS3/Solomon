@@ -14,7 +14,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func installProtectedPermissionHelper(ctx context.Context, source, digest string, _ bool, output io.Writer) error {
+func installProtectedPermissionHelper(ctx context.Context, source, digest string, localTest bool, output io.Writer) error {
 	system, err := windows.GetSystemDirectory()
 	if err != nil {
 		return err
@@ -25,7 +25,7 @@ func installProtectedPermissionHelper(ctx context.Context, source, digest string
 	}
 	powershell := filepath.Join(system, "WindowsPowerShell", "v1.0", "powershell.exe")
 	quote := func(value string) string { return "'" + strings.ReplaceAll(value, "'", "''") + "'" }
-	script := fmt.Sprintf("$source = %s\n$digest = %s\n$directory = %s\n", quote(source), quote(digest), quote(filepath.Join(root, "Solomon"))) + `
+	script := fmt.Sprintf("$source = %s\n$digest = %s\n$directory = %s\n$localTest = $%t\n", quote(source), quote(digest), quote(filepath.Join(root, "Solomon")), localTest) + `
 $ErrorActionPreference = 'Stop'
 $admins = [System.Security.Principal.SecurityIdentifier]::new('S-1-5-32-544')
 $trusted = @('S-1-5-32-544','S-1-5-18','S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')
@@ -37,6 +37,20 @@ function Assert-ProtectedDirectory($path) {
     foreach ($rule in $acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier])) {
         if ($rule.AccessControlType -eq 'Allow' -and -not ($rule.PropagationFlags -band [System.Security.AccessControl.PropagationFlags]::InheritOnly) -and
             ($rule.FileSystemRights -band 0x500D0156) -and $rule.IdentityReference.Value -notin $trusted) { throw "Unsafe helper directory access: $path" }
+    }
+}
+function Assert-ProtectedFileDestination($path) {
+    $info = Get-Item -LiteralPath $path -Force
+    if ($info.PSIsContainer -or ($info.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Unsafe helper destination: $path" }
+}
+function Publish-ProtectedFile($stage, $destination, $acl) {
+    Set-Acl -LiteralPath $stage -AclObject $acl
+    if (Test-Path -LiteralPath $destination) {
+        Assert-ProtectedFileDestination $destination
+        Set-Acl -LiteralPath $destination -AclObject $acl
+        [IO.File]::Replace($stage, $destination, [NullString]::Value)
+    } else {
+        [IO.File]::Move($stage, $destination)
     }
 }
 Assert-ProtectedDirectory (Split-Path -Parent $directory)
@@ -58,15 +72,18 @@ try {
     if ((Get-FileHash -LiteralPath $stage -Algorithm SHA256).Hash -ne $digest) { throw 'Staged helper failed integrity verification' }
     $public = [System.Security.AccessControl.FileSecurity]::new()
     $public.SetSecurityDescriptorSddlForm('O:BAD:P(A;;FA;;;BA)(A;;FA;;;SY)(A;;FRFX;;;BU)')
-    Set-Acl -LiteralPath $stage -AclObject $public
     $destination = Join-Path $directory 'solomonh.exe'
-    if (Test-Path -LiteralPath $destination) {
-        $info = Get-Item -LiteralPath $destination
-        if ($info.PSIsContainer -or ($info.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Unsafe helper destination' }
-        Set-Acl -LiteralPath $destination -AclObject $public
-        [IO.File]::Replace($stage, $destination, [NullString]::Value)
-    } else {
-        [IO.File]::Move($stage, $destination)
+    $marker = "$destination.test-sha256"
+    Publish-ProtectedFile $stage $destination $public
+    if ($localTest) {
+        $stagedMarker = Join-Path $stageDirectory 'test-sha256'
+        [IO.File]::WriteAllText($stagedMarker, $digest, [Text.Encoding]::ASCII)
+        $readOnly = [System.Security.AccessControl.FileSecurity]::new()
+        $readOnly.SetSecurityDescriptorSddlForm('O:BAD:P(A;;FA;;;BA)(A;;FA;;;SY)(A;;FR;;;BU)')
+        Publish-ProtectedFile $stagedMarker $marker $readOnly
+    } elseif (Test-Path -LiteralPath $marker) {
+        Assert-ProtectedFileDestination $marker
+        Remove-Item -LiteralPath $marker -Force
     }
 } finally {
     Remove-Item -LiteralPath $stageDirectory -Force -Recurse

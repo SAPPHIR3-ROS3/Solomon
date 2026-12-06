@@ -12,7 +12,7 @@ import (
 const LocalTestHelperVersion = "local-permission-test"
 
 func IsLocalTestHelper(path string) bool {
-	if runtime.GOOS != "linux" {
+	if runtime.GOOS != "linux" && runtime.GOOS != "windows" {
 		return false
 	}
 	installed, err := InstalledHelper()
