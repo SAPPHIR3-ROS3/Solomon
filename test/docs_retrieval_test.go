@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/slash"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/docs"
@@ -95,7 +95,7 @@ func TestSlashDispatch_docsVisibleAndAPIContent(t *testing.T) {
 	var visible, api string
 	d := testDeps(nil)
 	d.SubmitVisibleUserMessage = func(v, a string) error { visible, api = v, a; return nil }
-	if err := agent.SlashDispatch(d, "/docs user-guide/configuration.md"); err != nil {
+	if err := slash.Dispatch(d, "/docs user-guide/configuration.md"); err != nil {
 		t.Fatal(err)
 	}
 	if visible != "/docs user-guide/configuration.md" {

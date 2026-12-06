@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/slash"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/instructions"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/skills"
@@ -17,40 +17,40 @@ func TestSlashActivateDeactivateRulesAndSkills(t *testing.T) {
 	var output bytes.Buffer
 	deps := testDeps(nil)
 	deps.Out = &output
-	if err := agent.SlashDispatch(deps, "/add rule global habit"); err != nil {
+	if err := slash.Dispatch(deps, "/add rule global habit"); err != nil {
 		t.Fatal(err)
 	}
-	if err := agent.SlashDispatch(deps, "/deactivate rule 1"); err != nil {
+	if err := slash.Dispatch(deps, "/deactivate rule 1"); err != nil {
 		t.Fatal(err)
 	}
 	text, err := instructions.LoadAllRulesText(deps.ProjHex)
 	if err != nil || strings.Contains(text, "global habit") {
 		t.Fatalf("inactive global rule in prompt: %q err=%v", text, err)
 	}
-	if err := agent.SlashDispatch(deps, "/rules"); err != nil {
+	if err := slash.Dispatch(deps, "/rules"); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(output.String(), "[inactive] global habit") {
 		t.Fatalf("inactive rule not listed: %q", output.String())
 	}
-	if err := agent.SlashDispatch(deps, "/activate rule 1"); err != nil {
+	if err := slash.Dispatch(deps, "/activate rule 1"); err != nil {
 		t.Fatal(err)
 	}
 	text, err = instructions.LoadAllRulesText(deps.ProjHex)
 	if err != nil || !strings.Contains(text, "global habit") {
 		t.Fatalf("active global rule missing from prompt: %q err=%v", text, err)
 	}
-	if err := agent.SlashDispatch(deps, "/add projectrule project habit"); err != nil {
+	if err := slash.Dispatch(deps, "/add projectrule project habit"); err != nil {
 		t.Fatal(err)
 	}
-	if err := agent.SlashDispatch(deps, "/deactivate projectrule 1"); err != nil {
+	if err := slash.Dispatch(deps, "/deactivate projectrule 1"); err != nil {
 		t.Fatal(err)
 	}
 	text, err = instructions.LoadAllRulesText(deps.ProjHex)
 	if err != nil || strings.Contains(text, "project habit") {
 		t.Fatalf("inactive project rule in prompt: %q err=%v", text, err)
 	}
-	if err := agent.SlashDispatch(deps, "/activate projectrule 1"); err != nil {
+	if err := slash.Dispatch(deps, "/activate projectrule 1"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -70,13 +70,13 @@ func TestSlashActivateDeactivateRulesAndSkills(t *testing.T) {
 	if len(deps.Session().Capabilities.LoadedSkills) != 1 {
 		t.Fatal("skill fixture was not captured")
 	}
-	if err := agent.SlashDispatch(deps, "/deactivate skill Shared Skill"); err == nil || !strings.Contains(err.Error(), "multiple skills") {
+	if err := slash.Dispatch(deps, "/deactivate skill Shared Skill"); err == nil || !strings.Contains(err.Error(), "multiple skills") {
 		t.Fatalf("ambiguous skill should require scope: %v", err)
 	}
-	if err := agent.SlashDispatch(deps, "/deactivate skill Shared Skill --scope global"); err != nil {
+	if err := slash.Dispatch(deps, "/deactivate skill Shared Skill --scope global"); err != nil {
 		t.Fatal(err)
 	}
-	if err := agent.SlashDispatch(deps, "/deactivate skill Shared Skill --scope local"); err != nil {
+	if err := slash.Dispatch(deps, "/deactivate skill Shared Skill --scope local"); err != nil {
 		t.Fatal(err)
 	}
 	if len(deps.Session().Capabilities.LoadedSkills) != 0 || !deps.Session().Capabilities.DisabledSkills["shared skill"] {
@@ -93,7 +93,7 @@ func TestSlashActivateDeactivateRulesAndSkills(t *testing.T) {
 	if len(refs) != 0 {
 		t.Fatalf("disabled skills still discoverable: %+v", refs)
 	}
-	if err := agent.SlashDispatch(deps, "/activate skill Shared Skill --scope local"); err != nil {
+	if err := slash.Dispatch(deps, "/activate skill Shared Skill --scope local"); err != nil {
 		t.Fatal(err)
 	}
 	reg, err = skills.LoadRegistry(regPath)

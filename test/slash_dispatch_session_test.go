@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/slash"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
 )
@@ -25,7 +25,7 @@ func TestSlashDispatch_new(t *testing.T) {
 	d := testDeps(sess)
 	d.SetEphemeralSession = func(v bool) { ephemeral = v }
 	ephemeral = true
-	if err := agent.SlashDispatch(d, "/new"); err != nil {
+	if err := slash.Dispatch(d, "/new"); err != nil {
 		t.Fatal(err)
 	}
 	if ephemeral {
@@ -41,7 +41,7 @@ func TestSlashDispatch_new(t *testing.T) {
 
 func TestSlashDispatch_resume_last_noChats(t *testing.T) {
 	d := testDeps(nil)
-	err := agent.SlashDispatch(d, "/resume last")
+	err := slash.Dispatch(d, "/resume last")
 	if err == nil || err.Error() != "no saved chats yet" {
 		t.Fatalf("got %v", err)
 	}
@@ -50,7 +50,7 @@ func TestSlashDispatch_resume_last_noChats(t *testing.T) {
 func TestSlashDispatch_summarizeEmpty(t *testing.T) {
 	sess := &chatstore.Session{}
 	d := testDeps(sess)
-	err := agent.SlashDispatch(d, "/summarize")
+	err := slash.Dispatch(d, "/summarize")
 	if err == nil || err.Error() != "no messages to summarize" {
 		t.Fatalf("got %v", err)
 	}
@@ -60,7 +60,7 @@ func TestSlashDispatch_help(t *testing.T) {
 	buf := bytes.NewBuffer(nil)
 	d := testDeps(nil)
 	d.Out = buf
-	if err := agent.SlashDispatch(d, "/help"); err != nil {
+	if err := slash.Dispatch(d, "/help"); err != nil {
 		t.Fatal(err)
 	}
 	out := buf.String()
@@ -80,7 +80,7 @@ func TestSlashDispatch_cleansessioncache_stripsAssistantImgLiterals(t *testing.T
 	d := testDeps(sess)
 	d.Out = bytes.NewBuffer(nil)
 	d.PersistSession = func() error { return nil }
-	if err := agent.SlashDispatch(d, "/cleansessioncache"); err != nil {
+	if err := slash.Dispatch(d, "/cleansessioncache"); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(sess.Messages[0].ReasoningText, "[img-") || strings.Contains(sess.Messages[0].Content, "[img-") {
@@ -104,7 +104,7 @@ func TestSlashDispatch_cleansessioncache_badAttachment(t *testing.T) {
 	d := testDeps(sess)
 	d.Out = buf
 	d.PersistSession = func() error { persisted = true; return nil }
-	if err := agent.SlashDispatch(d, "/cleansessioncache"); err != nil {
+	if err := slash.Dispatch(d, "/cleansessioncache"); err != nil {
 		t.Fatal(err)
 	}
 	if !persisted {
@@ -139,7 +139,7 @@ func TestSlashDispatch_cleansessioncache_keepsValidPath(t *testing.T) {
 	d := testDeps(sess)
 	d.Out = bytes.NewBuffer(nil)
 	d.PersistSession = func() error { return nil }
-	if err := agent.SlashDispatch(d, "/cleansessioncache"); err != nil {
+	if err := slash.Dispatch(d, "/cleansessioncache"); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(sess.Messages[0].Content, "caption") {
@@ -165,7 +165,7 @@ func TestSlashDispatch_mcp(t *testing.T) {
 	buf := bytes.NewBuffer(nil)
 	d := testDeps(nil)
 	d.Out = buf
-	if err := agent.SlashDispatch(d, "/mcp"); err != nil {
+	if err := slash.Dispatch(d, "/mcp"); err != nil {
 		t.Fatal(err)
 	}
 	out := termcolor.Plain(buf.String())
@@ -181,7 +181,7 @@ func TestSlashDispatch_exec_quoted(t *testing.T) {
 	var got string
 	d := testDeps(nil)
 	d.SubmitUserMessage = func(s string) error { got = s; return nil }
-	if err := agent.SlashDispatch(d, `/exec "one two"`); err != nil {
+	if err := slash.Dispatch(d, `/exec "one two"`); err != nil {
 		t.Fatal(err)
 	}
 	if got != "one two" {
@@ -193,7 +193,7 @@ func TestSlashDispatch_exec_escapeQuote(t *testing.T) {
 	var got string
 	d := testDeps(nil)
 	d.SubmitUserMessage = func(s string) error { got = s; return nil }
-	if err := agent.SlashDispatch(d, `/exec "say \"hi\""`); err != nil {
+	if err := slash.Dispatch(d, `/exec "say \"hi\""`); err != nil {
 		t.Fatal(err)
 	}
 	if got != `say "hi"` {
@@ -202,7 +202,7 @@ func TestSlashDispatch_exec_escapeQuote(t *testing.T) {
 }
 
 func TestSlashDispatch_exec_noDeps(t *testing.T) {
-	err := agent.SlashDispatch(testDeps(nil), `/exec "x"`)
+	err := slash.Dispatch(testDeps(nil), `/exec "x"`)
 	if err == nil || err.Error() != "/exec unavailable" {
 		t.Fatalf("got %v", err)
 	}
@@ -239,7 +239,7 @@ func TestSlashDispatch_forcedSkillVisibleAndAPIContent(t *testing.T) {
 	var visible, api string
 	d := testDeps(nil)
 	d.SubmitVisibleUserMessage = func(v, a string) error { visible, api = v, a; return nil }
-	if err := agent.SlashDispatch(d, "/skill:PRD Review analizza questo file"); err != nil {
+	if err := slash.Dispatch(d, "/skill:PRD Review analizza questo file"); err != nil {
 		t.Fatal(err)
 	}
 	if visible != "/skill:PRD Review analizza questo file" {
@@ -252,28 +252,28 @@ func TestSlashDispatch_forcedSkillVisibleAndAPIContent(t *testing.T) {
 
 func TestSlashDispatch_forcedSkillNotFound(t *testing.T) {
 	d := testDeps(nil)
-	err := agent.SlashDispatch(d, "/skill:missing")
+	err := slash.Dispatch(d, "/skill:missing")
 	if err == nil || !strings.Contains(err.Error(), "try /skills") {
 		t.Fatalf("got %v", err)
 	}
 }
 
 func TestSlashDispatch_addUsage(t *testing.T) {
-	err := agent.SlashDispatch(testDeps(nil), "/add")
+	err := slash.Dispatch(testDeps(nil), "/add")
 	if err == nil || !strings.Contains(err.Error(), "usage:") {
 		t.Fatalf("got %v", err)
 	}
 }
 
 func TestSlashDispatch_removeUsage(t *testing.T) {
-	err := agent.SlashDispatch(testDeps(nil), "/remove")
+	err := slash.Dispatch(testDeps(nil), "/remove")
 	if err == nil || !strings.Contains(err.Error(), "usage:") {
 		t.Fatalf("got %v", err)
 	}
 }
 
 func TestSlashDispatch_unknown(t *testing.T) {
-	err := agent.SlashDispatch(testDeps(nil), "/nonesuch")
+	err := slash.Dispatch(testDeps(nil), "/nonesuch")
 	if err == nil {
 		t.Fatal("want error")
 	}
@@ -281,8 +281,8 @@ func TestSlashDispatch_unknown(t *testing.T) {
 
 func TestSlashDispatch_exitQuit(t *testing.T) {
 	for _, cmd := range []string{"/exit", "/quit"} {
-		err := agent.SlashDispatch(testDeps(nil), cmd)
-		if !errors.Is(err, agent.ErrExitChat) {
+		err := slash.Dispatch(testDeps(nil), cmd)
+		if !errors.Is(err, slash.ErrExitChat) {
 			t.Fatalf("%s: got %v", cmd, err)
 		}
 	}
@@ -297,28 +297,28 @@ func TestSlashDispatch_rulesAndInstructions(t *testing.T) {
 	buf := bytes.NewBuffer(nil)
 	d := testDeps(nil)
 	d.Out = buf
-	if err := agent.SlashDispatch(d, "/add rule always use gofmt"); err != nil {
+	if err := slash.Dispatch(d, "/add rule always use gofmt"); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(buf.String(), "global rule 1 saved") {
 		t.Fatalf("add rule: %q", buf.String())
 	}
 	buf.Reset()
-	if err := agent.SlashDispatch(d, "/rules"); err != nil {
+	if err := slash.Dispatch(d, "/rules"); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(buf.String(), "always use gofmt") {
 		t.Fatalf("rules list: %q", buf.String())
 	}
 	buf.Reset()
-	if err := agent.SlashDispatch(d, "/instructions"); err != nil {
+	if err := slash.Dispatch(d, "/instructions"); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(buf.String(), "hello global agents") {
 		t.Fatalf("instructions: %q", buf.String())
 	}
 	buf.Reset()
-	if err := agent.SlashDispatch(d, "/remove rule 1"); err != nil {
+	if err := slash.Dispatch(d, "/remove rule 1"); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(buf.String(), "removed") {
