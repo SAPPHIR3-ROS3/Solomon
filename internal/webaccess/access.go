@@ -17,6 +17,7 @@ type Request struct {
 	Sections  []string   `json:"sections,omitempty"`
 	Reusable  bool       `json:"reusable,omitempty"`
 	Query     string     `json:"query,omitempty"`
+	Command   string     `json:"command,omitempty"`
 	Method    string     `json:"method,omitempty"`
 	Redirects []Redirect `json:"redirects,omitempty"`
 }

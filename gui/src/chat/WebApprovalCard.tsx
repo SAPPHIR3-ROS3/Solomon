@@ -9,6 +9,7 @@ type WebRequest = {
   sections?: string[];
   reusable?: boolean;
   query?: string;
+  command?: string;
   method?: string;
   redirects?: { from: string; to: string; status: number; kind?: string }[];
 };
@@ -62,6 +63,7 @@ function ApprovalPrompt({ request, onDecision }: { request: WebRequest; onDecisi
   const [error, setError] = useState("");
   const redirects = request.redirects ?? [];
   const sections = request.sections ?? [];
+  const target = request.command ?? request.url ?? request.query;
   const [section, setSection] = useState(sections[0] ?? "");
   const redirectLabel = (hop: NonNullable<WebRequest["redirects"]>[number]) =>
     hop.status || (hop.kind === "scriptInitiated" ? "JavaScript" : "Page refresh");
@@ -81,11 +83,11 @@ function ApprovalPrompt({ request, onDecision }: { request: WebRequest; onDecisi
         <ol>{redirects.map((hop, index) => <li key={index}>{redirectLabel(hop)} · {hop.from} → {hop.to}</li>)}</ol>
       </details>}
       <div className="chat-rate-limit-resume-info web-approval-info">
-        <span className="chat-rate-limit-resume-text">{request.query ? "Web search" : "Web access"}</span>
+        <span className="chat-rate-limit-resume-text">{request.command ? "Allow shell command with unrestricted network access?" : request.query ? "Web search" : "Web access"}</span>
         {request.method && request.method !== "GET" && <span className="chat-rate-limit-resume-text">{request.method}</span>}
         <div className="web-approval-target">
-          <span className="chat-rate-limit-resume-models" tabIndex={0} aria-describedby={urlID}>{request.url ?? request.query}</span>
-          <span className="web-approval-tooltip" id={urlID} role="tooltip">{request.url ?? request.query}</span>
+          <span className="chat-rate-limit-resume-models" tabIndex={0} aria-describedby={urlID}>{target}</span>
+          <span className="web-approval-tooltip" id={urlID} role="tooltip">{target}</span>
         </div>
       </div>
       {request.mode === "ask-new-links" && section && <label className="web-approval-section">
