@@ -235,6 +235,11 @@ func (m *Manager) callToolBinding(ctx context.Context, name string, binding *rem
 	}
 	intent, _ := tooling.ToolIntent(raw)
 	delete(args, "intent")
+	if !binding.server.cfg.Internal {
+		if err := approveRemoteArguments(ctx, args); err != nil {
+			return nil, err
+		}
+	}
 	start := time.Now()
 	logFailure := func(err error) (any, error) {
 		params := map[string]any{"server": binding.server.cfg.Name, "tool": binding.tool.ToolName, "openai_tool": name, "elapsed_ms": time.Since(start).Milliseconds(), "err": err.Error()}

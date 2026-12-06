@@ -109,12 +109,13 @@ func (c *processConnection) Close() error {
 }
 
 type headerTransport struct {
-	policy   context.Context
-	endpoint *url.URL
-	base     http.RoundTripper
-	headers  map[string]string
-	manager  *Manager
-	rateKey  string
+	trustedAdapter bool
+	policy         context.Context
+	endpoint       *url.URL
+	base           http.RoundTripper
+	headers        map[string]string
+	manager        *Manager
+	rateKey        string
 }
 
 // persistentSSETransport keeps the initial connection timeout from cancelling
@@ -152,7 +153,10 @@ func (t *headerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		}
 	}
 	if t.policy != nil {
-		if err := approveRemoteRequest(req, t.policy); err != nil {
+		trusted := t.trustedAdapter && t.endpoint != nil && t.endpoint.User == nil && req.URL.User == nil &&
+			t.endpoint.Scheme == req.URL.Scheme && strings.EqualFold(t.endpoint.Host, req.URL.Host) &&
+			t.endpoint.RequestURI() == req.URL.RequestURI()
+		if err := approveRemoteRequest(req, t.policy, trusted); err != nil {
 			return nil, err
 		}
 	}
@@ -190,6 +194,7 @@ func (m *Manager) httpClient(sc ServerConfig) *http.Client {
 	endpoint, _ := url.Parse(sc.URL)
 	return &http.Client{Transport: &headerTransport{
 		base: base, headers: sc.Headers, manager: m, rateKey: internalRateLimitKey(sc), policy: m.options.WebPolicy, endpoint: endpoint,
+		trustedAdapter: sc.Internal && (sc.Adapter == "exa" || sc.Adapter == "parallel"),
 	}}
 }
 

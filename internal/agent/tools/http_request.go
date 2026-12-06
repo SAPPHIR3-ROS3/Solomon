@@ -75,8 +75,7 @@ func execHTTPRequest(ctx context.Context, env *Env, raw json.RawMessage) (any, e
 	if blocked, rule := webaccess.DomainBlocked(u.Hostname(), config.EffectiveWebFetchBlockedDomains(cfg)); blocked {
 		return nil, fmt.Errorf("domain blocked (%s): %s", rule, u.Host)
 	}
-	oneTime := len(a.Headers) != 0 || len(body) != 0
-	if err := webaccess.Check(ctx, webaccess.Request{URL: a.URL, Method: a.Method, OneTime: oneTime}); err != nil {
+	if err := webaccess.Check(ctx, webaccess.Request{URL: a.URL, Method: a.Method}); err != nil {
 		return nil, err
 	}
 	client := &http.Client{CheckRedirect: func(next *http.Request, via []*http.Request) error {
@@ -89,9 +88,7 @@ func execHTTPRequest(ctx context.Context, env *Env, raw json.RawMessage) (any, e
 		if blocked, rule := webaccess.DomainBlocked(next.URL.Hostname(), config.EffectiveWebFetchBlockedDomains(cfg)); blocked {
 			return fmt.Errorf("domain blocked (%s): %s", rule, next.URL.Host)
 		}
-		approval := webaccess.ForRequest(next, via)
-		approval.OneTime = oneTime
-		return webaccess.Check(ctx, approval)
+		return webaccess.Check(ctx, webaccess.ForRequest(next, via))
 	}}
 	req = webaccess.TrackRedirects(req)
 	response, err := client.Do(req)

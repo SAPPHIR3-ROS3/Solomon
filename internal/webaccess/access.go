@@ -90,7 +90,7 @@ func Check(ctx context.Context, req Request) error {
 		if req.Method == "" {
 			req.Method = http.MethodGet
 		}
-		if !req.OneTime && (req.Method == http.MethodGet || req.Method == http.MethodHead) {
+		if !req.OneTime {
 			req.Reusable = true
 			req.Sections = sections(normalized)
 		}

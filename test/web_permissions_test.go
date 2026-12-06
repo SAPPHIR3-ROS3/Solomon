@@ -75,7 +75,7 @@ func TestWebPermissionSectionAndGlobalRevocation(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
 	check := func(b *webaccess.Broker, chat, url string) error {
-		return webaccess.Check(webaccess.WithPolicy(ctx, "ask-new-links", b.Approver(chat)), webaccess.Request{URL: url})
+		return webaccess.Check(webaccess.WithPolicy(ctx, "ask-new-links", b.Approver(chat)), webaccess.Request{URL: url, Method: http.MethodPost})
 	}
 	done := make(chan error, 1)
 	go func() { done <- check(&broker, "one", "https://project.example.com/docs/install/linux") }()
