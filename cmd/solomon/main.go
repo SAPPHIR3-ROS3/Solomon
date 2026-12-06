@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -181,6 +182,20 @@ func main() {
 	}
 	if len(os.Args) >= 2 && os.Args[1] == "init" {
 		if err := config.EnsureDefaultFile(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	if len(os.Args) >= 2 && os.Args[1] == "web-request" {
+		if err := webbridge.RunRequest(context.Background(), os.Args[2:], os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	if len(os.Args) >= 2 && os.Args[1] == "web-browser-child" {
+		if err := webbridge.RunBrowserChild(os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}

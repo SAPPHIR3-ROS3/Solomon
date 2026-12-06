@@ -1,4 +1,4 @@
-import type { FileAccessLevel } from "./permissionDefaults";
+import type { FileAccessLevel, WebAccessLevel } from "./permissionDefaults";
 import { chatRequest, contextualChatError } from "./chatRequest";
 import { notifyNotification } from "../notifications/store";
 import { measureNavigation, measureNavigationSync } from "./navigationPerformance";
@@ -139,12 +139,13 @@ export async function streamLiveChatMessage(
   images: ChatImageInput[],
   clips: ChatClipInput[],
   fileAccess: FileAccessLevel | undefined,
+  webAccess: WebAccessLevel | undefined,
   signal: AbortSignal,
   onEvent: ChatStreamEventHandler,
 ): Promise<void> {
   const endpoint = await serverEndpoint(`${chatPath(projectID, chatID)}/messages`);
   const response = await chatRequest("Unable to send message", endpoint, {
-    body: JSON.stringify({ content, images, clips, fileAccess, surface: initialClient().surface }),
+    body: JSON.stringify({ content, images, clips, fileAccess, webAccess, surface: initialClient().surface }),
     headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
     method: "POST",
     signal,

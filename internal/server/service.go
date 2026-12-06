@@ -348,6 +348,12 @@ func Run(ctx context.Context, options Options) error {
 	mux.HandleFunc("/__solomon/globalAgents", customizationAPI.handleGlobalAgents)
 	mux.HandleFunc("/__solomon/gui-settings", handleGUISettings)
 	mux.HandleFunc("/__solomon/network-interfaces", handleNetworkInterfaces)
+	removeWebApprovalToken, err := chatAPI.registerWebAccess(mux)
+	if err != nil {
+		_ = listener.Close()
+		return err
+	}
+	defer removeWebApprovalToken()
 	mux.HandleFunc("GET /__solomon/agent-permissions/release-verification", handleAgentPermissionReleaseVerification)
 	mux.HandleFunc("GET /__solomon/agent-permissions", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")

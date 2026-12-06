@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agentpermissions"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -74,7 +75,7 @@ func (a *chatAPI) handleProjectCommand(w http.ResponseWriter, r *http.Request, p
 		return
 	}
 	sess := &chatstore.Session{CreatedAt: time.Now().UTC()}
-	rt := agentruntime.NewCommandRuntime(run.ctx, cfg, prov, projectID, root, sess, content)
+	rt := agentruntime.NewCommandRuntime(run.ctx, cfg, prov, projectID, root, sess, content, func(rt *agentruntime.Runtime) { rt.WebAccess = agentpermissions.Active().Web })
 	defer rt.Close()
 	rt.EphemeralSession = true
 	var output bytes.Buffer

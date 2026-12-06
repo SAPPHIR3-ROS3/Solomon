@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
+import { WebGrants } from "./WebGrants";
 import { Select } from "../Select";
 import { nativeBindings } from "../platform";
-import { fetchPermissionDefaults, fileAccessLevels, type FileAccessLevel, type PermissionDefaults } from "../chat/permissionDefaults";
+import { fetchPermissionDefaults, fileAccessLevels, type PermissionDefaults, webAccessLabels, webAccessLevels } from "../chat/permissionDefaults";
 
 export function AgentPermissions() {
   const [defaults, setDefaults] = useState<PermissionDefaults>();
@@ -9,7 +10,8 @@ export function AgentPermissions() {
   const [saving, setSaving] = useState(false);
   const [helperAvailable, setHelperAvailable] = useState<boolean>();
   const bridge = nativeBindings()?.ServerBridge;
-  const changePermission = bridge?.ChangeAgentFilePermission;
+  const changeFile = bridge?.ChangeAgentFilePermission;
+  const changeWeb = bridge?.ChangeAgentWebPermission;
   const checkHelper = bridge?.AgentPermissionHelperAvailable;
 
   useEffect(() => {
@@ -40,7 +42,8 @@ export function AgentPermissions() {
     return () => controller.abort();
   }, []);
 
-  async function change(access: FileAccessLevel, target: "default" | "maximum") {
+  async function change(category: "Files" | "Web", access: string, target: "default" | "maximum") {
+    const changePermission = category === "Files" ? changeFile : changeWeb;
     if (!changePermission || saving) return;
     setSaving(true);
     setError("");
@@ -60,38 +63,43 @@ export function AgentPermissions() {
     value,
     label: { none: "No access", workspace: "Workspace", user: "User", system: "System" }[value],
   }));
-  const disabled = !changePermission || (checkHelper !== undefined && helperAvailable !== true) || saving;
+  const disabled = (checkHelper !== undefined && helperAvailable !== true) || saving;
+  const groups = [
+    { category: "Files", options, value: defaults.files, maximum: defaults.maxFiles, available: Boolean(changeFile) },
+    { category: "Web", options: webAccessLevels.map((value) => ({ value, label: webAccessLabels[value] })),
+      value: defaults.web, maximum: defaults.maxWeb, available: Boolean(changeWeb) },
+  ] as const;
   return (
     <div aria-busy={saving}>
-      <div className="settings-model-row settings-chat-row settings-agent-permissions-files">
-        {(["default", "maximum"] as const).map((target) => {
-          const label = target === "default" ? "Files default" : "Files maximum";
-          const id = `agent-files-${target}`;
-          return (
-            <div className="settings-agent-permissions-column" key={target}>
-              <div className="settings-model-row-copy"><label htmlFor={id}><strong>{label}</strong></label></div>
-              <div className="settings-input settings-agent-permissions-select">
-                <Select id={id} label={label} disabled={disabled}
-                  value={target === "default" ? defaults.files : defaults.maxFiles}
-                  options={target === "default" ? options.slice(0, fileAccessLevels.indexOf(defaults.maxFiles) + 1) : options}
-                  onChange={(value) => void change(value as FileAccessLevel, target)} />
+      {groups.map(({ category, options, value, maximum, available }) => (
+        <div className="settings-model-row settings-chat-row settings-agent-permissions-files" key={category}>
+          {(["default", "maximum"] as const).map((target) => {
+            const label = `${category} ${target}`;
+            const id = `agent-${category.toLowerCase()}-${target}`;
+            const limit = options.findIndex((option) => option.value === maximum);
+            return (
+              <div className="settings-agent-permissions-column" key={target}>
+                <div className="settings-model-row-copy"><label htmlFor={id}><strong>{label}</strong></label></div>
+                <div className="settings-input settings-agent-permissions-select">
+                  <Select id={id} label={label} disabled={disabled || !available}
+                    value={target === "default" ? value : maximum}
+                    options={target === "default" ? options.slice(0, limit + 1) : [...options]}
+                    onChange={(next) => void change(category, next, target)} />
+                </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
-      <div className="settings-model-row settings-chat-row">
-        <div className="settings-model-row-copy"><strong>Web</strong></div>
-        <span>{defaults.web} (not enforced)</span>
-      </div>
+            );
+          })}
+          {category === "Web" && defaults.web !== "open" && <WebGrants />}
+        </div>
+      ))}
       <div className="settings-model-row settings-chat-row">
         <div className="settings-model-row-copy"><strong>Usage</strong></div>
         <span>{defaults.usage} (not enforced)</span>
       </div>
       {saving && <p role="status">Waiting for system authorization…</p>}
       {error && <div className="settings-chat-error" role="alert"><p>{error}</p></div>}
-      {helperAvailable === false && <p role="status">Files permissions are unavailable until solomonh is installed.</p>}
-      {!changePermission && <p>Use Solomon Desktop or the administrator terminal to change Files permissions.</p>}
+      {helperAvailable === false && <p role="status">Agent Permissions changes are unavailable until solomonh is installed.</p>}
+      {!changeFile && !changeWeb && <p>Use Solomon Desktop or the administrator terminal to change global Agent Permissions.</p>}
     </div>
   );
 }

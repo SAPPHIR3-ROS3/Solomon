@@ -1,6 +1,8 @@
 package tools
 
 import (
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+
 	"context"
 	"encoding/json"
 	"fmt"
@@ -27,6 +29,9 @@ func execCloakBrowser(ctx context.Context, env *Env, raw json.RawMessage) (any, 
 	}
 	if env == nil || env.Cloak == nil {
 		return nil, fmt.Errorf("cloakBrowser: native Cloak client unavailable")
+	}
+	if webaccess.Managed(ctx) && !env.Cloak.EnforcesWebPolicy() {
+		return nil, fmt.Errorf("browser is unavailable until a permission-checked session is attached")
 	}
 	if a.Args == nil {
 		a.Args = map[string]any{}

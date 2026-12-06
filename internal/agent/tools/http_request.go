@@ -1,6 +1,9 @@
 package tools
 
 import (
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -22,7 +25,7 @@ type httpRequestArgs struct {
 	MaxBytes       int64             `json:"maxBytes"`
 }
 
-func execHTTPRequest(ctx context.Context, raw json.RawMessage) (any, error) {
+func execHTTPRequest(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
 	var a httpRequestArgs
 	if err := json.Unmarshal(raw, &a); err != nil {
 		return nil, err
@@ -65,7 +68,32 @@ func execHTTPRequest(ctx context.Context, raw json.RawMessage) (any, error) {
 	for key, value := range a.Headers {
 		req.Header.Set(key, value)
 	}
-	client := &http.Client{CheckRedirect: func(req *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }}
+	var cfg *config.Root
+	if env != nil {
+		cfg = env.Cfg
+	}
+	if blocked, rule := webaccess.DomainBlocked(u.Hostname(), config.EffectiveWebFetchBlockedDomains(cfg)); blocked {
+		return nil, fmt.Errorf("domain blocked (%s): %s", rule, u.Host)
+	}
+	oneTime := len(a.Headers) != 0 || len(body) != 0
+	if err := webaccess.Check(ctx, webaccess.Request{URL: a.URL, Method: a.Method, OneTime: oneTime}); err != nil {
+		return nil, err
+	}
+	client := &http.Client{CheckRedirect: func(next *http.Request, via []*http.Request) error {
+		if !webaccess.Managed(ctx) {
+			return http.ErrUseLastResponse
+		}
+		if len(via) >= config.EffectiveWebFetchMaxRedirects(cfg) {
+			return fmt.Errorf("HTTP redirect limit reached")
+		}
+		if blocked, rule := webaccess.DomainBlocked(next.URL.Hostname(), config.EffectiveWebFetchBlockedDomains(cfg)); blocked {
+			return fmt.Errorf("domain blocked (%s): %s", rule, next.URL.Host)
+		}
+		approval := webaccess.ForRequest(next, via)
+		approval.OneTime = oneTime
+		return webaccess.Check(ctx, approval)
+	}}
+	req = webaccess.TrackRedirects(req)
 	response, err := client.Do(req)
 	if err != nil {
 		return nil, err
@@ -79,5 +107,9 @@ func execHTTPRequest(ctx context.Context, raw json.RawMessage) (any, error) {
 	if truncated {
 		data = data[:a.MaxBytes]
 	}
-	return map[string]any{"url": response.Request.URL.String(), "status": response.StatusCode, "headers": response.Header, "bodyBase64": base64.StdEncoding.EncodeToString(data), "bytes": len(data), "truncated": truncated}, nil
+	result := map[string]any{"url": response.Request.URL.String(), "status": response.StatusCode, "headers": response.Header, "bodyBase64": base64.StdEncoding.EncodeToString(data), "bytes": len(data), "truncated": truncated}
+	if redirects := webaccess.Redirects(req); len(redirects) > 0 {
+		result["redirects"] = redirects
+	}
+	return result, nil
 }

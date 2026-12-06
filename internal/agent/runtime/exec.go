@@ -1,6 +1,8 @@
 package agentruntime
 
 import (
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+
 	"context"
 	"encoding/json"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
@@ -104,6 +106,7 @@ func (r *Runtime) execTool(ctx context.Context, inv tooling.Invocation) (any, er
 	if execToolHook != nil {
 		return execToolHook(ctx, inv)
 	}
+	ctx = r.webContext(ctx)
 	env := r.toolEnv(inv)
 	env.ParentToolCallID = inv.ToolCallID
 	return agenttools.Exec(ctx, env, r.Mode, inv)
@@ -152,10 +155,23 @@ func sessionAllowedPaths(sess *chatstore.Session) []string {
 	return paths
 }
 
-func (r *Runtime) startResearchFromTool(_ context.Context, query, category string) (research.JobRecord, error) {
-	return r.startResearchJob(context.Background(), query, category)
+func (r *Runtime) startResearchFromTool(ctx context.Context, query, category string) (research.JobRecord, error) {
+	return r.startResearchJob(context.WithoutCancel(ctx), query, category)
 }
 
 func (r *Runtime) researchStatusFromTool(jobID string) (research.JobRecord, error) {
 	return r.ResearchStatus(jobID)
+}
+
+func (r *Runtime) webContext(ctx context.Context) context.Context {
+	if r.WebAccess == "" {
+		return ctx
+	}
+	return webaccess.WithPolicy(ctx, r.WebAccess, r.ApproveWeb)
+}
+
+func (r *Runtime) AttachWebBrowser(ctx context.Context) {
+	if r.Cloak != nil {
+		r.Cloak.SetRunWebPolicy(r.webContext(ctx))
+	}
 }

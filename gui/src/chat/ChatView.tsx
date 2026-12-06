@@ -1,4 +1,5 @@
-import type { FileAccessLevel } from "./permissionDefaults";
+import { WebApprovalCard } from "./WebApprovalCard";
+import type { FileAccessLevel, WebAccessLevel } from "./permissionDefaults";
 import type { LiveChat } from "./chatClient";
 import { ScrollToBottom } from "./scroll/Bottom";
 import { SubchatNavigator } from "./subagents/Navigator";
@@ -225,13 +226,14 @@ export function ChatView({ bottomInset = 0, branch, chat, isStreaming = false, l
     };
   }, [deleteTarget]);
 
-  async function sendFromComposer(content: string, composerImages: ComposerImageAttachment[], composerClips: ComposerTerminalClip[] = [], fileAccess?: FileAccessLevel) {
+  async function sendFromComposer(content: string, composerImages: ComposerImageAttachment[], composerClips: ComposerTerminalClip[] = [], fileAccess?: FileAccessLevel, webAccess?: WebAccessLevel) {
     const messageImages = await snapshotComposerImages(composerImages);
     await onSend(chat.id, {
       content,
       createdAt: Date.now(),
       clips: composerClips,
       fileAccess,
+      webAccess,
       id: `user-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       images: messageImages,
       role: "user",
@@ -293,6 +295,7 @@ export function ChatView({ bottomInset = 0, branch, chat, isStreaming = false, l
         {rateLimitNotice && !isChatWorking && onResumeRateLimit ? (
           <RateLimitResumeCard isResuming={isResumingRateLimit} onToggle={(armed) => void handleResumeRateLimit(armed)} resetAt={chat.rateLimitResetAt} scheduledAt={chat.rateLimitScheduledAt} raw={rateLimitNotice} target={chat.rateLimitResume} />
         ) : null}
+        {chat.projectID && <WebApprovalCard key={chat.id} projectID={chat.projectID} chatID={chat.id} running={isChatWorking} />}
         <div aria-hidden="true" className="chat-composer-background" />
         <div className="chat-composer">
           <ChatComposer

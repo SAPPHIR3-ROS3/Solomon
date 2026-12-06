@@ -14,7 +14,7 @@ func (r *Runtime) researchWebResources() (search.Engine, webfetch.Fetcher, func(
 		return r.WebSearch, r.WebFetch, func() {}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	worker := &Runtime{Cfg: r.Cfg, ProjRoot: r.ProjRoot, ProjHex: r.ProjHex}
+	worker := &Runtime{Cfg: r.Cfg, ProjRoot: r.ProjRoot, ProjHex: r.ProjHex, WebAccess: r.WebAccess, ApproveWeb: r.ApproveWeb}
 	r.chatPersistMu.Lock()
 	if r.Session != nil {
 		worker.Session = &chatstore.Session{ID: r.Session.ID, CreatedAt: r.Session.CreatedAt}

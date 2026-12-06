@@ -1,6 +1,8 @@
 package server
 
 import (
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -27,12 +29,14 @@ type chatAPI struct {
 	rateLimitSchedules map[string]*rateLimitSchedule
 	atMentionIndex     *atmention.IndexCache
 	browsers           *cloak.Sessions
+	webAccess          webaccess.Broker
+	webApprovalToken   string
 }
 
 func newChatAPI(daemonCtx context.Context) *chatAPI {
 	return &chatAPI{
 		daemonCtx:          daemonCtx,
-		browsers:           cloak.NewSessions(daemonCtx, nil),
+		browsers:           cloak.NewSessions(daemonCtx, func() (*cloak.Client, error) { return cloak.NewClient(cloak.Options{WebPolicy: true}) }),
 		active:             make(map[string]*chatRun),
 		rateLimitSchedules: make(map[string]*rateLimitSchedule),
 		atMentionIndex:     atmention.NewIndexCache(),

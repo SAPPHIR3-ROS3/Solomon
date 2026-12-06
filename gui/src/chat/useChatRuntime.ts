@@ -1,4 +1,4 @@
-import type { FileAccessLevel } from "./permissionDefaults";
+import type { FileAccessLevel, WebAccessLevel } from "./permissionDefaults";
 import { useSubagentRefresh } from "./useSubagentRefresh";
 import { deletePersistedMessage, removeQueuedMessage, settleChatStop } from "./messageDeletion";
 import { useDaemonStream } from "./useDaemonStream";
@@ -26,7 +26,7 @@ export type ChatRuntime = {
   queuedMessages: ReadonlyMap<string, readonly ChatMessage[]>;
   clearSelection: () => void;
   openProjectChat: (project: Project, chatID: string, navigationID?: number) => Promise<void>;
-  sendNewProjectMessage: (project: Project, content: string, images?: ComposerImageAttachment[], clips?: ComposerTerminalClip[], fileAccess?: FileAccessLevel) => Promise<void>;
+  sendNewProjectMessage: (project: Project, content: string, images?: ComposerImageAttachment[], clips?: ComposerTerminalClip[], fileAccess?: FileAccessLevel, webAccess?: WebAccessLevel) => Promise<void>;
   sendMessage: (chatID: string, message: ChatMessage) => void;
   renameChat: (projectID: string, chatID: string, title: string) => Promise<void>;
   deleteChat: (projectID: string, chatID: string) => Promise<void>;
@@ -132,6 +132,7 @@ export function useChatRuntime(): ChatRuntime {
       chatImageInputs(message.images),
       message.clips ?? [],
       message.fileAccess,
+      message.webAccess,
       signal,
       onEvent,
     ), (signal, onEvent) => streamLiveChatEvents(chat.projectID!, chat.id, getChatStreamCursor(chat.projectID!, chat.id), signal, onEvent));
@@ -184,7 +185,7 @@ export function useChatRuntime(): ChatRuntime {
     }
   }, [chats, streamingChatIDs, queuedMessages, sendNextQueuedMessage]);
 
-  const sendNewProjectMessage = useCallback(async (project: Project, content: string, composerImages: ComposerImageAttachment[] = [], composerClips: ComposerTerminalClip[] = [], fileAccess?: FileAccessLevel) => {
+  const sendNewProjectMessage = useCallback(async (project: Project, content: string, composerImages: ComposerImageAttachment[] = [], composerClips: ComposerTerminalClip[] = [], fileAccess?: FileAccessLevel, webAccess?: WebAccessLevel) => {
     if (createController.current) return;
     const controller = new AbortController();
     const requestID = createRequest.current + 1;
@@ -224,6 +225,7 @@ export function useChatRuntime(): ChatRuntime {
         id: `user-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         clips: composerClips,
         fileAccess,
+        webAccess,
         images,
         role: "user",
         content,

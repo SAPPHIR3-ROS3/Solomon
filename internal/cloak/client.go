@@ -14,10 +14,12 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 )
 
 var ErrUnavailable = errors.New("CloakBrowser is unavailable")
@@ -28,6 +30,7 @@ const defaultNavigationTimeout = 30 * time.Second
 var bridgeSource []byte
 
 type Options struct {
+	WebPolicy  bool
 	InstallDir string
 	CacheDir   string
 	NodePath   string
@@ -75,15 +78,19 @@ type Link struct {
 }
 
 type Client struct {
-	mu          sync.Mutex
-	installDir  string
-	cacheDir    string
-	nodePath    string
-	bridgePath  string
-	cdpURL      string
-	obscuraPath string
-	managed     *obscuraProcess
-	stderr      io.Writer
+	webPolicy    bool
+	webContext   atomic.Pointer[browserPolicy]
+	webRun       atomic.Pointer[browserPolicy]
+	closeGateway func()
+	mu           sync.Mutex
+	installDir   string
+	cacheDir     string
+	nodePath     string
+	bridgePath   string
+	cdpURL       string
+	obscuraPath  string
+	managed      *obscuraProcess
+	stderr       io.Writer
 
 	cmd        *exec.Cmd
 	stdin      io.WriteCloser
@@ -102,12 +109,16 @@ func NewClient(options Options) (*Client, error) {
 			return nil, fmt.Errorf("%w: resolve install directory: %v", ErrUnavailable, err)
 		}
 	}
-	cdpURL, err := obscuraEndpoint(os.Getenv("SOLOMON_OBSCURA_CDP_URL"))
+	cdpEndpoint := os.Getenv("SOLOMON_OBSCURA_CDP_URL")
+	if options.WebPolicy {
+		cdpEndpoint = ""
+	}
+	cdpURL, err := obscuraEndpoint(cdpEndpoint)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrUnavailable, err)
 	}
 	obscuraPath := ""
-	if cdpURL == "" {
+	if cdpURL == "" && !options.WebPolicy {
 		obscuraPath, _ = exec.LookPath("obscura")
 	}
 	if cdpURL == "" && obscuraPath == "" {
@@ -154,6 +165,7 @@ func NewClient(options Options) (*Client, error) {
 	}
 	return &Client{
 		installDir:  installDir,
+		webPolicy:   options.WebPolicy,
 		cacheDir:    cacheDir,
 		nodePath:    nodePath,
 		bridgePath:  bridgePath,
@@ -265,6 +277,13 @@ func (c *Client) call(ctx context.Context, intent, operation string, args any, o
 	if c.closed {
 		return ErrUnavailable
 	}
+	if c.webPolicy {
+		if !webaccess.Managed(ctx) {
+			return fmt.Errorf("browser requires the daemon Web permission policy")
+		}
+		c.webContext.Store(&browserPolicy{ctx})
+		defer c.webContext.Store(nil)
+	}
 	if err := c.startLocked(ctx); err != nil {
 		c.logCall(intent, operation, started, err)
 		return err
@@ -332,125 +351,6 @@ func (c *Client) call(ctx context.Context, intent, operation string, args any, o
 		c.logCall(intent, operation, started, nil)
 		return nil
 	}
-}
-
-func (c *Client) startLocked(ctx context.Context) error {
-	if c.cmd != nil {
-		return nil
-	}
-	if c.obscuraPath != "" {
-		managed, err := startObscura(ctx, c.obscuraPath, c.childEnvironment(), c.stderr)
-		if err == nil {
-			c.managed = managed
-		} else if ctx.Err() != nil {
-			return ctx.Err()
-		} else {
-			logging.Log(logging.WARNING_LOG_LEVEL, "Obscura startup failed, using CloakBrowser", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
-		}
-	}
-	defer func() {
-		if c.cmd == nil {
-			c.stopObscuraLocked()
-		}
-	}()
-	cmd := exec.Command(c.nodePath, c.bridgePath)
-	cmd.Dir = c.installDir
-	cmd.Env = c.childEnvironment()
-	configureCloakProcess(cmd)
-	stdin, err := cmd.StdinPipe()
-	if err != nil {
-		return fmt.Errorf("create Cloak bridge stdin: %w", err)
-	}
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		_ = stdin.Close()
-		return fmt.Errorf("create Cloak bridge stdout: %w", err)
-	}
-	cmd.Stderr = c.stderr
-	if err := cmd.Start(); err != nil {
-		_ = stdin.Close()
-		_ = stdout.Close()
-		return fmt.Errorf("start Cloak bridge: %w", err)
-	}
-	c.cmd = cmd
-	c.stdin = stdin
-	c.stdout = stdout
-	c.processErr = nil
-	go c.waitProcess(cmd)
-	return nil
-}
-
-func (c *Client) waitProcess(cmd *exec.Cmd) {
-	started := time.Now()
-	err := cmd.Wait()
-	logging.ProcessFinished(context.Background(), cmd, "cloak.bridge.wait", started, err)
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.cmd != cmd {
-		return
-	}
-	c.processErr = err
-	c.stopObscuraLocked()
-	c.cmd = nil
-	c.stdin = nil
-	c.stdout = nil
-}
-
-func (c *Client) stopLocked() {
-	c.stopObscuraLocked()
-	cmd := c.cmd
-	stdin := c.stdin
-	stdout := c.stdout
-	c.cmd = nil
-	c.stdin = nil
-	c.stdout = nil
-	if stdin != nil {
-		_ = stdin.Close()
-	}
-	if stdout != nil {
-		_ = stdout.Close()
-	}
-	if cmd != nil && cmd.Process != nil {
-		_ = cmd.Process.Kill()
-	}
-}
-
-func (c *Client) childEnvironment() []string {
-	allowedExact := map[string]bool{
-		"PATH": true, "HOME": true, "USER": true, "LOGNAME": true,
-		"TMPDIR": true, "TMP": true, "TEMP": true, "LANG": true,
-		"USERPROFILE": true, "HOMEDRIVE": true, "HOMEPATH": true,
-		"APPDATA": true, "LOCALAPPDATA": true, "SYSTEMROOT": true, "SystemRoot": true,
-		"ComSpec": true, "PATHEXT": true, "ProgramFiles": true,
-		"ProgramFiles(x86)": true,
-		"DISPLAY":           true, "WAYLAND_DISPLAY": true, "HTTP_PROXY": true,
-		"HTTPS_PROXY": true, "ALL_PROXY": true, "NO_PROXY": true,
-		"SSL_CERT_FILE": true, "SSL_CERT_DIR": true,
-	}
-	env := make([]string, 0)
-	for _, item := range os.Environ() {
-		name, _, ok := strings.Cut(item, "=")
-		if !ok || name == "CLOAKBROWSER_LICENSE_KEY" {
-			continue
-		}
-		if allowedExact[name] || strings.HasPrefix(name, "LC_") || strings.HasPrefix(name, "XDG_") {
-			env = append(env, item)
-		}
-	}
-	env = append(env,
-		"CLOAKBROWSER_CACHE_DIR="+c.cacheDir,
-		"CLOAKBROWSER_AUTO_UPDATE=false",
-	)
-	if c.managed != nil {
-		return append(env, "SOLOMON_OBSCURA_CDP_URL="+c.managed.endpoint, "OBSCURA_CDP_TOKEN="+c.managed.token)
-	}
-	if c.cdpURL != "" {
-		env = append(env, "SOLOMON_OBSCURA_CDP_URL="+c.cdpURL)
-		if token := os.Getenv("OBSCURA_CDP_TOKEN"); token != "" {
-			env = append(env, "OBSCURA_CDP_TOKEN="+token)
-		}
-	}
-	return env
 }
 
 func maxInt64(value, minimum int64) int64 {

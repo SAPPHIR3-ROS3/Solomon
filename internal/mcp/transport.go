@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"strings"
@@ -22,11 +24,12 @@ import (
 )
 
 type commandTransport struct {
-	command string
-	args    []string
-	cwd     string
-	env     map[string]string
-	stderr  io.Writer
+	webPolicy context.Context
+	command   string
+	args      []string
+	cwd       string
+	env       map[string]string
+	stderr    io.Writer
 }
 
 func (t *commandTransport) Connect(ctx context.Context) (sdkmcp.Connection, error) {
@@ -38,6 +41,20 @@ func (t *commandTransport) Connect(ctx context.Context) (sdkmcp.Connection, erro
 	for k, v := range t.env {
 		cmd.Env = append(cmd.Env, k+"="+v)
 	}
+	closeWeb := func() {}
+	if t.webPolicy != nil {
+		var err error
+		closeWeb, err = webbridge.Isolate(t.webPolicy, cmd)
+		if err != nil {
+			return nil, err
+		}
+	}
+	connected := false
+	defer func() {
+		if !connected {
+			closeWeb()
+		}
+	}()
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		logging.Log(logging.WARNING_LOG_LEVEL, "MCP stdio stdin pipe failed", logging.LogOptions{Params: map[string]any{"command": t.command, "err": err.Error()}})
@@ -71,6 +88,7 @@ func (t *commandTransport) Connect(ctx context.Context) (sdkmcp.Connection, erro
 		logging.ProcessFinished(ctx, cmd, "mcp.stdio.wait", started, waitErr)
 		close(waitDone)
 	}()
+	connected = true
 	return &processConnection{Connection: conn, cmd: cmd, waitDone: waitDone}, nil
 }
 
@@ -91,10 +109,12 @@ func (c *processConnection) Close() error {
 }
 
 type headerTransport struct {
-	base    http.RoundTripper
-	headers map[string]string
-	manager *Manager
-	rateKey string
+	policy   context.Context
+	endpoint *url.URL
+	base     http.RoundTripper
+	headers  map[string]string
+	manager  *Manager
+	rateKey  string
 }
 
 // persistentSSETransport keeps the initial connection timeout from cancelling
@@ -131,9 +151,21 @@ func (t *headerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 			return nil, err
 		}
 	}
+	if t.policy != nil {
+		if err := approveRemoteRequest(req, t.policy); err != nil {
+			return nil, err
+		}
+	}
 	clone := req.Clone(req.Context())
-	for k, v := range t.headers {
-		clone.Header.Set(k, v)
+	if t.policy == nil || (t.endpoint != nil && t.endpoint.Scheme == req.URL.Scheme && strings.EqualFold(t.endpoint.Host, req.URL.Host)) {
+		for k, v := range t.headers {
+			clone.Header.Set(k, v)
+		}
+	}
+	if t.policy != nil && t.endpoint != nil && (t.endpoint.Scheme != req.URL.Scheme || !strings.EqualFold(t.endpoint.Host, req.URL.Host)) {
+		for _, name := range []string{"Authorization", "Cookie", "Mcp-Session-Id"} {
+			clone.Header.Del(name)
+		}
 	}
 	response, err := t.base.RoundTrip(clone)
 	if err != nil || t.rateKey == "" || response.StatusCode != http.StatusTooManyRequests {
@@ -155,8 +187,9 @@ func (t *headerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 
 func (m *Manager) httpClient(sc ServerConfig) *http.Client {
 	base := networkhttp.New(http.DefaultTransport.(*http.Transport))
+	endpoint, _ := url.Parse(sc.URL)
 	return &http.Client{Transport: &headerTransport{
-		base: base, headers: sc.Headers, manager: m, rateKey: internalRateLimitKey(sc),
+		base: base, headers: sc.Headers, manager: m, rateKey: internalRateLimitKey(sc), policy: m.options.WebPolicy, endpoint: endpoint,
 	}}
 }
 
@@ -185,11 +218,12 @@ func (m *Manager) transportFor(ctx context.Context, sc ServerConfig, stderr io.W
 		}, nil
 	}
 	return &commandTransport{
-		command: sc.Command,
-		args:    sc.Args,
-		cwd:     sc.CWD,
-		env:     sc.Env,
-		stderr:  stderr,
+		webPolicy: m.options.WebPolicy,
+		command:   sc.Command,
+		args:      sc.Args,
+		cwd:       sc.CWD,
+		env:       sc.Env,
+		stderr:    stderr,
 	}, nil
 }
 
@@ -231,11 +265,15 @@ func (m *Manager) oauthHandler(_ context.Context, sc ServerConfig) (auth.OAuthHa
 		return nil, fmt.Errorf("MCP server %q declares OAuth but no AuthorizationCodeFetcher was configured", sc.Name)
 	}
 	oauthCfg := sc.OAuth
+	oauthClient := m.options.OAuthHTTPClient
+	if m.options.WebPolicy != nil {
+		oauthClient = m.httpClient(ServerConfig{})
+	}
 	handlerCfg := &auth.AuthorizationCodeHandlerConfig{
 		RedirectURL:              oauthCfg.RedirectURL,
 		AuthorizationCodeFetcher: m.options.AuthorizationCodeFetcher,
 		RequestRefreshToken:      oauthCfg.RequestRefresh,
-		Client:                   m.options.OAuthHTTPClient,
+		Client:                   oauthClient,
 	}
 	if oauthCfg.ClientIDMetadataURL != "" {
 		handlerCfg.ClientIDMetadataDocumentConfig = &auth.ClientIDMetadataDocumentConfig{URL: oauthCfg.ClientIDMetadataURL}

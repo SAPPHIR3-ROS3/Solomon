@@ -68,12 +68,14 @@ func (config protectedConfig) checkArgumentValue(root string, value any) error {
 }
 
 func (config protectedConfig) checkArgument(root, value string) error {
-	if config.path == "" {
+	if len(config) == 0 {
 		return nil
 	}
-	for _, path := range []string{config.path, config.location} {
-		if path != "" && strings.Contains(value, path) {
-			return config.denied()
+	for _, file := range config {
+		for _, path := range []string{file.path, file.location} {
+			if path != "" && strings.Contains(value, path) {
+				return config.denied()
+			}
 		}
 	}
 	if decoded, err := url.PathUnescape(value); err == nil {

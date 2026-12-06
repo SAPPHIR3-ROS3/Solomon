@@ -1,15 +1,22 @@
 import { serverEndpoint } from "../platform";
 
 export const fileAccessLevels = ["none", "workspace", "user", "system"] as const;
-export const webAccessLevels = ["none", "ask", "ask-new-sites", "open"] as const;
+export const webAccessLevels = ["none", "ask", "ask-new-links", "open"] as const;
 export const usageAccessLevels = ["read-only", "ask", "ask-execution", "full"] as const;
+
+export type WebAccessLevel = typeof webAccessLevels[number];
+
+export const webAccessLabels: Record<WebAccessLevel, string> = {
+  none: "No access", ask: "Ask first", "ask-new-links": "Ask for new links", open: "Open web",
+};
 
 export type FileAccessLevel = typeof fileAccessLevels[number];
 
 export type PermissionDefaults = {
   files: FileAccessLevel;
   maxFiles: FileAccessLevel;
-  web: typeof webAccessLevels[number];
+  web: WebAccessLevel;
+  maxWeb: WebAccessLevel;
   usage: typeof usageAccessLevels[number];
 };
 

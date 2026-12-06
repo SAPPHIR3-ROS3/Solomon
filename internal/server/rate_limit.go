@@ -62,7 +62,7 @@ func rateLimitedSubagents(projectID string, chat *chatstore.Session) ([]*chatsto
 func rateLimitTarget(cfg *config.Root, rt *agentruntime.Runtime) chatstore.RateLimitResume {
 	fastMode := cfg.EffectiveFastMode()
 	return chatstore.RateLimitResume{
-		FileAccess: rt.FileAccess, Provider: rt.Prov.Name, Model: rt.Model, ReasoningEffort: cfg.ReasoningEffort, FastMode: &fastMode,
+		FileAccess: rt.FileAccess, WebAccess: rt.WebAccess, Provider: rt.Prov.Name, Model: rt.Model, ReasoningEffort: cfg.ReasoningEffort, FastMode: &fastMode,
 	}
 }
 
@@ -226,8 +226,14 @@ func (a *chatAPI) resumeRateLimitedChat(run *chatRun, projectID, root, surface s
 	cfg.ReasoningEffort, cfg.FastMode = target.ReasoningEffort, target.FastMode
 	rt := agentruntime.NewRuntime(nil, cfg, prov, projectID, root, sess)
 	rt.FileAccess = fileAccess
+	rt.WebAccess, err = agentpermissions.Active().ResolveWebAccess(target.WebAccess)
+	if err != nil {
+		_ = rt.Close()
+		return err
+	}
+	rt.ApproveWeb = a.webAccess.Approver(projectID + "\x00" + sess.ID)
 	rt.Out, rt.EventSink, rt.Surface = io.Discard, run, surface
-	a.attachBrowser(rt, projectID, sess.ID)
+	a.attachBrowser(run.ctx, rt, projectID, sess.ID)
 	rt.InitMCP(run.ctx)
 	resumeErr := rt.ResumeRateLimitedRun(run.ctx, agents, target.ResumeParent)
 	_ = rt.Close()

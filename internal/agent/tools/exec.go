@@ -218,7 +218,7 @@ func dispatchInternal(ctx context.Context, env *Env, mode string, inv tooling.In
 	case "fetchWeb":
 		return execFetchWeb(ctx, env, inv.Args)
 	case "httpRequest":
-		return execHTTPRequest(ctx, inv.Args)
+		return execHTTPRequest(ctx, env, inv.Args)
 	case "stat":
 		return execStat(env, inv.Args)
 	case "createDir":

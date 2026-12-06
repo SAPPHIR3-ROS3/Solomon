@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agentpermissions"
 	"net/http"
 	"regexp"
 	"strings"
@@ -93,7 +94,10 @@ func (a *chatAPI) handleSendSlashCommand(w http.ResponseWriter, r *http.Request,
 	run.Emit(apiEvent("chat_start", start))
 	go func() {
 		defer a.finishRun(key, run)
-		rt := agentruntime.NewCommandRuntime(run.ctx, cfg, prov, projectID, root, sess, content)
+		rt := agentruntime.NewCommandRuntime(run.ctx, cfg, prov, projectID, root, sess, content, func(rt *agentruntime.Runtime) {
+			rt.WebAccess, rt.ApproveWeb = agentpermissions.Active().Web, a.webAccess.Approver(key)
+			a.attachBrowser(run.ctx, rt, projectID, chatID)
+		})
 		defer rt.Close()
 		var output bytes.Buffer
 		rt.Out = &output

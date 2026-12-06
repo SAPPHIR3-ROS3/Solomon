@@ -1,6 +1,8 @@
 package webfetch
 
 import (
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+
 	"context"
 	"errors"
 	"fmt"
@@ -31,6 +33,7 @@ type Result struct {
 	Markdown    string
 	Title       string
 	Metadata    *Metadata
+	Redirects   []webaccess.Redirect
 }
 
 func FetchURL(ctx context.Context, rawURL string, timeoutSec int, cfg *config.Root) (Result, error) {
@@ -46,8 +49,11 @@ func FetchURL(ctx context.Context, rawURL string, timeoutSec int, cfg *config.Ro
 	if s := strings.ToLower(u.Scheme); s != "http" && s != "https" {
 		return Result{}, fmt.Errorf("only http and https URLs are allowed")
 	}
-	if blocked, rule := domainBlocked(u.Hostname(), config.EffectiveWebFetchBlockedDomains(cfg)); blocked {
+	if blocked, rule := webaccess.DomainBlocked(u.Hostname(), config.EffectiveWebFetchBlockedDomains(cfg)); blocked {
 		return Result{}, fmt.Errorf("domain blocked (%s): %s", rule, u.Host)
+	}
+	if err := webaccess.Check(ctx, webaccess.Request{URL: rawURL}); err != nil {
+		return Result{}, err
 	}
 	sec := DefaultTimeoutS
 	if timeoutSec > 0 {
@@ -93,7 +99,19 @@ func fetchOnce(ctx context.Context, rawURL string, timeoutSec int, cfg *config.R
 		return Result{}, fmt.Errorf("build request: %w", err)
 	}
 	setFetchHeaders(req, cfg)
-	resp, err := sharedHTTPClient().Do(req)
+	client := *sharedHTTPClient()
+	checkLimit := client.CheckRedirect
+	client.CheckRedirect = func(next *http.Request, via []*http.Request) error {
+		if err := checkLimit(next, via); err != nil {
+			return err
+		}
+		if blocked, rule := webaccess.DomainBlocked(next.URL.Hostname(), config.EffectiveWebFetchBlockedDomains(cfg)); blocked {
+			return fmt.Errorf("domain blocked (%s): %s", rule, next.URL.Host)
+		}
+		return webaccess.Check(next.Context(), webaccess.ForRequest(next, via))
+	}
+	req = webaccess.TrackRedirects(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 			return Result{}, err
@@ -132,6 +150,7 @@ func fetchOnce(ctx context.Context, rawURL string, timeoutSec int, cfg *config.R
 		ContentType: strings.TrimSpace(resp.Header.Get("Content-Type")),
 		Markdown:    md,
 		Title:       title,
+		Redirects:   webaccess.Redirects(req),
 	}, nil
 }
 
@@ -241,32 +260,6 @@ func retryWait(attempt int, err error) time.Duration {
 		wait = 30 * time.Second
 	}
 	return wait
-}
-
-func domainBlocked(host string, rules []string) (bool, string) {
-	host = strings.ToLower(strings.TrimSpace(host))
-	if host == "" || len(rules) == 0 {
-		return false, ""
-	}
-	for _, rule := range rules {
-		rule = strings.TrimSpace(strings.ToLower(rule))
-		if rule == "" {
-			continue
-		}
-		if host == rule {
-			return true, rule
-		}
-		if strings.HasPrefix(rule, ".") {
-			if strings.HasSuffix(host, rule) {
-				return true, rule
-			}
-			continue
-		}
-		if strings.HasSuffix(host, "."+rule) {
-			return true, rule
-		}
-	}
-	return false, ""
 }
 
 func mimeFromContentType(h string) string {

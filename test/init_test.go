@@ -1,6 +1,8 @@
 package test
 
 import (
+	"fmt"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 	"os"
 	"testing"
 
@@ -23,6 +25,13 @@ func setSolomonHome(t *testing.T, home string) {
 }
 
 func TestMain(m *testing.M) {
+	if len(os.Args) >= 2 && os.Args[1] == "web-browser-child" {
+		if err := webbridge.RunBrowserChild(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) >= 2 && os.Args[1] == "sandbox-worker" {
 		sandboxworker.Main()
 		return

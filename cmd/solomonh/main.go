@@ -25,8 +25,8 @@ func run(args []string) error {
 	if !agentpermissions.IsAdministrator() {
 		return fmt.Errorf("solomonh requires an elevated administrator session")
 	}
-	if len(args) < 3 || len(args) > 5 || args[0] != "permission" || args[1] != "files" {
-		return fmt.Errorf("usage: solomonh permission files <none|workspace|user|system> [default]")
+	if len(args) < 3 || len(args) > 5 || args[0] != "permission" || (args[1] != "files" && args[1] != "web") {
+		return fmt.Errorf("usage: solomonh permission <files|web> <level> [default|maximum]")
 	}
 	installed, err := agentpermissions.InstalledHelper()
 	if err != nil {
@@ -58,7 +58,7 @@ func run(args []string) error {
 			return fmt.Errorf("unknown permission target %q", args[3])
 		}
 	}
-	next, err := current.WithFileAccess(args[2], changeDefault)
+	next, err := current.WithPermission(args[1], args[2], changeDefault)
 	if err != nil || next == current {
 		return err
 	}
@@ -70,7 +70,7 @@ func run(args []string) error {
 		if !term.IsTerminal(int(os.Stdin.Fd())) {
 			return fmt.Errorf("an interactive administrator terminal is required")
 		}
-		fmt.Fprintf(os.Stderr, "Files default: %s → %s\nFiles maximum: %s → %s\nType %s to approve: ", current.Files, next.Files, current.MaxFiles, next.MaxFiles, strconv.Quote("approve"))
+		fmt.Fprintf(os.Stderr, "%s\nType %s to approve: ", current.ChangeSummary(args[1], next), strconv.Quote("approve"))
 		input := bufio.NewScanner(os.Stdin)
 		if !input.Scan() || input.Text() != "approve" {
 			return fmt.Errorf("permission change cancelled")
@@ -81,5 +81,5 @@ func run(args []string) error {
 			return fmt.Errorf("permission change requires online release verification: %w", err)
 		}
 	}
-	return agentpermissions.CommitFileAccess(current.Digest(), args[2], changeDefault)
+	return agentpermissions.CommitPermission(current.Digest(), args[1], args[2], changeDefault)
 }

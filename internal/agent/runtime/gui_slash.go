@@ -36,14 +36,21 @@ func (r *Runtime) RunGUISlash(ctx context.Context, line string) error {
 }
 
 // Local commands use the daemon dispatcher without starting agent resources.
-func NewCommandRuntime(ctx context.Context, cfg *config.Root, prov *config.Provider, projectID, root string, sess *chatstore.Session, line string) *Runtime {
-	if commandNeedsAgentRuntime(line, cfg) {
-		rt := NewRuntime(nil, cfg, prov, projectID, root, sess)
-		rt.InitMCP(ctx)
-		return rt
+func NewCommandRuntime(ctx context.Context, cfg *config.Root, prov *config.Provider, projectID, root string, sess *chatstore.Session, line string, initialize ...func(*Runtime)) *Runtime {
+	needsAgent := commandNeedsAgentRuntime(line, cfg)
+	var rt *Runtime
+	if needsAgent {
+		rt = NewRuntime(nil, cfg, prov, projectID, root, sess)
+	} else {
+		rt = newRuntimeState(nil, cfg, prov, projectID, root, sess)
+		rt.commandOnly = true
 	}
-	rt := newRuntimeState(nil, cfg, prov, projectID, root, sess)
-	rt.commandOnly = true
+	for _, setup := range initialize {
+		setup(rt)
+	}
+	if needsAgent {
+		rt.InitMCP(ctx)
+	}
 	return rt
 }
 

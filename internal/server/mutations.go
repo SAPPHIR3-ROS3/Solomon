@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agentpermissions"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"io"
 	"net/http"
 	"os"
@@ -147,6 +149,9 @@ func (a *chatAPI) handleDeleteChat(w http.ResponseWriter, _ *http.Request, proje
 		writeAPIError(w, http.StatusInternalServerError, err)
 		return
 	}
+	if err := a.webAccess.ForgetChat(projectID + "\x00" + chatID); err != nil {
+		logging.Diagnostic("could not remove chat web approvals", map[string]any{"error": err.Error()})
+	}
 	if a.browsers != nil {
 		_ = a.browsers.Remove(projectID, chatID)
 	}
@@ -254,6 +259,10 @@ func (a *chatAPI) handleSubchat(w http.ResponseWriter, r *http.Request, projectI
 			return
 		}
 		rt := agentruntime.NewRuntime(nil, cfg, prov, projectID, root, &chatstore.Session{ID: "subchat-control"})
+		rt.WebAccess = agentpermissions.Active().Web
+		if sub, err := chatstore.FindSubSessionByID(projectID, subchatID); err == nil && sub.ParentChatID != "" {
+			rt.ApproveWeb = a.webAccess.Approver(projectID + "\x00" + sub.ParentChatID)
+		}
 		rt.Out = io.Discard
 		controlErr = rt.ControlSubagent(subchatID, action)
 		_ = rt.Close()
