@@ -3,6 +3,7 @@ package agentpermissions
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -174,4 +175,29 @@ func updateProtected(update func() ([]byte, error)) error {
 	return key.SetStringValue(policyValue, string(data))
 }
 
-func readLocalTestMarker(string) ([]byte, error) { return nil, os.ErrNotExist }
+func readLocalTestMarker(path string) ([]byte, error) {
+	ptr, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return nil, err
+	}
+	flags, err := windows.GetFileAttributes(ptr)
+	if err != nil {
+		return nil, err
+	}
+	if flags&(windows.FILE_ATTRIBUTE_DIRECTORY|windows.FILE_ATTRIBUTE_REPARSE_POINT) != 0 {
+		return nil, fmt.Errorf("unsafe local helper test marker")
+	}
+	if err := verifyHelperACL(path); err != nil {
+		return nil, err
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	marker, err := io.ReadAll(io.LimitReader(file, 129))
+	if len(marker) > 128 {
+		return nil, fmt.Errorf("local helper test marker is too large")
+	}
+	return marker, err
+}
