@@ -13,11 +13,13 @@ import (
 	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/search"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webfetch"
 )
@@ -310,5 +312,43 @@ api_protocol = "anthropic"
 	}
 	if visits.Load() != 1 {
 		t.Fatalf("approved page visits = %d", visits.Load())
+	}
+}
+
+func TestSearchApprovesInitialAndRedirectEndpoints(t *testing.T) {
+	setSolomonHome(t, t.TempDir())
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/instance/search" {
+			if r.URL.Query().Get("q") != "private" {
+				t.Error("the upstream search lost its query")
+			}
+			http.Redirect(w, r, "/results?token=private", http.StatusFound)
+			return
+		}
+		if r.URL.Query().Get("token") != "private" {
+			t.Error("the upstream request lost its query parameters")
+		}
+		fmt.Fprint(w, `{"results":[{"title":"Fixture","url":"https://example.test/result"}]}`)
+	}))
+	defer server.Close()
+	var urls []string
+	ctx := webaccess.WithPolicy(context.Background(), "ask-new-links", func(_ context.Context, req webaccess.Request, _ string) error {
+		if !req.Reusable || len(req.Sections) == 0 {
+			t.Errorf("search endpoint cannot be approved permanently: %+v", req)
+		}
+		urls = append(urls, req.URL)
+		return nil
+	})
+	response, err := search.Run(ctx, "searxng", search.Request{
+		Query: "private", Extras: map[string]any{"baseURL": server.URL + "/instance"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(response.Hits) != 1 || response.Hits[0].URL != "https://example.test/result" {
+		t.Fatalf("unexpected search results: %+v", response.Hits)
+	}
+	if want := []string{server.URL + "/instance/search", server.URL + "/results"}; !reflect.DeepEqual(urls, want) {
+		t.Fatalf("approval URLs = %v, want %v", urls, want)
 	}
 }
