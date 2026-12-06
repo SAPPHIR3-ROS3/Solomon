@@ -66,6 +66,9 @@ func Start(ctx context.Context) (*Client, error) {
 // os.Executable can point into an updater's temporary backup after an in-place
 // replacement; that path disappears when the updater cleans up its transaction.
 func workerExecutablePath() (string, error) {
+	if raceEnabled() {
+		return uninstrumentedWorkerPath()
+	}
 	if argv0 := strings.TrimSpace(os.Args[0]); argv0 != "" {
 		if path, err := exec.LookPath(argv0); err == nil {
 			return filepath.Abs(path)

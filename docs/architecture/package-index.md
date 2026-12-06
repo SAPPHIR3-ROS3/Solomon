@@ -17,6 +17,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 
 | Path | Role | Article |
 |------|------|---------|
+| `cmd/sandbox-worker/` | Sandbox process used when the parent binary is built with the race detector | [Plan vs build](plan-vs-build.md) |
 | `cmd/solomon/` | Binary entry: CLI flags, wizard, `Runtime` bootstrap | [Startup and CLI](startup-and-cli.md) |
 | `cmd/solomon/server/` | Detached local server lifecycle commands and log reader | [Local server](server.md) |
 | `cmd/solomon/server/detach/` | Platform-specific process detachment for the local server | [Local server](server.md) |
@@ -166,6 +167,7 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 
 | Path | Tier |
 |------|------|
+| `cmd/sandbox-worker/` | Core |
 | `cmd/solomon/` | Core |
 | `cmd/solomon/server/` | Core |
 | `cmd/solomon/server/detach/` | Core |

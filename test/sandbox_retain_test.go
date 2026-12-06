@@ -4,12 +4,46 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/compile"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/parent"
 )
+
+func TestRaceDetectorUsesSeparateSandboxWorker(t *testing.T) {
+	if !parent.RaceBuild() {
+		t.Skip()
+	}
+	got, err := parent.WorkerPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err = filepath.EvalSymlinks(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exe, err = filepath.EvalSymlinks(exe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == exe {
+		t.Fatal("race test binary is the sandbox worker")
+	}
+	client, err := parent.Start(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := client.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestRetainGlobalDoesNotWaitForActiveRun(t *testing.T) {
 	parent.CloseGlobal()
