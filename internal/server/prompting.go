@@ -19,6 +19,17 @@ import (
 	"time"
 )
 
+func chatTurnMode(raw string) (string, error) {
+	switch strings.TrimSpace(strings.ToLower(raw)) {
+	case "", "agent":
+		return "agent", nil
+	case "chat":
+		return "chat", nil
+	default:
+		return "", fmt.Errorf("mode must be agent or chat")
+	}
+}
+
 func (a *chatAPI) handleSendChatMessage(w http.ResponseWriter, r *http.Request, projectID, projectRoot, chatID string) {
 	var req sendChatRequest
 	if err := decodeJSONBody(w, r, &req, maxChatRequestBytes); err != nil {
@@ -55,6 +66,11 @@ func (a *chatAPI) handleSendChatMessage(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	fileAccess, err := policy.ResolveFileAccess(req.FileAccess)
+	if err != nil {
+		writeAPIError(w, http.StatusBadRequest, err)
+		return
+	}
+	mode, err := chatTurnMode(req.Mode)
 	if err != nil {
 		writeAPIError(w, http.StatusBadRequest, err)
 		return
@@ -100,6 +116,7 @@ func (a *chatAPI) handleSendChatMessage(w http.ResponseWriter, r *http.Request, 
 
 	go func() {
 		rt := agentruntime.NewRuntime(nil, cfg, prov, projectID, projectRoot, sess)
+		rt.Mode = mode
 		rt.FileAccess = fileAccess
 		rt.WebAccess, rt.ApproveWeb = webAccess, a.webAccess.Approver(key)
 		rt.Out = io.Discard
