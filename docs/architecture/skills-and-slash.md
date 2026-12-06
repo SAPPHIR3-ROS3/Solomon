@@ -8,7 +8,7 @@ Slash commands for session control, mode, config, and skills; skill registry at 
 
 | Area | Path |
 |------|------|
-| Slash dispatch | `internal/agent/slash/dispatch.go`, `internal/agent/slash_forward.go` |
+| Slash dispatch | `internal/agent/slash/dispatch.go` |
 | Command registry | `internal/agent/commands/builtin_slash.go`, `help.go` |
 | Command impls | `internal/agent/commands/*.go` (including [`export.go`](../../internal/agent/commands/export.go) for `/export`) |
 | Skills registry | `internal/skills/registry.go`, `add.go`, `remove.go`, `locate.go` |

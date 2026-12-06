@@ -42,7 +42,7 @@ Compared to IDE-hosted or vendor-locked CLIs, Solomon keeps backend and workspac
 | `internal/agent/tools/` | Native OpenAI tools (plan/build) |
 | `internal/agent/toolenv/` | `Env` struct — runtime callbacks passed into tools |
 | `internal/agent/slash/` | Slash parsing and dispatch (`dispatch.go`) |
-| `internal/agent/slash_forward.go` | Public `agent.SlashDispatch` re-export |
+| `internal/agent/slash/dispatch.go` | Slash command dispatch |
 | `internal/agent/cievents/` | CI event schema for `exec --json` / `--jsonl` |
 | `internal/llm/` | Streaming, message params, usage, provider backends |
 | `internal/auth/openai/codex/` | ChatGPT Sub OAuth (PKCE), token refresh, Codex middleware |
