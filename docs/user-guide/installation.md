@@ -8,8 +8,12 @@ How to install Solomon and ensure `solomon` is on your shell `PATH`.
 - Node.js **22+** and npm for the native CloakBrowser fallback (the standard installer ensures them)
 - Network access for `go install` or the install script
 - Desktop runtime: WebView2 on Windows; GTK3 and WebKit2GTK 4.1 on Linux.
-  macOS uses the system WebKit runtime. On Ubuntu/Debian, install the Linux
-  runtime with `sudo apt install libgtk-3-0 libwebkit2gtk-4.1-0`.
+  macOS uses the system WebKit runtime. The Linux installers automatically install
+  missing desktop libraries on Ubuntu/Debian (including Mint and Pop!_OS),
+  Fedora, Arch/Manjaro and openSUSE, provided the enabled repositories offer
+  WebKitGTK 4.1. Source builds also install the development packages. Installing
+  system packages may require `sudo` authorization. Manual `go install` does
+  not install desktop libraries.
 
 The standard installer also installs the official CloakBrowser npm wrapper and
 its public browser build under `~/.solomon/cloakbrowser` (roughly a few hundred

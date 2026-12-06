@@ -145,7 +145,7 @@ export PKG_CONFIG_PATH := $(DESKTOP_PKGCONFIG)$(if $(PKG_CONFIG_PATH),:$(PKG_CON
 export CGO_CPPFLAGS := $(CGO_CPPFLAGS) -I$(DESKTOP_DEVLIBS)/usr/include
 endif
 desktop-build: gui-build
-	@pkg-config --exists gtk+-3.0 webkit2gtk-4.1 || { echo "Missing desktop development packages: install libgtk-3-dev and libwebkit2gtk-4.1-dev." >&2; exit 1; }
+	@bash -c 'source scripts/install.sh; ensure_linux_desktop_libraries build'
 	mkdir -p gui/desktop/build/bin
 	CGO_ENABLED=1 go build -tags production,webkit2_41 $(BUILD_FLAGS) -o gui/desktop/build/bin/solomon-desktop ./gui/desktop
 

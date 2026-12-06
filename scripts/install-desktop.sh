@@ -24,6 +24,8 @@ bin_dir="${1:-$(go env GOBIN)}"
 mkdir -p "$bin_dir"
 bin_dir="$(cd "$bin_dir" && pwd)"
 [[ -x "$bin_dir/solomon" ]] || { echo "Install the Solomon CLI in $bin_dir first" >&2; exit 1; }
+operation='Install GTK3 and WebKitGTK 4.1 runtime dependencies'
+(source "$repo_dir/scripts/install.sh"; ensure_linux_desktop_libraries runtime)
 operation="Install desktop binary from $repo_dir/gui/desktop/build/bin/solomon-desktop into $bin_dir"
 temporary="$(mktemp "$bin_dir/.solomon-desktop.XXXXXX")"
 install -m 755 "$repo_dir/gui/desktop/build/bin/solomon-desktop" "$temporary"
