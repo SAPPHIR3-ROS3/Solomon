@@ -3,16 +3,11 @@
 }
 
 .right-side-panel-view-actions.settings-access-navigation button {
+  flex-grow: 1;
   height: var(--settings-search-height);
   max-width: 100%;
   padding-inline: 10px;
-  width: calc(var(--settings-panel-width) - var(--settings-search-inline-spacing));
-}
-
-@media (max-width: 640px) {
-  .right-side-panel-view-actions.settings-access-navigation button {
-    width: 100%;
-  }
+  width: max-content;
 }
 
 .settings-models-content.settings-access-content {
