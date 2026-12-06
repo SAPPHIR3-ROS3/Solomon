@@ -54,7 +54,6 @@ func execute(ctx context.Context, input Request) (Response, error) {
 		if len(via) == 0 {
 			approval.Redirects = input.Redirects
 		}
-		approval.OneTime = len(input.Body) > 0
 		return webaccess.Check(ctx, approval)
 	}
 	request, err := http.NewRequestWithContext(ctx, input.Method, input.URL, bytes.NewReader(input.Body))

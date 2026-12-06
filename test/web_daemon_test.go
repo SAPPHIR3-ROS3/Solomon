@@ -22,7 +22,7 @@ import (
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-func sendSurfaceGUIMessage(t *testing.T, serverURL, projectID, chatID string, content string) []byte {
+func sendSurfaceGUIMessage(t *testing.T, serverURL, projectID, chatID string, content string, trustedEndpoints ...string) []byte {
 	t.Helper()
 	body, err := json.Marshal(map[string]string{"content": content, "webAccess": "ask"})
 	if err != nil {
@@ -70,6 +70,11 @@ func sendSurfaceGUIMessage(t *testing.T, serverURL, projectID, chatID string, co
 			var pending []webaccess.Pending
 			decodeServerTestJSON(t, pendingResponse, &pending)
 			for _, approval := range pending {
+				for _, endpoint := range trustedEndpoints {
+					if approval.URL == endpoint || approval.URL == endpoint+"/" {
+						t.Fatalf("integrated search transport requested approval for %s", approval.URL)
+					}
+				}
 				payload, err := json.Marshal(map[string]string{"id": approval.ID, "action": "once"})
 				if err != nil {
 					t.Fatal(err)
@@ -208,7 +213,7 @@ api_protocol = "anthropic"
 	projectID, chatID := createServerTestChat(t, server.URL)
 
 	for i, prompt := range []string{"GUI search one", "GUI search two", "GUI fetch one", "GUI fetch two"} {
-		body := sendSurfaceGUIMessage(t, server.URL, projectID, chatID, prompt)
+		body := sendSurfaceGUIMessage(t, server.URL, projectID, chatID, prompt, exaHTTP.URL, parallelHTTP.URL)
 		if !bytes.Contains(body, []byte(`"type":"chat_snapshot"`)) {
 			t.Fatalf("GUI response %d has no final snapshot: %s", i+1, body)
 		}
