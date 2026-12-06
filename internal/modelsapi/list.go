@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -73,7 +74,7 @@ func ListWithOpts(baseURL, bearer string, opts ListOpts) (out []string, err erro
 	resp, err := cli.Do(req)
 	if err != nil {
 		host := req.URL.Hostname()
-		if opts.AllModels && errors.Is(err, syscall.ECONNREFUSED) &&
+		if opts.AllModels && isConnectionRefused(err) &&
 			(strings.EqualFold(host, "localhost") || net.ParseIP(host).IsLoopback()) {
 			level = logging.DEBUG_LOG_LEVEL
 		}
@@ -98,4 +99,10 @@ func ListWithOpts(baseURL, bearer string, opts ListOpts) (out []string, err erro
 		}
 	}
 	return out, nil
+}
+
+func isConnectionRefused(err error) bool {
+	const wsaConnectionRefused = syscall.Errno(10061) // WSAECONNREFUSED
+	return errors.Is(err, syscall.ECONNREFUSED) ||
+		(runtime.GOOS == "windows" && errors.Is(err, wsaConnectionRefused))
 }
