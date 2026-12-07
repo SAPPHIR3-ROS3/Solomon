@@ -29,7 +29,7 @@ func (c *Client) startLocked(ctx context.Context) error {
 	if c.cmd != nil {
 		return nil
 	}
-	if c.obscuraPath != "" {
+	if c.obscuraPath != "" && !c.webPolicy {
 		managed, err := startObscura(ctx, c.obscuraPath, c.childEnvironment(), c.stderr)
 		if err == nil {
 			c.managed = managed
@@ -151,6 +151,9 @@ func (c *Client) childEnvironment() []string {
 		"CLOAKBROWSER_CACHE_DIR="+c.cacheDir,
 		"CLOAKBROWSER_AUTO_UPDATE=false",
 	)
+	if c.webPolicy && c.obscuraPath != "" && c.managed == nil && c.cdpURL == "" {
+		env = append(env, "SOLOMON_OBSCURA_BIN="+c.obscuraPath)
+	}
 	if c.managed != nil {
 		return append(env, "SOLOMON_OBSCURA_CDP_URL="+c.managed.endpoint, "OBSCURA_CDP_TOKEN="+c.managed.token)
 	}

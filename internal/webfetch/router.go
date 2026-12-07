@@ -156,6 +156,14 @@ func (r *Router) Fetch(ctx context.Context, req Request) (Result, error) {
 		return Result{}, errors.New("web fetch router has no configured adapters")
 	}
 	errs := make([]error, 0, len(r.adapters))
+	attempts := make([]Attempt, 0, len(r.adapters))
+	recordBlocked := func(backend string, blocked error) {
+		errs = append(errs, fmt.Errorf("%s: %w", backend, blocked))
+		attempts = append(attempts, Attempt{Backend: backend, Error: blocked.Error()})
+		logging.Log(logging.WARNING_LOG_LEVEL, "web fetch backend unavailable", logging.LogOptions{Params: map[string]any{
+			"backend": backend, "url": req.URL, "err": blocked.Error(),
+		}})
+	}
 	check := func(backend string) error {
 		if available := r.availability[backend]; available != nil {
 			if err := available(ctx); err != nil {
@@ -168,7 +176,7 @@ func (r *Router) Fetch(ctx context.Context, req Request) (Result, error) {
 		var selected []string
 		for _, backend := range order {
 			if err := check(backend); err != nil {
-				errs = append(errs, fmt.Errorf("%s: %w", backend, err))
+				recordBlocked(backend, err)
 				continue
 			}
 			selected = append(selected, backend)
@@ -177,20 +185,19 @@ func (r *Router) Fetch(ctx context.Context, req Request) (Result, error) {
 	}
 	primaries, fallbacks := available(r.primaryOrder), available(r.fallbackOrder)
 	if len(primaries)+len(fallbacks) == 0 {
-		return Result{}, &RouterError{Err: errors.Join(errs...)}
+		return Result{}, &RouterError{Attempts: attempts, Err: errors.Join(errs...)}
 	}
 	primary, err := r.reservePrimary(primaries, fallbacks)
 	if err != nil {
 		return Result{}, err
 	}
 	order := attemptOrder(primary, primaries, fallbacks)
-	attempts := make([]Attempt, 0, len(order))
 	for index, backend := range order {
 		if err := ctx.Err(); err != nil {
 			return Result{}, err
 		}
 		if err := check(backend); err != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", backend, err))
+			recordBlocked(backend, err)
 			continue
 		}
 		if index > 0 {
@@ -204,7 +211,7 @@ func (r *Router) Fetch(ctx context.Context, req Request) (Result, error) {
 		attempt := Attempt{Backend: backend, Success: fetchErr == nil, DurationMs: time.Since(started).Milliseconds()}
 		if fetchErr != nil {
 			if weblimit.IsSuspended(fetchErr) {
-				errs = append(errs, fmt.Errorf("%s: %w", backend, fetchErr))
+				recordBlocked(backend, fetchErr)
 				continue
 			}
 			attempt.Error = fetchErr.Error()
@@ -226,9 +233,15 @@ func (r *Router) Fetch(ctx context.Context, req Request) (Result, error) {
 		attempts = append(attempts, attempt)
 		result = withFetchMetadata(result, backend, usedFallback, attempts)
 		r.recordNext(backend, primary, usedFallback)
-		logging.Log(logging.INFO_LOG_LEVEL, "web fetch backend completed", logging.LogOptions{Params: map[string]any{
-			"backend": backend, "url": req.URL, "fallback": usedFallback, "attempts": len(attempts),
-		}})
+		if result.Metadata != nil && result.Metadata.Reason != "" {
+			logging.Log(logging.WARNING_LOG_LEVEL, "web fetch backend forced", logging.LogOptions{Params: map[string]any{
+				"backend": backend, "url": req.URL, "reason": result.Metadata.Reason, "attempts": len(attempts),
+			}})
+		} else {
+			logging.Log(logging.INFO_LOG_LEVEL, "web fetch backend completed", logging.LogOptions{Params: map[string]any{
+				"backend": backend, "url": req.URL, "fallback": usedFallback, "attempts": len(attempts),
+			}})
+		}
 		return result, nil
 	}
 	r.recordNext(primary, primary, true)

@@ -115,6 +115,25 @@ func TestParallelSearchAdapterMapsRequiredFields(t *testing.T) {
 	}
 }
 
+func TestParallelSearchQueryDropsQuotedOperators(t *testing.T) {
+	caller := &searchMCPToolCallerTestDouble{result: map[string]any{"results": []any{map[string]any{"url": "https://example.com/a", "title": "A"}}}}
+	adapter, err := search.NewParallelAdapter(caller, "parallel-web")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = adapter.Search(context.Background(), search.Request{Query: `"coffee_rn" OR "thecoffeern" OR "coffee.rn" (gmail.com OR "@gmail")`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	queries, _ := caller.args["search_queries"].([]string)
+	if len(queries) != 1 || strings.Contains(queries[0], `"`) || strings.Contains(strings.ToLower(queries[0]), " or ") {
+		t.Fatalf("search_queries=%#v", caller.args["search_queries"])
+	}
+	if len(strings.Fields(queries[0])) > 6 || !strings.Contains(queries[0], "coffee_rn") {
+		t.Fatalf("search_queries=%#v", queries)
+	}
+}
+
 func TestMCPSearchAdaptersRejectEmptyResults(t *testing.T) {
 	caller := &searchMCPToolCallerTestDouble{result: map[string]any{"results": []any{}}}
 	adapter, err := search.NewParallelAdapter(caller, "parallel-web")
@@ -199,7 +218,7 @@ func TestSearchRouterFallsBackAndSkipsFailedPrimary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if response.Engine != search.ParallelAdapterName || response.Metadata == nil || !response.Metadata.Fallback || len(response.Metadata.Attempts) != 2 {
+	if response.Engine != search.ParallelAdapterName || response.Metadata == nil || !response.Metadata.Fallback || len(response.Metadata.Attempts) != 2 || !strings.Contains(response.Metadata.Reason, "exa unavailable") {
 		t.Fatalf("unexpected fallback response: %+v", response)
 	}
 	state := store.Snapshot()
@@ -210,7 +229,7 @@ func TestSearchRouterFallsBackAndSkipsFailedPrimary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if response.Engine != search.ParallelAdapterName || len(response.Metadata.Attempts) != 1 || store.Snapshot().Counts[search.ExaAdapterName] != 1 {
+	if response.Engine != search.ParallelAdapterName || len(response.Metadata.Attempts) != 2 || !strings.Contains(response.Metadata.Reason, "search backend suspended after failure") || store.Snapshot().Counts[search.ExaAdapterName] != 1 {
 		t.Fatalf("next request did not skip failed primary: %+v", response)
 	}
 }
@@ -260,7 +279,7 @@ func TestSearchRouterUsesNativeFallbackAfterBothPrimaryBackends(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if response.Engine != search.CloakAdapterName || response.Metadata == nil || !response.Metadata.Fallback || len(response.Metadata.Attempts) != 3 {
+	if response.Engine != search.CloakAdapterName || response.Metadata == nil || !response.Metadata.Fallback || len(response.Metadata.Attempts) != 3 || !strings.Contains(response.Metadata.Reason, "using cloak because") {
 		t.Fatalf("unexpected response: %+v", response)
 	}
 	if fallback.calls != 1 {
@@ -303,7 +322,7 @@ func TestSearchRouterOnlyRetriesAfterRateLimitReset(t *testing.T) {
 		attempts int
 	}{
 		{0, search.ParallelAdapterName, 2},
-		{59 * time.Minute, search.ParallelAdapterName, 1},
+		{59 * time.Minute, search.ParallelAdapterName, 2},
 		{time.Minute, search.ExaAdapterName, 1},
 	} {
 		now = now.Add(step.advance)

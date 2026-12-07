@@ -168,6 +168,14 @@ func (r *Router) Search(ctx context.Context, req Request) (Response, error) {
 		return Response{}, errors.New("web search router has no configured adapters")
 	}
 	errs := make([]error, 0, len(r.adapters))
+	attempts := make([]BackendAttempt, 0, len(r.adapters))
+	recordBlocked := func(backend string, blocked error) {
+		errs = append(errs, fmt.Errorf("%s: %w", backend, blocked))
+		attempts = append(attempts, BackendAttempt{Backend: backend, Error: blocked.Error()})
+		logging.Log(logging.WARNING_LOG_LEVEL, "web search backend unavailable", logging.LogOptions{Params: map[string]any{
+			"backend": backend, "query": req.Query, "err": blocked.Error(),
+		}})
+	}
 	check := func(backend string) error {
 		if available := r.availability[backend]; available != nil {
 			if err := available(ctx); err != nil {
@@ -187,7 +195,7 @@ func (r *Router) Search(ctx context.Context, req Request) (Response, error) {
 		var selected []string
 		for _, backend := range order {
 			if err := check(backend); err != nil {
-				errs = append(errs, fmt.Errorf("%s: %w", backend, err))
+				recordBlocked(backend, err)
 				continue
 			}
 			selected = append(selected, backend)
@@ -196,20 +204,19 @@ func (r *Router) Search(ctx context.Context, req Request) (Response, error) {
 	}
 	primaries, fallbacks := available(r.primaryOrder), available(r.fallbackOrder)
 	if len(primaries)+len(fallbacks) == 0 {
-		return Response{}, &RouterError{Err: errors.Join(errs...)}
+		return Response{}, &RouterError{Attempts: attempts, Err: errors.Join(errs...)}
 	}
 	primary, err := r.reservePrimary(primaries, fallbacks)
 	if err != nil {
 		return Response{}, err
 	}
 	order := attemptOrder(primary, primaries, fallbacks)
-	attempts := make([]BackendAttempt, 0, len(order))
 	for index, backend := range order {
 		if err := ctx.Err(); err != nil {
 			return Response{}, err
 		}
 		if err := check(backend); err != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", backend, err))
+			recordBlocked(backend, err)
 			continue
 		}
 		if index > 0 {
@@ -229,7 +236,7 @@ func (r *Router) Search(ctx context.Context, req Request) (Response, error) {
 		attempt := BackendAttempt{Backend: backend, Success: callErr == nil, DurationMs: time.Since(started).Milliseconds()}
 		if callErr != nil {
 			if weblimit.IsSuspended(callErr) {
-				errs = append(errs, fmt.Errorf("%s: %w", backend, callErr))
+				recordBlocked(backend, callErr)
 				continue
 			}
 			if until, limited := weblimit.Reset(callErr, r.now()); limited {
@@ -261,13 +268,21 @@ func (r *Router) Search(ctx context.Context, req Request) (Response, error) {
 		if metadata.Adapter == "" {
 			metadata.Adapter = backend
 		}
-		metadata.Fallback = usedFallback
+		reason := ForcedReason(backend, attempts)
+		metadata.Fallback = usedFallback || reason != ""
+		metadata.Reason = reason
 		metadata.Attempts = append(metadata.Attempts, attempts...)
 		response.Metadata = metadata
 		r.recordNext(backend, primary, usedFallback)
-		logging.Log(logging.INFO_LOG_LEVEL, "web search backend completed", logging.LogOptions{Params: map[string]any{
-			"backend": backend, "query": req.Query, "fallback": usedFallback, "attempts": len(attempts),
-		}})
+		if reason != "" {
+			logging.Log(logging.WARNING_LOG_LEVEL, "web search backend forced", logging.LogOptions{Params: map[string]any{
+				"backend": backend, "query": req.Query, "reason": reason, "attempts": len(attempts),
+			}})
+		} else {
+			logging.Log(logging.INFO_LOG_LEVEL, "web search backend completed", logging.LogOptions{Params: map[string]any{
+				"backend": backend, "query": req.Query, "fallback": usedFallback, "attempts": len(attempts),
+			}})
+		}
 		return response, nil
 	}
 	r.recordNext(primary, primary, true)

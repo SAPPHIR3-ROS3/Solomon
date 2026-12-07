@@ -16,6 +16,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	solomonmcp "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/weblimit"
+	"github.com/gofrs/flock"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -154,6 +155,30 @@ func TestInternalUnknownRateLimitIsScopedToChat(t *testing.T) {
 				t.Fatalf("resumed chat lost its suspension: %v", err)
 			}
 		})
+	}
+}
+
+func TestCooldownLockWaitDoesNotConsumeCallBudget(t *testing.T) {
+	logging.LogInit()
+	path := filepath.Join(t.TempDir(), "cooldowns.json")
+	lock := flock.New(path + ".lock")
+	locked, err := lock.TryLock()
+	if err != nil || !locked {
+		t.Fatal(err)
+	}
+	defer lock.Unlock()
+	manager := solomonmcp.NewManagerForTest(&solomonmcp.Config{Servers: []solomonmcp.ServerConfig{{
+		Name: "parallel-web", Type: solomonmcp.TransportStreamableHTTP, URL: "http://127.0.0.1", Internal: true, Adapter: "parallel",
+	}}}, &solomonmcp.ManagerOptions{LazyInternalAdapters: true, InternalRateLimitPath: path})
+	t.Cleanup(func() { _ = manager.Close() })
+	if _, _, err := manager.Connect(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	started := time.Now()
+	if err := manager.CheckInternalRateLimit(ctx, "parallel-web"); weblimit.IsSuspended(err) || time.Since(started) > time.Second {
+		t.Fatalf("lock wait blocked the call: %v after %s", err, time.Since(started))
 	}
 }
 
