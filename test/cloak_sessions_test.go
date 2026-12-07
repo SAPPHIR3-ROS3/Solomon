@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -20,7 +21,11 @@ import (
 
 func TestWebPolicyClientAcceptsObscuraOnPath(t *testing.T) {
 	binDir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(binDir, "obscura"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+	obscuraName := "obscura"
+	if runtime.GOOS == "windows" {
+		obscuraName += ".exe"
+	}
+	if err := os.WriteFile(filepath.Join(binDir, obscuraName), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	install := t.TempDir()
