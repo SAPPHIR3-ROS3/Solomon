@@ -31,7 +31,9 @@ type Client struct {
 }
 
 func Start(ctx context.Context) (*Client, error) {
-	_ = ctx
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	exe, err := workerExecutablePath()
 	if err != nil {
 		logging.Log(logging.ERROR_LOG_LEVEL, "sandbox worker executable resolve failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
@@ -54,8 +56,9 @@ func Start(ctx context.Context) (*Client, error) {
 		return nil, err
 	}
 	c := &Client{cmd: cmd, in: stdin, out: bufio.NewReader(stdout)}
-	if err := c.ping(); err != nil {
-		c.Close()
+	err = c.pingLocked(ctx)
+	if err != nil {
+		c.markBroken()
 		logging.Log(logging.ERROR_LOG_LEVEL, "sandbox worker ping failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
 		return nil, err
 	}
@@ -77,24 +80,26 @@ func workerExecutablePath() (string, error) {
 	return os.Executable()
 }
 
-func (c *Client) ping() error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.pingLocked()
-}
-
-func (c *Client) pingIfIdle() (bool, error) {
+func (c *Client) pingIfIdle(ctx context.Context) (bool, error) {
 	if !c.mu.TryLock() {
 		return false, nil
 	}
 	defer c.mu.Unlock()
-	return true, c.pingLocked()
+	return true, c.pingLocked(ctx)
 }
 
-func (c *Client) pingLocked() error {
+func (c *Client) pingLocked(ctx context.Context) (err error) {
 	if c.closed {
 		return fmt.Errorf("worker closed")
 	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	stop := context.AfterFunc(ctx, func() { _ = c.cmd.Process.Kill() })
+	defer func() {
+		if !stop() {
+			err = ctx.Err()
+		}
+	}()
 	if err := c.writeJSON(ipc.Ping{Type: ipc.TypePing}); err != nil {
 		return err
 	}
@@ -106,18 +111,28 @@ func (c *Client) pingLocked() error {
 	if err := json.Unmarshal(line, &pong); err != nil {
 		return err
 	}
-	if !pong.OK {
+	if pong.Type != ipc.TypePong || !pong.OK {
 		return fmt.Errorf("worker ping failed")
 	}
 	return nil
 }
 
-func (c *Client) Run(ctx context.Context, wasm []byte, mode string, exec ToolExec) (ipc.RunDone, error) {
+func (c *Client) Run(ctx context.Context, wasm []byte, mode string, exec ToolExec) (done ipc.RunDone, err error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.closed {
 		return ipc.RunDone{}, fmt.Errorf("worker closed")
 	}
+	if err := ctx.Err(); err != nil {
+		return ipc.RunDone{}, err
+	}
+	stop := context.AfterFunc(ctx, func() { _ = c.cmd.Process.Kill() })
+	defer func() {
+		if !stop() {
+			c.markBroken()
+			done, err = ipc.RunDone{}, ctx.Err()
+		}
+	}()
 	id := fmt.Sprintf("run-%d", time.Now().UnixNano())
 	req := ipc.RunRequest{
 		Type:       ipc.TypeRun,
@@ -128,25 +143,33 @@ func (c *Client) Run(ctx context.Context, wasm []byte, mode string, exec ToolExe
 		TimeoutSec: 300,
 	}
 	if err := c.writeJSON(req); err != nil {
-		c.noteIPCDead(err)
+		c.markBroken()
 		return ipc.RunDone{}, err
 	}
 	for {
 		line, err := c.out.ReadBytes('\n')
 		if err != nil {
-			c.noteIPCDead(err)
-			logging.Log(logging.WARNING_LOG_LEVEL, "sandbox worker ipc read failed", logging.LogOptions{Params: map[string]any{"run_id": id, "err": err.Error()}})
+			c.markBroken()
+			if ctx.Err() == nil {
+				logging.Log(logging.WARNING_LOG_LEVEL, "sandbox worker ipc read failed", logging.LogOptions{Params: map[string]any{"run_id": id, "err": err.Error()}})
+			}
 			return ipc.RunDone{}, err
 		}
 		var env ipc.Envelope
 		if err := json.Unmarshal(line, &env); err != nil {
+			c.markBroken()
 			return ipc.RunDone{}, err
 		}
 		switch env.Type {
 		case ipc.TypeToolRequest:
 			var tr ipc.ToolRequest
 			if err := json.Unmarshal(line, &tr); err != nil {
+				c.markBroken()
 				return ipc.RunDone{}, err
+			}
+			if tr.RunID != id {
+				c.markBroken()
+				return ipc.RunDone{}, fmt.Errorf("unexpected sandbox tool request run ID %q", tr.RunID)
 			}
 			resp := ipc.ToolResponse{Type: ipc.TypeToolResponse, RunID: tr.RunID, ReqID: tr.ReqID}
 			result, err := exec(ctx, tr.Name, tr.Args)
@@ -156,16 +179,22 @@ func (c *Client) Run(ctx context.Context, wasm []byte, mode string, exec ToolExe
 				resp.Result = result
 			}
 			if err := c.writeJSON(resp); err != nil {
-				c.noteIPCDead(err)
+				c.markBroken()
 				return ipc.RunDone{}, err
 			}
 		case ipc.TypeRunDone:
 			var done ipc.RunDone
 			if err := json.Unmarshal(line, &done); err != nil {
+				c.markBroken()
 				return ipc.RunDone{}, err
+			}
+			if done.RunID != id {
+				c.markBroken()
+				return ipc.RunDone{}, fmt.Errorf("unexpected sandbox completion run ID %q", done.RunID)
 			}
 			return done, nil
 		default:
+			c.markBroken()
 			logging.Log(logging.WARNING_LOG_LEVEL, "sandbox worker unexpected ipc message", logging.LogOptions{Params: map[string]any{"type": env.Type, "run_id": id}})
 			return ipc.RunDone{}, fmt.Errorf("unexpected ipc %q during run", env.Type)
 		}
@@ -179,6 +208,10 @@ func (c *Client) Close() error {
 		return nil
 	}
 	c.closed = true
+	if c.cmd != nil && c.cmd.Process != nil {
+		timer := time.AfterFunc(5*time.Second, func() { _ = c.cmd.Process.Kill() })
+		defer timer.Stop()
+	}
 	_ = c.writeJSON(ipc.Shutdown{Type: ipc.TypeShutdown})
 	if c.in != nil {
 		_ = c.in.Close()
@@ -204,7 +237,7 @@ var (
 	globalMu        sync.Mutex
 	globalClient    *Client
 	globalRefs      int
-	globalRunActive bool
+	globalRunClient *Client
 )
 
 func Global(ctx context.Context) (*Client, error) {
@@ -230,23 +263,33 @@ func RetainGlobal(ctx context.Context) error {
 // ReleaseGlobal drops one retain. The worker closes when the last retain is gone.
 func ReleaseGlobal() {
 	globalMu.Lock()
-	defer globalMu.Unlock()
 	if globalRefs > 0 {
 		globalRefs--
 	}
+	var client *Client
 	if globalRefs == 0 {
-		closeGlobalLocked()
+		if globalClient != globalRunClient {
+			client = globalClient
+		}
+		globalClient = nil
+	}
+	globalMu.Unlock()
+	if client != nil {
+		_ = client.Close()
 	}
 }
 
 func ensureGlobalLocked(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if globalClient != nil {
-		idle, pingErr := globalClient.pingIfIdle()
+		idle, pingErr := globalClient.pingIfIdle(ctx)
 		if !idle || pingErr == nil {
 			return nil
 		}
 		logging.Log(logging.WARNING_LOG_LEVEL, "sandbox worker reconnecting after ping failure", logging.LogOptions{Params: map[string]any{"err": pingErr.Error()}})
-		_ = globalClient.Close()
+		globalClient.forceKill()
 		globalClient = nil
 	}
 	c, err := Start(ctx)
@@ -257,17 +300,17 @@ func ensureGlobalLocked(ctx context.Context) error {
 	return nil
 }
 
-func closeGlobalLocked() {
-	if globalClient == nil {
-		return
-	}
-	_ = globalClient.Close()
-	globalClient = nil
-}
-
 func RunGlobal(ctx context.Context, wasm []byte, mode string, exec ToolExec) (ipc.RunDone, error) {
-	done, err, shared := runOnce(ctx, wasm, mode, exec)
-	if err == nil || !isIPCDead(err) {
+	toolDispatched := false
+	firstExec := func(ctx context.Context, name string, args json.RawMessage) (json.RawMessage, error) {
+		toolDispatched = true
+		if exec == nil {
+			return nil, fmt.Errorf("sandbox tool %q has no executor", name)
+		}
+		return exec(ctx, name, args)
+	}
+	done, err := runOnce(ctx, wasm, mode, firstExec)
+	if err == nil || !isIPCDead(err) || toolDispatched || ctx.Err() != nil {
 		if err != nil {
 			logging.Log(logging.WARNING_LOG_LEVEL, "sandbox run failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
 		} else if strings.TrimSpace(done.Error) != "" {
@@ -276,33 +319,28 @@ func RunGlobal(ctx context.Context, wasm []byte, mode string, exec ToolExec) (ip
 		return done, err
 	}
 	logging.Log(logging.WARNING_LOG_LEVEL, "sandbox worker ipc dead; retrying run", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
-	if shared {
-		CloseGlobal()
-	}
-	retried, retryErr, _ := runOnce(ctx, wasm, mode, exec)
-	return retried, retryErr
+	return runOnce(ctx, wasm, mode, firstExec)
 }
 
 // runOnce uses the retained global worker when it is idle. If another
 // RunGlobal call is already using that worker, it starts a dedicated worker so
 // independent orchestration calls do not queue behind one another on the
 // global Client mutex.
-func runOnce(ctx context.Context, wasm []byte, mode string, exec ToolExec) (ipc.RunDone, error, bool) {
+func runOnce(ctx context.Context, wasm []byte, mode string, exec ToolExec) (ipc.RunDone, error) {
 	client, shared, err := acquireGlobalRunClient(ctx)
 	if err != nil {
-		return ipc.RunDone{}, err, false
+		return ipc.RunDone{}, err
 	}
 	if !shared {
 		defer client.Close()
 	}
-	defer releaseGlobalRunClient(shared)
-	done, err := client.Run(ctx, wasm, mode, exec)
-	return done, err, shared
+	defer releaseGlobalRunClient(client, shared)
+	return client.Run(ctx, wasm, mode, exec)
 }
 
 func acquireGlobalRunClient(ctx context.Context) (*Client, bool, error) {
 	globalMu.Lock()
-	if globalRunActive {
+	if globalRunClient != nil {
 		globalMu.Unlock()
 		client, err := Start(ctx)
 		return client, false, err
@@ -311,19 +349,23 @@ func acquireGlobalRunClient(ctx context.Context) (*Client, bool, error) {
 		globalMu.Unlock()
 		return nil, false, err
 	}
-	globalRunActive = true
 	client := globalClient
+	globalRunClient = client
 	globalMu.Unlock()
 	return client, true, nil
 }
 
-func releaseGlobalRunClient(shared bool) {
+func releaseGlobalRunClient(client *Client, shared bool) {
 	if !shared {
 		return
 	}
 	globalMu.Lock()
-	globalRunActive = false
+	globalRunClient = nil
+	closeClient := globalClient != client
 	globalMu.Unlock()
+	if closeClient {
+		_ = client.Close()
+	}
 }
 
 func Warm(ctx context.Context, version string) {
@@ -333,9 +375,13 @@ func Warm(ctx context.Context, version string) {
 
 func CloseGlobal() {
 	globalMu.Lock()
-	defer globalMu.Unlock()
 	globalRefs = 0
-	closeGlobalLocked()
+	client := globalClient
+	globalClient = nil
+	globalMu.Unlock()
+	if client != nil {
+		_ = client.Close()
+	}
 }
 
 func SimulateWorkerCrash() {
@@ -346,14 +392,6 @@ func SimulateWorkerCrash() {
 		return
 	}
 	c.forceKill()
-}
-
-func (c *Client) noteIPCDead(err error) {
-	if !isIPCDead(err) {
-		return
-	}
-	c.markBroken()
-	forgetGlobal(c)
 }
 
 func (c *Client) markBroken() {
@@ -367,7 +405,7 @@ func (c *Client) markBroken() {
 	if c.cmd != nil && c.cmd.Process != nil {
 		logging.ProcessTermination(c.cmd.Process.Pid, "sandbox.worker", "ipc_broken")
 		_ = c.cmd.Process.Kill()
-		_, _ = c.cmd.Process.Wait()
+		_ = c.cmd.Wait()
 	}
 }
 
@@ -375,16 +413,6 @@ func (c *Client) forceKill() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.markBroken()
-	forgetGlobal(c)
-}
-
-func forgetGlobal(c *Client) {
-	globalMu.Lock()
-	defer globalMu.Unlock()
-	if globalClient == c {
-		globalClient = nil
-		globalRefs = 0
-	}
 }
 
 func isIPCDead(err error) bool {

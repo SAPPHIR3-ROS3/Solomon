@@ -324,22 +324,13 @@ func stop() error {
 	if response.StatusCode != http.StatusAccepted {
 		return fmt.Errorf("server refused stop: %s", response.Status)
 	}
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
-		_, stateErr := serverruntime.LoadState()
-		if errors.Is(stateErr, os.ErrNotExist) || !healthy(state) {
-			// net/http retains preconnected clients for at least five seconds
-			// during Shutdown. Allow that grace period and subsequent cleanup
-			// to finish before declaring the daemon stuck.
-			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-			defer cancel()
-			if err := serverruntime.WaitForShutdown(ctx); err != nil {
-				return err
-			}
-			fmt.Println("server stopped")
-			return nil
-		}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if err := serverruntime.WaitForShutdown(ctx); err != nil {
+		return fmt.Errorf("daemon %d did not stop: %w", state.PID, err)
 	}
-	return fmt.Errorf("daemon %d did not stop; state preserved for recovery", state.PID)
+	fmt.Println("server stopped")
+	return nil
 }
 
 func healthy(state serverruntime.State) bool {

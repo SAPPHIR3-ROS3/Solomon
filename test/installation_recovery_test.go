@@ -99,6 +99,17 @@ func TestServerCommandsReportErrorsAndStartIsIdempotent(t *testing.T) {
 	}
 }
 
+func TestDaemonStopCommandReleasesLock(t *testing.T) {
+	_, stop := startServerForTest(t, serverruntime.Options{})
+	defer stop()
+	if err := servercli.Run([]string{"stop"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := serverruntime.LoadState(); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("shutdown left daemon state: %v", err)
+	}
+}
+
 func TestDaemonFallsBackFromOccupiedPort(t *testing.T) {
 	setSolomonHome(t, t.TempDir())
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")

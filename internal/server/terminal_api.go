@@ -193,8 +193,6 @@ func (a *terminalAPI) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 			}
 		case <-inputErrors:
 			return
-		case <-r.Context().Done():
-			return
 		case <-a.manager.ctx:
 			_ = writeTerminalJSON(connection, map[string]any{"type": "solomon-restarting"})
 			return

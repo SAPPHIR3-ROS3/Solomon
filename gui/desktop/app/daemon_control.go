@@ -32,7 +32,7 @@ func (b ServerBridge) SetDaemonEnabled(enabled bool) (bool, error) {
 		if err != nil {
 			return true, err
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 		defer cancel()
 		output, err := exec.CommandContext(ctx, cli, "server", "stop").CombinedOutput()
 		if err != nil {
