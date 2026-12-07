@@ -100,9 +100,11 @@ func writeJSON(w io.Writer, v any) error {
 }
 
 func Main() {
+	protocolOut := os.Stdout
+	os.Stdout = os.Stderr
 	logging.LogInit(logging.INFO_LOG_LEVEL)
 	ctx := context.Background()
-	if err := Serve(ctx, os.Stdin, os.Stdout); err != nil {
+	if err := Serve(ctx, os.Stdin, protocolOut); err != nil {
 		logging.Log(logging.ERROR_LOG_LEVEL, "sandbox worker exited with error", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
 		fmt.Fprintf(os.Stderr, "sandbox worker: %v\n", err)
 		os.Exit(1)

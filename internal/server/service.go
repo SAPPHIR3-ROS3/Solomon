@@ -245,15 +245,15 @@ func Run(ctx context.Context, options Options) error {
 		}
 	}()
 
-	serviceCtx, cancelService := context.WithCancel(ctx)
-	defer cancelService()
+	serviceCtx, cancelService := context.WithCancelCause(ctx)
+	defer cancelService(nil)
 	go chatstore.RunChatMigration(serviceCtx)
 	go database.RunArtifactCollection(serviceCtx, home)
 	frontend.ctx = serviceCtx
 	terminalManager := newTerminalManager(serviceCtx.Done())
 	defer terminalManager.CloseAll()
 	terminalAPI := newTerminalAPI(terminalManager)
-	httpServer := &http.Server{}
+	httpServer := &http.Server{BaseContext: func(net.Listener) context.Context { return serviceCtx }}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/__solomon/development", frontend.handle)
 	background := newBackgroundAPI()
@@ -287,7 +287,7 @@ func Run(ctx context.Context, options Options) error {
 	})
 	mux.HandleFunc("POST /_solomon/stop", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusAccepted, map[string]bool{"stopping": true})
-		cancelService()
+		cancelService(errors.New("stop requested via daemon API"))
 	})
 	mux.HandleFunc("GET /__solomon/notifications", handleNotifications)
 	mux.HandleFunc("POST /__solomon/report", handleReport)
@@ -408,18 +408,18 @@ func Run(ctx context.Context, options Options) error {
 	shutdownDone := make(chan struct{})
 	go func() {
 		<-serviceCtx.Done()
+		fmt.Fprintf(os.Stderr, "solomon server shutting down: %v\n", context.Cause(serviceCtx))
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		if err := httpServer.Shutdown(shutdownCtx); err != nil {
 			_ = httpServer.Close()
 		}
-		// HTTP shutdown does not wait for hijacked WebSocket connections. Let
-		// terminal handlers send their restart notice before the daemon exits.
+		// Let hijacked terminal connections send their restart notice.
 		terminalAPI.clients.Wait()
 		close(shutdownDone)
 	}()
 	err = httpServer.Serve(listener)
-	cancelService()
+	cancelService(err)
 	<-shutdownDone
 	return err
 }

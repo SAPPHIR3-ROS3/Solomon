@@ -39,6 +39,17 @@ func goCommand(args ...string) (*exec.Cmd, error) {
 			return orchestrateGoCommand(resolved, args...), nil
 		}
 	}
+	if home, err := os.UserHomeDir(); err == nil && runtime.GOOS != "windows" {
+		for _, dir := range []string{
+			filepath.Join(home, ".local", "bin"),
+			filepath.Join(home, ".local", "go", "bin"),
+			filepath.Join(home, "go", "bin"),
+		} {
+			if path, err := exec.LookPath(filepath.Join(dir, name)); err == nil {
+				return orchestrateGoCommand(path, args...), nil
+			}
+		}
+	}
 	return nil, fmt.Errorf("orchestrate: Go toolchain not found in PATH or installation roots; install Go or set GOROOT to its installation directory")
 }
 
