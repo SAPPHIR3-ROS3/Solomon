@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -16,6 +17,32 @@ import (
 	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/cloak"
 )
+
+func TestWebPolicyClientAcceptsObscuraOnPath(t *testing.T) {
+	binDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(binDir, "obscura"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	install := t.TempDir()
+	playwright := filepath.Join(install, "node_modules", "playwright-core")
+	if err := os.MkdirAll(playwright, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(playwright, "package.json"), []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", binDir)
+	t.Setenv("SOLOMON_OBSCURA_CDP_URL", "ws://127.0.0.1:9222/devtools/browser")
+	client, err := cloak.NewClient(cloak.Options{InstallDir: install, CacheDir: t.TempDir(), WebPolicy: true, NodePath: node, Stderr: os.Stderr})
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.Close()
+}
 
 func TestCloakSessionsReuseAndIsolation(t *testing.T) {
 	created := 0

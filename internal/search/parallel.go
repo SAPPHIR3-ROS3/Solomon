@@ -13,10 +13,10 @@ const (
 )
 
 // ParallelAdapter translates Solomon's neutral request into the current
-// Parallel Search MCP contract. The MCP tool accepts an objective and one or
-// more search queries; max-results and advanced settings are connection-level
-// settings on the public MCP endpoint, so the adapter trims the returned list
-// locally instead of sending unsupported per-call arguments.
+// Parallel Search MCP contract. objective stays natural language. search_queries
+// are keyword queries of at most six words, without quotes or boolean operators.
+// max-results and other advanced settings are connection-level, so the adapter
+// trims the returned list locally.
 type ParallelAdapter struct {
 	caller     MCPToolCaller
 	server     string
@@ -89,31 +89,27 @@ func parallelSearchQueries(query string, extras map[string]any) []string {
 // parallelKeywordQuery keeps the full natural-language request in objective
 // while supplying the MCP tool with a compact query in its recommended shape.
 func parallelKeywordQuery(query string) string {
-	words := strings.Fields(strings.TrimSpace(query))
-	if len(words) <= 6 {
-		return strings.Join(words, " ")
-	}
 	selected := make([]string, 0, 6)
-	for _, word := range words {
-		clean := strings.Trim(word, ".,;:!?()[]{}\"")
-		if clean == "" || parallelStopWords[strings.ToLower(clean)] {
+	for _, word := range strings.Fields(strings.TrimSpace(query)) {
+		clean := strings.Trim(word, ".,;:!?()[]{}\"'“”")
+		if clean == "" || strings.Contains(clean, "://") || parallelStopWords[strings.ToLower(clean)] {
 			continue
 		}
-		selected = append(selected, word)
+		selected = append(selected, clean)
 		if len(selected) == 6 {
 			break
 		}
 	}
-	if len(selected) >= 3 {
-		return strings.Join(selected, " ")
+	if len(selected) == 0 {
+		return strings.TrimSpace(query)
 	}
-	return strings.Join(words, " ")
+	return strings.Join(selected, " ")
 }
 
 var parallelStopWords = map[string]bool{
-	"a": true, "an": true, "and": true, "are": true, "about": true,
+	"a": true, "an": true, "and": true, "are": true, "about": true, "or": true,
 	"for": true, "from": true, "how": true, "in": true, "is": true,
-	"of": true, "on": true, "or": true, "the": true, "to": true,
+	"of": true, "on": true, "the": true, "to": true,
 	"what": true, "when": true, "where": true, "which": true,
 	"who": true, "with": true,
 }

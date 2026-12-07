@@ -23,7 +23,7 @@ func signatureFetchWeb(targetURL, intent string) {}
 const (
 	fetchWebDefaultTimeoutS  = webfetch.DefaultTimeoutS
 	fetchWebMaxTimeoutSecs   = webfetch.MaxTimeoutSecs
-	fetchMarkdownDescription = `Fetch a URL and return its content as Markdown. Daemon chats use direct HTTP so permissions can be checked before accessing the URL and each redirect. The standalone runtime can use its configured fetch adapters. HTML pages are converted to CommonMark-style Markdown (headings, links, lists, code). Other common text types (plain, JSON, XML) are returned as fenced code blocks. Maximum direct HTTP response body is 5MB. Only http(s) URLs. Optional timeoutSeconds (default 30, max 120).`
+	fetchMarkdownDescription = `Fetch a URL and return its content as Markdown. Daemon chats use direct HTTP so permissions can be checked before accessing the URL and each redirect. The standalone runtime can use its configured fetch adapters. Parallel fetch is for a known URL when search excerpts are not enough; its objective is limited to 200 characters and can reuse the keyword queries that found the page. HTML pages are converted to CommonMark-style Markdown (headings, links, lists, code). Other common text types (plain, JSON, XML) are returned as fenced code blocks. Maximum direct HTTP response body is 5MB. Only http(s) URLs. Optional timeoutSeconds (default 30, max 120).`
 )
 
 type fetchWebArgs struct {

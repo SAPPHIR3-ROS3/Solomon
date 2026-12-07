@@ -3,6 +3,7 @@ package webfetch
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 )
 
@@ -35,9 +36,27 @@ type Metadata struct {
 	Provider     string         `json:"provider,omitempty"`
 	Adapter      string         `json:"adapter,omitempty"`
 	Fallback     bool           `json:"fallback,omitempty"`
+	Reason       string         `json:"reason,omitempty"`
 	Partial      bool           `json:"partial,omitempty"`
 	Attempts     []Attempt      `json:"attempts,omitempty"`
 	ProviderData map[string]any `json:"providerData,omitempty"`
+}
+
+func ForcedReason(selected string, attempts []Attempt) string {
+	var prior []string
+	for _, attempt := range attempts {
+		if attempt.Success && attempt.Backend == selected {
+			break
+		}
+		if attempt.Error == "" {
+			continue
+		}
+		prior = append(prior, attempt.Backend+": "+attempt.Error)
+	}
+	if len(prior) == 0 {
+		return ""
+	}
+	return "using " + selected + " because " + strings.Join(prior, "; ")
 }
 
 func withFetchMetadata(result Result, provider string, fallback bool, attempts []Attempt) Result {
@@ -52,6 +71,11 @@ func withFetchMetadata(result Result, provider string, fallback bool, attempts [
 		metadata.Adapter = provider
 	}
 	metadata.Fallback = fallback
+	reason := ForcedReason(provider, attempts)
+	if reason != "" {
+		metadata.Fallback = true
+		metadata.Reason = reason
+	}
 	metadata.Attempts = append(metadata.Attempts, attempts...)
 	result.Metadata = metadata
 	return result

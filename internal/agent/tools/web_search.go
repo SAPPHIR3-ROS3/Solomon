@@ -22,7 +22,7 @@ const (
 	webSearchDefaultTimeoutS = 30
 	webSearchMaxTimeoutSecs  = 120
 	webSearchMaxResultsCap   = 50
-	webSearchDescription     = `Runs a web search. Set engine to internal to use the host-managed Exa/Parallel MCP router with the native CloakBrowser fallback; internal MCP servers are configured in mcp.json and require no embedded API key. Legacy direct engines remain available during migration: duckduckgo, searxng, googlepse, brave, bing. maxResults default 10 (cap 50).`
+	webSearchDescription     = `Runs a web search. Set engine to internal to use the host-managed Exa/Parallel MCP router with the native CloakBrowser fallback; internal MCP servers are configured in mcp.json and require no embedded API key. Parallel keeps the request as a natural-language objective and sends keyword queries of 3-6 words, without quotes, boolean operators, or a path after site:. Legacy direct engines remain available during migration: duckduckgo, searxng, googlepse, brave, bing. maxResults default 10 (cap 50).`
 )
 
 type webSearchArgs struct {
@@ -80,7 +80,7 @@ func webSearchOpenAI() openai.ChatCompletionToolUnionParam {
 		},
 		"extras": map[string]any{
 			"type":                 "object",
-			"description":          `Optional per-call overrides: provider-specific fields for legacy engines; searchQueries/sessionID/modelName for Parallel; searchURL for the Cloak fallback.`,
+			"description":          `Optional per-call overrides. Parallel accepts searchQueries (2-3 queries, each 3-6 words, no quotes, site: only with a bare domain), sessionID (one stable chat id, used for the free-tier limit), and modelName (the active model slug). Legacy engines use their own fields. Cloak uses searchURL.`,
 			"additionalProperties": true,
 		},
 		"timeoutSeconds": map[string]any{

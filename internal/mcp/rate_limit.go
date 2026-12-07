@@ -15,6 +15,8 @@ import (
 	"github.com/gofrs/flock"
 )
 
+const cooldownLockWait = 200 * time.Millisecond
+
 func (m *Manager) internalRateLimitKey(serverName string) string {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -95,21 +97,30 @@ func (m *Manager) recordInternalRateLimit(ctx context.Context, key string, until
 // runtimes share cooldowns without losing updates. Memory remains a fallback.
 func (m *Manager) loadRateLimits(ctx context.Context, write bool) {
 	path := m.options.InternalRateLimitPath
-	if path == "" {
+	if path == "" || ctx.Err() != nil {
 		return
 	}
-	err := func() error {
-		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
-			return err
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		logging.Log(logging.WARNING_LOG_LEVEL, "MCP adapter cooldown persistence failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
+		return
+	}
+	lock := flock.New(path + ".lock")
+	lockCtx, cancel := context.WithTimeout(ctx, cooldownLockWait)
+	m.rateMu.Unlock()
+	locked, err := lock.TryLockContext(lockCtx, 10*time.Millisecond)
+	cancel()
+	m.rateMu.Lock()
+	if ctx.Err() != nil {
+		if locked {
+			_ = lock.Unlock()
 		}
-		lock := flock.New(path + ".lock")
-		locked, err := lock.TryLockContext(ctx, 10*time.Millisecond)
-		if err != nil {
-			return err
-		}
-		if !locked {
-			return fmt.Errorf("cooldown file lock unavailable")
-		}
+		return
+	}
+	if err != nil || !locked {
+		logging.Log(logging.WARNING_LOG_LEVEL, "MCP adapter cooldown persistence failed", logging.LogOptions{Params: map[string]any{"err": "cooldown file lock busy"}})
+		return
+	}
+	err = func() error {
 		defer lock.Unlock()
 		data, err := os.ReadFile(path)
 		if err != nil && !os.IsNotExist(err) {

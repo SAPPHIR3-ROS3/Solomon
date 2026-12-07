@@ -118,7 +118,7 @@ func NewClient(options Options) (*Client, error) {
 		return nil, fmt.Errorf("%w: %v", ErrUnavailable, err)
 	}
 	obscuraPath := ""
-	if cdpURL == "" && !options.WebPolicy {
+	if cdpURL == "" {
 		obscuraPath, _ = exec.LookPath("obscura")
 	}
 	if cdpURL == "" && obscuraPath == "" {
@@ -291,15 +291,14 @@ func (c *Client) call(ctx context.Context, intent, operation string, args any, o
 	c.nextID++
 	id := c.nextID
 	payload := rpcRequest{ID: id, Operation: operation, Args: args}
-	if err := json.NewEncoder(c.stdin).Encode(payload); err != nil {
-		err = fmt.Errorf("send Cloak operation %s: %w", operation, err)
-		c.stopLocked()
-		c.logCall(intent, operation, started, err)
-		return err
-	}
 	readResult := make(chan rpcReadResult, 1)
-	reader := bufio.NewReader(c.stdout)
+	stdin, stdout := c.stdin, c.stdout
 	go func() {
+		if err := json.NewEncoder(stdin).Encode(payload); err != nil {
+			readResult <- rpcReadResult{err: fmt.Errorf("send Cloak operation %s: %w", operation, err)}
+			return
+		}
+		reader := bufio.NewReader(stdout)
 		line, err := reader.ReadBytes('\n')
 		if err != nil {
 			readResult <- rpcReadResult{err: err}
@@ -387,7 +386,7 @@ func (c *Client) logCall(intent, operation string, started time.Time, err error)
 		"operation":  operation,
 		"durationMs": time.Since(started).Milliseconds(),
 	}
-	if c.cdpURL != "" || c.managed != nil {
+	if c.cdpURL != "" || c.managed != nil || c.obscuraPath != "" {
 		params["backend"] = "obscura-or-cloak"
 	}
 	if strings.TrimSpace(intent) != "" {

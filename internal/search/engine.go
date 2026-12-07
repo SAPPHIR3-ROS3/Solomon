@@ -43,6 +43,7 @@ type ResponseMetadata struct {
 	ProviderRequestID string           `json:"providerRequestId,omitempty"`
 	Warnings          []string         `json:"warnings,omitempty"`
 	Fallback          bool             `json:"fallback,omitempty"`
+	Reason            string           `json:"reason,omitempty"`
 	Partial           bool             `json:"partial,omitempty"`
 	Attempts          []BackendAttempt `json:"attempts,omitempty"`
 	ProviderData      map[string]any   `json:"providerData,omitempty"`
@@ -103,6 +104,23 @@ func Run(ctx context.Context, engineKey string, req Request) (Response, error) {
 // be put in the process-global registry.
 func RunEngine(ctx context.Context, engineKey string, e Engine, req Request) (Response, error) {
 	return runEngine(ctx, engineKey, e, req, false)
+}
+
+func ForcedReason(selected string, attempts []BackendAttempt) string {
+	var prior []string
+	for _, attempt := range attempts {
+		if attempt.Success && attempt.Backend == selected {
+			break
+		}
+		if attempt.Error == "" {
+			continue
+		}
+		prior = append(prior, attempt.Backend+": "+attempt.Error)
+	}
+	if len(prior) == 0 {
+		return ""
+	}
+	return "using " + selected + " because " + strings.Join(prior, "; ")
 }
 
 func runEngine(ctx context.Context, engineKey string, e Engine, req Request, forceEngineName bool) (Response, error) {

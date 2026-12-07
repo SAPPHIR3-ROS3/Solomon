@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -146,7 +147,7 @@ func TestWebFetchRouterBalancesAndFallsBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Metadata == nil || !result.Metadata.Fallback || len(result.Metadata.Attempts) != 2 || result.URL != "https://example.com/parallel" {
+	if result.Metadata == nil || !result.Metadata.Fallback || len(result.Metadata.Attempts) != 2 || result.URL != "https://example.com/parallel" || !strings.Contains(result.Metadata.Reason, "exa unavailable") {
 		t.Fatalf("fallback result=%+v", result)
 	}
 	state := store.Snapshot()
@@ -180,7 +181,7 @@ func TestWebFetchRouterUsesNativeFallbackAfterBothPrimaryBackends(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Metadata == nil || result.Metadata.Adapter != webfetch.CloakAdapterName || !result.Metadata.Fallback {
+	if result.Metadata == nil || result.Metadata.Adapter != webfetch.CloakAdapterName || !result.Metadata.Fallback || !strings.Contains(result.Metadata.Reason, "using cloak because") {
 		t.Fatalf("result=%+v", result)
 	}
 	if fallback.calls != 1 {

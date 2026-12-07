@@ -391,9 +391,11 @@ The **`webSearch`** tool uses **`web_search_engine`** from `config.toml`. If emp
 Obscura is an optional backend. Solomon installers and upgrades never download
 it. If you install the `obscura` executable on Solomon's `PATH`, Solomon starts
 it on demand with an authenticated loopback CDP endpoint. It prefers Obscura
-for browser tools and the native web fallback. If Obscura is absent or fails
-to initialize, Solomon uses CloakBrowser. Existing pages stay on the backend
-that created them.
+for browser tools and the native web fallback, including chats that enforce
+the web policy. Those chats start the executable inside the browser network
+namespace. A separate `SOLOMON_OBSCURA_CDP_URL` is ignored there, because that
+server is outside the namespace. If Obscura is absent or fails to initialize,
+Solomon uses CloakBrowser. Existing pages stay on the backend that created them.
 
 To use a separately managed Obscura instance, set
 `SOLOMON_OBSCURA_CDP_URL=ws://127.0.0.1:9222/devtools/browser` in the Solomon
@@ -425,7 +427,7 @@ tool is called.
 | `web_search_engine` | Required `config.toml` | Notes |
 |--------------------|-------------------------|--------|
 | **`duckduckgo`** (default) | None | HTML results; no API key. |
-| **`internal`** | Internal Exa/Parallel MCP entries; official CloakBrowser installed by the standard installer | Alternates Exa and Parallel, retries the other backend on failure, and uses native CloakBrowser as the final fallback. No provider key is embedded in Solomon. |
+| **`internal`** | Internal Exa/Parallel MCP entries; official CloakBrowser installed by the standard installer | Alternates Exa and Parallel, retries the other backend on failure, and uses native CloakBrowser as the final fallback. Parallel search uses an atomic objective plus unquoted keyword queries of 3-6 words, and `site:` only with a bare domain. Parallel fetch is for a known URL, with an objective of at most 200 characters. No provider key is embedded in Solomon. |
 | **`searxng`** | **`web_search_base_url`** | Your SearxNG instance only; no public pool. Per-call **`extras.baseURL`** overrides. |
 | **`googlepse`** | **`web_search_api_key`** + **`web_search_cx`** | [Programmable Search Engine](https://developers.google.com/custom-search/v1/overview). **`maxResults`** capped at **10**. |
 | **`brave`** | **`web_search_api_key`** | Brave subscription token. Optional **`extras.apiKey`** per call. |

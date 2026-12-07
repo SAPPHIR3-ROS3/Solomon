@@ -1,4 +1,9 @@
 import readline from "node:readline";
+import { spawn } from "node:child_process";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { randomBytes } from "node:crypto";
 import * as interaction from './interaction.mjs';
 import * as navigation from './navigation.mjs';
 import * as web from './web.mjs';
@@ -7,12 +12,62 @@ import * as diagnostics from './diagnostics/index.mjs';
 let browser;
 let context;
 let usingObscura = false;
+let obscuraChild;
+let obscuraURL = process.env.SOLOMON_OBSCURA_CDP_URL || "";
 let nextTabID = 1;
 const tabs = new Map();
 const metadata = new Map();
 const contexts = new Map();
 const inflight = new Map();
-const obscuraURL = process.env.SOLOMON_OBSCURA_CDP_URL;
+function stopObscura() {
+  if (!obscuraChild) return;
+  obscuraChild.kill();
+  obscuraChild = undefined;
+}
+
+async function readReady(ready) {
+  const started = Date.now();
+  while (Date.now() - started < 5000) {
+    try {
+      return JSON.parse(await readFile(ready, "utf8"));
+    } catch {
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+  }
+  throw new Error("Obscura was not ready");
+}
+
+async function startManagedObscura() {
+  const bin = process.env.SOLOMON_OBSCURA_BIN;
+  if (!bin || obscuraURL) return;
+  const directory = await mkdtemp(join(tmpdir(), "solomon-obscura-"));
+  const ready = join(directory, "ready.json");
+  const token = randomBytes(32).toString("hex");
+  const child = spawn(bin, ["serve", "--host", "127.0.0.1", "--port", "0", "--ready-file", ready, "--allow-file-access"], {
+    env: { ...process.env, OBSCURA_CDP_TOKEN: token },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  obscuraChild = child;
+  const exited = new Promise((_, reject) => {
+    child.once("exit", code => reject(new Error("Obscura exited before it was ready (" + code + ")")));
+  });
+  try {
+    const info = await Promise.race([
+      readReady(ready),
+      exited,
+      new Promise((_, reject) => setTimeout(() => reject(new Error("Obscura was not ready")), 5000)),
+    ]);
+    if (info.host !== "127.0.0.1" || !info.port || info.websocket_path !== "/devtools/browser") {
+      throw new Error("Obscura returned an invalid CDP endpoint");
+    }
+    obscuraURL = "ws://127.0.0.1:" + info.port + info.websocket_path;
+    process.env.OBSCURA_CDP_TOKEN = token;
+  } catch (error) {
+    stopObscura();
+    await rm(directory, { recursive: true, force: true }).catch(() => undefined);
+    throw error;
+  }
+}
 
 function errorMessage(error) {
   const message = error instanceof Error ? error.message : String(error);
@@ -26,6 +81,13 @@ function errorMessage(error) {
 async function ensureContext() {
   if (context) return;
   let obscuraFailure;
+  if (!obscuraURL && process.env.SOLOMON_OBSCURA_BIN) {
+    try {
+      await startManagedObscura();
+    } catch (error) {
+      obscuraFailure = errorMessage(error);
+    }
+  }
   if (obscuraURL) {
     try {
       const { chromium } = await import("playwright-core");
@@ -41,6 +103,7 @@ async function ensureContext() {
       obscuraFailure = errorMessage(error);
       if (browser) await browser.close().catch(() => undefined);
       browser = undefined;
+      stopObscura();
     }
   }
   usingObscura = false;
@@ -171,6 +234,7 @@ async function shutdown() {
   context = undefined;
   if (browser) await browser.close().catch(() => undefined);
   browser = undefined;
+  stopObscura();
 }
 
 async function dispatch(operation, args) {
