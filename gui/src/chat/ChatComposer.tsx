@@ -298,20 +298,20 @@ export function ChatComposer({
               open={openMenu === "permissions"}
               onOpenChange={(open) => setOpenMenu(open ? "permissions" : null)}
             />
-            <button
-              aria-pressed={mode === "agent"}
-              className={`welcome-mode ${mode === "agent" ? "is-agent" : "is-chat"}`}
-              disabled={modeSwitchPending}
-              onClick={() => setMode(mode === "agent" ? "chat" : "agent")}
-              type="button"
-            >
-              <span aria-hidden="true" className="welcome-mode-icon">
-                {mode === "agent" ? <ComposerCrownIcon /> : <ComposerChatIcon />}
-              </span>
-              <span>{mode === "agent" ? "Agent" : "Chat"}</span>
-            </button>
           </div>
         </div>
+        <button
+          aria-pressed={mode === "agent"}
+          className={`welcome-mode ${mode === "agent" ? "is-agent" : "is-chat"}`}
+          disabled={modeSwitchPending}
+          onClick={() => setMode(mode === "agent" ? "chat" : "agent")}
+          type="button"
+        >
+          <span aria-hidden="true" className="welcome-mode-icon">
+            {mode === "agent" ? <ComposerCrownIcon /> : <ComposerChatIcon />}
+          </span>
+          <span>{mode === "agent" ? "Agent" : "Chat"}</span>
+        </button>
         {isStreaming ? (
           <button aria-label="Stop streaming" className="welcome-send chat-stop" onClick={onStopStreaming} title="Stop streaming" type="button">
             <ComposerStopIcon />

@@ -135,9 +135,15 @@ export function resizeInput(input: HTMLTextAreaElement | null) {
   const computed = getComputedStyle(input);
   const lineHeight = Number.parseFloat(computed.lineHeight) || 22;
   const verticalPadding = (Number.parseFloat(computed.paddingTop) || 0) + (Number.parseFloat(computed.paddingBottom) || 0);
-  const maxHeight = lineHeight * 10 + verticalPadding;
+  const minLines = Number.parseFloat(computed.getPropertyValue("--composer-min-lines")) || 3;
+  const maxLines = Number.parseFloat(computed.getPropertyValue("--composer-max-lines")) || 10;
+  const minFromCss = Number.parseFloat(computed.minHeight);
+  const minHeight = Math.max(lineHeight * minLines + verticalPadding, Number.isFinite(minFromCss) ? minFromCss : 0);
+  const lineMax = lineHeight * maxLines + verticalPadding;
+  const cssMax = Number.parseFloat(computed.maxHeight);
+  const maxHeight = Number.isFinite(cssMax) ? Math.min(lineMax, cssMax) : lineMax;
   input.style.height = "auto";
-  const nextHeight = Math.min(maxHeight, Math.max(72, input.scrollHeight));
+  const nextHeight = Math.min(Math.max(minHeight, maxHeight), Math.max(minHeight, input.scrollHeight));
   input.style.height = `${nextHeight}px`;
-  input.style.overflowY = input.scrollHeight > maxHeight ? "auto" : "hidden";
+  input.style.overflowY = input.scrollHeight > nextHeight + 1 ? "auto" : "hidden";
 }

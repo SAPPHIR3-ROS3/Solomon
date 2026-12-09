@@ -98,7 +98,7 @@ async function withinViewport(page, selector) {
 
 async function openChat(page) {
   await page.getByRole("button", { name: "Expand side panel", exact: true }).tap();
-  const chatButton = page.getByRole("button", { name: "Mobile chat", exact: false });
+  const chatButton = page.getByRole("button", { name: /^Mobile chat(?: |$)/ });
   if (!await chatButton.isVisible()) await page.getByRole("button", { name: project.name, exact: true }).tap();
   await chatButton.tap(); await page.locator(".chat-view").waitFor({ state: "visible" });
 }
@@ -160,16 +160,16 @@ test("overlay closes for the current chat and when navigating to another", async
   try {
     await page.getByRole("button", { name: "Expand side panel", exact: true }).click();
     await page.locator(".side-panel-backdrop").waitFor({ state: "visible" });
-    await page.getByRole("button", { name: "Mobile chat", exact: false }).click();
+    await page.getByRole("button", { name: /^Mobile chat(?: |$)/ }).click();
     await page.locator(".chat-view").waitFor({ state: "visible" });
     await page.locator(".side-panel-backdrop").waitFor({ state: "detached" });
 
     await page.getByRole("button", { name: "Expand side panel", exact: true }).click();
     await page.locator(".side-panel-backdrop").waitFor({ state: "visible" });
-    const currentChatLoads = await page.evaluate(() => performance.getEntriesByType("resource").filter((entry) => entry.name.includes("/chats/" + chat.id)).length);
-    await page.getByRole("button", { name: "Mobile chat", exact: false }).click();
+    const currentChatLoads = await page.evaluate((chatID) => performance.getEntriesByType("resource").filter((entry) => entry.name.includes("/chats/" + chatID)).length, chat.id);
+    await page.getByRole("button", { name: /^Mobile chat(?: |$)/ }).click();
     await page.locator(".side-panel-backdrop").waitFor({ state: "detached" });
-    assert.equal(await page.evaluate(() => performance.getEntriesByType("resource").filter((entry) => entry.name.includes("/chats/" + chat.id)).length), currentChatLoads);
+    assert.equal(await page.evaluate((chatID) => performance.getEntriesByType("resource").filter((entry) => entry.name.includes("/chats/" + chatID)).length, chat.id), currentChatLoads);
 
     await page.getByRole("button", { name: "Expand side panel", exact: true }).click();
     await page.locator(".side-panel-backdrop").waitFor({ state: "visible" });
@@ -202,9 +202,7 @@ test("mobile chat, IME, photo attachments and streamed replies", async () => {
     });
     await input.evaluate((element) => element.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, isComposing: true })));
     await wait(100); assert.equal(sends, 0); assert.equal(await input.inputValue(), "日本語");
-    const chooserPromise = page.waitForEvent("filechooser");
-    await page.getByRole("button", { name: "Attach images", exact: true }).tap();
-    await (await chooserPromise).setFiles({ name: "phone.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lS8AAAAASUVORK5CYII=", "base64") });
+    await page.locator(".chat-view input[aria-label='Choose images']").setInputFiles({ name: "phone.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lS8AAAAASUVORK5CYII=", "base64") });
     assert.match(await input.inputValue(), /\[img-\d+\]/);
     await page.getByRole("button", { name: "Send", exact: true }).tap();
     await page.getByText("Mobile stream delivered", { exact: true }).waitFor();
