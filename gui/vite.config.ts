@@ -55,7 +55,7 @@ export default defineConfig({
   // optimized dependency URLs while tests run alongside the development app.
   cacheDir: process.env.SOLOMON_VITE_CACHE_DIR || "node_modules/.vite-solomon-dev",
   plugins: [{
-    name: "solomon-vite-ipad-resume",
+    name: "solomon-vite-ios-resume",
     apply: "serve",
     enforce: "post",
     transform(code, id) {
@@ -64,7 +64,7 @@ export default defineConfig({
       const disconnect = 'if (payload.event === "vite:ws:disconnect") {';
       if (!code.includes(disconnect)) return;
       return code.replace(disconnect, disconnect +
-        'if (typeof navigator !== "undefined" && (/iPad/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1))) break;');
+        'if (typeof navigator !== "undefined" && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1))) break;');
     },
   }, react(), guiSettingsPlugin(), projectsPlugin(), customizationPlugin(), modelsPlugin(), rootIconPlugin(), syntaxAssetsPlugin(), bundleBudgetsPlugin()],
   optimizeDeps: {

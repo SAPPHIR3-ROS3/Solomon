@@ -272,6 +272,7 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
   }
 
   return (
+    <>
     <div className={`at-mention-input-shell${isDraggingImages ? " is-image-drop-target" : ""}`} ref={shellRef}>
       {images.length ? (
         <div aria-label="Pasted images" className="composer-image-previews">
@@ -307,15 +308,6 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
           ))}
         </div>
       ) : null}
-      {onImagesChange ? <>
-        <input accept="image/*" aria-label="Choose images" hidden multiple onChange={(event) => {
-          attachImages(Array.from(event.currentTarget.files ?? []));
-          event.currentTarget.value = "";
-        }} ref={imagePickerRef} type="file" />
-        <button aria-label="Attach images" className="composer-image-upload" onClick={() => imagePickerRef.current?.click()} type="button">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
-        </button>
-      </> : null}
       <div className="composer-textarea">
         <textarea
           data-text-history="local"
@@ -389,7 +381,7 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
           onBlur={() => { requestRef.current += 1; setSuggestions([]); contextRef.current = null; }}
           placeholder={placeholder}
           ref={inputRef}
-          rows={3}
+          rows={1}
           value={value}
         />
         <div aria-hidden="true" className="composer-image-tag-layer">
@@ -435,6 +427,16 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
         document.body,
       ) : null}
     </div>
+    {onImagesChange ? <>
+      <input accept="image/*" aria-label="Choose images" hidden multiple onChange={(event) => {
+        attachImages(Array.from(event.currentTarget.files ?? []));
+        event.currentTarget.value = "";
+      }} ref={imagePickerRef} type="file" />
+      <button aria-label="Attach images" className="composer-image-upload" onClick={() => imagePickerRef.current?.click()} type="button">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+      </button>
+    </> : null}
+    </>
   );
 }
 
