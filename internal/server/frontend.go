@@ -20,9 +20,11 @@ func productionFrontend() http.Handler {
 		if _, err := fs.Stat(assets, path); err != nil {
 			// Missing static files must not receive HTML (especially old JS bundles).
 			if strings.Contains(path, ".") || strings.HasPrefix(path, "assets/") {
+				w.Header().Set("Cache-Control", "no-store")
 				http.NotFound(w, r)
 				return
 			}
+			w.Header().Set("Cache-Control", "no-cache")
 			copy := r.Clone(r.Context())
 			copy.URL.Path = "/"
 			files.ServeHTTP(w, copy)
@@ -31,6 +33,17 @@ func productionFrontend() http.Handler {
 		if path == "manifest.webmanifest" {
 			w.Header().Set("Content-Type", "application/manifest+json")
 		}
+		w.Header().Set("Cache-Control", frontendCacheControl(path))
 		files.ServeHTTP(w, r)
 	})
+}
+
+func frontendCacheControl(path string) string {
+	if strings.HasPrefix(path, "assets/") {
+		return "public, max-age=31536000, immutable"
+	}
+	if path == "index.html" {
+		return "no-cache"
+	}
+	return "public, max-age=86400"
 }

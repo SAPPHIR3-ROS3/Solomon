@@ -123,6 +123,7 @@
     height: min(390px, calc(var(--visual-viewport-height, 100dvh) - 220px));
   }
   .side-panel-action, .side-panel-project-trigger, .side-panel-chat { min-height: 44px; }
+  .side-panel-chat { touch-action: pan-y; -webkit-touch-callout: none; user-select: none; }
   .side-panel-user-settings { min-width: 44px; min-height: 44px; }
   .chat-topbar {
     left: 12px;
@@ -169,7 +170,7 @@
     flex-direction: column;
     align-items: stretch;
     justify-content: flex-start;
-    padding: var(--top-bar-height) 12px var(--mobile-dock-gap);
+    padding: var(--top-bar-height) 12px 0;
   }
   .welcome-stage {
     flex: 1 1 auto;
@@ -193,7 +194,7 @@
   .welcome-folder-row { height: 36px; margin: 0 0 4px; padding: 0 8px; align-items: center; }
   .welcome-stage .welcome-workspace { padding-left: 0; }
   .welcome-meta-row { display: none; }
-  .chat-view { --chat-horizontal-padding: 12px; --mobile-dock-gap: max(12px, env(safe-area-inset-bottom, 0px)); padding-bottom: var(--mobile-dock-gap); }
+  .chat-view { --chat-horizontal-padding: 12px; --mobile-dock-gap: max(12px, env(safe-area-inset-bottom, 0px)); padding-bottom: 0; }
   .chat-messages { padding-top: 8px; }
   .chat-message { font-size: 16px; line-height: 1.45; padding: 10px 12px; }
   .chat-topbar-folder, .chat-topbar-title { font-size: 15px; }
@@ -226,12 +227,12 @@
   .welcome-composer:has(.composer-image-upload) .welcome-mode { grid-area: mode; }
   .welcome-composer:has(.composer-image-upload) .welcome-send { grid-area: send; margin-left: 0; align-self: center; }
   .welcome-input, .at-mention-input-shell {
-    --composer-min-lines: 1;
+    --composer-min-lines: 3;
     --composer-max-lines: 6;
-    min-height: 24px;
+    min-height: 72px;
     line-height: 24px;
   }
-  .welcome-measure .welcome-input { height: 24px; }
+  .welcome-measure .welcome-input { height: 72px; }
   .composer-textarea { width: 100%; }
   .at-mention-input-shell .welcome-input { padding-left: 4px; padding-right: 4px; }
   .composer-image-preview { flex-basis: 72px; width: 72px; height: 72px; }
@@ -285,6 +286,13 @@
   .welcome-composer-dock, .chat-view .chat-composer-dock {
     display: flex;
     flex-direction: column;
+    padding-bottom: 0;
+  }
+  .chat-view .chat-composer-dock {
+    position: absolute;
+    top: auto;
+    bottom: 0;
+    margin-top: auto;
     padding-bottom: 0;
   }
   .welcome-composer-dock > .welcome-composer, .chat-composer-dock > .chat-composer { order: 1; }

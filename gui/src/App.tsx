@@ -376,7 +376,7 @@ export function App() {
           onOpenTemporaryWorkspace={openTemporaryWorkspace}
           onOpenProjectChat={openProjectChat}
           onOpenProjectTerminal={openProjectTerminal}
-          onOpenChatContextMenu={chatContextMenu.open}
+          onDeleteChat={chatContextMenu.requestDelete} onOpenChatContextMenu={chatContextMenu.open}
           onOpenSettings={openSettings}
           onToggleActiveAgents={toggleActiveAgents}
           onToggleCustomization={toggleCustomization}

@@ -55,16 +55,17 @@ export default defineConfig({
   // optimized dependency URLs while tests run alongside the development app.
   cacheDir: process.env.SOLOMON_VITE_CACHE_DIR || "node_modules/.vite-solomon-dev",
   plugins: [{
-    name: "solomon-vite-ios-resume",
+    name: "solomon-vite-resume",
     apply: "serve",
     enforce: "post",
     transform(code, id) {
       const path = id.split("?", 1)[0];
       if (!/\/vite\/dist\/client\/(client|bundledDevClient)\.mjs$/.test(path)) return;
-      const disconnect = 'if (payload.event === "vite:ws:disconnect") {';
-      if (!code.includes(disconnect)) return;
-      return code.replace(disconnect, disconnect +
-        'if (typeof navigator !== "undefined" && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1))) break;');
+      const pingReload = /await waitForSuccessfulPing\(url\.href\);\s*location\.reload\(\);/;
+      if (!pingReload.test(code) || !code.includes("let willUnload = false;")) return;
+      return code
+        .replace("let willUnload = false;", "let willUnload = false;\nif (typeof document !== \"undefined\") document.addEventListener(\"visibilitychange\", () => { if (document.hidden) window.__solomonPageWasHidden = true; });")
+        .replace(pingReload, "const solomonKeepPage = document.hidden || window.__solomonPageWasHidden;\nwindow.__solomonPageWasHidden = false;\nconst solomonPingStarted = Date.now();\nawait waitForSuccessfulPing(url.href);\nif (solomonKeepPage || Date.now() - solomonPingStarted < 800) break;\nlocation.reload();");
     },
   }, react(), guiSettingsPlugin(), projectsPlugin(), customizationPlugin(), modelsPlugin(), rootIconPlugin(), syntaxAssetsPlugin(), bundleBudgetsPlugin()],
   optimizeDeps: {

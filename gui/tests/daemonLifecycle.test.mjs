@@ -19,10 +19,11 @@ test("clients reload only after a healthy new daemon is available", () => {
   assert.equal(restarted(health(124, "v2026.1003.1")), false);
 });
 
-test("a reused PID still identifies a new daemon generation", () => {
+test("a same-version daemon restart keeps the loaded page", () => {
   const restarted = daemonRestartTracker();
   assert.equal(restarted(health(123)), false);
-  assert.equal(restarted(health(123, "v2026.1003.0", "2026-10-03T01:00:00Z")), true);
+  assert.equal(restarted(health(123, "v2026.1003.0", "2026-10-03T01:00:00Z")), false);
+  assert.equal(restarted(health(999, "v2026.1003.0", "2026-10-03T02:00:00Z")), false);
 });
 
 test("frontend transitions reload clients without requiring a daemon restart", () => {

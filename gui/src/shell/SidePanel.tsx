@@ -36,6 +36,7 @@ type SidePanelProps = {
   onOpenTemporaryWorkspace: () => void;
   onOpenProjectChat: (project: Project, chatID: string) => void;
   onOpenProjectTerminal: (project: Project) => void;
+  onDeleteChat: (projectID: string, chatID: string, title: string) => void;
   onOpenChatContextMenu: OpenChatContextMenu;
   onOpenSettings: () => void;
   onToggleActiveAgents: () => void;
@@ -59,6 +60,7 @@ export function SidePanel({
   onOpenTemporaryWorkspace,
   onOpenProjectChat,
   onOpenProjectTerminal,
+  onDeleteChat,
   onOpenChatContextMenu,
   onOpenSettings,
   onToggleActiveAgents,
@@ -388,6 +390,8 @@ export function SidePanel({
                       onClick={() => onOpenProjectChat(project, chat.id)}
                       onContextMenu={(event) => handleChatContextMenu(event, project.id, chat.id, chat.title)}
                       onContextMenuKey={(event) => handleChatContextMenuKey(event, project.id, chat.id, chat.title)}
+                      onLongPress={(x, y) => { setProjectContextMenu(null); onOpenChatContextMenu(project.id, chat.id, chat.title, x, y); }}
+                      onSwipeDelete={() => onDeleteChat(project.id, chat.id, chat.title)}
                       timeLabel={formatRelativeTime(chat.lastMessageAt)}
                       timeTitle={`Last interaction: ${chat.lastMessageAt}`}
                       title={chat.title}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -128,7 +129,19 @@ func TestDesktopRuntime_productionFrontend(t *testing.T) {
 	}
 	state, stop := startServerForTest(t, serverruntime.Options{})
 	defer stop()
-	for _, path := range []string{"/", "/settings", "/assets/missing.js"} {
+	wantCache := map[string]string{"/": "no-cache", "/settings": "no-cache", "/assets/missing.js": "no-store", "/icon.svg": "public, max-age=86400"}
+	var hashed string
+	_ = fs.WalkDir(guibundle.Assets(), "assets", func(path string, entry fs.DirEntry, err error) error {
+		if err == nil && hashed == "" && !entry.IsDir() {
+			hashed = "/" + path
+		}
+		return nil
+	})
+	if hashed == "" {
+		t.Fatal("production frontend has no hashed asset")
+	}
+	wantCache[hashed] = "public, max-age=31536000, immutable"
+	for path, cache := range wantCache {
 		response, err := http.Get(state.URL + path)
 		if err != nil {
 			t.Fatal(err)
@@ -138,12 +151,15 @@ func TestDesktopRuntime_productionFrontend(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if response.Header.Get("Cache-Control") != cache {
+			t.Fatalf("cache %s: got %q", path, response.Header.Get("Cache-Control"))
+		}
 		if path == "/assets/missing.js" {
 			if response.StatusCode != http.StatusNotFound {
 				t.Fatalf("missing asset returned %s", response.Status)
 			}
-		} else if response.StatusCode != http.StatusOK || !strings.Contains(string(body), "id=\"root\"") {
-			t.Fatalf("frontend %s: %s %s", path, response.Status, body)
+		} else if response.StatusCode != http.StatusOK || (path != hashed && path != "/icon.svg" && !strings.Contains(string(body), "id=\"root\"")) {
+			t.Fatalf("frontend %s: %s", path, response.Status)
 		}
 	}
 }

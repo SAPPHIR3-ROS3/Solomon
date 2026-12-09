@@ -1,4 +1,4 @@
-import type { KeyboardEvent, MouseEvent } from "react";
+import { useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 
 export function formatRelativeTime(dateTime: string) {
   const timestamp = Date.parse(dateTime);
@@ -21,15 +21,80 @@ type ChatListButtonProps = {
   onClick: () => void;
   onContextMenu: (event: MouseEvent<HTMLButtonElement>) => void;
   onContextMenuKey: (event: KeyboardEvent<HTMLButtonElement>) => void;
+  onLongPress?: (x: number, y: number) => void;
+  onSwipeDelete?: () => void;
   timeLabel: string;
   timeTitle?: string;
   title: string;
 };
 
-export function ChatListButton({ chatID, dateTime, isWorking = false, isUnreadCompleted = false, onClick, onContextMenu, onContextMenuKey, timeLabel, timeTitle, title }: ChatListButtonProps) {
+export function ChatListButton({ chatID, dateTime, isWorking = false, isUnreadCompleted = false, onClick, onContextMenu, onContextMenuKey, onLongPress, onSwipeDelete, timeLabel, timeTitle, title }: ChatListButtonProps) {
+  const suppressClick = useRef(false);
+  const hold = useRef<{ timer: number; x: number; y: number; startX: number; startY: number; fired: boolean; moved: boolean; swiped: boolean } | null>(null);
   const showUnreadCompleted = isUnreadCompleted && !isWorking;
+
+  function finishHold(kind: "up" | "cancel") {
+    const gesture = hold.current;
+    if (!gesture) return;
+    window.clearTimeout(gesture.timer);
+    hold.current = null;
+    if (kind === "cancel") {
+      if (gesture.moved || gesture.fired) suppressClick.current = true;
+      return;
+    }
+    if (gesture.swiped) {
+      suppressClick.current = true;
+      onSwipeDelete?.();
+      return;
+    }
+    if (gesture.fired) {
+      suppressClick.current = true;
+      onLongPress?.(gesture.x, gesture.y);
+      return;
+    }
+    if (gesture.moved) suppressClick.current = true;
+  }
+
+  function onPointerDown(event: PointerEvent<HTMLButtonElement>) {
+    if (event.pointerType === "mouse" || (!onLongPress && !onSwipeDelete)) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const pointerId = event.pointerId;
+    const timer = window.setTimeout(() => {
+      const gesture = hold.current;
+      if (!gesture || gesture.swiped) return;
+      gesture.fired = true;
+      suppressClick.current = true;
+      onLongPress?.(gesture.x, gesture.y);
+    }, 500);
+    hold.current = { timer, x: rect.left + 12, y: rect.bottom + 4, startX: event.clientX, startY: event.clientY, fired: false, moved: false, swiped: false };
+    const track = (native: globalThis.PointerEvent) => {
+      const gesture = hold.current;
+      if (!gesture || native.pointerId !== pointerId) return;
+      const dx = native.clientX - gesture.startX;
+      const dy = native.clientY - gesture.startY;
+      if (Math.abs(dx) > 12 || Math.abs(dy) > 12) {
+        gesture.moved = true;
+        if (!gesture.fired) window.clearTimeout(gesture.timer);
+      }
+      if (!gesture.fired && Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy)) {
+        gesture.swiped = true;
+        window.clearTimeout(gesture.timer);
+      }
+    };
+    const end = (native: globalThis.PointerEvent) => {
+      if (native.pointerId !== pointerId) return;
+      window.removeEventListener("pointermove", track);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      finishHold(native.type === "pointercancel" ? "cancel" : "up");
+    };
+    window.addEventListener("pointermove", track);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+  }
+
   return (
-    <button aria-busy={isWorking || undefined} aria-label={showUnreadCompleted ? `${title}, completed, unread` : undefined} className={`side-panel-chat${isWorking ? " is-working" : showUnreadCompleted ? " is-unread-completed" : ""}`} key={chatID} onClick={onClick} onContextMenu={onContextMenu} onKeyDown={onContextMenuKey} title={title} type="button">
+    <button aria-busy={isWorking || undefined} aria-label={showUnreadCompleted ? `${title}, completed, unread` : undefined} className={`side-panel-chat${isWorking ? " is-working" : showUnreadCompleted ? " is-unread-completed" : ""}`} key={chatID} onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } onClick(); }} onContextMenu={onContextMenu} onKeyDown={onContextMenuKey} onPointerDown={onPointerDown} title={title} type="button">
       {isWorking || showUnreadCompleted ? <span aria-hidden="true" className={`side-panel-chat-working-dot${showUnreadCompleted ? " is-completed" : ""}`} /> : null}
       <span>{title}</span>
       <time dateTime={dateTime} title={timeTitle}>{timeLabel}</time>
