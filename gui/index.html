@@ -11,6 +11,54 @@
   </head>
   <body>
     <div id="root"></div>
+    <section id="startup-recovery" hidden role="status">
+      <p>Solomon could not finish loading.</p>
+      <button type="button">Reload Solomon</button>
+    </section>
+    <script>
+      (() => {
+        const root = document.getElementById("root");
+        const recovery = document.getElementById("startup-recovery");
+        const key = "solomon.startup-retry";
+        let timer;
+        let left = false;
+        const reload = () => location.reload();
+        const check = () => {
+          clearTimeout(timer);
+          if (document.hidden || root.firstElementChild) return;
+          timer = setTimeout(() => {
+            if (document.hidden || root.firstElementChild || left) {
+              if (!document.hidden && !root.firstElementChild) recovery.hidden = false;
+              return;
+            }
+            try {
+              if (navigator.onLine && !sessionStorage.getItem(key)) {
+                sessionStorage.setItem(key, "1");
+                reload();
+                return;
+              }
+            } catch {}
+            recovery.hidden = false;
+          }, 10000);
+        };
+        const onVisibility = () => {
+          if (document.hidden) { left = true; clearTimeout(timer); return; }
+          check();
+        };
+        const observer = new MutationObserver(() => {
+          if (!root.firstElementChild) return;
+          observer.disconnect();
+          clearTimeout(timer);
+          document.removeEventListener("visibilitychange", onVisibility);
+          recovery.remove();
+          try { sessionStorage.removeItem(key); } catch {}
+        });
+        observer.observe(root, { childList: true });
+        recovery.querySelector("button").addEventListener("click", reload);
+        document.addEventListener("visibilitychange", onVisibility);
+        check();
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

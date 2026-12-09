@@ -229,6 +229,8 @@ export function ChatComposer({
       className={className}
       onSubmit={(event) => {
         event.preventDefault();
+        const mobile = window.matchMedia("(max-width: 720px), (pointer: coarse) and (max-width: 1024px)").matches;
+        if (mobile && event.nativeEvent.submitter?.classList.contains("welcome-send") !== true) return;
         void submit();
       }}
       ref={(node) => {
@@ -247,10 +249,10 @@ export function ChatComposer({
         onClipsChange={setClips}
         onImagesChange={setImages}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.shiftKey) {
-            event.preventDefault();
-            void submit();
-          }
+          if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+          if (window.matchMedia("(max-width: 720px), (pointer: coarse) and (max-width: 1024px)").matches) return;
+          event.preventDefault();
+          void submit();
         }}
         placeholder="Ask Solomon anything..."
         projectID={projectID}

@@ -93,6 +93,12 @@ export function useChatContextMenu({ onRenameChat, onDeleteChat }: {
     });
   }
 
+  function requestChatDeletion(projectID: string, chatID: string, title: string) {
+    setChatContextMenu(null);
+    setChatDeletionError("");
+    setChatDeletionDialog({ chatID, projectID, title });
+  }
+
   function deleteChatFromContextMenu() {
     if (!chatContextMenu) return;
     const menu = chatContextMenu;
@@ -122,7 +128,7 @@ export function useChatContextMenu({ onRenameChat, onDeleteChat }: {
     }
   }
 
-  return { open: openChatContextMenu, menu: <>
+  return { open: openChatContextMenu, requestDelete: requestChatDeletion, menu: <>
       {chatContextMenu ? (
         <div
           aria-label={`Actions for ${chatContextMenu.title}`}
