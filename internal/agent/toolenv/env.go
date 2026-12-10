@@ -6,6 +6,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/cloak"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"os"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
@@ -44,6 +45,7 @@ type Env struct {
 	FileAccess                           string
 	AllowedPaths                         []string
 	Cfg                                  *config.Root
+	OpenToolSpill                        func(string) (*os.File, error)
 	ReloadSettings                       func(context.Context, *config.Root) error
 	MCP                                  *solomonmcp.Manager
 	Cloak                                *cloak.Client

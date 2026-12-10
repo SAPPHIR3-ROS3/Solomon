@@ -49,7 +49,9 @@ export function messageFromPayload(payload: unknown, index: number, imageOrigin:
 export function toolCallFromPayload(payload: unknown, index: number, _imageOrigin = ""): ChatToolCall {
   const record = objectValue(payload);
   const args = objectValue(record.arguments);
-  const result = record.result ? normalizeToolResult(record.result, stringValue(record.error)) : undefined;
+  const error = stringValue(record.error);
+  const result = record.result != null || error ? normalizeToolResult(record.result, error) : undefined;
+  const status = stringValue(record.status);
   const name = stringValue(record.name) || "tool";
   return {
     subagentDepth: numberValue(record.subagentDepth, undefined),
@@ -69,7 +71,8 @@ export function toolCallFromPayload(payload: unknown, index: number, _imageOrigi
     parameters: parametersFromPayload(record.parameters),
     renameTo: stringValue(record.renameTo) || stringValue(args.renameTo),
     result,
-    status: (stringValue(record.status) || result?.status || "running") as ChatToolCall["status"],
+    status: result?.status === "error" || status === "failed" ? "error"
+      : (status || result?.status || "running") as ChatToolCall["status"],
     model: stringValue(record.model) || stringValue(args.model) || undefined,
     reasoningEffort: stringValue(record.reasoningEffort) || stringValue(args.reasoning_effort) || undefined,
     provider: stringValue(record.provider) || undefined,
@@ -96,12 +99,30 @@ export function normalizeToolResult(payload: unknown, error = ""): ChatToolResul
     status: explicitError || failedExit || record.ok === false || recordStatus === "error" || recordStatus === "failed" ? "error" : "success",
   };
   if (explicitError) result.error = explicitError;
+  for (const value of arrayValue(record.sdk_tool_calls)) {
+    const call = objectValue(value);
+    const childResult = normalizeToolResult(call.result, stringValue(call.error));
+    if (childResult.status !== "error") continue;
+    result.status = "error";
+    const name = stringValue(call.name) || "SDK call";
+    const diagnostic = childResult.error || childResult.output?.trim();
+    const intent = stringValue(objectValue(call.arguments).intent).trim();
+    const reason = diagnostic || "Tool call failed.";
+    const noDiagnostics = name === "shell" && !childResult.output?.trim() && /^Command exited with code -?\d+\.$/.test(reason);
+    result.error ||= `${name}: ${reason}${noDiagnostics ? `\nThe command produced no diagnostic output.${intent ? `\nIntent: ${intent}` : ""}` : ""}`;
+    break;
+  }
+  const sdkError = stringValue(record.sdk_error).trim();
+  if (sdkError) {
+    result.status = "error";
+    result.error ||= sdkError;
+  }
   copyNumber(result, "count", record.count);
   copyNumber(result, "completed", record.completed);
   copyNumber(result, "durationMs", record.durationMs ?? record.duration_ms);
   copyNumber(result, "maxRounds", record.maxRounds ?? record.max_rounds);
   copyNumber(result, "round", record.round);
-  copyNumber(result, "truncated", record.truncated);
+  copyNumber(result, "truncated", record.truncated === true ? 1 : record.truncated);
   const jobId = record.jobId ?? record.job_id;
   if (typeof jobId === "string") result.jobId = jobId;
   const sdkCalls = record.sdkCalls ?? record.tool_calls;

@@ -272,8 +272,14 @@ function CodeModeSource({ source }: { source: string }) {
 
 function OrchestrateResult({ result, status }: { result: ChatToolResult; status: NonNullable<ChatToolCall["status"]> }) {
   const output = (result.output ?? "").replace(/\r\n?/g, "\n").trim();
-  const error = result.error?.trim();
-  const body = error || output || result.summary || (status === "success" ? "Script completed without printed output." : "No result output.");
+  const error = result.error?.replace(/\r\n?/g, "\n").trim();
+  const exitCode = /^shell: Command exited with code (-?\d+)\.(?:\n|$)/.exec(error ?? "")?.[1];
+  const repeatedExit = /^shell exit (-?\d+):[ \t]*/.exec(output);
+  const shellOutput = repeatedExit ? output.slice(repeatedExit[0].length).trimStart() : output;
+  const repeatsDiagnostic = error === `shell: ${shellOutput}`;
+  const detail = output === error || repeatsDiagnostic ? "" : repeatedExit && repeatedExit[1] === exitCode
+    ? output.slice(repeatedExit[0].length).trimStart() : output;
+  const body = detail || (error ? "" : result.summary || (status === "success" ? "Script completed without printed output." : "No result output."));
 
   return (
     <div className={`chat-code-mode-result is-${result.status}`}>
@@ -281,7 +287,7 @@ function OrchestrateResult({ result, status }: { result: ChatToolResult; status:
         <span className="chat-code-mode-result-label">Result</span>
         {result.truncated ? <span className="chat-code-mode-result-truncated">truncated</span> : null}
       </div>
-      <pre className={error ? "is-error" : undefined}>{body}</pre>
+      <pre>{error ? <span className="chat-code-mode-result-error">{error}</span> : null}{error && body ? "\n" : null}{body}</pre>
     </div>
   );
 }

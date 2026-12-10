@@ -3,6 +3,7 @@ package test
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/url"
 	"os"
@@ -18,8 +19,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/search"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webfetch"
 )
@@ -68,6 +71,70 @@ func TestWebPermissionRedirectWaitsForDecision(t *testing.T) {
 	}
 	if err := <-done; err == nil || visits.Load() != 0 {
 		t.Fatalf("denied redirect returned %v, visits=%d", err, visits.Load())
+	}
+}
+
+func TestWebPermissionWaitDoesNotConsumeRequestTimeout(t *testing.T) {
+	for _, name := range []string{"fetchWeb", "httpRequest"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var visited atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				visited.Add(1)
+				if r.URL.Path == "/" {
+					http.Redirect(w, r, "/destination", http.StatusFound)
+					return
+				}
+				fmt.Fprint(w, "destination")
+			}))
+			defer server.Close()
+			var broker webaccess.Broker
+			ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
+			defer cancel()
+			ctx = webaccess.WithPolicy(ctx, "ask", broker.Approver("chat"))
+			args, err := json.Marshal(map[string]any{"url": server.URL, "intent": "verify approval timing", "timeoutSeconds": 1})
+			if err != nil {
+				t.Fatal(err)
+			}
+			done := make(chan error, 1)
+			go func() {
+				_, err := tools.Exec(ctx, &tools.Env{AllowDeferredTools: true}, "agent", tooling.Invocation{Name: name, Args: args})
+				done <- err
+			}()
+			for hop := range 2 {
+				pending := waitForWebApproval(t, &broker, "chat")
+				time.Sleep(1100 * time.Millisecond)
+				if got := visited.Load(); got != int32(hop) {
+					t.Fatalf("hop %d: server visited %d times before approval", hop, got)
+				}
+				if err := broker.Decide("chat", pending.ID, "once", ""); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := <-done; err != nil || visited.Load() != 2 {
+				t.Fatalf("approved request: visits=%d, err=%v", visited.Load(), err)
+			}
+		})
+	}
+}
+
+func TestWebPermissionRequestTimesOutWhileReadingApprovedResponse(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, "partial")
+		_ = http.NewResponseController(w).Flush()
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	ctx = webaccess.WithPolicy(ctx, "ask", func(context.Context, webaccess.Request, string) error { return nil })
+	args, err := json.Marshal(map[string]any{"url": server.URL, "intent": "verify response timeout", "timeoutSeconds": 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = tools.Exec(ctx, &tools.Env{AllowDeferredTools: true}, "agent", tooling.Invocation{Name: "httpRequest", Args: args})
+	if !errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil {
+		t.Fatalf("expected request timeout before the parent deadline, got %v", err)
 	}
 }
 

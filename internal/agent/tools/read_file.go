@@ -63,13 +63,17 @@ func execReadFile(env *Env, raw json.RawMessage) (any, error) {
 		return nil, err
 	}
 	p, err := jailedPath(env, a.Path)
-	if err != nil {
-		return nil, err
+	var f *os.File
+	if err == nil {
+		if env.ActivateInstructionsFromAbsPath != nil {
+			env.ActivateInstructionsFromAbsPath(p)
+		}
+		f, err = os.Open(p)
+	} else if env != nil && env.OpenToolSpill != nil {
+		if spill, spillErr := env.OpenToolSpill(a.Path); spillErr == nil {
+			f, p, err = spill, spill.Name(), nil
+		}
 	}
-	if env.ActivateInstructionsFromAbsPath != nil {
-		env.ActivateInstructionsFromAbsPath(p)
-	}
-	f, err := os.Open(p)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil, fmt.Errorf("%w; discover the existing path with find or listDir before retrying", err)

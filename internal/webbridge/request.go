@@ -67,6 +67,7 @@ func execute(ctx context.Context, input Request) (Response, error) {
 	}
 	transport := *networkhttp.DefaultClient
 	transport.Timeout = 0
+	transport.Transport = webaccess.RequestTimeout(transport.Transport, 2*time.Minute)
 	transport.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if !input.Follow {
 			return http.ErrUseLastResponse
@@ -134,7 +135,7 @@ func handler(lifetime context.Context, policy func() context.Context, token stri
 		err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2*maxBody)).Decode(&input)
 		var result Response
 		if err == nil {
-			requestCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+			requestCtx, cancel := context.WithCancel(ctx)
 			stop := context.AfterFunc(r.Context(), cancel)
 			defer stop()
 			defer cancel()

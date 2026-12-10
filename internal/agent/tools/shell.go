@@ -113,7 +113,9 @@ func runShell(ctx context.Context, env *Env, rawMap map[string]json.RawMessage, 
 		}
 	}
 	m := map[string]any{"exit": exit, "output": string(out), "intent": intent}
-	if err != nil && !errors.As(err, new(*exec.ExitError)) {
+	if err != nil && errors.Is(cctx.Err(), context.DeadlineExceeded) {
+		m["shell_error"] = fmt.Sprintf("Command timed out after %s.", timeout)
+	} else if err != nil && !errors.As(err, new(*exec.ExitError)) {
 		logging.Log(logging.WARNING_LOG_LEVEL, "shell command failed", logging.LogOptions{Params: map[string]any{"error_type": fmt.Sprintf("%T", err), "intent": intent}})
 		m["shell_error"] = err.Error()
 	}

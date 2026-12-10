@@ -59,9 +59,7 @@ func execHTTPRequest(ctx context.Context, env *Env, raw json.RawMessage) (any, e
 			return nil, fmt.Errorf("httpRequest: invalid bodyBase64: %w", err)
 		}
 	}
-	requestCtx, cancel := context.WithTimeout(ctx, time.Duration(a.TimeoutSeconds)*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(requestCtx, a.Method, a.URL, strings.NewReader(string(body)))
+	req, err := http.NewRequestWithContext(ctx, a.Method, a.URL, strings.NewReader(string(body)))
 	if err != nil {
 		return nil, err
 	}
@@ -90,6 +88,7 @@ func execHTTPRequest(ctx context.Context, env *Env, raw json.RawMessage) (any, e
 		}
 		return webaccess.Check(ctx, webaccess.ForRequest(next, via))
 	}}
+	client.Transport = webaccess.RequestTimeout(client.Transport, time.Duration(a.TimeoutSeconds)*time.Second)
 	req = webaccess.TrackRedirects(req)
 	response, err := client.Do(req)
 	if err != nil {

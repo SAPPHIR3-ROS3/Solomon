@@ -86,8 +86,10 @@ func execOrchestrate(ctx context.Context, env *Env, raw json.RawMessage) (any, e
 		if callErr != nil {
 			result, _ = json.Marshal(map[string]any{"error": callErr.Error()})
 		}
+		failure := orchestrationCallFailure(name, result, callErr)
 		callsMu.Lock()
 		calls[index].Result = result
+		calls[index].failure = failure
 		callsMu.Unlock()
 		if name != "shell" && env.DeferredToolResult != nil {
 			env.DeferredToolResult(inv, result, callErr)
@@ -109,6 +111,12 @@ func execOrchestrate(ctx context.Context, env *Env, raw json.RawMessage) (any, e
 	}
 	if done.Error != "" {
 		out["error"] = done.Error
+	}
+	for _, call := range calls {
+		if call.failure != "" {
+			out["sdk_error"] = call.failure
+			break
+		}
 	}
 	if len(attachments) > 0 {
 		out[images.ToolAttachmentsKey] = attachments
