@@ -9,6 +9,56 @@ const server = await createServer({ root: fileURLToPath(new URL("..", import.met
 after(() => server.close());
 const { applyLiveStreamEvent } = await server.ssrLoadModule("/src/chat/events.ts");
 const { ToolCallCard } = await server.ssrLoadModule("/src/chat/ChatToolActivity.tsx");
+const { toolCallFromPayload } = await server.ssrLoadModule("/src/chat/payload.ts");
+
+test("SDK failures mark the orchestration card red and preserve script output", () => {
+  const result = {
+    ok: true,
+    output: "Processed remaining files",
+    sdk_tool_calls: [{ name: "readFile", result: { error: "startLine beyond file" } }],
+  };
+  const started = applyLiveStreamEvent({ messages: [] }, { type: "tool_start", id: "call", name: "orchestrate" });
+  const completed = applyLiveStreamEvent(started, { type: "tool_result", id: "call", result });
+  const saved = toolCallFromPayload({ id: "call", name: "orchestrate", status: "success", result }, 0);
+  for (const tool of [completed.messages[0].toolCalls[0], saved]) {
+    const html = renderToStaticMarkup(createElement(ToolCallCard, { tool }));
+    assert.match(html, /chat-code-mode-card is-error/);
+    assert.match(html, /chat-tool-status-dot/);
+    assert.match(html, /readFile: startLine beyond file/);
+    assert.match(html, /Processed remaining files/);
+    assert.equal(html.match(/<pre>/g)?.length, 1);
+  }
+});
+
+test("the shell exit code is shown once while additional output is retained", () => {
+  for (const detail of ["", "Processed remaining files"]) {
+    const tool = toolCallFromPayload({
+      name: "orchestrate",
+      result: { ok: true, output: `shell exit 1: ${detail}`, sdk_tool_calls: [{ name: "shell", result: { exit: 1 } }] },
+    }, 0);
+    const html = renderToStaticMarkup(createElement(ToolCallCard, { tool }));
+    assert.match(html, /shell: Command exited with code 1\./);
+    assert.match(html, /The command produced no diagnostic output/);
+    assert.doesNotMatch(html, /shell exit 1:/);
+    assert.equal(html.match(/<pre>/g)?.length, 1);
+    if (detail) assert.ok(html.includes(detail));
+  }
+});
+
+test("shell diagnostics are shown once when the script also prints them", () => {
+  const tool = toolCallFromPayload({
+    name: "orchestrate",
+    result: {
+      ok: true,
+      output: "shell exit 98: listen: address already in use",
+      sdk_tool_calls: [{ name: "shell", result: { exit: 98, output: "listen: address already in use\n" } }],
+    },
+  }, 0);
+  const html = renderToStaticMarkup(createElement(ToolCallCard, { tool }));
+  assert.match(html, /shell: listen: address already in use/);
+  assert.equal(html.match(/address already in use/g)?.length, 1);
+  assert.doesNotMatch(html, /Tool call failed/);
+});
 
 test("an incomplete tool start immediately renders a loading card and fills the same card later", () => {
   const initial = { messages: [{ id: "user", role: "user", content: "Run" }] };

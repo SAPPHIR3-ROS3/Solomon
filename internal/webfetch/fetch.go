@@ -92,14 +92,20 @@ func FetchURL(ctx context.Context, rawURL string, timeoutSec int, cfg *config.Ro
 }
 
 func fetchOnce(ctx context.Context, rawURL string, timeoutSec int, cfg *config.Root) (Result, error) {
-	reqCtx, cancel := context.WithTimeout(ctx, time.Duration(timeoutSec)*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, rawURL, nil)
+	client := *sharedHTTPClient()
+	timeout := time.Duration(timeoutSec) * time.Second
+	if webaccess.Managed(ctx) {
+		client.Transport = webaccess.RequestTimeout(client.Transport, timeout)
+	} else {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, timeout)
+		defer cancel()
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return Result{}, fmt.Errorf("build request: %w", err)
 	}
 	setFetchHeaders(req, cfg)
-	client := *sharedHTTPClient()
 	checkLimit := client.CheckRedirect
 	client.CheckRedirect = func(next *http.Request, via []*http.Request) error {
 		if err := checkLimit(next, via); err != nil {

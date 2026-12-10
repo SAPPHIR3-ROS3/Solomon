@@ -8,6 +8,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"os"
 	"strings"
 	"time"
 
@@ -44,10 +45,16 @@ func (r *Runtime) toolEnv(inv tooling.Invocation) *agenttools.Env {
 		FileChangesError: func(err error) {
 			logging.Diagnostic("file change tracking unavailable", map[string]any{"error": err.Error()})
 		},
-		ProjHex:                 r.ProjHex,
-		ProjRoot:                r.ProjRoot,
-		FileAccess:              r.FileAccess,
-		AllowedPaths:            sessionAllowedPaths(r.Session),
+		ProjHex:      r.ProjHex,
+		ProjRoot:     r.ProjRoot,
+		FileAccess:   r.FileAccess,
+		AllowedPaths: sessionAllowedPaths(r.Session),
+		OpenToolSpill: func(path string) (*os.File, error) {
+			if r.ToolOut == nil {
+				return nil, os.ErrNotExist
+			}
+			return r.ToolOut.OpenSpill(r.currentSessionID(), path)
+		},
 		Cfg:                     r.Cfg,
 		ReloadSettings:          r.reloadSettings,
 		MCP:                     r.MCP,

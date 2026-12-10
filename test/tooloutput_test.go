@@ -1,13 +1,18 @@
 package test
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooloutput"
 )
 
@@ -66,6 +71,38 @@ func TestToolOutputTruncatesOrchestrateOutputField(t *testing.T) {
 	got, _ := os.ReadFile(spillPath)
 	if string(got) != body {
 		t.Fatalf("spill content mismatch: len=%d", len(got))
+	}
+	spill, err := svc.OpenSpill("sess-orch", spillPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer spill.Close()
+	got, err = io.ReadAll(spill)
+	if err != nil || string(got) != body {
+		t.Fatalf("registered spill contents: len=%d, err=%v", len(got), err)
+	}
+	args, err := json.Marshal(map[string]string{"path": spillPath, "intent": "Read the full result"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := &agenttools.Env{
+		ProjRoot:           t.TempDir(),
+		FileAccess:         agenttools.FileAccessWorkspace,
+		AllowDeferredTools: true,
+		OpenToolSpill:      func(path string) (*os.File, error) { return svc.OpenSpill("sess-orch", path) },
+	}
+	result, err := agenttools.Exec(context.Background(), env, "agent", tooling.Invocation{Name: "readFile", Args: args})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result, ok := result.(map[string]any); !ok || result["content"] != body {
+		t.Fatalf("readFile spill result: %v", result)
+	}
+	if other, err := svc.OpenSpill("other-session", spillPath); !errors.Is(err, os.ErrNotExist) {
+		if other != nil {
+			other.Close()
+		}
+		t.Fatalf("another session could access the spill: %v", err)
 	}
 	outText, _ := m["output"].(string)
 	if !strings.Contains(outText, spillPath) {
@@ -149,8 +186,11 @@ func TestToolOutputLimitsFromConfig(t *testing.T) {
 func TestToolOutputSpillWritesJSON(t *testing.T) {
 	t.Cleanup(func() { _ = tooloutput.CleanupProjectTemp(testProjectHex) })
 	svc := testToolOutputService(tooloutput.Limits{MaxBytes: 50, MaxLines: 5})
-	out := svc.Apply(map[string]any{"k": strings.Repeat("v", 200)}, tooloutput.Meta{SessionID: "s", ToolCallID: "c", ToolName: "mcp"})
+	out := svc.Apply(map[string]any{"k": strings.Repeat("v", 200), "sdk_error": "readFile: failed"}, tooloutput.Meta{SessionID: "s", ToolCallID: "c", ToolName: "orchestrate"})
 	m := out.(map[string]any)
+	if m["sdk_error"] != "readFile: failed" {
+		t.Fatalf("SDK error lost after truncation: %v", m)
+	}
 	spillPath, _ := m["spill_path"].(string)
 	if !strings.HasSuffix(spillPath, ".json") {
 		t.Fatalf("expected .json spill, got %q", spillPath)

@@ -25,7 +25,7 @@ func bridgeWebSocket(lifetime, policy context.Context, w http.ResponseWriter, r 
 		http.Error(w, "no active Web permission policy", http.StatusForbidden)
 		return
 	}
-	ctx, cancel := context.WithTimeout(policy, 2*time.Minute)
+	ctx, cancel := context.WithCancel(policy)
 	stop := context.AfterFunc(r.Context(), cancel)
 	defer stop()
 	defer cancel()

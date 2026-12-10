@@ -80,14 +80,18 @@ func execFetchWeb(ctx context.Context, env *Env, raw json.RawMessage) (any, erro
 		cfg = env.Cfg
 	}
 	intent, _ := tooling.ToolIntent(raw)
-	reqCtx, cancel := context.WithTimeout(ctx, time.Duration(sec)*time.Second)
-	defer cancel()
+	managed := webaccess.Managed(ctx)
+	if !managed {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, time.Duration(sec)*time.Second)
+		defer cancel()
+	}
 	var res webfetch.Result
 	internalEngine := cfg == nil || strings.EqualFold(cfg.EffectiveWebSearchEngine(), search.InternalEngineName)
-	if webaccess.Managed(ctx) {
-		res, err = webfetch.FetchURL(reqCtx, a.URL, sec, cfg)
+	if managed {
+		res, err = webfetch.FetchURL(ctx, a.URL, sec, cfg)
 	} else if env != nil && env.WebFetch != nil && internalEngine {
-		res, err = env.WebFetch.Fetch(reqCtx, webfetch.Request{
+		res, err = env.WebFetch.Fetch(ctx, webfetch.Request{
 			URL:            a.URL,
 			TimeoutSeconds: sec,
 			Intent:         intent,
@@ -96,7 +100,7 @@ func execFetchWeb(ctx context.Context, env *Env, raw json.RawMessage) (any, erro
 		if cfg != nil && strings.EqualFold(cfg.EffectiveWebSearchEngine(), search.InternalEngineName) {
 			return nil, fmt.Errorf("fetchWeb: internal web-fetch router unavailable")
 		}
-		res, err = webfetch.FetchURL(reqCtx, a.URL, sec, cfg)
+		res, err = webfetch.FetchURL(ctx, a.URL, sec, cfg)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("fetchWeb: %w", err)

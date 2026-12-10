@@ -245,7 +245,8 @@
 .chat-code-mode-result-label { color: var(--color-text-muted); font: 600 10px/1 "Geist Mono", ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; }
 .chat-code-mode-result-truncated { color: var(--color-text-muted); font: 400 10px/1 "Geist Mono", ui-monospace, monospace; margin-left: auto; }
 .chat-code-mode-result pre { background: color-mix(in srgb, var(--color-surface-raised) 45%, var(--color-canvas)); border-left: 2px solid var(--color-success); border-radius: 0 6px 6px 0; color: color-mix(in srgb, var(--color-text) 88%, var(--color-text-muted)); font: 12px/1.5 "Geist Mono", ui-monospace, monospace; margin: 7px 0 0; max-height: 150px; overflow: auto; overflow-wrap: anywhere; padding: 8px 10px; white-space: pre-wrap; }
-.chat-code-mode-result pre.is-error { border-left-color: var(--color-danger); color: #e57373; }
+.chat-code-mode-result.is-error pre { border-left-color: var(--color-danger); }
+.chat-code-mode-result-error { color: #e57373; }
 .chat-code-mode-pending { color: var(--color-text-muted); font: 400 11px/1.5 "Geist Mono", ui-monospace, monospace; margin-top: 11px; }
 .chat-tool-edit-diff { display: flex; flex-direction: column; gap: 0; padding: 0 11px 8px; }
 .chat-tool-edit-line { appearance: none; border: 0; border-radius: 0; color: #FFFFFF; cursor: pointer; display: block; font: 400 12px/1.5 "Geist Mono", ui-monospace, monospace; margin: 0; min-width: 0; overflow-wrap: anywhere; padding: 4px 8px; text-align: left; white-space: pre-wrap; width: 100%; }
