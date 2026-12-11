@@ -123,18 +123,28 @@ class LiveSession implements PoolSession {
   // session then would answer them with empty output and lose the round.
   get awaitingTools() { return this.pending.size > 0; }
   async run(action: Action, tools: ToolDefinition[], onDelta: (text: string) => void, signal: AbortSignal): Promise<Completion> {
-    if (action.type === "reject") throw new Error(action.reason);
-    if (action.type === "start") this.start(action.system, action.prompt, tools);
-    if (action.type === "user") this.input.push(user(action.prompt));
-    if (action.type === "tools") {
-      for (const result of action.results) {
-        const resolve = this.pending.get(result.id);
-        if (!resolve) throw new Error("Claude sidecar has no matching live tool call");
-        this.pending.delete(result.id);
-        resolve(result.output);
+    if (signal.aborted) throw new Error("Claude sidecar request cancelled");
+    const abort = () => {
+      this.abort.abort();
+      this.events.end();
+    };
+    signal.addEventListener("abort", abort, { once: true });
+    try {
+      if (action.type === "reject") throw new Error(action.reason);
+      if (action.type === "start") this.start(action.system, action.prompt, tools);
+      if (action.type === "user") this.input.push(user(action.prompt));
+      if (action.type === "tools") {
+        for (const result of action.results) {
+          const resolve = this.pending.get(result.id);
+          if (!resolve) throw new Error("Claude sidecar has no matching live tool call");
+          this.pending.delete(result.id);
+          resolve(result.output);
+        }
       }
+      return await this.read(onDelta, signal);
+    } finally {
+      signal.removeEventListener("abort", abort);
     }
-    return this.read(onDelta, signal);
   }
   private start(system: string, prompt: string, tools: ToolDefinition[]) {
     const definitions = tools.flatMap((entry) => {
@@ -157,6 +167,8 @@ class LiveSession implements PoolSession {
   private async pump(live: Query) {
     try {
       for await (const message of live) this.events.push({ kind: "sdk", message: message as Record<string, any> });
+    } catch (error) {
+      if (!this.abort.signal.aborted) throw error;
     } finally {
       this.events.end();
     }
@@ -167,10 +179,12 @@ class LiveSession implements PoolSession {
     while (true) {
       if (signal.aborted) throw new Error("Claude sidecar request cancelled");
       const event = await this.events.next();
+      if (signal.aborted) throw new Error("Claude sidecar request cancelled");
       if (event.done) throw new Error("Claude sidecar session ended before a response");
       if (event.value.kind === "tool") {
         calls.push(event.value.call);
         await new Promise((resolve) => setTimeout(resolve, 100));
+        if (signal.aborted) throw new Error("Claude sidecar request cancelled");
         for (const extra of this.events.drainTools()) calls.push(extra.call);
         return { content, toolCalls: calls, finishReason: "tool_calls", usage: { promptTokens: 0, completionTokens: 0 } };
       }
@@ -188,9 +202,9 @@ class LiveSession implements PoolSession {
     }
   }
   async close() {
+    this.abort.abort();
     for (const resolve of this.pending.values()) resolve("");
     this.pending.clear();
-    this.abort.abort();
     this.input.end();
     if (this.live) await this.live.return().catch(() => undefined);
   }
@@ -237,11 +251,12 @@ export class ClaudeRunner {
   }
   async complete(input: { model: string; messages: ChatMessage[]; tools: ToolDefinition[]; reasoningEffort?: string }, onDelta: (text: string) => void, signal: AbortSignal): Promise<Completion> {
     const deadline = Date.now() + this.admitTimeoutMs;
+    if (signal.aborted) throw new Error("Claude sidecar request cancelled");
     let claim = this.claim(input);
     while (!claim) {
-      if (signal.aborted) throw new Error("Claude sidecar request cancelled");
       if (Date.now() >= deadline) throw new Error("Claude sidecar is at capacity: " + maxSessions + " conversations are running or waiting on tool results");
       await this.changed(deadline, signal);
+      if (signal.aborted) throw new Error("Claude sidecar request cancelled");
       claim = this.claim(input);
     }
     const { session, action } = claim;

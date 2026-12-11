@@ -68,3 +68,39 @@ test("a fresh request is served while another completion is still open", async (
     await once(server, "close");
   }
 });
+
+test("disconnecting after the first delta aborts the active Claude request", { timeout: 5000 }, async () => {
+  const { promise: canceled, resolve: confirmAbort } = Promise.withResolvers<void>();
+  const server = createSidecar("secret", {
+    async models() { return []; },
+    async complete(_input, onDelta, signal) {
+      onDelta("first delta");
+      await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }));
+      confirmAbort();
+      signal.throwIfAborted();
+      throw new Error("Claude request was not aborted");
+    },
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const controller = new AbortController();
+  try {
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("no port");
+    const response = await fetch("http://127.0.0.1:" + address.port + "/v1/chat/completions", {
+      method: "POST",
+      headers: { authorization: "Bearer secret", "content-type": "application/json" },
+      body: JSON.stringify({ model: "m", stream: true, messages: [{ role: "user", content: "stop" }] }),
+      signal: controller.signal,
+    });
+    const first = await response.body?.getReader().read();
+    assert.match(new TextDecoder().decode(first?.value), /first delta/);
+    controller.abort();
+    await canceled;
+  } finally {
+    controller.abort();
+    server.closeAllConnections();
+    server.close();
+    await once(server, "close");
+  }
+});
