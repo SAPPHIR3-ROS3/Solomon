@@ -7,7 +7,7 @@ import (
 
 var aclMutex sync.Mutex
 
-func containerACL(path string, sid *windows.SID, mode windows.ACCESS_MODE, access windows.ACCESS_MASK) error {
+func containerACL(path string, sid *windows.SID, mode windows.ACCESS_MODE, access windows.ACCESS_MASK, inherit bool) error {
 	aclMutex.Lock()
 	defer aclMutex.Unlock()
 	descriptor, err := windows.GetNamedSecurityInfo(path, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION)
@@ -18,7 +18,11 @@ func containerACL(path string, sid *windows.SID, mode windows.ACCESS_MODE, acces
 	if err != nil {
 		return err
 	}
-	entries := []windows.EXPLICIT_ACCESS{{AccessPermissions: access, AccessMode: mode, Inheritance: windows.SUB_CONTAINERS_AND_OBJECTS_INHERIT, Trustee: windows.TRUSTEE{TrusteeForm: windows.TRUSTEE_IS_SID, TrusteeType: windows.TRUSTEE_IS_UNKNOWN, TrusteeValue: windows.TrusteeValueFromSID(sid)}}}
+	inheritance := uint32(windows.NO_INHERITANCE)
+	if inherit {
+		inheritance = windows.SUB_CONTAINERS_AND_OBJECTS_INHERIT
+	}
+	entries := []windows.EXPLICIT_ACCESS{{AccessPermissions: access, AccessMode: mode, Inheritance: inheritance, Trustee: windows.TRUSTEE{TrusteeForm: windows.TRUSTEE_IS_SID, TrusteeType: windows.TRUSTEE_IS_UNKNOWN, TrusteeValue: windows.TrusteeValueFromSID(sid)}}}
 	updated, err := windows.ACLFromEntries(entries, acl)
 	if err != nil {
 		return err

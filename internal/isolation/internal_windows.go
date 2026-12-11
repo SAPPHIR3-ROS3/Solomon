@@ -49,7 +49,7 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 	}
 	var token windows.Token
 	var job windows.Handle
-	var changed []string
+	var changed []aclGrant
 	var closeDesktop func()
 	scratch, err := os.MkdirTemp("", "solomon-sandbox-*")
 	cleanup := func() {
@@ -64,7 +64,7 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 			_ = token.Close()
 		}
 		for i := len(changed) - 1; i >= 0; i-- {
-			_ = containerACL(changed[i], sid, windows.REVOKE_ACCESS, 0)
+			_ = containerACL(changed[i].path, sid, windows.REVOKE_ACCESS, 0, changed[i].inherit)
 		}
 		if scratch != "" {
 			_ = os.RemoveAll(scratch)
@@ -80,10 +80,10 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 		cmd.Dir = scratch
 	}
 	grant := func(path string, mode windows.ACCESS_MODE, access windows.ACCESS_MASK) error {
-		if err := containerACL(path, sid, mode, access); err != nil {
+		if err := containerACL(path, sid, mode, access, true); err != nil {
 			return err
 		}
-		changed = append(changed, path)
+		changed = append(changed, aclGrant{path: path, inherit: true})
 		return nil
 	}
 	attachments, err := attachmentPaths(policy.Allowed)
@@ -138,10 +138,7 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 	}
 	cmd.SysProcAttr.Token = syscall.Token(token)
 	cmd.SysProcAttr.HideWindow = true
-	cmd.SysProcAttr.CreationFlags |= windows.CREATE_SUSPENDED
-	if !strings.EqualFold(filepath.Base(cmd.Path), "powershell.exe") {
-		cmd.SysProcAttr.CreationFlags |= windows.CREATE_NO_WINDOW
-	}
+	cmd.SysProcAttr.CreationFlags |= windows.CREATE_SUSPENDED | windows.CREATE_NO_WINDOW
 	job, err = windows.CreateJobObject(nil, nil)
 	if err != nil {
 		return fail(err)
@@ -169,14 +166,18 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 		}
 		return nil
 	})
-	if cmd.Dir != "" {
-		cmd.Dir, err = longWindowsPath(cmd.Dir)
+	if !windowsPowerShell(cmd.Path) {
+		if cmd.Dir != "" {
+			cmd.Dir, err = longWindowsPath(cmd.Dir)
+			if err != nil {
+				return fail(err)
+			}
+		}
+		scratch, err = longWindowsPath(scratch)
 		if err != nil {
 			return fail(err)
 		}
-	}
-	scratch, err = longWindowsPath(scratch)
-	if err != nil {
+	} else if err := grantPowerShellWalk(cmd.Dir, scratch, sid, &changed); err != nil {
 		return fail(err)
 	}
 	setCommandLine(cmd)
@@ -201,13 +202,10 @@ func setPowerShellDirectory(cmd *exec.Cmd) {
 	}
 	commandAt := -1
 	hasInputFormat := false
-	hasApartment := false
 	for i := 1; i < len(cmd.Args); i++ {
 		switch strings.ToLower(cmd.Args[i]) {
 		case "-inputformat":
 			hasInputFormat = true
-		case "-mta", "-sta":
-			hasApartment = true
 		case "-command":
 			if i+1 < len(cmd.Args) {
 				commandAt = i
@@ -215,9 +213,6 @@ func setPowerShellDirectory(cmd *exec.Cmd) {
 		}
 	}
 	var prefix []string
-	if name == "powershell.exe" && !hasApartment {
-		prefix = append(prefix, "-MTA")
-	}
 	if commandAt >= 0 && !hasInputFormat {
 		prefix = append(prefix, "-InputFormat", "None")
 	}
@@ -262,4 +257,47 @@ func longWindowsPath(path string) (string, error) {
 		return "", fmt.Errorf("sandbox path exceeds Windows path limit")
 	}
 	return windows.UTF16ToString(buffer[:size]), nil
+}
+
+type aclGrant struct {
+	path    string
+	inherit bool
+}
+
+func windowsPowerShell(path string) bool {
+	return strings.EqualFold(filepath.Base(path), "powershell.exe")
+}
+
+func grantPowerShellWalk(dir, scratch string, sid *windows.SID, changed *[]aclGrant) error {
+	seen := map[string]bool{}
+	var paths []string
+	for _, path := range []string{dir, scratch} {
+		if path == "" {
+			continue
+		}
+		paths = append(paths, path)
+		if long, err := longWindowsPath(path); err == nil && !strings.EqualFold(long, path) {
+			paths = append(paths, long)
+		}
+	}
+	access := windows.ACCESS_MASK(windows.FILE_LIST_DIRECTORY | windows.FILE_TRAVERSE | windows.FILE_READ_ATTRIBUTES | windows.SYNCHRONIZE)
+	for _, path := range paths {
+		current := filepath.Clean(path)
+		for {
+			parent := filepath.Dir(current)
+			if parent == current || parent == "." || len(parent) < 3 {
+				break
+			}
+			key := strings.ToLower(parent)
+			if !seen[key] {
+				seen[key] = true
+				if err := containerACL(parent, sid, windows.GRANT_ACCESS, access, false); err != nil {
+					return fmt.Errorf("authorize PowerShell path %s: %w", parent, err)
+				}
+				*changed = append(*changed, aclGrant{path: parent, inherit: false})
+			}
+			current = parent
+		}
+	}
+	return nil
 }
