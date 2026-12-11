@@ -15,7 +15,12 @@ import (
 
 func TestWindowsPowerShell(t *testing.T) {
 	shells := []string{filepath.Join(os.Getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")}
-	if pwsh, err := exec.LookPath("pwsh.exe"); err == nil {
+	if root := os.Getenv("ProgramW6432"); root != "" {
+		pwsh := filepath.Join(root, "PowerShell", "7", "pwsh.exe")
+		if info, err := os.Stat(pwsh); err == nil && info.Mode().IsRegular() {
+			shells = append(shells, pwsh)
+		}
+	} else if pwsh, err := exec.LookPath("pwsh.exe"); err == nil {
 		shells = append(shells, pwsh)
 	}
 	for _, shell := range shells {
@@ -35,6 +40,12 @@ func TestWindowsPowerShell(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer close()
+			if len(shells) > 1 && filepath.IsAbs(shells[1]) &&
+				strings.EqualFold(filepath.Base(shells[1]), "pwsh.exe") &&
+				strings.EqualFold(filepath.Dir(shells[1]), filepath.Join(os.Getenv("ProgramFiles"), "PowerShell", "7")) &&
+				!strings.EqualFold(filepath.Base(cmd.Path), "pwsh.exe") {
+				t.Fatalf("expected installed PowerShell 7, got %q", cmd.Path)
+			}
 			t.Logf("sandbox path=%q dir=%q args=%q env=%q", root, cmd.Dir, cmd.Args, cmd.Env)
 			out, err := isolation.CombinedOutput(cmd)
 			if err != nil || !strings.Contains(string(out), "powershell-ready") {
