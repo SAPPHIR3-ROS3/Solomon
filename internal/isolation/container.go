@@ -14,15 +14,13 @@ import (
 	"time"
 )
 
-const containerImage = "alpine:3.21"
-
 func container(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket string) error {
 	roots, err := allowedRoots(policy)
 	if err != nil {
 		return err
 	}
-	if _, err := exec.CommandContext(ctx, policy.Backend, "image", "inspect", containerImage).Output(); err != nil {
-		return fmt.Errorf("%s requires the local sandbox image %s; install it explicitly before using this backend", policy.Backend, containerImage)
+	if err := ensureImage(ctx, policy.Backend); err != nil {
+		return err
 	}
 	name := "solomon-sandbox-" + rand.Text()
 	args := []string{"run", "--rm", "--interactive", "--pull=never", "--name", name, "--network=none", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=4096", "--tmpfs", "/tmp:rw,nosuid,nodev", "--tmpfs", "/run:rw,nosuid,nodev", "--workdir", cmd.Dir, "--env", "HOME=/tmp", "--env", "PATH=/tmp/solomon-tools:/usr/local/bin:/usr/bin:/bin"}
