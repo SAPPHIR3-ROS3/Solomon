@@ -231,7 +231,8 @@ func setPowerShellDirectory(cmd *exec.Cmd, directory string) {
 			}
 			return "[Console]::Error.WriteLine('sandbox PowerShell: " + stage + "'); [Console]::Error.Flush(); "
 		}
-		mount = trace("checking location") + "if ($PWD.ProviderPath -ine '" + directory + "') { " +
+		mount = trace("setting native working directory") + "[Environment]::CurrentDirectory = '" + directory + "'; " +
+			trace("checking location") + "if ($PWD.ProviderPath -ine '" + directory + "') { " +
 			trace("getting filesystem provider") + "$solomonProvider = $ExecutionContext.SessionState.Provider.GetOne('FileSystem'); " +
 			trace("constructing drive") + "$solomonDrive = [System.Management.Automation.PSDriveInfo]::new('Solomon', $solomonProvider, '" +
 			directory + "', '', $null); " + trace("mounting drive") + "$null = $ExecutionContext.SessionState.Drive.New($solomonDrive, 'global'); " +
