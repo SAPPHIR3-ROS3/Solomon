@@ -166,13 +166,13 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 		}
 		return nil
 	})
-	if !windowsPowerShell(cmd.Path) {
-		if cmd.Dir != "" {
-			cmd.Dir, err = longWindowsPath(cmd.Dir)
-			if err != nil {
-				return fail(err)
-			}
+	if cmd.Dir != "" {
+		cmd.Dir, err = longWindowsPath(cmd.Dir)
+		if err != nil {
+			return fail(err)
 		}
+	}
+	if !windowsPowerShell(cmd.Path) {
 		scratch, err = longWindowsPath(scratch)
 		if err != nil {
 			return fail(err)
@@ -192,7 +192,7 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 
 func setPowerShellDirectory(cmd *exec.Cmd) {
 	name := strings.ToLower(filepath.Base(cmd.Path))
-	if name != "pwsh.exe" {
+	if name != "powershell.exe" && name != "pwsh.exe" {
 		return
 	}
 	commandAt := -1
