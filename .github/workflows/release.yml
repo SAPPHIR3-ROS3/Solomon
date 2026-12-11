@@ -72,6 +72,11 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      - name: Verify the Windows PowerShell sandbox
+        if: runner.os == 'Windows'
+        env:
+          SOLOMON_WINDOWS_SHELL_TRACE: "1"
+        run: go test ./test/windows -run '^TestWindowsPowerShell$|^TestWindowsRestrictedUser$' -count=1
       - uses: actions/setup-node@v7
         with:
           node-version: lts/*
