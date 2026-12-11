@@ -51,6 +51,7 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 	var job windows.Handle
 	var changed []aclGrant
 	var closeDesktop func()
+	var junction string
 	scratch, err := os.MkdirTemp("", "solomon-sandbox-*")
 	cleanup := func() {
 		activations.Delete(cmd)
@@ -65,6 +66,9 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 		}
 		for i := len(changed) - 1; i >= 0; i-- {
 			_ = containerACL(changed[i].path, sid, windows.REVOKE_ACCESS, 0, changed[i].inherit)
+		}
+		if junction != "" {
+			_ = os.Remove(junction)
 		}
 		if scratch != "" {
 			_ = os.RemoveAll(scratch)
@@ -166,7 +170,16 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 		}
 		return nil
 	})
-	if !windowsPowerShell(cmd.Path) {
+	if windowsPowerShell(cmd.Path) && cmd.Dir != "" {
+		junction, err = mountWorkspace(cmd.Dir)
+		if err != nil {
+			return fail(err)
+		}
+		if err := grant(junction, windows.GRANT_ACCESS, windows.FILE_GENERIC_READ|windows.FILE_GENERIC_WRITE|windows.FILE_GENERIC_EXECUTE|windows.DELETE); err != nil {
+			return fail(err)
+		}
+		cmd.Dir = junction
+	} else {
 		if cmd.Dir != "" {
 			cmd.Dir, err = longWindowsPath(cmd.Dir)
 			if err != nil {
@@ -177,8 +190,6 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 		if err != nil {
 			return fail(err)
 		}
-	} else if err := grantPowerShellWalk(cmd.Dir, scratch, sid, &changed); err != nil {
-		return fail(err)
 	}
 	setCommandLine(cmd)
 	setPowerShellDirectory(cmd)
@@ -268,41 +279,20 @@ func windowsPowerShell(path string) bool {
 	return strings.EqualFold(filepath.Base(path), "powershell.exe")
 }
 
-func volumeRoot(path string) bool {
-	volume := filepath.VolumeName(path)
-	return volume != "" && (path == volume || path == volume+`\`)
-}
-
-func grantPowerShellWalk(dir, scratch string, sid *windows.SID, changed *[]aclGrant) error {
-	seen := map[string]bool{}
-	var paths []string
-	for _, path := range []string{dir, scratch} {
-		if path == "" {
-			continue
-		}
-		paths = append(paths, path)
-		if long, err := longWindowsPath(path); err == nil && !strings.EqualFold(long, path) {
-			paths = append(paths, long)
+func mountWorkspace(target string) (string, error) {
+	base := filepath.Join(os.Getenv("SystemRoot"), "Temp")
+	if volume := filepath.VolumeName(target); volume != "" {
+		public := filepath.Join(volume+`\`, "Users", "Public")
+		if _, err := os.Stat(public); err == nil {
+			base = public
 		}
 	}
-	access := windows.ACCESS_MASK(windows.FILE_LIST_DIRECTORY | windows.FILE_TRAVERSE | windows.FILE_READ_ATTRIBUTES | windows.SYNCHRONIZE)
-	for _, path := range paths {
-		current := filepath.Clean(path)
-		for {
-			parent := filepath.Dir(current)
-			if parent == current || parent == "." || volumeRoot(parent) {
-				break
-			}
-			key := strings.ToLower(parent)
-			if !seen[key] {
-				seen[key] = true
-				if err := containerACL(parent, sid, windows.GRANT_ACCESS, access, false); err != nil {
-					return fmt.Errorf("authorize PowerShell path %s: %w", parent, err)
-				}
-				*changed = append(*changed, aclGrant{path: parent, inherit: false})
-			}
-			current = parent
-		}
+	link := filepath.Join(base, "solomon-"+rand.Text())
+	command := exec.Command(filepath.Join(os.Getenv("SystemRoot"), "System32", "cmd.exe"))
+	command.SysProcAttr = &syscall.SysProcAttr{CmdLine: `cmd /d /c mklink /J "` + link + `" "` + target + `"`}
+	out, err := command.CombinedOutput()
+	if err != nil {
+		return "", fmt.Errorf("mount workspace: %v %s", err, out)
 	}
-	return nil
+	return link, nil
 }
