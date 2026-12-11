@@ -60,16 +60,20 @@ async function handle(req: IncomingMessage, res: ServerResponse, token: string, 
     if (req.method !== "POST" || (url.pathname !== "/v1/chat/completions" && url.pathname !== "/chat/completions")) return send(res, 404, { error: { message: "not found" } });
     const request = JSON.parse(await readBody(req)) as CompletionRequest;
     const controller = new AbortController();
-    req.on("aborted", () => controller.abort());
+    res.once("close", () => {
+      if (!res.writableFinished) controller.abort();
+    });
+    if (res.destroyed) return;
     let streamed = false;
     const completion = await runner.complete({ model: request.model || "", reasoningEffort: request.reasoning_effort, messages: normalizeMessages(request.messages || []), tools: request.tools || [] }, (text) => {
-      if (!request.stream || !text) return;
+      if (controller.signal.aborted || !request.stream || !text) return;
       if (!streamed) {
         res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
         streamed = true;
       }
       writeDelta(res, request.model || "claude", { content: text }, null);
     }, controller.signal);
+    if (controller.signal.aborted) return;
     const message = { role: "assistant", content: completion.content, tool_calls: completion.toolCalls.map((call) => ({ id: call.id, type: "function", function: { name: call.name, arguments: call.arguments } })) };
     if (!request.stream) return send(res, 200, { id: "chatcmpl-claude", object: "chat.completion", model: request.model || "claude", choices: [{ index: 0, message, finish_reason: completion.finishReason }], usage: { prompt_tokens: completion.usage.promptTokens, completion_tokens: completion.usage.completionTokens, total_tokens: completion.usage.promptTokens + completion.usage.completionTokens } });
     if (!streamed) res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
@@ -77,6 +81,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, token: string, 
     writeDelta(res, request.model || "claude", {}, completion.finishReason);
     res.end("data: [DONE]\n\n");
   } catch (error) {
+    if (res.destroyed) return;
     const message = error instanceof Error ? error.message : "Claude sidecar request failed";
     const status = message.includes("diverged") || message.includes("cannot import") || message.includes("unsupported content") ? 409 : message.includes("at capacity") ? 503 : 502;
     if (!res.headersSent) send(res, status, { error: { message } });
