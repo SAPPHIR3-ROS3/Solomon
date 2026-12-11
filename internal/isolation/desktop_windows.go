@@ -20,14 +20,18 @@ func allowServiceDesktop(sid *windows.SID) (func(), error) {
 	if ok == 0 {
 		return nil, fmt.Errorf("get window station name: %w", err)
 	}
-	if !strings.HasPrefix(strings.ToLower(windows.UTF16ToString(name)), "service-") {
-		return func() {}, nil
-	}
+	service := strings.HasPrefix(strings.ToLower(windows.UTF16ToString(name)), "service-")
 	desktop, _, err := user32.NewProc("GetThreadDesktop").Call(uintptr(windows.GetCurrentThreadId()))
 	if desktop == 0 {
+		if !service {
+			return func() {}, nil
+		}
 		return nil, fmt.Errorf("get service desktop: %w", err)
 	}
 	if err := desktopACL(windows.Handle(station), sid, windows.GRANT_ACCESS, 0x323); err != nil {
+		if !service {
+			return func() {}, nil
+		}
 		return nil, err
 	}
 	cleanup := func() {
@@ -36,6 +40,9 @@ func allowServiceDesktop(sid *windows.SID) (func(), error) {
 	}
 	if err := desktopACL(windows.Handle(desktop), sid, windows.GRANT_ACCESS, 0xc3); err != nil {
 		cleanup()
+		if !service {
+			return func() {}, nil
+		}
 		return nil, err
 	}
 	return cleanup, nil

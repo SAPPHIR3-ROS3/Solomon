@@ -196,6 +196,9 @@ func setPowerShellDirectory(cmd *exec.Cmd) {
 	if name != "powershell.exe" && name != "pwsh.exe" {
 		return
 	}
+	if name == "powershell.exe" && cmd.Stdin == nil {
+		cmd.Stdin = strings.NewReader("")
+	}
 	commandAt := -1
 	hasInputFormat := false
 	hasApartment := false
