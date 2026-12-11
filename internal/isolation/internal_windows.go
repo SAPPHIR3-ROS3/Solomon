@@ -268,6 +268,11 @@ func windowsPowerShell(path string) bool {
 	return strings.EqualFold(filepath.Base(path), "powershell.exe")
 }
 
+func volumeRoot(path string) bool {
+	volume := filepath.VolumeName(path)
+	return volume != "" && (path == volume || path == volume+`\`)
+}
+
 func grantPowerShellWalk(dir, scratch string, sid *windows.SID, changed *[]aclGrant) error {
 	seen := map[string]bool{}
 	var paths []string
@@ -285,7 +290,7 @@ func grantPowerShellWalk(dir, scratch string, sid *windows.SID, changed *[]aclGr
 		current := filepath.Clean(path)
 		for {
 			parent := filepath.Dir(current)
-			if parent == current || parent == "." || len(parent) < 3 {
+			if parent == current || parent == "." || volumeRoot(parent) {
 				break
 			}
 			key := strings.ToLower(parent)
