@@ -62,6 +62,9 @@ func TestWindowsRestrictedUser(t *testing.T) {
 	pattern := "^(TestUsageWindowsNative|TestWindowsExternalFiles|TestWindowsNetworkAndProcessTree|TestWindowsWebGateway|TestWindowsWebChild|TestWindowsProcessChild|TestWindowsPowerShell|TestWindowsFilesNoneAndAttachments)$"
 	cmd := exec.CommandContext(ctx, executable, "-test.run="+pattern, "-test.v", "-test.count=1")
 	cmd.SysProcAttr = &syscall.SysProcAttr{Token: syscall.Token(token), HideWindow: true}
+	if trace := os.Getenv("SOLOMON_WINDOWS_SHELL_TRACE"); trace != "" {
+		cmd.Env = append(cmd.Environ(), "SOLOMON_WINDOWS_SHELL_TRACE="+trace)
+	}
 	out, err := cmd.CombinedOutput()
 	if err != nil || !strings.Contains(string(out), "PASS") {
 		t.Fatalf("restricted medium-integrity Windows suite: %v\n%s", err, out)
