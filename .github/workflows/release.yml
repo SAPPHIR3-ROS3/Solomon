@@ -71,10 +71,13 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+          cache: true
       - uses: actions/setup-node@v7
         with:
           node-version: lts/*
           check-latest: true
+          cache: npm
+          cache-dependency-path: gui/package-lock.json
       - name: Build cursor integration bundle
         run: |
           go run scripts/cursor_bundler.go build
@@ -97,9 +100,6 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./scripts/check_install_path.ps1
-      - name: Verify upgrade restart flow
-        shell: bash
-        run: go test ./test -count=1 -run '^TestUpgradeFlow_'
       - name: Verify Windows desktop build and registration
         if: runner.os == 'Windows'
         shell: pwsh

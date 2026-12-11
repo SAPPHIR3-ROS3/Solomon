@@ -25,6 +25,9 @@ func container(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket s
 	name := "solomon-sandbox-" + rand.Text()
 	args := []string{"run", "--rm", "--interactive", "--pull=never", "--name", name, "--network=none", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=4096", "--tmpfs", "/tmp:rw,nosuid,nodev", "--tmpfs", "/run:rw,nosuid,nodev", "--workdir", cmd.Dir, "--env", "HOME=/tmp", "--env", "PATH=/tmp/solomon-tools:/usr/local/bin:/usr/bin:/bin"}
 	if runtime.GOOS != "windows" {
+		if policy.Backend == "podman" {
+			args = append(args, "--userns=keep-id")
+		}
 		args = append(args, "--user", strconv.Itoa(os.Getuid())+":"+strconv.Itoa(os.Getgid()))
 	}
 	bind := func(source, target string, readOnly bool) error {

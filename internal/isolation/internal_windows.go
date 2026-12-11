@@ -190,16 +190,28 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 
 func setPowerShellDirectory(cmd *exec.Cmd) {
 	name := strings.ToLower(filepath.Base(cmd.Path))
-	if cmd.Dir == "" || (name != "powershell.exe" && name != "pwsh.exe") {
+	if name != "powershell.exe" && name != "pwsh.exe" {
 		return
 	}
+	commandAt := -1
+	hasInputFormat := false
 	for i := 1; i < len(cmd.Args)-1; i++ {
+		if strings.EqualFold(cmd.Args[i], "-InputFormat") {
+			hasInputFormat = true
+		}
 		if strings.EqualFold(cmd.Args[i], "-Command") {
-			directory := strings.ReplaceAll(cmd.Dir, "'", "''")
-			cmd.Args[i+1] = "try { New-PSDrive -Name Solomon -PSProvider FileSystem -Root '" + directory + "' -Scope Global -ErrorAction Stop | Out-Null; Set-Location -LiteralPath 'Solomon:\\' -ErrorAction Stop } catch { Write-Error $_; exit 1 }; " + cmd.Args[i+1]
-			return
+			commandAt = i
 		}
 	}
+	if commandAt >= 0 && !hasInputFormat {
+		cmd.Args = append(cmd.Args[:commandAt], append([]string{"-InputFormat", "None"}, cmd.Args[commandAt:]...)...)
+		commandAt += 2
+	}
+	if cmd.Dir == "" || commandAt < 0 {
+		return
+	}
+	directory := strings.ReplaceAll(cmd.Dir, "'", "''")
+	cmd.Args[commandAt+1] = "try { New-PSDrive -Name Solomon -PSProvider FileSystem -Root '" + directory + "' -Scope Global -ErrorAction Stop | Out-Null; Set-Location -LiteralPath 'Solomon:\\' -ErrorAction Stop } catch { Write-Error $_; exit 1 }; " + cmd.Args[commandAt+1]
 }
 
 func setCommandLine(cmd *exec.Cmd) {
