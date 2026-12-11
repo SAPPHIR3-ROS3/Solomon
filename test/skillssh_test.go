@@ -11,6 +11,7 @@ import (
 )
 
 func TestSkillsShBabysitPR(t *testing.T) {
+	setSolomonHome(t, t.TempDir())
 	transport := http.DefaultTransport
 	t.Cleanup(func() { http.DefaultTransport = transport })
 	http.DefaultTransport = skillsShTestTransport(func(r *http.Request) (*http.Response, error) {

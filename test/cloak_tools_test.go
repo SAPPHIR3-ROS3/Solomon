@@ -154,7 +154,7 @@ func TestCloakUploadRejectsOutsideWorkspace(t *testing.T) {
 		if err == nil {
 			t.Fatal("unsafe upload accepted")
 		}
-		if path == outside && !strings.Contains(err.Error(), "inside the workspace") {
+		if path == outside && !strings.Contains(err.Error(), "outside the file access boundary") {
 			t.Fatal(err)
 		}
 	}
@@ -167,7 +167,7 @@ func TestCloakUploadRejectsOutsideWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = agenttools.Exec(t.Context(), &agenttools.Env{ProjRoot: root, Cloak: &cloak.Client{}, AllowDeferredTools: true}, "agent", tooling.Invocation{Name: "cloakBrowser", Args: raw})
-	if err == nil || !strings.Contains(err.Error(), "inside the workspace") {
+	if err == nil || !strings.Contains(err.Error(), "outside the file access boundary") {
 		t.Fatalf("symlink accepted: %v", err)
 	}
 }
