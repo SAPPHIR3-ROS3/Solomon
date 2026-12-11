@@ -138,7 +138,10 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 	}
 	cmd.SysProcAttr.Token = syscall.Token(token)
 	cmd.SysProcAttr.HideWindow = true
-	cmd.SysProcAttr.CreationFlags |= windows.CREATE_SUSPENDED | windows.CREATE_NO_WINDOW
+	cmd.SysProcAttr.CreationFlags |= windows.CREATE_SUSPENDED
+	if !strings.EqualFold(filepath.Base(cmd.Path), "powershell.exe") {
+		cmd.SysProcAttr.CreationFlags |= windows.CREATE_NO_WINDOW
+	}
 	job, err = windows.CreateJobObject(nil, nil)
 	if err != nil {
 		return fail(err)
