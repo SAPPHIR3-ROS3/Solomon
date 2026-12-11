@@ -219,7 +219,7 @@ func setPowerShellDirectory(cmd *exec.Cmd) {
 		return
 	}
 	directory := strings.ReplaceAll(cmd.Dir, "'", "''")
-	cmd.Args[commandAt+1] = "try { New-PSDrive -Name Solomon -PSProvider FileSystem -Root '" + directory + "' -Scope Global -ErrorAction Stop | Out-Null; Set-Location -LiteralPath 'Solomon:\\' -ErrorAction Stop } catch { Write-Error $_; exit 1 }; " + cmd.Args[commandAt+1]
+	cmd.Args[commandAt+1] = "[Console]::Out.WriteLine('ps-start'); [Console]::Out.Flush(); try { New-PSDrive -Name Solomon -PSProvider FileSystem -Root '" + directory + "' -Scope Global -ErrorAction Stop | Out-Null; [Console]::Out.WriteLine('ps-drive'); [Console]::Out.Flush(); Set-Location -LiteralPath 'Solomon:\\' -ErrorAction Stop; [Console]::Out.WriteLine('ps-location ' + (Get-Location).Path); [Console]::Out.Flush() } catch { [Console]::Out.WriteLine('ps-error ' + $_); [Console]::Out.Flush(); exit 1 }; " + cmd.Args[commandAt+1]
 }
 
 func setCommandLine(cmd *exec.Cmd) {
