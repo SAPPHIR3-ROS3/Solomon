@@ -221,11 +221,22 @@ func setPowerShellDirectory(cmd *exec.Cmd) {
 	directory := strings.ReplaceAll(cmd.Dir, "'", "''")
 	mount := "New-PSDrive -Name Solomon -PSProvider FileSystem -Root '" + directory + "' -Scope Global -ErrorAction Stop | Out-Null"
 	if name == "powershell.exe" {
-		mount = "$solomonDrive = [System.Management.Automation.PSDriveInfo]::new('Solomon', (Get-PSProvider FileSystem -ErrorAction Stop), '" +
-			directory + "', '', $null); $null = $ExecutionContext.SessionState.Drive.New($solomonDrive, 'global')"
+		trace := func(stage string) string {
+			if os.Getenv("SOLOMON_WINDOWS_SHELL_TRACE") != "1" {
+				return ""
+			}
+			return "[Console]::Error.WriteLine('sandbox PowerShell: " + stage + "'); [Console]::Error.Flush(); "
+		}
+		mount = trace("checking location") + "if ($PWD.ProviderPath -ine '" + directory + "') { " +
+			trace("getting filesystem provider") + "$solomonProvider = Get-PSProvider FileSystem -ErrorAction Stop; " +
+			trace("constructing drive") + "$solomonDrive = [System.Management.Automation.PSDriveInfo]::new('Solomon', $solomonProvider, '" +
+			directory + "', '', $null); " + trace("mounting drive") + "$null = $ExecutionContext.SessionState.Drive.New($solomonDrive, 'global'); " +
+			trace("setting location") + "Set-Location -LiteralPath 'Solomon:\\' -ErrorAction Stop }; " + trace("running command")
+	} else {
+		mount += "; Set-Location -LiteralPath 'Solomon:\\' -ErrorAction Stop"
 	}
 	cmd.Args[commandAt+1] = "try { " + mount +
-		"; Set-Location -LiteralPath 'Solomon:\\' -ErrorAction Stop } catch { [Console]::Error.WriteLine('sandbox working directory: ' + $_.Exception.ToString()); exit 1 }; " +
+		" } catch { [Console]::Error.WriteLine('sandbox working directory: ' + $_.Exception.ToString()); exit 1 }; " +
 		cmd.Args[commandAt+1]
 }
 
