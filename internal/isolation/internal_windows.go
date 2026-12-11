@@ -34,6 +34,7 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 	if !windowsAvailable() {
 		return nil, fmt.Errorf("Windows AppContainer APIs are unavailable")
 	}
+	preferSandboxPowerShell(cmd)
 	roots, err := allowedRoots(policy)
 	if err != nil {
 		return nil, err
@@ -185,9 +186,6 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 	setCommandLine(cmd)
 	setPowerShellDirectory(cmd, directory)
 	cmd.Env = []string{"SystemRoot=" + os.Getenv("SystemRoot"), "PATH=" + os.Getenv("SystemRoot") + `\System32`, "TEMP=" + scratch, "TMP=" + scratch, "USERPROFILE=" + scratch}
-	if windowsPowerShell(cmd.Path) {
-		cmd.Env = append(cmd.Env, "PSModulePath="+filepath.Join(filepath.Dir(cmd.Path), "Modules"))
-	}
 	if socket != "" {
 		cmd.Env = append(cmd.Env, "SOLOMON_WEB_SOCKET="+socket)
 	}
@@ -234,8 +232,7 @@ func setPowerShellDirectory(cmd *exec.Cmd, directory string) {
 			}
 			return "[Console]::Error.WriteLine('sandbox PowerShell: " + stage + "'); [Console]::Error.Flush(); "
 		}
-		mount = trace("setting native working directory") + "[Environment]::CurrentDirectory = $PSHOME; " +
-			trace("checking location") + "if ($PWD.ProviderPath -ine '" + directory + "') { " +
+		mount = trace("checking location") + "if ($PWD.ProviderPath -ine '" + directory + "') { " +
 			trace("getting filesystem provider") + "$solomonProvider = $ExecutionContext.SessionState.Provider.GetOne('FileSystem'); " +
 			trace("constructing drive") + "$solomonDrive = [System.Management.Automation.PSDriveInfo]::new('Solomon', $solomonProvider, '" +
 			directory + "', '', $null); " + trace("mounting drive") + "$null = $ExecutionContext.SessionState.Drive.New($solomonDrive, 'global'); " +
@@ -287,4 +284,30 @@ type aclGrant struct {
 
 func windowsPowerShell(path string) bool {
 	return strings.EqualFold(filepath.Base(path), "powershell.exe")
+}
+
+func preferSandboxPowerShell(cmd *exec.Cmd) {
+	if !windowsPowerShell(cmd.Path) || len(cmd.Args) != 5 ||
+		!strings.EqualFold(cmd.Args[1], "-NoProfile") ||
+		!strings.EqualFold(cmd.Args[2], "-NonInteractive") ||
+		!strings.EqualFold(cmd.Args[3], "-Command") ||
+		(cmd.SysProcAttr != nil && cmd.SysProcAttr.CmdLine != "") {
+		return
+	}
+	system := os.Getenv("SystemRoot")
+	if system == "" || !strings.EqualFold(filepath.Clean(cmd.Path), filepath.Join(system, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")) {
+		return
+	}
+	for _, key := range []string{"ProgramW6432", "ProgramFiles"} {
+		root := os.Getenv(key)
+		if !filepath.IsAbs(root) {
+			continue
+		}
+		candidate := filepath.Join(root, "PowerShell", "7", "pwsh.exe")
+		if info, err := os.Stat(candidate); err == nil && info.Mode().IsRegular() {
+			cmd.Path = candidate
+			cmd.Args[0] = candidate
+			return
+		}
+	}
 }
