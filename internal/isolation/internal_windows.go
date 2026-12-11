@@ -185,6 +185,9 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 	setCommandLine(cmd)
 	setPowerShellDirectory(cmd, directory)
 	cmd.Env = []string{"SystemRoot=" + os.Getenv("SystemRoot"), "PATH=" + os.Getenv("SystemRoot") + `\System32`, "TEMP=" + scratch, "TMP=" + scratch, "USERPROFILE=" + scratch}
+	if windowsPowerShell(cmd.Path) {
+		cmd.Env = append(cmd.Env, "PSModulePath="+filepath.Join(filepath.Dir(cmd.Path), "Modules"))
+	}
 	if socket != "" {
 		cmd.Env = append(cmd.Env, "SOLOMON_WEB_SOCKET="+socket)
 	}
@@ -231,7 +234,7 @@ func setPowerShellDirectory(cmd *exec.Cmd, directory string) {
 			}
 			return "[Console]::Error.WriteLine('sandbox PowerShell: " + stage + "'); [Console]::Error.Flush(); "
 		}
-		mount = trace("setting native working directory") + "[Environment]::CurrentDirectory = '" + directory + "'; " +
+		mount = trace("setting native working directory") + "[Environment]::CurrentDirectory = $PSHOME; " +
 			trace("checking location") + "if ($PWD.ProviderPath -ine '" + directory + "') { " +
 			trace("getting filesystem provider") + "$solomonProvider = $ExecutionContext.SessionState.Provider.GetOne('FileSystem'); " +
 			trace("constructing drive") + "$solomonDrive = [System.Management.Automation.PSDriveInfo]::new('Solomon', $solomonProvider, '" +
