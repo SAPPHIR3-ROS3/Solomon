@@ -35,9 +35,10 @@ func TestWindowsPowerShell(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer close()
+			t.Logf("sandbox path=%q dir=%q args=%q env=%q", root, cmd.Dir, cmd.Args, cmd.Env)
 			out, err := isolation.CombinedOutput(cmd)
 			if err != nil || !strings.Contains(string(out), "powershell-ready") {
-				t.Fatalf("PowerShell sandbox: %v\n%s", err, out)
+				t.Fatalf("PowerShell sandbox: %v\npath=%q\ndir=%q\nargs=%q\nenv=%q\noutput=%q", err, root, cmd.Dir, cmd.Args, cmd.Env, out)
 			}
 			data, err := os.ReadFile(filepath.Join(root, "result.txt"))
 			if err != nil || !strings.Contains(string(data), "powershell-ready") {
