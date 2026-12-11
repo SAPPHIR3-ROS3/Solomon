@@ -10,12 +10,20 @@ import (
 type slashCommand struct{ name, description string }
 
 var slashCommands = []slashCommand{
+	{"/agent-permissions", "Files, Web and Usage defaults, maximums and isolation backend"},
 	{"/agent", "Agent mode · tools and Go orchestration"},
 	{"/artifacts", "Open the complete artifact gallery"},
 	{"/chat", "Chat mode · web and documentation"},
 	{"/clear", "Start a new thread"},
 	{"/demo", "Replay the full archived editor conversation"},
 	{"/help", "Show keyboard shortcuts"},
+	{"/sessions", "List saved workspace chats"},
+	{"/resume", "Open a saved chat by ID"},
+	{"/stop", "Stop the active run"},
+	{"/messages", "List saved message IDs"},
+	{"/copy", "Copy a saved message by ID"},
+	{"/resend", "Resend a saved user message by ID"},
+	{"/delete-message", "Delete a saved message: ID confirm"},
 	{"/image", "Show the actual embedded PNG image"},
 	{"/new", "Start a new thread"},
 	{"/components", "Open the live component map"},

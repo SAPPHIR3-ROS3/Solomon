@@ -25,6 +25,10 @@ func (a *chatAPI) handleChatCollection(w http.ResponseWriter, r *http.Request, p
 		writeAPIError(w, http.StatusBadRequest, err)
 		return
 	}
+	if err := req.chatPermissionRequest.normalize(); err != nil {
+		writeAPIError(w, http.StatusBadRequest, err)
+		return
+	}
 	now := time.Now().UTC()
 	title := strings.TrimSpace(req.Title)
 	if title == "" {
@@ -38,6 +42,15 @@ func (a *chatAPI) handleChatCollection(w http.ResponseWriter, r *http.Request, p
 		LastMessageAt:  now,
 		CheckpointLast: -1,
 		CheckpointCP0:  true,
+	}
+	if req.FileAccess != nil {
+		sess.FileAccess = *req.FileAccess
+	}
+	if req.UsageAccess != nil {
+		sess.UsageAccess = *req.UsageAccess
+	}
+	if req.WebAccess != nil {
+		sess.WebAccess = *req.WebAccess
 	}
 	if err := chatstore.WriteSession(projectID, sess); err != nil {
 		writeAPIError(w, http.StatusInternalServerError, err)
@@ -203,7 +216,7 @@ func (a *chatAPI) handleDeleteChatMessage(w http.ResponseWriter, _ *http.Request
 }
 
 func (a *chatAPI) handleStopChat(w http.ResponseWriter, r *http.Request, projectID, chatID string) {
-	stopping := a.cancelRun(projectID + "\x00" + chatID)
+	stopping := a.cancelRun(projectID+"\x00"+chatID, r.URL.Query().Get("request_id"))
 	if r.URL.Query().Get("subagents") == "true" {
 		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 		defer cancel()
@@ -259,9 +272,21 @@ func (a *chatAPI) handleSubchat(w http.ResponseWriter, r *http.Request, projectI
 			return
 		}
 		rt := agentruntime.NewRuntime(nil, cfg, prov, projectID, root, &chatstore.Session{ID: "subchat-control"})
+		rt.ActiveServerSettings = a.ActiveServerSettings
 		rt.WebAccess = agentpermissions.Active().Web
 		if sub, err := chatstore.FindSubSessionByID(projectID, subchatID); err == nil && sub.ParentChatID != "" {
+			parent, err := chatstore.ReadSession(projectID, sub.ParentChatID)
+			if err != nil {
+				_ = rt.Close()
+				writeAPIError(w, http.StatusInternalServerError, err)
+				return
+			}
+			rt.FileAccess, rt.WebAccess = agentpermissions.ChatAccess(agentpermissions.Active(), parent.FileAccess, parent.WebAccess)
 			rt.ApproveWeb = a.webAccess.Approver(projectID + "\x00" + sub.ParentChatID)
+			rt.ApproveUsage = a.webAccess.UsageApprover(projectID + "\x00" + sub.ParentChatID)
+			if level, err := agentpermissions.Active().ResolveUsage(parent.UsageAccess); err == nil {
+				rt.Usage = level
+			}
 		}
 		rt.Out = io.Discard
 		controlErr = rt.ControlSubagent(subchatID, action)

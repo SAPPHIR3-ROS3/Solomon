@@ -37,7 +37,7 @@ func execCloakBrowser(ctx context.Context, env *Env, raw json.RawMessage) (any, 
 		a.Args = map[string]any{}
 	}
 	if a.Tool == "upload_file" {
-		if err := cloakUploadPaths(env.ProjRoot, a.Args); err != nil {
+		if err := cloakUploadPaths(env, a.Args); err != nil {
 			return nil, err
 		}
 	}
@@ -86,7 +86,8 @@ func addCloakCatalog(entry map[string]string) {
 	}
 }
 
-func cloakUploadPaths(root string, args map[string]any) error {
+func cloakUploadPaths(env *Env, args map[string]any) error {
+	root := env.ProjRoot
 	if strings.TrimSpace(root) == "" {
 		return fmt.Errorf("cloakBrowser: upload requires a workspace")
 	}
@@ -116,10 +117,11 @@ func cloakUploadPaths(root string, args map[string]any) error {
 		if err != nil {
 			return err
 		}
-		relative, err := filepath.Rel(canonical, path)
-		if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
-			return fmt.Errorf("cloakBrowser: upload must remain inside the workspace")
+		path, err = jailedPath(env, path)
+		if err != nil {
+			return err
 		}
+
 		info, err := os.Stat(path)
 		if err != nil {
 			return err

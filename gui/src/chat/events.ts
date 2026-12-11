@@ -22,7 +22,10 @@ export function applyLiveStreamEvent(chat: LiveChat, event: ChatStreamEvent, ima
   }
   if (type === "chat_snapshot") {
     const snapshot = event.chat;
-    if (snapshot) return preserveLiveWorkState(chat, liveChatFromPayload(snapshot, chat.projectID, imageOrigin));
+    if (snapshot) {
+      const next = liveChatFromPayload(snapshot, chat.projectID, imageOrigin);
+      return preserveLiveWorkState(chat, { ...next, fileAccess: chat.fileAccess, webAccess: chat.webAccess });
+    }
     return chat;
   }
   if (type === "chat_start") {
@@ -39,6 +42,8 @@ export function applyLiveStreamEvent(chat: LiveChat, event: ChatStreamEvent, ima
     const user = messageFromPayload(event.user, base.messages.length, imageOrigin);
     return {
       ...base,
+      fileAccess: chat.fileAccess,
+      webAccess: chat.webAccess,
       messages: user ? [...base.messages, user] : base.messages,
       runStartedAt,
       status: "running",
@@ -156,7 +161,7 @@ export function applyLiveStreamEvent(chat: LiveChat, event: ChatStreamEvent, ima
   }
 
   if (type === "chat_interrupted") {
-    return { ...updateLastAssistant(chat, (message) => ({ ...message, status: "interrupted" })), status: "interrupted" };
+    return { ...updateLastAssistant(stopOpenToolCalls(chat), (message) => ({ ...message, status: "interrupted" })), rateLimitScheduledAt: undefined, runStartedAt: undefined, status: "interrupted" };
   }
   if (type === "error") {
     const rateLimitNotice = rateLimitNoticeFromEvent(event);

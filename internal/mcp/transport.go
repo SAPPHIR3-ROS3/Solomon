@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
 	"io"
 	"net/http"
 	"net/url"
@@ -33,7 +33,7 @@ type commandTransport struct {
 }
 
 func (t *commandTransport) Connect(ctx context.Context) (sdkmcp.Connection, error) {
-	cmd := exec.Command(t.command, t.args...)
+	cmd := exec.CommandContext(context.WithoutCancel(ctx), t.command, t.args...)
 	if t.cwd != "" {
 		cmd.Dir = t.cwd
 	}
@@ -44,7 +44,7 @@ func (t *commandTransport) Connect(ctx context.Context) (sdkmcp.Connection, erro
 	closeWeb := func() {}
 	if t.webPolicy != nil {
 		var err error
-		closeWeb, err = webbridge.Isolate(t.webPolicy, cmd)
+		closeWeb, err = isolation.Prepare(t.webPolicy, cmd, false, t.env)
 		if err != nil {
 			return nil, err
 		}
@@ -68,7 +68,7 @@ func (t *commandTransport) Connect(ctx context.Context) (sdkmcp.Connection, erro
 	if t.stderr != nil {
 		cmd.Stderr = t.stderr
 	}
-	if err := cmd.Start(); err != nil {
+	if err := isolation.Start(cmd); err != nil {
 		logging.Log(logging.WARNING_LOG_LEVEL, "MCP stdio process start failed", logging.LogOptions{Params: map[string]any{"command": t.command, "err": err.Error()}})
 		return nil, err
 	}

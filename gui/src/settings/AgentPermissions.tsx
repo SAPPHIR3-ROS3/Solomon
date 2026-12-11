@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { WebGrants } from "./WebGrants";
 import { Select } from "../Select";
-import { nativeBindings } from "../platform";
-import { fetchPermissionDefaults, fileAccessLevels, type PermissionDefaults, webAccessLabels, webAccessLevels } from "../chat/permissionDefaults";
+import { nativeBindings, serverEndpoint } from "../platform";
+import { fetchPermissionDefaults, fileAccessLevels, type PermissionDefaults, webAccessLabels, webAccessLevels, usageAccessLevels, usageAccessLabels } from "../chat/permissionDefaults";
 
 export function AgentPermissions() {
   const [defaults, setDefaults] = useState<PermissionDefaults>();
@@ -11,6 +11,10 @@ export function AgentPermissions() {
   const [helperAvailable, setHelperAvailable] = useState<boolean>();
   const bridge = nativeBindings()?.ServerBridge;
   const changeFile = bridge?.ChangeAgentFilePermission;
+  const changeUsage = bridge?.ChangeAgentUsagePermission;
+  const changeBackend = bridge?.ChangeIsolationBackend;
+  const [backends, setBackends] = useState<{name: string; available: boolean}[]>([]);
+  useEffect(() => { void serverEndpoint("/__solomon/agent-permissions/backends").then((url) => fetch(url)).then((r) => r.json()).then(setBackends).catch(() => {}); }, []);
   const changeWeb = bridge?.ChangeAgentWebPermission;
   const checkHelper = bridge?.AgentPermissionHelperAvailable;
 
@@ -42,8 +46,8 @@ export function AgentPermissions() {
     return () => controller.abort();
   }, []);
 
-  async function change(category: "Files" | "Web", access: string, target: "default" | "maximum") {
-    const changePermission = category === "Files" ? changeFile : changeWeb;
+  async function change(category: "Files" | "Web" | "Usage", access: string, target: "default" | "maximum") {
+    const changePermission = category === "Files" ? changeFile : category === "Web" ? changeWeb : changeUsage;
     if (!changePermission || saving) return;
     setSaving(true);
     setError("");
@@ -68,6 +72,7 @@ export function AgentPermissions() {
     { category: "Files", options, value: defaults.files, maximum: defaults.maxFiles, available: Boolean(changeFile) },
     { category: "Web", options: webAccessLevels.map((value) => ({ value, label: webAccessLabels[value] })),
       value: defaults.web, maximum: defaults.maxWeb, available: Boolean(changeWeb) },
+    { category: "Usage", options: usageAccessLevels.map((value) => ({ value, label: usageAccessLabels[value] })), value: defaults.usage, maximum: defaults.maxUsage, available: Boolean(changeUsage) },
   ] as const;
   return (
     <div aria-busy={saving}>
@@ -89,13 +94,17 @@ export function AgentPermissions() {
               </div>
             );
           })}
+          {category === "Usage" && <div className="settings-agent-permissions-column">
+            <div className="settings-model-row-copy"><label htmlFor="isolation-backend"><strong>Usage backend</strong></label></div>
+            <div className="settings-input settings-agent-permissions-select">
+              <Select id="isolation-backend" label="Usage backend" value={defaults.backend} disabled={disabled || !changeBackend}
+                options={backends.filter((item) => item.available || item.name === defaults.backend).map((item) => ({value: item.name, label: item.name === "internal" ? "Internal" : item.name === "docker" ? "Docker" : "Podman", disabled: !item.available}))}
+                onChange={(backend) => { if (!changeBackend) return; setSaving(true); setError(""); void changeBackend(backend).then(() => fetchPermissionDefaults(AbortSignal.timeout(10000))).then(setDefaults).catch((reason) => setError(String(reason))).finally(() => setSaving(false)); }} />
+            </div>
+          </div>}
           {category === "Web" && defaults.web !== "open" && <WebGrants />}
         </div>
       ))}
-      <div className="settings-model-row settings-chat-row">
-        <div className="settings-model-row-copy"><strong>Usage</strong></div>
-        <span>{defaults.usage} (not enforced)</span>
-      </div>
       {saving && <p role="status">Waiting for system authorization…</p>}
       {error && <div className="settings-chat-error" role="alert"><p>{error}</p></div>}
       {helperAvailable === false && <p role="status">Agent Permissions changes are unavailable until solomonh is installed.</p>}

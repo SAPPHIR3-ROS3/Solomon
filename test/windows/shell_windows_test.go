@@ -1,0 +1,48 @@
+package windows_test
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+)
+
+func TestWindowsPowerShell(t *testing.T) {
+	shells := []string{filepath.Join(os.Getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")}
+	if pwsh, err := exec.LookPath("pwsh.exe"); err == nil {
+		shells = append(shells, pwsh)
+	}
+	for _, shell := range shells {
+		t.Run(filepath.Base(shell), func(t *testing.T) {
+			root := filepath.Join(t.TempDir(), "workspace with ' quote")
+			if err := os.Mkdir(root, 0700); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("SOLOMON_HOME", t.TempDir())
+			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			defer cancel()
+			ctx = usage.WithPolicy(ctx, usage.Policy{Level: "ask-execution", Backend: "internal", Root: root, Files: "workspace"})
+			cmd := exec.CommandContext(ctx, shell, "-NoProfile", "-NonInteractive", "-Command", `Set-Content -LiteralPath 'result.txt' -Value 'powershell-ready'; Get-Content -LiteralPath 'result.txt'`)
+			cmd.Dir = root
+			close, err := isolation.Prepare(ctx, cmd, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer close()
+			out, err := isolation.CombinedOutput(cmd)
+			if err != nil || !strings.Contains(string(out), "powershell-ready") {
+				t.Fatalf("PowerShell sandbox: %v\n%s", err, out)
+			}
+			data, err := os.ReadFile(filepath.Join(root, "result.txt"))
+			if err != nil || !strings.Contains(string(data), "powershell-ready") {
+				t.Fatalf("PowerShell working directory: %v %s", err, data)
+			}
+		})
+	}
+}

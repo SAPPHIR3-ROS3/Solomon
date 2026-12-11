@@ -428,13 +428,13 @@ export function App() {
         onOpenTemporaryWorkspace={openTemporaryWorkspace}
         onTemporaryWorkspacePathChange={selectTemporaryWorkspacePath}
         isSending={isChatLoading || isResolvingMessageProject}
-        onSend={workspaceNameOverride ? undefined : async (content, images, clips, fileAccess, webAccess) => {
+        onSend={workspaceNameOverride ? undefined : async (content, images, clips, fileAccess, webAccess, usageAccess) => {
           if (resolvingMessageProject.current) throw new Error("A message is already being sent");
           resolvingMessageProject.current = true;
           setIsResolvingMessageProject(true);
           try {
             const project = await resolveMessageProject(selectedWorkspace);
-            await chatRuntime.sendNewProjectMessage(project, content, images, clips, fileAccess, webAccess);
+            await chatRuntime.sendNewProjectMessage(project, content, images, clips, fileAccess, webAccess, usageAccess);
             handleWorkspaceChange(project);
           } finally {
             resolvingMessageProject.current = false;

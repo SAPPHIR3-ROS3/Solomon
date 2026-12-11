@@ -88,10 +88,13 @@ func (b *Broker) Decide(chat, id, action, section string) error {
 		return fmt.Errorf("web request is no longer pending")
 	}
 	pending := entries[index]
-	if action != "deny" {
+	if action != "deny" && pending.Kind != "usage" {
 		if _, err := agentpermissions.Active().ResolveWebAccess(pending.Mode); err != nil {
 			return err
 		}
+	}
+	if pending.Kind == "usage" && action != "once" && action != "deny" {
+		return fmt.Errorf("Usage requires an exact single-action decision")
 	}
 	var grant Grant
 	switch action {

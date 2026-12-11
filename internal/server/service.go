@@ -264,6 +264,10 @@ func Run(ctx context.Context, options Options) error {
 		guiStatus = "ready"
 	}
 	chatAPI := newChatAPI(serviceCtx)
+	chatAPI.ActiveServerSettings = func() map[string]any {
+		current := frontend.snapshot()
+		return map[string]any{"server_port": port, "server.dev_mode": current.Mode == "dev", "server.dev_directory": current.DevDir}
+	}
 	defer chatAPI.browsers.Close()
 	projectAPI := newProjectAPI()
 	customizationAPI := newCustomizationAPI()

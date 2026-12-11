@@ -11,13 +11,17 @@ import (
 )
 
 type AgentPermissionDefaults struct {
-	Files string `toml:"files" json:"files"`
-	Web   string `toml:"web" json:"web"`
-	Usage string `toml:"usage" json:"usage"`
+	MaximumFiles string `toml:"max_files,omitempty" json:"-"`
+	MaximumWeb   string `toml:"max_web,omitempty" json:"-"`
+	MaximumUsage string `toml:"max_usage,omitempty" json:"-"`
+	Files        string `toml:"files" json:"files"`
+	Web          string `toml:"web" json:"web"`
+	Usage        string `toml:"usage" json:"usage"`
+	Backend      string `toml:"backend" json:"backend"`
 }
 
 func CompiledAgentPermissions() AgentPermissionDefaults {
-	return AgentPermissionDefaults{Files: "workspace", Web: "ask", Usage: "ask-execution"}
+	return AgentPermissionDefaults{Files: "workspace", Web: "ask", Usage: "ask-execution", Backend: "internal"}
 }
 
 var fileAccessOrder = [...]string{"none", "workspace", "user", "system"}
@@ -26,10 +30,11 @@ type AgentPermissionPolicy struct {
 	AgentPermissionDefaults
 	MaxFiles string `json:"maxFiles"`
 	MaxWeb   string `json:"maxWeb"`
+	MaxUsage string `json:"maxUsage"`
 }
 
 func CompiledAgentPermissionPolicy() AgentPermissionPolicy {
-	return AgentPermissionPolicy{AgentPermissionDefaults: CompiledAgentPermissions(), MaxFiles: "workspace", MaxWeb: "ask-new-links"}
+	return AgentPermissionPolicy{AgentPermissionDefaults: CompiledAgentPermissions(), MaxFiles: "workspace", MaxWeb: "ask-new-links", MaxUsage: "ask-execution"}
 }
 
 func ValidFileAccess(value string) bool {
@@ -63,6 +68,9 @@ func (r *Root) EffectiveAgentPermissions() AgentPermissionDefaults {
 	}
 	if !slices.Contains([]string{"read-only", "ask", "ask-execution", "full"}, permissions.Usage) {
 		permissions.Usage = "ask-execution"
+	}
+	if !ValidIsolationBackend(permissions.Backend) {
+		permissions.Backend = "internal"
 	}
 	return permissions
 }

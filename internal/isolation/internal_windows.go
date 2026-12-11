@@ -1,0 +1,209 @@
+package isolation
+
+import (
+	"context"
+	"crypto/rand"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+	"unsafe"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"golang.org/x/sys/windows"
+)
+
+var userenv = windows.NewLazySystemDLL("userenv.dll")
+var createProfile = userenv.NewProc("CreateAppContainerProfile")
+var deleteProfile = userenv.NewProc("DeleteAppContainerProfile")
+var containerToken = windows.NewLazySystemDLL("kernelbase.dll").NewProc("CreateAppContainerToken")
+
+type securityCapabilities struct {
+	SID          *windows.SID
+	Capabilities *windows.SIDAndAttributes
+	Count        uint32
+	Reserved     uint32
+}
+
+func windowsAvailable() bool { return createProfile.Find() == nil && containerToken.Find() == nil }
+
+func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket string) (func(), error) {
+	if !windowsAvailable() {
+		return nil, fmt.Errorf("Windows AppContainer APIs are unavailable")
+	}
+	roots, err := allowedRoots(policy)
+	if err != nil {
+		return nil, err
+	}
+	name, err := windows.UTF16PtrFromString("Solomon.Sandbox." + rand.Text())
+	if err != nil {
+		return nil, err
+	}
+	var sid *windows.SID
+	result, _, _ := createProfile.Call(uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(name)), 0, 0, uintptr(unsafe.Pointer(&sid)))
+	if int32(result) < 0 {
+		return nil, fmt.Errorf("create AppContainer profile: HRESULT 0x%x", result)
+	}
+	var token windows.Token
+	var job windows.Handle
+	var changed []string
+	var closeDesktop func()
+	scratch, err := os.MkdirTemp("", "solomon-sandbox-*")
+	cleanup := func() {
+		activations.Delete(cmd)
+		if closeDesktop != nil {
+			closeDesktop()
+		}
+		if job != 0 {
+			_ = windows.CloseHandle(job)
+		}
+		if token != 0 {
+			_ = token.Close()
+		}
+		for i := len(changed) - 1; i >= 0; i-- {
+			_ = containerACL(changed[i], sid, windows.REVOKE_ACCESS, 0)
+		}
+		if scratch != "" {
+			_ = os.RemoveAll(scratch)
+		}
+		_, _, _ = deleteProfile.Call(uintptr(unsafe.Pointer(name)))
+		_ = windows.FreeSid(sid)
+	}
+	fail := func(err error) (func(), error) { cleanup(); return nil, err }
+	if err != nil {
+		return fail(err)
+	}
+	if policy.Files == "none" {
+		cmd.Dir = scratch
+	}
+	grant := func(path string, mode windows.ACCESS_MODE, access windows.ACCESS_MASK) error {
+		if err := containerACL(path, sid, mode, access); err != nil {
+			return err
+		}
+		changed = append(changed, path)
+		return nil
+	}
+	attachments, err := attachmentPaths(policy.Allowed)
+	if err != nil {
+		return fail(err)
+	}
+	roots = append(roots, attachments...)
+	roots = append(roots, scratch)
+	if socket != "" {
+		roots = append(roots, filepath.Dir(socket))
+	}
+	for _, root := range roots {
+		if err := grant(root, windows.GRANT_ACCESS, windows.FILE_GENERIC_READ|windows.FILE_GENERIC_WRITE|windows.FILE_GENERIC_EXECUTE|windows.DELETE); err != nil {
+			return fail(fmt.Errorf("authorize AppContainer filesystem: %w", err))
+		}
+	}
+	shared := false
+	for _, key := range []string{"SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432"} {
+		base := os.Getenv(key)
+		if base != "" && strings.HasPrefix(strings.ToLower(filepath.Clean(cmd.Path)), strings.ToLower(filepath.Clean(base))+string(filepath.Separator)) {
+			shared = true
+		}
+	}
+	if !shared {
+		if err := grant(cmd.Path, windows.GRANT_ACCESS, windows.FILE_GENERIC_READ|windows.FILE_GENERIC_EXECUTE); err != nil {
+			return fail(err)
+		}
+	}
+	for _, root := range hiddenRoots() {
+		if _, err := os.Stat(root); err == nil {
+			if err := grant(root, windows.DENY_ACCESS, 0x1f01ff&^windows.FILE_TRAVERSE); err != nil {
+				return fail(err)
+			}
+		}
+	}
+	closeDesktop, err = allowServiceDesktop(sid)
+	if err != nil {
+		return fail(err)
+	}
+	var source windows.Token
+	if err := windows.OpenProcessToken(windows.CurrentProcess(), windows.TOKEN_DUPLICATE|windows.TOKEN_QUERY|windows.TOKEN_ASSIGN_PRIMARY, &source); err != nil {
+		return fail(err)
+	}
+	defer source.Close()
+	capabilities := securityCapabilities{SID: sid}
+	ok, _, tokenErr := containerToken.Call(uintptr(source), uintptr(unsafe.Pointer(&capabilities)), uintptr(unsafe.Pointer(&token)))
+	if ok == 0 {
+		return fail(fmt.Errorf("create AppContainer token: %w", tokenErr))
+	}
+	if cmd.SysProcAttr == nil {
+		cmd.SysProcAttr = &syscall.SysProcAttr{}
+	}
+	cmd.SysProcAttr.Token = syscall.Token(token)
+	cmd.SysProcAttr.HideWindow = true
+	cmd.SysProcAttr.CreationFlags |= windows.CREATE_SUSPENDED | windows.CREATE_NO_WINDOW
+	job, err = windows.CreateJobObject(nil, nil)
+	if err != nil {
+		return fail(err)
+	}
+	limits := windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION{}
+	limits.BasicLimitInformation.LimitFlags = windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | windows.JOB_OBJECT_LIMIT_ACTIVE_PROCESS
+	limits.BasicLimitInformation.ActiveProcessLimit = 256
+	if _, err := windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation, uintptr(unsafe.Pointer(&limits)), uint32(unsafe.Sizeof(limits))); err != nil {
+		return fail(err)
+	}
+	cmd.Cancel = func() error { return windows.TerminateJobObject(job, 1) }
+	cmd.WaitDelay = 3 * time.Second
+	activations.Store(cmd, func() error {
+		process, err := windows.OpenProcess(windows.PROCESS_SET_QUOTA|windows.PROCESS_TERMINATE|windows.PROCESS_SUSPEND_RESUME, false, uint32(cmd.Process.Pid))
+		if err != nil {
+			return err
+		}
+		defer windows.CloseHandle(process)
+		if err := windows.AssignProcessToJobObject(job, process); err != nil {
+			return err
+		}
+		status, _, _ := windows.NewLazySystemDLL("ntdll.dll").NewProc("NtResumeProcess").Call(uintptr(process))
+		if int32(status) < 0 {
+			return windows.NTStatus(status)
+		}
+		return nil
+	})
+	setCommandLine(cmd)
+	setPowerShellDirectory(cmd)
+	cmd.Env = []string{"SystemRoot=" + os.Getenv("SystemRoot"), "PATH=" + os.Getenv("SystemRoot") + `\System32`, "TEMP=" + scratch, "TMP=" + scratch, "USERPROFILE=" + scratch}
+	if socket != "" {
+		cmd.Env = append(cmd.Env, "SOLOMON_WEB_SOCKET="+socket)
+	}
+	for key, value := range policy.Environment {
+		cmd.Env = append(cmd.Env, key+"="+value)
+	}
+	return cleanup, nil
+}
+
+func setPowerShellDirectory(cmd *exec.Cmd) {
+	name := strings.ToLower(filepath.Base(cmd.Path))
+	if cmd.Dir == "" || (name != "powershell.exe" && name != "pwsh.exe") {
+		return
+	}
+	for i := 1; i < len(cmd.Args)-1; i++ {
+		if strings.EqualFold(cmd.Args[i], "-Command") {
+			directory := strings.ReplaceAll(cmd.Dir, "'", "''")
+			cmd.Args[i+1] = "try { New-PSDrive -Name Solomon -PSProvider FileSystem -Root '" + directory + "' -Scope Global -ErrorAction Stop | Out-Null; Set-Location -LiteralPath 'Solomon:\\' -ErrorAction Stop } catch { Write-Error $_; exit 1 }; " + cmd.Args[i+1]
+			return
+		}
+	}
+}
+
+func setCommandLine(cmd *exec.Cmd) {
+	if !strings.EqualFold(filepath.Base(cmd.Path), "cmd.exe") || cmd.SysProcAttr.CmdLine != "" {
+		return
+	}
+	for i := 1; i < len(cmd.Args)-1; i++ {
+		if strings.EqualFold(cmd.Args[i], "/c") && i+2 == len(cmd.Args) {
+			parts := []string{syscall.EscapeArg(cmd.Path)}
+			for _, arg := range cmd.Args[1:i] {
+				parts = append(parts, syscall.EscapeArg(arg))
+			}
+			cmd.SysProcAttr.CmdLine = strings.Join(parts, " ") + ` /s /c "` + cmd.Args[i+1] + `"`
+			return
+		}
+	}
+}

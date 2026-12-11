@@ -54,6 +54,9 @@ type apiRateLimitTarget struct {
 }
 
 type apiChat struct {
+	FileAccess           string              `json:"fileAccess,omitempty"`
+	WebAccess            string              `json:"webAccess,omitempty"`
+	UsageAccess          string              `json:"usageAccess,omitempty"`
 	RateLimitResume      *apiRateLimitTarget `json:"rateLimitResume,omitempty"`
 	CreatedAt            string              `json:"createdAt,omitempty"`
 	ID                   string              `json:"id"`
@@ -154,7 +157,14 @@ type createProjectRequest struct {
 	Path string `json:"path"`
 }
 
+type chatPermissionRequest struct {
+	FileAccess  *string `json:"fileAccess,omitempty"`
+	WebAccess   *string `json:"webAccess,omitempty"`
+	UsageAccess *string `json:"usageAccess,omitempty"`
+}
+
 type createChatRequest struct {
+	chatPermissionRequest
 	Title string `json:"title,omitempty"`
 }
 
@@ -163,13 +173,15 @@ type renameChatRequest struct {
 }
 
 type sendChatRequest struct {
-	WebAccess  string          `json:"webAccess,omitempty"`
-	FileAccess string          `json:"fileAccess,omitempty"`
-	Mode       string          `json:"mode,omitempty"`
-	Content    string          `json:"content"`
-	Images     []incomingImage `json:"images,omitempty"`
-	Clips      []incomingClip  `json:"clips,omitempty"`
-	Surface    string          `json:"surface,omitempty"`
+	RequestID   string          `json:"request_id"`
+	WebAccess   string          `json:"webAccess,omitempty"`
+	UsageAccess string          `json:"usageAccess,omitempty"`
+	FileAccess  string          `json:"fileAccess,omitempty"`
+	Mode        string          `json:"mode,omitempty"`
+	Content     string          `json:"content"`
+	Images      []incomingImage `json:"images,omitempty"`
+	Clips       []incomingClip  `json:"clips,omitempty"`
+	Surface     string          `json:"surface,omitempty"`
 }
 
 type incomingClip struct {

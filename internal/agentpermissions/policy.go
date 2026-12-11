@@ -18,6 +18,9 @@ type State struct {
 	MaxFiles string `json:"maxFiles"`
 	Web      string `json:"web,omitempty"`
 	MaxWeb   string `json:"maxWeb,omitempty"`
+	Usage    string `json:"usage,omitempty"`
+	MaxUsage string `json:"maxUsage,omitempty"`
+	Backend  string `json:"backend,omitempty"`
 }
 
 func fallback() State {
@@ -33,6 +36,15 @@ func (state State) Policy() config.AgentPermissionPolicy {
 	}
 	if state.MaxWeb != "" {
 		policy.MaxWeb = state.MaxWeb
+	}
+	if state.Usage != "" {
+		policy.Usage = state.Usage
+	}
+	if state.MaxUsage != "" {
+		policy.MaxUsage = state.MaxUsage
+	}
+	if state.Backend != "" {
+		policy.Backend = state.Backend
 	}
 	return policy
 }
@@ -61,6 +73,12 @@ func Read() (State, error) {
 	if _, err := state.Policy().ResolveWebAccess(""); err != nil {
 		return State{}, err
 	}
+	if _, err := state.Policy().ResolveUsage(""); err != nil {
+		return State{}, err
+	}
+	if !config.ValidIsolationBackend(state.Policy().Backend) {
+		return State{}, fmt.Errorf("invalid isolation backend")
+	}
 	return state, nil
 }
 
@@ -75,6 +93,18 @@ func Active() config.AgentPermissionPolicy {
 		return fallback().Policy()
 	}
 	return state.Policy()
+}
+
+func ChatAccess(policy config.AgentPermissionPolicy, files, web string) (string, string) {
+	fileAccess, err := policy.ResolveFileAccess(files)
+	if err != nil {
+		fileAccess = policy.MaxFiles
+	}
+	webAccess, err := policy.ResolveWebAccess(web)
+	if err != nil {
+		webAccess = policy.MaxWeb
+	}
+	return fileAccess, webAccess
 }
 
 func (state State) WithFileAccess(level string, changeDefault bool) (State, error) {
@@ -129,6 +159,9 @@ func CommitPermission(expected, category, level string, changeDefault bool) erro
 }
 
 func (state State) WithPermission(category, level string, changeDefault bool) (State, error) {
+	if category == "usage" || category == "backend" {
+		return state.withUsage(category, level, changeDefault)
+	}
 	if category == "files" {
 		return state.WithFileAccess(level, changeDefault)
 	}
@@ -162,6 +195,12 @@ func (state State) WithPermission(category, level string, changeDefault bool) (S
 
 func (state State) ChangeSummary(category string, next State) string {
 	before, after := state.Policy(), next.Policy()
+	if category == "usage" {
+		return fmt.Sprintf("Usage default: %s → %s\nUsage maximum: %s → %s", before.Usage, after.Usage, before.MaxUsage, after.MaxUsage)
+	}
+	if category == "backend" {
+		return fmt.Sprintf("Isolation backend: %s → %s", before.Backend, after.Backend)
+	}
 	if category == "web" {
 		return fmt.Sprintf("Web default: %s → %s\nWeb maximum: %s → %s", before.Web, after.Web, before.MaxWeb, after.MaxWeb)
 	}

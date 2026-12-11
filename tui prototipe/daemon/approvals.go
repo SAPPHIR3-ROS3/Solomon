@@ -14,14 +14,20 @@ import (
 )
 
 type WebApproval struct {
-	ID        string
-	Mode      string
-	URL       string
-	Query     string
-	Method    string
-	Reusable  bool
-	Sections  []string
-	Redirects []struct {
+	Kind       string
+	Tool       string
+	Arguments  json.RawMessage
+	ToolCallID string
+	ParentTool string
+	Host       bool
+	ID         string
+	Mode       string
+	URL        string
+	Query      string
+	Method     string
+	Reusable   bool
+	Sections   []string
+	Redirects  []struct {
 		From   string
 		To     string
 		Status int

@@ -1,0 +1,43 @@
+package tools
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+)
+
+func checkUsage(ctx context.Context, env *Env, inv tooling.Invocation) error {
+	_, managed := usage.FromContext(ctx)
+	if !managed {
+		return nil
+	}
+	switch inv.Name {
+	case "orchestrate", "searchTools", "readChat", "searchCompaction", "readFile", "readBigMedia", "stat", "find", "listDir", "tree", "readPDFPage", "readPDFPages", "analyzePDFFast", "analyzePDFFull", "searchInPDF", "docsRetrieval", "fetchWeb", "httpRequest", "webSearch", "researchStatus", "searchSkill", "loadSkill", "todoList", "checkPlan", "listSubAgents", "subagent", "switchMode", "buildPlan", "deepResearch", "cloakBrowser":
+		return nil
+	}
+	if inv.Name == "settings" {
+		var query struct {
+			Action string `json:"action"`
+		}
+		if json.Unmarshal(inv.Args, &query) == nil && query.Action == "read" {
+			return nil
+		}
+	}
+	var args struct {
+		TrueShell bool `json:"trueshell"`
+	}
+	if err := json.Unmarshal(inv.Args, &args); err != nil {
+		return err
+	}
+	if args.TrueShell && inv.Name != "shell" {
+		return fmt.Errorf("trueshell is supported only by shell")
+	}
+	req := usage.Request{Tool: inv.Name, Arguments: append(json.RawMessage(nil), inv.Args...), ToolCallID: inv.ToolCallID, Host: args.TrueShell || inv.Name == "installSkill"}
+	if env != nil && env.ParentToolName == "orchestrate" {
+		req.ParentTool = "orchestrate"
+		req.ToolCallID = env.ParentToolCallID
+	}
+	return usage.Check(ctx, req)
+}

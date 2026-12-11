@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { fetchPermissionDefaults, fileAccessLevels, usageAccessLevels, webAccessLevels, type FileAccessLevel, type WebAccessLevel } from "./permissionDefaults";
+import { fetchPermissionDefaults, fileAccessLevels, usageAccessLevels, webAccessLevels, type FileAccessLevel, type WebAccessLevel, type UsageAccessLevel } from "./permissionDefaults";
 import "./permissions.css";
 
 const fileLevels = [
@@ -19,15 +19,16 @@ const webLevels = [
 const sandboxLevels = [
   { label: "Read only", description: "Block edits and shell commands.", icon: "M5 5l14 14m0-14L5 19" },
   { label: "Ask first", description: "Ask before editing files or running commands.", icon: "m12 3 8 4v10l-8 4-8-4V7Zm-8 4 8 4 8-4m-8 4v10" },
-  { label: "Ask for execution", description: "Allow file edits and ask before running commands.", icon: "M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Zm-3-12a3 3 0 1 1 5 2c-1 1-2 1-2 3m0 2v.1" },
+  { label: "Ask for execution", description: "Allow edits and commands in the sandbox. Ask before running on the host.", icon: "M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Zm-3-12a3 3 0 1 1 5 2c-1 1-2 1-2 3m0 2v.1" },
   { label: "Full access", description: "Allow edits and commands without asking, within the Files and Web limits.", icon: "M3 4h18v13H3Zm5 17h8m-4-4v4" },
 ];
 
-function PermissionLevels({ label, levels, selected, maximum, onSelect, onHover, onFocus }: {
+function PermissionLevels({ label, levels, selected, maximum, disabled, onSelect, onHover, onFocus }: {
   label: string;
   levels: typeof fileLevels;
   selected: number;
   maximum?: number;
+  disabled?: boolean;
   onSelect?: (index: number) => void;
   onHover?: (index?: number) => void;
   onFocus?: (index?: number) => void;
@@ -37,7 +38,7 @@ function PermissionLevels({ label, levels, selected, maximum, onSelect, onHover,
       aria-disabled={onSelect ? undefined : true}>
       {levels.map((level, index) => (
         <button key={level.label} type="button" aria-label={level.label}
-          aria-pressed={selected === index} disabled={maximum === undefined || index > maximum}
+          aria-pressed={selected === index} disabled={disabled || maximum === undefined || index > maximum}
           title={onSelect ? undefined : level.label}
           onPointerEnter={() => onHover?.(index)} onPointerLeave={() => onHover?.()}
           onFocus={() => onFocus?.(index)} onBlur={() => onFocus?.()}
@@ -49,13 +50,16 @@ function PermissionLevels({ label, levels, selected, maximum, onSelect, onHover,
   );
 }
 
-export function PermissionsControl({ open, onOpenChange, value, onChange, webValue, onWebChange }: {
+export function PermissionsControl({ open, onOpenChange, value, onChange, webValue, onWebChange, usageValue, onUsageChange, disabled }: {
   open: boolean;
   value?: FileAccessLevel;
-  onChange: (access?: FileAccessLevel) => void;
+  disabled?: boolean;
+  onChange: (access: FileAccessLevel) => void;
   onOpenChange: (open: boolean) => void;
+  usageValue?: UsageAccessLevel;
+  onUsageChange: (access: UsageAccessLevel) => void;
   webValue?: WebAccessLevel;
-  onWebChange: (access?: WebAccessLevel) => void;
+  onWebChange: (access: WebAccessLevel) => void;
 }) {
   const panelID = useId();
   const control = useRef<HTMLDivElement>(null);
@@ -65,14 +69,18 @@ export function PermissionsControl({ open, onOpenChange, value, onChange, webVal
   const [hoveredFileLevel, setHoveredFileLevel] = useState<number>();
   const [focusedFileLevel, setFocusedFileLevel] = useState<number>();
   const selectedLevel = value === undefined ? defaultLevel : fileAccessLevels.indexOf(value);
-  const fileLevel = maxLevel !== undefined && selectedLevel > maxLevel ? defaultLevel : selectedLevel;
+  const fileLevel = maxLevel !== undefined && selectedLevel > maxLevel ? maxLevel : selectedLevel;
   const previewFileLevel = hoveredFileLevel ?? focusedFileLevel ?? fileLevel;
   const [defaultWeb, setDefaultWeb] = useState(1);
   const [maxWeb, setMaxWeb] = useState<number>();
   const [previewWeb, setPreviewWeb] = useState<number>();
   const requestedWeb = webValue === undefined ? defaultWeb : webAccessLevels.indexOf(webValue);
-  const webLevel = maxWeb !== undefined && requestedWeb > maxWeb ? defaultWeb : requestedWeb;
-  const [sandboxLevel, setSandboxLevel] = useState(2);
+  const webLevel = maxWeb !== undefined && requestedWeb > maxWeb ? maxWeb : requestedWeb;
+  const [defaultUsage, setSandboxLevel] = useState(2);
+  const [maxUsage, setMaxUsage] = useState<number>();
+  const [previewUsage, setPreviewUsage] = useState<number>();
+  const requestedUsage = usageValue === undefined ? defaultUsage : usageAccessLevels.indexOf(usageValue);
+  const sandboxLevel = maxUsage === undefined ? requestedUsage : Math.min(requestedUsage, maxUsage);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -88,6 +96,8 @@ export function PermissionsControl({ open, onOpenChange, value, onChange, webVal
       const webLimit = webAccessLevels.indexOf(defaults.maxWeb);
       if (webLimit >= 0) setMaxWeb(webLimit);
       if (usage >= 0) setSandboxLevel(usage);
+      const usageLimit = usageAccessLevels.indexOf(defaults.maxUsage);
+      if (usageLimit >= 0) setMaxUsage(usageLimit);
     }).catch(() => {});
     return () => controller.abort();
   }, [open]);
@@ -123,14 +133,14 @@ export function PermissionsControl({ open, onOpenChange, value, onChange, webVal
         ref={trigger} type="button">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d={fileLevels[fileLevel].icon} /></svg>
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d={webLevels[webLevel].icon} /></svg>
-        <svg aria-hidden="true" className="is-unavailable" viewBox="0 0 24 24"><path d={sandboxLevels[sandboxLevel].icon} /></svg>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d={sandboxLevels[sandboxLevel].icon} /></svg>
       </button>
       {open ? (
         <section aria-label="Access" className="welcome-reasoning-popover composer-permissions-panel" id={panelID}>
           <dl>
             <dt>Files</dt>
-            <PermissionLevels label="Files for this turn" levels={fileLevels} selected={fileLevel}
-              maximum={maxLevel} onSelect={(index) => onChange(index === defaultLevel ? undefined : fileAccessLevels[index])}
+            <PermissionLevels label="File access" levels={fileLevels} selected={fileLevel}
+              maximum={maxLevel} disabled={disabled} onSelect={(index) => onChange(fileAccessLevels[index])}
               onHover={setHoveredFileLevel} onFocus={setFocusedFileLevel} />
             <dd className="composer-permission-descriptions">
               {fileLevels.map((level, index) => (
@@ -141,8 +151,8 @@ export function PermissionsControl({ open, onOpenChange, value, onChange, webVal
               ))}
             </dd>
             <dt>Web</dt>
-            <PermissionLevels label="Web for this turn" levels={webLevels} selected={webLevel} maximum={maxWeb}
-              onSelect={(index) => onWebChange(index === defaultWeb ? undefined : webAccessLevels[index])}
+            <PermissionLevels label="Web access" levels={webLevels} selected={webLevel} maximum={maxWeb} disabled={disabled}
+              onSelect={(index) => onWebChange(webAccessLevels[index])}
               onHover={setPreviewWeb} onFocus={setPreviewWeb} />
             <dd className="composer-permission-descriptions">
               {webLevels.map((level, index) => (
@@ -152,8 +162,9 @@ export function PermissionsControl({ open, onOpenChange, value, onChange, webVal
               ))}
             </dd>
             <dt>Usage</dt>
-            <PermissionLevels label="Usage" levels={sandboxLevels} selected={sandboxLevel} />
-            <dd><small>Not enforced yet</small></dd>
+            <PermissionLevels label="Usage" levels={sandboxLevels} selected={sandboxLevel} maximum={maxUsage} disabled={disabled}
+              onSelect={(index) => onUsageChange(usageAccessLevels[index])} onHover={setPreviewUsage} onFocus={setPreviewUsage} />
+            <dd><small>{sandboxLevels[previewUsage ?? sandboxLevel].description}</small></dd>
           </dl>
         </section>
       ) : null}

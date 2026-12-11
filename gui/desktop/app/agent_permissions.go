@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
 	"sync"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agentpermissions"
@@ -18,6 +19,22 @@ func (b *ServerBridge) AgentPermissionHelperAvailable() bool {
 
 func (b *ServerBridge) ChangeAgentFilePermission(level, target string) error {
 	return b.changeAgentPermission("files", level, target)
+}
+
+func (b *ServerBridge) ChangeAgentUsagePermission(level, target string) error {
+	return b.changeAgentPermission("usage", level, target)
+}
+
+func (b *ServerBridge) ChangeIsolationBackend(backend string) error {
+	if b.ctx == nil {
+		return fmt.Errorf("Desktop is not initialized")
+	}
+	for _, candidate := range isolation.Available(b.ctx) {
+		if candidate.Name == backend && candidate.Available {
+			return b.changeAgentPermission("backend", backend, "default")
+		}
+	}
+	return fmt.Errorf("isolation backend %s is unavailable", backend)
 }
 
 func (b *ServerBridge) ChangeAgentWebPermission(level, target string) error {
@@ -64,5 +81,8 @@ func (b *ServerBridge) changeAgentPermission(category, level, target string) err
 	if answer != "Yes" {
 		return fmt.Errorf("permission change cancelled")
 	}
-	return launchPermissionHelper(b.ctx, helper, []string{"permission", category, level, target, current.Digest()})
+	if err := launchPermissionHelper(b.ctx, helper, []string{"permission", category, level, target, current.Digest()}); err != nil {
+		return err
+	}
+	return agentpermissions.SavePreferences()
 }

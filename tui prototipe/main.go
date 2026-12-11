@@ -349,6 +349,8 @@ func main() {
 			case "image":
 				m = m.loadMessages(imageMessages())
 				m = m.scrollToTop()
+			case "usage-approval":
+				m = m.withUsageApprovalFixture()
 			case "model":
 				m.guiMenu = "model"
 			case "reasoning":

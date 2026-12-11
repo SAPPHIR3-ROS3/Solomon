@@ -13,7 +13,7 @@ import (
 func TestAgentPermissionDefaultsPersist(t *testing.T) {
 	setSolomonHome(t, t.TempDir())
 	root := config.EmptyRoot()
-	want := config.AgentPermissionDefaults{Files: "none", Web: "ask", Usage: "read-only"}
+	want := config.AgentPermissionDefaults{Files: "none", Web: "ask", Usage: "read-only", Backend: "internal"}
 	root.AgentPermissions = want
 	if err := config.Save(root); err != nil {
 		t.Fatal(err)
@@ -39,7 +39,7 @@ func TestAgentPermissionDefaultsPersist(t *testing.T) {
 		t.Fatal(err)
 	}
 	active := agentpermissions.Active()
-	wantOutput := fmt.Sprintf("Active policy: Files %s (maximum %s), Web %s (maximum %s), Usage %s (not enforced)\nStored preferences: Files none, Web open, Usage read-only\n", active.Files, active.MaxFiles, active.Web, active.MaxWeb, active.Usage)
+	wantOutput := fmt.Sprintf("Files default: %s; maximum: %s\nWeb default: %s; maximum: %s\nUsage default: %s; maximum: %s; backend: %s\n/agent-permissions <files|web|usage> <default|maximum> [level]\n/agent-permissions usage backend [internal|docker|podman]\n/agent-permissions web approved <list|search|revoke> [link or section]\n", active.Files, active.MaxFiles, active.Web, active.MaxWeb, active.Usage, active.MaxUsage, active.Backend)
 	if got, want := out.String(), wantOutput; got != want {
 		t.Fatalf("command output = %q, want %q", got, want)
 	}

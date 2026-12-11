@@ -2,8 +2,8 @@ package sdk
 
 import "fmt"
 
-func Shell(command, intent string) (string, error) {
-	r, err := shellCall(command, intent, 0)
+func Shell(command, intent string, trueshell ...bool) (string, error) {
+	r, err := shellCall(command, intent, 0, trueshell...)
 	if err != nil {
 		return "", err
 	}
@@ -13,8 +13,8 @@ func Shell(command, intent string) (string, error) {
 	return r.Output, nil
 }
 
-func ShellWithTimeout(command, intent string, secs int) (string, error) {
-	r, err := shellCall(command, intent, secs)
+func ShellWithTimeout(command, intent string, secs int, trueshell ...bool) (string, error) {
+	r, err := shellCall(command, intent, secs, trueshell...)
 	if err != nil {
 		return "", err
 	}
@@ -24,16 +24,19 @@ func ShellWithTimeout(command, intent string, secs int) (string, error) {
 	return r.Output, nil
 }
 
-func ShellResult(command, intent string) (ShellOutput, error) {
-	return shellCall(command, intent, 0)
+func ShellResult(command, intent string, trueshell ...bool) (ShellOutput, error) {
+	return shellCall(command, intent, 0, trueshell...)
 }
 
-func ShellResultWithTimeout(command, intent string, secs int) (ShellOutput, error) {
-	return shellCall(command, intent, secs)
+func ShellResultWithTimeout(command, intent string, secs int, trueshell ...bool) (ShellOutput, error) {
+	return shellCall(command, intent, secs, trueshell...)
 }
 
-func shellCall(command, intent string, secs int) (ShellOutput, error) {
+func shellCall(command, intent string, secs int, trueshell ...bool) (ShellOutput, error) {
 	args := map[string]any{"command": command, "intent": intent}
+	if len(trueshell) > 0 {
+		args["trueshell"] = trueshell[0]
+	}
 	if secs > 0 {
 		args["timeoutSeconds"] = secs
 	}

@@ -2,6 +2,7 @@ package webaccess
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -12,11 +13,17 @@ import (
 )
 
 type Request struct {
-	URL       string     `json:"url,omitempty"`
-	Sections  []string   `json:"sections,omitempty"`
-	Reusable  bool       `json:"reusable,omitempty"`
-	Method    string     `json:"method,omitempty"`
-	Redirects []Redirect `json:"redirects,omitempty"`
+	Kind       string          `json:"kind,omitempty"`
+	Tool       string          `json:"tool,omitempty"`
+	Arguments  json.RawMessage `json:"arguments,omitempty"`
+	ToolCallID string          `json:"toolCallId,omitempty"`
+	ParentTool string          `json:"parentTool,omitempty"`
+	Host       bool            `json:"host,omitempty"`
+	URL        string          `json:"url,omitempty"`
+	Sections   []string        `json:"sections,omitempty"`
+	Reusable   bool            `json:"reusable,omitempty"`
+	Method     string          `json:"method,omitempty"`
+	Redirects  []Redirect      `json:"redirects,omitempty"`
 }
 
 type Redirect struct {
@@ -136,9 +143,10 @@ func canonical(raw string) (string, error) {
 		return "", fmt.Errorf("web access requires a valid HTTP or WebSocket URL without credentials")
 	}
 	endpoint := path.Clean(u.Path)
-	if endpoint == "/__solomon/web-access" || strings.HasPrefix(endpoint, "/__solomon/web-access/") {
-		return "", fmt.Errorf("web approval endpoints are reserved for the Solomon UI")
+	if endpoint == "/__solomon" || strings.HasPrefix(endpoint, "/__solomon/") {
+		return "", fmt.Errorf("Solomon control endpoints are reserved for the user interface")
 	}
+
 	u.Host = strings.ToLower(u.Host)
 	u.Fragment, u.RawFragment = "", ""
 	if u.Path == "" {

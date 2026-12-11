@@ -1,4 +1,4 @@
-import type { FileAccessLevel, WebAccessLevel } from "./permissionDefaults";
+import type { FileAccessLevel, WebAccessLevel, UsageAccessLevel } from "./permissionDefaults";
 import { useSubagentRefresh } from "./useSubagentRefresh";
 import { deletePersistedMessage, removeQueuedMessage, settleChatStop } from "./messageDeletion";
 import { useDaemonStream } from "./useDaemonStream";
@@ -6,7 +6,7 @@ import { isSlashCommand } from "./slashCommands";
 import { recordProjectChatActivity } from "../projects/chatActivity";
 import { beginNavigation, cancelNavigation, failNavigation, markNavigationSelection, measureNavigation, measureNavigationSync, setNavigationCache } from "./navigationPerformance";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { sendProjectCommand, chatImageInputs, controlLiveSubchat, createLiveChat, deleteLiveChat, fetchLiveChat, fetchLiveSubchat, preserveLiveWorkState, renameLiveChat, setRateLimitResume, snapshotComposerImages, stopLiveChat, streamLiveChatEvents, streamLiveChatMessage, type LiveChat } from "./chatClient";
+import { applyLiveStreamEvent, sendProjectCommand, chatImageInputs, controlLiveSubchat, createLiveChat, deleteLiveChat, fetchLiveChat, fetchLiveSubchat, preserveLiveWorkState, renameLiveChat, setRateLimitResume, snapshotComposerImages, streamLiveChatEvents, streamLiveChatMessage, type LiveChat } from "./chatClient";
 import { forgetChatStreamCursor, forgetRememberedActiveChat, getChat, getChatStreamCursor, getUnreadCompletedChatIDs, rememberActiveChat, saveUnreadCompletedChatIDs, removeChat, saveChat, updateChat, useChatStore } from "./chatStore";
 import { subagentIsActive, subagentStatus } from "./ChatToolActivity";
 import type { Chat, ChatMessage } from "./chatTypes";
@@ -26,7 +26,7 @@ export type ChatRuntime = {
   queuedMessages: ReadonlyMap<string, readonly ChatMessage[]>;
   clearSelection: () => void;
   openProjectChat: (project: Project, chatID: string, navigationID?: number) => Promise<void>;
-  sendNewProjectMessage: (project: Project, content: string, images?: ComposerImageAttachment[], clips?: ComposerTerminalClip[], fileAccess?: FileAccessLevel, webAccess?: WebAccessLevel) => Promise<void>;
+  sendNewProjectMessage: (project: Project, content: string, images?: ComposerImageAttachment[], clips?: ComposerTerminalClip[], fileAccess?: FileAccessLevel, webAccess?: WebAccessLevel, usageAccess?: UsageAccessLevel) => Promise<void>;
   sendMessage: (chatID: string, message: ChatMessage) => void;
   renameChat: (projectID: string, chatID: string, title: string) => Promise<void>;
   deleteChat: (projectID: string, chatID: string) => Promise<void>;
@@ -50,6 +50,7 @@ export function useChatRuntime(): ChatRuntime {
   const streams = useRef(new Map<string, AbortController>());
   const streamRetryTimers = useRef(new Map<string, number>());
   const streamRetryAttempts = useRef(new Map<string, number>());
+  const sendRequestIDs = useRef(new Map<string, string>());
   const stopRequested = useRef(new Set<string>());
   const selectedChatIDRef = useRef<string | null>(null);
   const loadController = useRef<AbortController | null>(null);
@@ -119,10 +120,10 @@ export function useChatRuntime(): ChatRuntime {
   const attachDaemonStream = useDaemonStream({ streams, streamRetryTimers, streamRetryAttempts, stopRequested, selectedChatIDRef, markStreaming, setError, setUnreadCompletedChatIDs });
 
   const sendDaemonMessage = useCallback((chat: Chat, message: ChatMessage) => {
-    if (!chat.projectID || streams.current.has(chat.id)) return;
+    if (!chat.projectID || streams.current.has(chat.id) || stopRequested.current.has(chat.id)) return;
     forgetChatStreamCursor(chat.projectID, chat.id);
     const isCommand = isSlashCommand(message.content);
-    stopRequested.current.delete(chat.id);
+    sendRequestIDs.current.set(chat.id, message.id);
     updateChat(chat.id, (current) => ({ ...current, messages: isCommand ? current.messages : [...current.messages, message], rateLimitNotice: undefined, rateLimitResume: undefined, rateLimitResetAt: undefined, rateLimitScheduledAt: undefined, runStartedAt: Date.now(), status: "running" }));
     setError("");
     attachDaemonStream(chat, (signal, onEvent) => streamLiveChatMessage(
@@ -133,8 +134,10 @@ export function useChatRuntime(): ChatRuntime {
       message.clips ?? [],
       message.fileAccess,
       message.webAccess,
+      message.id,
       signal,
       onEvent,
+      message.usageAccess,
     ), (signal, onEvent) => streamLiveChatEvents(chat.projectID!, chat.id, getChatStreamCursor(chat.projectID!, chat.id), signal, onEvent));
   }, [attachDaemonStream]);
 
@@ -180,12 +183,12 @@ export function useChatRuntime(): ChatRuntime {
       const chat = getChat(chatID);
       // Wait for the stream and its final snapshot before starting the next turn.
       // A requested stop must finish on the server before the next turn starts.
-      if (!chat?.projectID || streams.current.has(chatID) || deletingMessages.current.has(chatID) || stopRequested.current.has(chatID) || (chat.status !== "success" && chat.status !== "interrupted" && chat.status !== undefined)) continue;
+      if (!chat?.projectID || streams.current.has(chatID) || deletingMessages.current.has(chatID) || stopRequested.current.has(chatID) || (chat.status !== "success" && chat.status !== undefined)) continue;
       sendNextQueuedMessage(chat);
     }
   }, [chats, streamingChatIDs, queuedMessages, sendNextQueuedMessage]);
 
-  const sendNewProjectMessage = useCallback(async (project: Project, content: string, composerImages: ComposerImageAttachment[] = [], composerClips: ComposerTerminalClip[] = [], fileAccess?: FileAccessLevel, webAccess?: WebAccessLevel) => {
+  const sendNewProjectMessage = useCallback(async (project: Project, content: string, composerImages: ComposerImageAttachment[] = [], composerClips: ComposerTerminalClip[] = [], fileAccess?: FileAccessLevel, webAccess?: WebAccessLevel, usageAccess?: UsageAccessLevel) => {
     if (createController.current) return;
     const controller = new AbortController();
     const requestID = createRequest.current + 1;
@@ -204,7 +207,7 @@ export function useChatRuntime(): ChatRuntime {
       const images = await snapshotComposerImages(composerImages);
       if (controller.signal.aborted || requestID !== createRequest.current) return;
       const [chat, projectContext] = await Promise.all([
-        createLiveChat(project.id, "", controller.signal),
+        createLiveChat(project.id, "", controller.signal, { fileAccess, webAccess, usageAccess }),
         fetchProjectContext(project.id, controller.signal),
       ]);
       if (controller.signal.aborted || requestID !== createRequest.current) return;
@@ -224,8 +227,6 @@ export function useChatRuntime(): ChatRuntime {
         createdAt: Date.now(),
         id: `user-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         clips: composerClips,
-        fileAccess,
-        webAccess,
         images,
         role: "user",
         content,
@@ -375,6 +376,7 @@ export function useChatRuntime(): ChatRuntime {
       forgetChatStreamCursor(projectID, chatID);
       setUnreadCompletedChatIDs((current) => markChatCompletionRead(current, chatID));
       messageQueues.current.delete(chatID);
+      sendRequestIDs.current.delete(chatID);
       publishMessageQueues();
       removeChat(chatID);
       if (selectedChatIDRef.current === chatID) {
@@ -405,11 +407,19 @@ export function useChatRuntime(): ChatRuntime {
     streams.current.get(chatID)?.abort();
     streams.current.delete(chatID);
     markStreaming(chatID, false);
-    updateChat(chatID, (current) => ({ ...current, status: "interrupted" }));
-    void settleChatStop(chat.projectID, chatID, true).then((latest) => {
-      updateChat(chatID, (current) => ({ ...current, ...latest }));
-    }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Unable to stop chat")).finally(() => { stopRequested.current.delete(chatID); updateChat(chatID, (current) => ({ ...current })); publishMessageQueues(); });
-  }, [markStreaming, publishMessageQueues]);
+    updateChat(chatID, (current) => applyLiveStreamEvent(current as LiveChat, { type: "chat_interrupted" }));
+    void settleChatStop(chat.projectID, chatID, true, sendRequestIDs.current.get(chatID)).then((latest) => {
+      forgetChatStreamCursor(chat.projectID!, chatID);
+      updateChat(chatID, (current) => applyLiveStreamEvent(preserveLiveWorkState(current, latest), { type: "chat_interrupted" }));
+      window.dispatchEvent(new CustomEvent(PROJECTS_CHANGED_EVENT));
+    }).catch((reason: unknown) => {
+      updateChat(chatID, (current) => ({ ...current, status: chat.status }));
+      setError(reason instanceof Error ? reason.message : "Unable to stop chat");
+    }).finally(() => {
+      stopRequested.current.delete(chatID);
+      updateChat(chatID, (current) => ({ ...current }));
+    });
+  }, [markStreaming]);
 
 	const stopTool = useCallback((chatID: string, messageID: string, toolID: string) => {
 		const chat = getChat(chatID);
@@ -417,14 +427,15 @@ export function useChatRuntime(): ChatRuntime {
 		const tool = parent?.toolCalls?.find((candidate) => candidate.id === toolID);
 		if (!chat?.projectID || !tool) return;
 		const subchatID = tool.result?.subchatId;
-		const stopRequest = subchatID
-			? controlLiveSubchat(chat.projectID, subchatID, "stop")
-			: stopLiveChat(chat.projectID, chatID);
-		void stopRequest
+		if (!subchatID) {
+			stopChat(chatID);
+			return;
+		}
+		void controlLiveSubchat(chat.projectID, subchatID, "stop")
 			.then(() => fetchLiveChat(chat.projectID!, chatID))
 			.then((latest) => saveChat({ ...latest, workspaceName: chat.workspaceName, workspacePath: chat.workspacePath, branch: chat.branch, worktree: chat.worktree }))
-			.catch((reason: unknown) => setError(reason instanceof Error ? reason.message : subchatID ? "Unable to stop subchat" : "Unable to stop chat"));
-  }, []);
+			.catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Unable to stop subchat"));
+  }, [stopChat]);
 
   const loadSubchat = useCallback(async (subchatID: string): Promise<LiveChat> => {
     const chat = selectedChatID ? getChat(selectedChatID) : null;

@@ -25,8 +25,8 @@ func run(args []string) error {
 	if !agentpermissions.IsAdministrator() {
 		return fmt.Errorf("solomonh requires an elevated administrator session")
 	}
-	if len(args) < 3 || len(args) > 5 || args[0] != "permission" || (args[1] != "files" && args[1] != "web") {
-		return fmt.Errorf("usage: solomonh permission <files|web> <level> [default|maximum]")
+	if len(args) < 3 || len(args) > 5 || args[0] != "permission" || (args[1] != "files" && args[1] != "web" && args[1] != "usage" && args[1] != "backend") {
+		return fmt.Errorf("usage: solomonh permission <files|web|usage|backend> <level> [default|maximum]")
 	}
 	installed, err := agentpermissions.InstalledHelper()
 	if err != nil {

@@ -61,8 +61,9 @@ func rateLimitedSubagents(projectID string, chat *chatstore.Session) ([]*chatsto
 
 func rateLimitTarget(cfg *config.Root, rt *agentruntime.Runtime) chatstore.RateLimitResume {
 	fastMode := cfg.EffectiveFastMode()
+	usageAccess, _ := agentpermissions.Active().ResolveUsage(rt.Usage)
 	return chatstore.RateLimitResume{
-		FileAccess: rt.FileAccess, WebAccess: rt.WebAccess, Provider: rt.Prov.Name, Model: rt.Model, ReasoningEffort: cfg.ReasoningEffort, FastMode: &fastMode,
+		FileAccess: rt.FileAccess, WebAccess: rt.WebAccess, UsageAccess: usageAccess, Provider: rt.Prov.Name, Model: rt.Model, ReasoningEffort: cfg.ReasoningEffort, FastMode: &fastMode,
 	}
 }
 
@@ -210,9 +211,37 @@ func (a *chatAPI) resumeRateLimitedChat(run *chatRun, projectID, root, surface s
 	if err != nil {
 		return err
 	}
-	fileAccess, err := agentpermissions.Active().ResolveFileAccess(target.FileAccess)
+	policy := agentpermissions.Active()
+	fileAccess, err := policy.ResolveFileAccess(target.FileAccess)
 	if err != nil {
 		return err
+	}
+	webAccess, err := policy.ResolveWebAccess(target.WebAccess)
+	if err != nil {
+		return err
+	}
+	usageAccess, err := policy.ResolveUsage(target.UsageAccess)
+	if err != nil {
+		return err
+	}
+	if sess.UsageAccess != "" {
+		policy.MaxUsage = sess.UsageAccess
+		if _, err := policy.ResolveUsage(usageAccess); err != nil {
+			usageAccess = sess.UsageAccess
+		}
+	}
+	chatFiles, chatWeb := agentpermissions.ChatAccess(policy, sess.FileAccess, sess.WebAccess)
+	if sess.FileAccess != "" {
+		policy.MaxFiles = chatFiles
+		if _, err := policy.ResolveFileAccess(fileAccess); err != nil {
+			fileAccess = chatFiles
+		}
+	}
+	if sess.WebAccess != "" {
+		policy.MaxWeb = chatWeb
+		if _, err := policy.ResolveWebAccess(webAccess); err != nil {
+			webAccess = chatWeb
+		}
 	}
 	prov := config.ProviderByName(cfg, target.Provider)
 	if prov == nil {
@@ -225,13 +254,12 @@ func (a *chatAPI) resumeRateLimitedChat(run *chatRun, projectID, root, surface s
 	cfg.Current.Provider, cfg.Current.Model = target.Provider, target.Model
 	cfg.ReasoningEffort, cfg.FastMode = target.ReasoningEffort, target.FastMode
 	rt := agentruntime.NewRuntime(nil, cfg, prov, projectID, root, sess)
+	rt.ActiveServerSettings = a.ActiveServerSettings
 	rt.FileAccess = fileAccess
-	rt.WebAccess, err = agentpermissions.Active().ResolveWebAccess(target.WebAccess)
-	if err != nil {
-		_ = rt.Close()
-		return err
-	}
+	rt.WebAccess = webAccess
+	rt.Usage = usageAccess
 	rt.ApproveWeb = a.webAccess.Approver(projectID + "\x00" + sess.ID)
+	rt.ApproveUsage = a.webAccess.UsageApprover(projectID + "\x00" + sess.ID)
 	rt.Out, rt.EventSink, rt.Surface = io.Discard, run, surface
 	a.attachBrowser(run.ctx, rt, projectID, sess.ID)
 	rt.InitMCP(run.ctx)

@@ -40,12 +40,14 @@ type Env struct {
 	DeferredToolResult                   func(tooling.Invocation, json.RawMessage, error)
 	RecordFileChanges                    func([]filechanges.Change, []filechanges.Commit)
 	FileChangesError                     func(error)
+	ChatID                               string
 	ProjHex                              string
 	ProjRoot                             string
 	FileAccess                           string
 	AllowedPaths                         []string
-	Cfg                                  *config.Root
 	OpenToolSpill                        func(string) (*os.File, error)
+	Cfg                                  *config.Root
+	ActiveServerSettings                 func() map[string]any
 	ReloadSettings                       func(context.Context, *config.Root) error
 	MCP                                  *solomonmcp.Manager
 	Cloak                                *cloak.Client

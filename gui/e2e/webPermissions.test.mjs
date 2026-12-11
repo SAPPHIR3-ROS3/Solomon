@@ -13,9 +13,26 @@ import React from 'react';
 import {createRoot} from 'react-dom/client';
 import {WebApprovalCard} from '/src/chat/WebApprovalCard.tsx';
 import {WebGrants} from '/src/settings/WebGrants.tsx';
+import {AgentPermissions} from '/src/settings/AgentPermissions.tsx';
+import {PermissionsControl} from '/src/chat/PermissionsControl.tsx';
 import '/src/styles.css';
 import '/src/chat/queue/style.css';
 const root = createRoot(document.getElementById('root'));
+window.permissionChanges = [];
+window.go = {app: {ServerBridge: {
+ URL: async () => window.location.origin,
+ AgentPermissionHelperAvailable: async () => true,
+ ChangeAgentFilePermission: async () => {},
+ ChangeAgentWebPermission: async () => {},
+ ChangeAgentUsagePermission: async (...args) => { window.permissionChanges.push(args); },
+ ChangeIsolationBackend: async (...args) => { window.permissionChanges.push(args); },
+}}};
+window.showAgentPermissions = () => root.render(<AgentPermissions />);
+function ComposerPermissions() {
+ const [usage,setUsage] = React.useState('ask-execution');
+ return <PermissionsControl open onOpenChange={() => {}} onChange={() => {}} onWebChange={() => {}} usageValue={usage} onUsageChange={(value) => { window.permissionChanges.push(value); setUsage(value); }} />;
+}
+window.showComposerPermissions = () => root.render(<ComposerPermissions />);
 window.showWebGrants = () => root.render(<WebGrants />);
 root.render(<WebApprovalCard chatID="chat" projectID="project" running />);
 `;
@@ -121,4 +138,51 @@ test('approved domains expand into search and allow revoking a result', async ()
  } finally {
   await page.unroute(endpoint);
  }
+});
+
+
+test('Usage popup shows exact host action and accepts a single decision', async () => {
+ const endpoint = '**/__solomon/web-access/pending?*';
+ let pending = {id: 'host-command', mode: 'usage', kind: 'usage', tool: 'shell', parentTool: 'orchestrate', toolCallId: 'parent', host: true, arguments: {command: 'echo approved', trueshell: true, intent: 'test host command'}};
+ let decision;
+ await page.route(endpoint, async (route) => {
+  if (route.request().method() === 'POST') {decision = route.request().postDataJSON();pending = undefined;await route.fulfill({status: 204});}
+  else await route.fulfill({json: pending ? [pending] : []});
+ });
+ try {
+  await load();
+  const popup = page.getByRole('region', {name: 'Usage approval request'});
+  await popup.waitFor();
+  assert.match(await popup.innerText(), /Host execution/);
+  assert.match(await popup.locator('pre').innerText(), /echo approved/);
+  assert.equal(await popup.getByRole('button').count(), 2);
+  await popup.getByRole('button', {name: 'Allow once'}).click();
+  await popup.waitFor({state: 'detached'});
+  assert.deepEqual(decision, {id: 'host-command', action: 'once', section: ''});
+ } finally {await page.unroute(endpoint);}
+});
+
+test('Usage settings expose default, maximum and available backends; composer respects maximum', async () => {
+ const defaults = {files: 'workspace', maxFiles: 'system', web: 'ask', maxWeb: 'ask-new-links', usage: 'ask-execution', maxUsage: 'ask-execution', backend: 'internal'};
+ await page.route('**/__solomon/agent-permissions', route => route.fulfill({json: defaults}));
+ await page.route('**/__solomon/agent-permissions/backends', route => route.fulfill({json: [{name: 'internal', available: true}, {name: 'docker', available: true}, {name: 'podman', available: false}]}));
+ try {
+  await load();
+  await page.evaluate(() => window.showAgentPermissions());
+  const maximum = page.getByRole('combobox', {name: 'Usage maximum', exact: true});
+  await maximum.click();
+  await page.getByRole('option', {name: 'Read only', exact: true}).click();
+  await page.waitForFunction(() => window.permissionChanges.length === 1);
+  assert.deepEqual(await page.evaluate(() => window.permissionChanges[0]), ['read-only', 'maximum']);
+  await page.getByRole('combobox', {name: 'Usage backend', exact: true}).click();
+  assert.equal(await page.getByRole('option', {name: 'Podman'}).count(), 0);
+  await page.getByRole('option', {name: 'Docker', exact: true}).click();
+  await page.waitForFunction(() => window.permissionChanges.length === 2);
+  assert.deepEqual(await page.evaluate(() => window.permissionChanges[1]), ['docker']);
+  await page.evaluate(() => window.showComposerPermissions());
+  const usage = page.getByRole('group', {name: 'Usage', exact: true});
+  await usage.getByRole('button', {name: 'Read only', exact: true}).click();
+  assert.equal(await usage.getByRole('button', {name: 'Read only', exact: true}).getAttribute('aria-pressed'), 'true');
+  assert.equal(await usage.getByRole('button', {name: 'Full access', exact: true}).isDisabled(), true);
+ } finally {await page.unroute('**/__solomon/agent-permissions');await page.unroute('**/__solomon/agent-permissions/backends');}
 });

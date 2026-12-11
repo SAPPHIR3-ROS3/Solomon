@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -145,6 +146,9 @@ func (m model) webApprovalDialog() string {
 	width := min(86, m.width-4)
 	actions := approvalActions(request)
 	rows := []string{bold("Web access", gold)}
+	if request.Kind == "usage" {
+		rows[0] = bold("Usage approval", gold)
+	}
 	if request.Query != "" {
 		rows[0] = bold("Web search", gold)
 	}
@@ -187,6 +191,13 @@ func (pending webApprovalState) lines(width int) []string {
 		destination = request.Query
 	}
 	details := []string{strings.TrimSpace(approvalText(request.Method) + " " + approvalText(destination))}
+	if request.Kind == "usage" {
+		target := "Sandbox"
+		if request.Host {
+			target = "Host execution"
+		}
+		details = []string{fmt.Sprintf("%s · %s · %s", approvalText(request.ParentTool), approvalText(request.Tool), target), approvalText(string(request.Arguments))}
+	}
 	if len(request.Sections) > 0 {
 		details = append(details, fmt.Sprintf("Section %d/%d · %s", pending.section+1, len(request.Sections), approvalText(request.Sections[pending.section])))
 	}
@@ -210,4 +221,9 @@ func approvalText(input string) string {
 		}
 		return r
 	}, input)
+}
+
+func (m model) withUsageApprovalFixture() model {
+	m.webApproval = webApprovalState{request: &daemon.WebApproval{ID: "usage-fixture", Mode: "usage", Kind: "usage", Tool: "shell", ParentTool: "orchestrate", ToolCallID: "parent", Host: true, Arguments: json.RawMessage(`{"command":"printf approved-command","intent":"verify host approval","trueshell":true}`)}, action: -1}
+	return m
 }

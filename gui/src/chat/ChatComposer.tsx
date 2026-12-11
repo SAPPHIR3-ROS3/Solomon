@@ -1,4 +1,5 @@
-import type { FileAccessLevel, WebAccessLevel } from "./permissionDefaults";
+import type { ChatPermissions } from "./chatTypes";
+import type { FileAccessLevel, WebAccessLevel, UsageAccessLevel } from "./permissionDefaults";
 import { installWorkspaceDrop } from "./workspaceDrop";
 import { fetchProjectAtMentionSuggestions } from "../projects/projects";
 import { ReasoningControl } from "./ReasoningControl";
@@ -31,7 +32,9 @@ export type ChatComposerProps = {
   onProviderChange?: (provider: string, model: string) => void;
   onModeChange?: (mode: "agent" | "chat") => void;
   onOpenMenuChange?: (menu: ChatComposerMenu) => void;
-  onSend?: (content: string, images: ComposerImageAttachment[], clips?: ComposerTerminalClip[], fileAccess?: FileAccessLevel, webAccess?: WebAccessLevel) => void | Promise<void>;
+  permissions?: ChatPermissions;
+  onPermissionsChange?: (permissions: ChatPermissions) => Promise<void>;
+  onSend?: (content: string, images: ComposerImageAttachment[], clips?: ComposerTerminalClip[], fileAccess?: FileAccessLevel, webAccess?: WebAccessLevel, usageAccess?: UsageAccessLevel) => void | Promise<void>;
   onStopStreaming?: () => void;
   onFastModeChange?: (enabled: boolean) => void;
   onReasoningChange?: (effort: ReasoningEffort) => void;
@@ -59,6 +62,8 @@ export function ChatComposer({
   onProviderChange,
   onOpenMenuChange,
   onReasoningChange,
+  permissions,
+  onPermissionsChange,
   onSend,
   onStopStreaming,
   projectID,
@@ -70,8 +75,10 @@ export function ChatComposer({
   const activeDraftKey = useRef(key);
   activeDraftKey.current = key;
   const { draft, images, clips, setDraft, setImages, setClips, clearSentDraft } = useComposerDraft(key);
-  const [fileAccess, setFileAccess] = useState<FileAccessLevel>();
-  const [webAccess, setWebAccess] = useState<WebAccessLevel>();
+  const [draftPermissions, setDraftPermissions] = useState<ChatPermissions>({});
+  const { fileAccess, webAccess, usageAccess } = permissions ?? draftPermissions;
+  const [savingPermissions, setSavingPermissions] = useState(false);
+  const permissionsRequest = useRef(false);
   const [capability, setCapability] = useState<ReasoningCapability>();
   const [reasoning, setReasoning] = useState<ReasoningEffort>(initialReasoning);
   const [fastOn, setFastOn] = useState(initialFastMode);
@@ -199,15 +206,33 @@ export function ChatComposer({
       });
   }
 
+  async function changePermissions(change: ChatPermissions) {
+    if (!onPermissionsChange) {
+      setDraftPermissions((current) => ({ ...current, ...change }));
+      return;
+    }
+    if (permissionsRequest.current) return;
+    permissionsRequest.current = true;
+    setSavingPermissions(true);
+    try {
+      await onPermissionsChange(change);
+    } catch (reason) {
+      notifyError(reason instanceof Error ? reason.message : "Unable to save chat permissions");
+    } finally {
+      permissionsRequest.current = false;
+      setSavingPermissions(false);
+    }
+  }
+
   async function submit() {
     const content = draft.trim();
     const isCommand = isSlashCommand(content);
-    if (isSending || modeSwitchPending || (!content && images.length === 0) || (!onSend && !isCommand)) return;
+    if (isSending || permissionsRequest.current || modeSwitchPending || (!content && images.length === 0) || (!onSend && !isCommand)) return;
     if ((content === "/agent" || content === "/chat") && !images.length && !clips.length) {
       setMode(content === "/agent" ? "agent" : "chat");
     }
     try {
-      if (onSend) await onSend(content, images, clips, isCommand ? undefined : fileAccess, isCommand ? undefined : webAccess);
+      if (onSend) await onSend(content, images, clips, isCommand || onPermissionsChange ? undefined : fileAccess, isCommand || onPermissionsChange ? undefined : webAccess, isCommand || onPermissionsChange ? undefined : usageAccess);
       else {
         if (images.length || clips.length) throw new Error("Send attachments separately from slash commands");
         await sendProjectCommand(projectID ?? "", content);
@@ -216,10 +241,7 @@ export function ChatComposer({
       notifyError(reason instanceof Error ? reason.message : "Unable to run command");
       return;
     }
-    if (!isCommand) {
-      setFileAccess(undefined);
-      setWebAccess(undefined);
-    }
+    if (!isCommand && !onPermissionsChange) setDraftPermissions({});
     clearSentDraft();
   }
 
@@ -294,9 +316,11 @@ export function ChatComposer({
             />
             <PermissionsControl
               value={fileAccess}
+              usageValue={usageAccess} onUsageChange={(usageAccess) => void changePermissions({ usageAccess })}
               webValue={webAccess}
-              onWebChange={setWebAccess}
-              onChange={setFileAccess}
+              disabled={savingPermissions}
+              onWebChange={(webAccess) => void changePermissions({ webAccess })}
+              onChange={(fileAccess) => void changePermissions({ fileAccess })}
               open={openMenu === "permissions"}
               onOpenChange={(open) => setOpenMenu(open ? "permissions" : null)}
             />
@@ -319,7 +343,7 @@ export function ChatComposer({
             <ComposerStopIcon />
           </button>
         ) : (
-          <button aria-label="Send" className="welcome-send" disabled={isSending || modeSwitchPending || (!draft.trim() && images.length === 0) || (!onSend && !isSlashCommand(draft))} type="submit">
+          <button aria-label="Send" className="welcome-send" disabled={isSending || savingPermissions || modeSwitchPending || (!draft.trim() && images.length === 0) || (!onSend && !isSlashCommand(draft))} type="submit">
             <ComposerSendIcon />
           </button>
         )}

@@ -2,6 +2,7 @@ package agentruntime
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -34,14 +35,14 @@ func (r *Runtime) scheduleDeferredChatTitleFinalize(ctx context.Context) {
 // its stream attached while the title is refined.
 func (r *Runtime) FinalizeChatTitle(ctx context.Context, firstUserLine string) string {
 	firstUserLine = strings.TrimSpace(firstUserLine)
-	if r == nil || r.Session == nil || firstUserLine == "" {
+	if r == nil || r.Session == nil || firstUserLine == "" || ctx.Err() != nil {
 		return ""
 	}
 	providerReady := r.waitProviderReady(ctx) == nil
 
 	t := ""
 	var err error
-	if providerReady && r.Backend != nil {
+	if providerReady && ctx.Err() == nil && r.Backend != nil {
 		t, err = title.FromPrompt(ctx, r.Backend, r.Client, r.Cfg, r.Model, firstUserLine)
 	}
 	if err != nil {
@@ -54,6 +55,9 @@ func (r *Runtime) FinalizeChatTitle(ctx context.Context, firstUserLine string) s
 
 	r.chatPersistMu.Lock()
 	defer r.chatPersistMu.Unlock()
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return ""
+	}
 	r.Session.Title = t
 	if err := r.writeSessionLocked(); err != nil {
 		logging.Log(logging.ERROR_LOG_LEVEL, "persist chat title failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})

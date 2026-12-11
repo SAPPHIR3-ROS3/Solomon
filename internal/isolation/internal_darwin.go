@@ -1,0 +1,98 @@
+package isolation
+
+import (
+	"context"
+	"fmt"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"syscall"
+	"time"
+)
+
+func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket string) (func(), error) {
+	roots, err := allowedRoots(policy)
+	if err != nil {
+		return nil, err
+	}
+	scratch, err := os.MkdirTemp("", "solomon-sandbox-*")
+	if err != nil {
+		return nil, err
+	}
+	resolved, err := filepath.EvalSymlinks(scratch)
+	if err != nil {
+		_ = os.RemoveAll(scratch)
+		return nil, err
+	}
+	scratch = resolved
+	cleanup := func() {
+		if cmd.Process != nil {
+			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		}
+		_ = os.RemoveAll(scratch)
+	}
+	profile := `(version 1)(deny default)(allow process-exec process-fork sysctl-read mach-lookup)(allow process-info* signal (target same-sandbox))(allow file-read-metadata)(allow file-read* (literal "/") (subpath "/usr") (subpath "/System") (subpath "/Library") (subpath "/bin") (subpath "/sbin") (subpath "/private/etc"))(allow file-read* file-write* (literal "/dev/null") (literal "/dev/zero"))`
+	profile += fmt.Sprintf("(allow file-read* file-write* (subpath %s))(allow file-read* (literal %s))", strconv.Quote(scratch), strconv.Quote(cmd.Path))
+	cmd.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "HOME=" + scratch, "TMPDIR=" + scratch}
+	for _, root := range roots {
+		profile += fmt.Sprintf("(allow file-read* file-write* (subpath %s))", strconv.Quote(root))
+	}
+	attachments, err := attachmentPaths(policy.Allowed)
+	if err != nil {
+		cleanup()
+		return nil, err
+	}
+	for _, root := range hiddenRoots() {
+		root, err = filepath.EvalSymlinks(root)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			cleanup()
+			return nil, err
+		}
+		match := fmt.Sprintf("(require-all (subpath %s)", strconv.Quote(root))
+		for _, path := range attachments {
+			match += fmt.Sprintf(" (require-not (literal %s))", strconv.Quote(path))
+		}
+		profile += "(deny file-read* file-write* " + match + "))"
+	}
+	for _, path := range attachments {
+		profile += fmt.Sprintf("(allow file-read* file-write* (literal %s))", strconv.Quote(path))
+	}
+
+	if socket != "" {
+		socket, err = filepath.EvalSymlinks(socket)
+		if err != nil {
+			cleanup()
+			return nil, err
+		}
+		cmd.Env = append(cmd.Env, "SOLOMON_WEB_SOCKET="+socket)
+		profile += fmt.Sprintf("(allow network-outbound (remote unix-socket (path-literal %s)))", strconv.Quote(socket))
+	}
+	args := []string{"-p", profile, cmd.Path}
+	args = append(args, cmd.Args[1:]...)
+	if err := replace(cmd, "/usr/bin/sandbox-exec", args); err != nil {
+		cleanup()
+		return nil, err
+	}
+	if cmd.SysProcAttr == nil {
+		cmd.SysProcAttr = &syscall.SysProcAttr{}
+	}
+	cmd.SysProcAttr.Setpgid = true
+	cmd.WaitDelay = 3 * time.Second
+	cmd.Cancel = func() error {
+		if cmd.Process == nil {
+			return nil
+		}
+		return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	}
+	for key, value := range policy.Environment {
+		cmd.Env = append(cmd.Env, key+"="+value)
+	}
+	return cleanup, nil
+}
+
+func windowsAvailable() bool { return false }

@@ -32,6 +32,16 @@ var errUserStopGeneration = errors.New("user stopped generation")
 const cliMsgGenerationStopped = "Generation stopped"
 
 func newRuntimeState(rl *readline.Instance, cfg *config.Root, prov *config.Provider, projHex, projRoot string, sess *chatstore.Session) *Runtime {
+	policy := agentpermissions.Active()
+	fileAccess, webAccess := policy.Files, policy.Web
+	usageAccess := ""
+	if sess != nil {
+		usageAccess = sess.UsageAccess
+	}
+
+	if sess != nil {
+		fileAccess, webAccess = agentpermissions.ChatAccess(policy, sess.FileAccess, sess.WebAccess)
+	}
 	return &Runtime{
 		RL:                        rl,
 		Model:                     cfg.Current.Model,
@@ -40,7 +50,9 @@ func newRuntimeState(rl *readline.Instance, cfg *config.Root, prov *config.Provi
 		ProjHex:                   projHex,
 		ProjRoot:                  projRoot,
 		Mode:                      "agent",
-		FileAccess:                agentpermissions.Active().Files,
+		Usage:                     usageAccess,
+		FileAccess:                fileAccess,
+		WebAccess:                 webAccess,
 		Session:                   sess,
 		sessionFileCreated:        sess != nil && sess.ID != "" && !chatstore.IsPlaceholderChatID(sess.ID),
 		CompactionThresholdTokens: config.EffectiveCompactionThresholdTokens(cfg),
