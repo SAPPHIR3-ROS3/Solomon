@@ -93,6 +93,9 @@ type UncompactedDump struct {
 }
 
 type Session struct {
+	FileAccess        string                      `json:"-"`
+	WebAccess         string                      `json:"-"`
+	UsageAccess       string                      `json:"-"`
 	FileChanges       map[string]FileChangeLedger `json:"file_changes,omitempty"`
 	FileChangesTurn   int                         `json:"file_changes_turn,omitempty"`
 	ID                string                      `json:"id"`
@@ -142,6 +145,7 @@ type FileChangeSummary struct {
 }
 
 type RateLimitResume struct {
+	UsageAccess     string    `json:"usage_access,omitempty"`
 	WebAccess       string    `json:"web_access,omitempty"`
 	FileAccess      string    `json:"file_access,omitempty"`
 	ResetAt         time.Time `json:"reset_at"`

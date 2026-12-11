@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agentpermissions"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
 )
@@ -36,10 +37,14 @@ func TestDaemonRejectsComposerFileAccessAbovePolicy(t *testing.T) {
 	defer stop()
 	projectID, chatID := createServerTestChat(t, server.URL)
 	endpoint := server.URL + "/__solomon/projects/" + projectID + "/chats/" + chatID + "/messages"
-	response := postJSONForServerTest(t, endpoint, map[string]string{"content": "check policy", "fileAccess": "system"})
+	level, expected := "system", "authorized maximum"
+	if agentpermissions.Active().MaxFiles == "system" {
+		level, expected = "invalid", "unknown file access"
+	}
+	response := postJSONForServerTest(t, endpoint, map[string]string{"content": "check policy", "fileAccess": level})
 	var result struct{ Error string }
 	decodeServerTestJSON(t, response, &result)
-	if response.StatusCode != http.StatusBadRequest || !strings.Contains(result.Error, "authorized maximum") {
+	if response.StatusCode != http.StatusBadRequest || !strings.Contains(result.Error, expected) {
 		t.Fatalf("untrusted request was not rejected by the policy: HTTP %d, %q", response.StatusCode, result.Error)
 	}
 }

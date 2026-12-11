@@ -82,7 +82,7 @@ func Run(ctx context.Context, h Host) error {
 	var cursorOverhead int64
 	cursorSub := h.Provider().IsCursorSub()
 	refreshInstructions := true
-	for {
+	for runCtx.Err() == nil {
 		if refreshInstructions {
 			var err error
 			sys, toolDefs, legacyTools, err = loadTurnInstructions(h)
@@ -205,6 +205,9 @@ func Run(ctx context.Context, h Host) error {
 		} else if h.MachineMode() {
 			streamOpts = h.StreamOptsCI(turnIdx)
 		}
+		if runCtx.Err() != nil {
+			return nil
+		}
 		if h.Backend() == nil {
 			return fmt.Errorf("LLM backend not configured")
 		}
@@ -222,7 +225,7 @@ func Run(ctx context.Context, h Host) error {
 		if err == nil && strings.TrimSpace(turn.Content) == "" && len(turn.ToolCalls) == 0 && strings.TrimSpace(turn.ProxyToolCorrection) == "" {
 			err = fmt.Errorf("provider %s, model %s returned an empty response (finish reason %q): no assistant text or tool calls were received", provider, turnReq.Model, turn.FinishReason)
 		}
-		if err != nil {
+		if err != nil || runCtx.Err() != nil {
 			if interruptedDuringGeneration(ctx, runCtx, err, stopErr) {
 				flushUsageStats()
 				logging.Log(logging.INFO_LOG_LEVEL, h.GenerationStoppedMessage())
@@ -492,4 +495,5 @@ func Run(ctx context.Context, h Host) error {
 			return nil
 		}
 	}
+	return nil
 }

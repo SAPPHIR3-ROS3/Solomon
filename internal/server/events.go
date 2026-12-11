@@ -10,21 +10,23 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 	"time"
 )
 
 type chatRun struct {
-	ctx            context.Context
-	startedAt      time.Time
-	cancel         context.CancelFunc
-	done           chan struct{}
-	finishOnce     sync.Once
-	stateMu        sync.Mutex
-	finished       bool
-	events         []cievents.Event
-	subscribers    map[uint64]chatRunSubscriber
-	nextSubscriber uint64
+	ctx             context.Context
+	startedAt       time.Time
+	cancel          context.CancelFunc
+	done            chan struct{}
+	finishOnce      sync.Once
+	stateMu         sync.Mutex
+	finished        bool
+	rateLimitNotice string
+	events          []cievents.Event
+	subscribers     map[uint64]chatRunSubscriber
+	nextSubscriber  uint64
 }
 
 type chatRunSubscriber struct {
@@ -45,6 +47,9 @@ func newChatRun(parent context.Context) *chatRun {
 }
 
 func (r *chatRun) Emit(ev cievents.Event) {
+	if r.ctx.Err() != nil {
+		return
+	}
 	if ev["type"] == cievents.TypeContextCompacted {
 		projectID, _ := ev["project_id"].(string)
 		chatID, _ := ev["chat_id"].(string)
@@ -57,9 +62,14 @@ func (r *chatRun) Emit(ev cievents.Event) {
 			logging.Diagnostic("chat run error", map[string]any{"error": message, "duration_ms": time.Since(r.startedAt).Milliseconds()})
 			logging.RecordNotification("error", message)
 		}
+		if notice := rateLimitNoticeFromEvent(ev); notice != "" {
+			r.stateMu.Lock()
+			r.rateLimitNotice = notice
+			r.stateMu.Unlock()
+		}
 	}
 	r.stateMu.Lock()
-	if r.finished {
+	if r.finished || r.ctx.Err() != nil {
 		r.stateMu.Unlock()
 		return
 	}
@@ -88,6 +98,32 @@ func (r *chatRun) Emit(ev cievents.Event) {
 			r.unsubscribe(subscriber.id)
 		}
 	}
+}
+
+func (r *chatRun) rateLimit() string {
+	r.stateMu.Lock()
+	defer r.stateMu.Unlock()
+	return r.rateLimitNotice
+}
+
+func rateLimitNoticeFromEvent(ev cievents.Event) string {
+	parts := make([]string, 0, 3)
+	for _, key := range []string{"detail", "error", "message"} {
+		if text, ok := ev[key].(string); ok {
+			if trimmed := strings.TrimSpace(text); trimmed != "" {
+				parts = append(parts, trimmed)
+			}
+		}
+	}
+	raw := strings.Join(parts, "\n")
+	if raw == "" {
+		return ""
+	}
+	lower := strings.ToLower(raw)
+	if strings.Contains(lower, "usage_limit_reached") || strings.Contains(lower, "rate_limit_error") || strings.Contains(lower, "usage limit") || strings.Contains(lower, "rate limit") || strings.Contains(lower, "rate-limit") || strings.Contains(lower, "429") {
+		return raw
+	}
+	return ""
 }
 
 func (r *chatRun) StreamMode() bool { return true }
@@ -172,14 +208,35 @@ func (a *chatAPI) streamChatRun(w http.ResponseWriter, r *http.Request, run *cha
 	heartbeat := time.NewTicker(15 * time.Second)
 	defer heartbeat.Stop()
 	for _, event := range replay {
+		if run.ctx.Err() != nil {
+			break
+		}
 		if err := writeSSE(w, event); err != nil {
 			streamFailure(r.Context(), "event", err)
 			return
 		}
 	}
 	for {
+		if run.ctx.Err() != nil {
+			if r.Context().Err() == nil {
+				if err := writeSSE(w, apiEvent("chat_interrupted", nil)); err != nil {
+					streamFailure(r.Context(), "event", err)
+					return
+				}
+				select {
+				case <-done:
+				case <-r.Context().Done():
+				}
+			}
+			return
+		}
 		select {
+		case <-run.ctx.Done():
+			continue
 		case event := <-events:
+			if run.ctx.Err() != nil {
+				continue
+			}
 			if err := writeSSE(w, event); err != nil {
 				streamFailure(r.Context(), "event", err)
 				return
@@ -190,6 +247,9 @@ func (a *chatAPI) streamChatRun(w http.ResponseWriter, r *http.Request, run *cha
 				return
 			}
 		case <-done:
+			if run.ctx.Err() != nil {
+				continue
+			}
 			for {
 				select {
 				case event := <-events:

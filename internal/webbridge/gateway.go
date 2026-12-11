@@ -160,3 +160,10 @@ func RunRequest(ctx context.Context, args []string, out io.Writer) error {
 	_, err = out.Write(result.Body)
 	return err
 }
+
+func Gateway(ctx context.Context) (string, func(), error) {
+	if !webaccess.Managed(ctx) {
+		return "", func() {}, nil
+	}
+	return startUnix(func() context.Context { return ctx })
+}

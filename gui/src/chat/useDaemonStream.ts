@@ -1,3 +1,5 @@
+import { refreshChatPreferences } from "../settings/chatPreferences";
+import { objectValue } from "./payload";
 import { useCallback, type MutableRefObject, type Dispatch, type SetStateAction } from "react";
 import { notifyNotification } from "../notifications/store";
 import { createChatStreamBatch } from "./streamBatch";
@@ -51,6 +53,7 @@ export function useDaemonStream({ streams, streamRetryTimers, streamRetryAttempt
     const batch = createChatStreamBatch((events) => {
       if (controller.signal.aborted || streams.current.get(chat.id) !== controller) return;
       const previousCursor = currentCursor;
+      let guiPreferencesChanged = false;
       for (const { event, replay } of events) {
         const eventSequence = typeof event.seq === "number" && Number.isFinite(event.seq) ? event.seq : undefined;
         if (shouldMarkChatCompletionUnread({
@@ -77,8 +80,15 @@ export function useDaemonStream({ streams, streamRetryTimers, streamRetryAttempt
         if (eventSequence !== undefined && eventSequence > currentCursor) {
           currentCursor = eventSequence;
         }
+        if (event.type === "tool_result" && event.name === "settings") {
+          const result = objectValue(event.result);
+          if (result.ok === true && typeof result.key === "string" && result.key.startsWith("gui.chat.")) {
+            guiPreferencesChanged = true;
+          }
+        }
         if (event.type === "chat_title") window.dispatchEvent(new CustomEvent(PROJECTS_CHANGED_EVENT));
       }
+      if (guiPreferencesChanged) void refreshChatPreferences();
       updateChat(chat.id, (current) => events.reduce((next, { event, imageOrigin, replay }) => (
         applyLiveStreamEvent(next, event, imageOrigin, replay)
       ), current as LiveChat));

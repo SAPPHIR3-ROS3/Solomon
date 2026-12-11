@@ -1,6 +1,7 @@
 package agentruntime
 
 import (
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
@@ -23,8 +24,9 @@ import (
 )
 
 type Runtime struct {
-	commandOnly         bool
-	subagentCompletions completionQueue
+	ActiveServerSettings func() map[string]any
+	commandOnly          bool
+	subagentCompletions  completionQueue
 
 	RL *readline.Instance
 
@@ -34,11 +36,13 @@ type Runtime struct {
 	Cfg     *config.Root
 	Prov    *config.Provider
 
-	ProjHex    string
-	ProjRoot   string
-	FileAccess string
-	WebAccess  string
-	ApproveWeb webaccess.Approver
+	ProjHex      string
+	ProjRoot     string
+	FileAccess   string
+	WebAccess    string
+	ApproveWeb   webaccess.Approver
+	Usage        string
+	ApproveUsage usage.Approver
 
 	Mode string
 

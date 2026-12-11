@@ -1,0 +1,76 @@
+package isolation
+
+import (
+	"context"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"os"
+	"os/exec"
+	"path/filepath"
+)
+
+func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket string) (func(), error) {
+	roots, err := allowedRoots(policy)
+	if err != nil {
+		return nil, err
+	}
+	args := []string{"--die-with-parent", "--new-session", "--unshare-all", "--cap-drop", "ALL", "--clearenv", "--setenv", "PATH", "/tmp/solomon-tools:/usr/local/bin:/usr/bin:/bin", "--setenv", "HOME", "/tmp", "--tmpfs", "/"}
+	system := false
+	for _, root := range roots {
+		if root == "/" {
+			system = true
+		}
+	}
+	if system {
+		args = append(args, "--bind", "/", "/")
+	} else {
+		for _, path := range []string{"/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc"} {
+			if _, err := os.Stat(path); err == nil {
+				args = append(args, "--ro-bind", path, path)
+			}
+		}
+	}
+	args = append(args, "--tmpfs", "/tmp", "--tmpfs", "/run", "--proc", "/proc", "--dev", "/dev")
+	if system && policy.Root != "/" {
+		args = append(args, "--bind", policy.Root, policy.Root)
+	}
+	if !system {
+		for _, root := range roots {
+			args = append(args, "--bind", root, root)
+		}
+	}
+	for _, root := range hiddenRoots() {
+		if info, err := os.Stat(root); err == nil {
+			if info.IsDir() {
+				args = append(args, "--tmpfs", root)
+			} else {
+				args = append(args, "--ro-bind", "/dev/null", root)
+			}
+		}
+	}
+	attachments, err := attachmentPaths(policy.Allowed)
+	if err != nil {
+		return nil, err
+	}
+	for _, path := range attachments {
+		args = append(args, "--bind", path, path)
+	}
+
+	if socket != "" {
+		args = append(args, "--ro-bind", filepath.Dir(socket), filepath.Dir(socket), "--setenv", "SOLOMON_WEB_SOCKET", socket)
+	}
+	if executable, err := os.Executable(); err == nil {
+		args = append(args, "--ro-bind", executable, "/tmp/solomon-tools/solomon")
+	}
+	if _, err := os.Stat(cmd.Dir); err == nil {
+		args = append(args, "--dir", cmd.Dir)
+	}
+	for key, value := range policy.Environment {
+		args = append(args, "--setenv", key, value)
+	}
+	args = append(args, "--chdir", cmd.Dir, "--", cmd.Path)
+	args = append(args, cmd.Args[1:]...)
+	cmd.Env = []string{"PATH=/usr/bin:/bin"}
+	return nil, replace(cmd, "bwrap", args)
+}
+
+func windowsAvailable() bool { return false }

@@ -141,6 +141,9 @@ func (r *Runtime) runNestedWithConfig(ctx context.Context, cfg NestedRunConfig) 
 		effort, forceDisable = r.Cfg.EffectiveSubagentReasoningEffort(sess.ReasoningEffort)
 	}
 	for iteration := 0; iteration < 512; iteration++ {
+		if err := ctx.Err(); err != nil {
+			return NestedRunResult{Output: transcript.String(), SubchatID: id, Status: chatstore.SubStatusPaused}, err
+		}
 		dur := time.Duration(config.SubagentTimeout(r.Cfg)) * time.Minute
 		roundCtx, cancel := context.WithDeadline(ctx, time.Now().Add(dur))
 		provider, model := r.Cfg.Current.Provider, r.Model
@@ -156,6 +159,9 @@ func (r *Runtime) runNestedWithConfig(ctx context.Context, cfg NestedRunConfig) 
 		}
 		turn, legacySW, err := r.streamNestedAssistant(roundCtx, streamOut, system, msgs, r.subSessionImageFiles(sess), forceDisable, effort, cfg, id, fastMode)
 		cancel()
+		if ctx.Err() != nil {
+			err = ctx.Err()
+		}
 		if errors.Is(err, context.DeadlineExceeded) {
 			flushUsageStats()
 			logging.Log(logging.WARNING_LOG_LEVEL, "subagent round deadline exceeded", logging.LogOptions{Params: map[string]any{"timeout_min": config.SubagentTimeout(r.Cfg)}})

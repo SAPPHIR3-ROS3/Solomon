@@ -56,16 +56,25 @@ func (a *chatAPI) handleSendChatMessage(w http.ResponseWriter, r *http.Request, 
 			writeAPIError(w, http.StatusBadRequest, errors.New("send attachments as a message, separately from slash commands"))
 			return
 		}
-		a.handleSendSlashCommand(w, r, projectID, projectRoot, chatID, sess, content, clientSurface(r, req.Surface))
+		a.handleSendSlashCommand(w, r, projectID, projectRoot, chatID, sess, content, clientSurface(r, req.Surface), req.RequestID)
 		return
 	}
 	policy := agentpermissions.Active()
+	policy.Files, policy.Web = agentpermissions.ChatAccess(policy, sess.FileAccess, sess.WebAccess)
 	webAccess, err := policy.ResolveWebAccess(req.WebAccess)
 	if err != nil {
 		writeAPIError(w, http.StatusBadRequest, err)
 		return
 	}
 	fileAccess, err := policy.ResolveFileAccess(req.FileAccess)
+	if err != nil {
+		writeAPIError(w, http.StatusBadRequest, err)
+		return
+	}
+	if level, err := policy.ResolveUsage(sess.UsageAccess); err == nil {
+		policy.Usage = level
+	}
+	usageAccess, err := policy.ResolveUsage(req.UsageAccess)
 	if err != nil {
 		writeAPIError(w, http.StatusBadRequest, err)
 		return
@@ -84,7 +93,7 @@ func (a *chatAPI) handleSendChatMessage(w http.ResponseWriter, r *http.Request, 
 	}
 
 	key := projectID + "\x00" + chatID
-	run, ok := a.beginRun(key)
+	run, ok := a.beginRun(r.Context(), key, req.RequestID)
 	if !ok {
 		writeAPIError(w, http.StatusConflict, errors.New("chat is already running"))
 		return
@@ -116,9 +125,14 @@ func (a *chatAPI) handleSendChatMessage(w http.ResponseWriter, r *http.Request, 
 
 	go func() {
 		rt := agentruntime.NewRuntime(nil, cfg, prov, projectID, projectRoot, sess)
+		rt.ActiveServerSettings = a.ActiveServerSettings
 		rt.Mode = mode
 		rt.FileAccess = fileAccess
 		rt.WebAccess, rt.ApproveWeb = webAccess, a.webAccess.Approver(key)
+		rt.Usage, rt.ApproveUsage = usageAccess, a.webAccess.UsageApprover(key)
+		if req.UsageAccess == "" && sess.UsageAccess == "" {
+			rt.Usage = ""
+		}
 		rt.Out = io.Discard
 		rt.EventSink = run
 		rt.Surface = surface
@@ -146,10 +160,10 @@ func (a *chatAPI) handleSendChatMessage(w http.ResponseWriter, r *http.Request, 
 				select {
 				case <-assistantRequestWritten:
 				case <-assistantDone:
-				case <-a.daemonCtx.Done():
+				case <-run.ctx.Done():
 					return
 				}
-				titleCtx, cancel := context.WithTimeout(a.daemonCtx, chatTitleTimeout)
+				titleCtx, cancel := context.WithTimeout(run.ctx, chatTitleTimeout)
 				defer cancel()
 				if title := rt.FinalizeChatTitle(titleCtx, titleInput); title != "" {
 					run.Emit(apiEvent("chat_title", map[string]any{
@@ -169,9 +183,6 @@ func (a *chatAPI) handleSendChatMessage(w http.ResponseWriter, r *http.Request, 
 		close(assistantDone)
 		<-titleDone
 		_ = rt.Close()
-		if run.ctx.Err() != nil && a.daemonCtx.Err() == nil {
-			run.Emit(apiEvent("chat_interrupted", map[string]any{"chatID": chatID}))
-		}
 		if latest, readErr := chatstore.ReadSession(projectID, chatID); readErr == nil {
 			saveRateLimitState(projectID, latest, rateLimitTarget(cfg, rt), promptErr)
 			run.Emit(apiEvent("chat_snapshot", map[string]any{

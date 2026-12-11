@@ -1,4 +1,4 @@
-import type { FileAccessLevel, WebAccessLevel } from "../chat/permissionDefaults";
+import type { FileAccessLevel, WebAccessLevel, UsageAccessLevel } from "../chat/permissionDefaults";
 import { ProviderQuotaControl } from "../home/ProviderQuotaControl";
 import { useGUIChatPreferencesState } from "../settings/chatPreferences";
 import { composerDraftKey } from "../chat/composerDrafts";
@@ -37,7 +37,7 @@ type WelcomeProps = {
   onOpenNewProject?: () => void;
   onOpenTemporaryWorkspace?: () => void;
   onTemporaryWorkspacePathChange?: (path: string) => void;
-  onSend?: (content: string, images?: ComposerImageAttachment[], clips?: ComposerTerminalClip[], fileAccess?: FileAccessLevel, webAccess?: WebAccessLevel) => void | Promise<void>;
+  onSend?: (content: string, images?: ComposerImageAttachment[], clips?: ComposerTerminalClip[], fileAccess?: FileAccessLevel, webAccess?: WebAccessLevel, usageAccess?: UsageAccessLevel) => void | Promise<void>;
   onWorkspaceChange?: (project: Project | null) => void;
   isSending?: boolean;
   isTemporaryWorkspaceActive?: boolean;

@@ -48,7 +48,7 @@ func (a *chatAPI) handleProjectSlashCommands(w http.ResponseWriter, r *http.Requ
 
 var slashANSI = regexp.MustCompile(`\x1b\[[0-?]*[ -/]*[@-~]`)
 
-func (a *chatAPI) handleSendSlashCommand(w http.ResponseWriter, r *http.Request, projectID, root, chatID string, sess *chatstore.Session, content, surface string) {
+func (a *chatAPI) handleSendSlashCommand(w http.ResponseWriter, r *http.Request, projectID, root, chatID string, sess *chatstore.Session, content, surface, requestID string) {
 	regenerateCommand := strings.EqualFold(strings.Fields(content)[0], "/regenerate")
 	var provider, model string
 	if regenerateCommand {
@@ -79,7 +79,7 @@ func (a *chatAPI) handleSendSlashCommand(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	key := projectID + "\x00" + chatID
-	run, ok := a.beginRun(key)
+	run, ok := a.beginRun(r.Context(), key, requestID)
 	if !ok {
 		writeAPIError(w, http.StatusConflict, errors.New("chat is already running"))
 		return
@@ -95,7 +95,9 @@ func (a *chatAPI) handleSendSlashCommand(w http.ResponseWriter, r *http.Request,
 	go func() {
 		defer a.finishRun(key, run)
 		rt := agentruntime.NewCommandRuntime(run.ctx, cfg, prov, projectID, root, sess, content, func(rt *agentruntime.Runtime) {
-			rt.WebAccess, rt.ApproveWeb = agentpermissions.Active().Web, a.webAccess.Approver(key)
+			rt.FileAccess, rt.WebAccess = agentpermissions.ChatAccess(agentpermissions.Active(), sess.FileAccess, sess.WebAccess)
+			rt.ApproveWeb = a.webAccess.Approver(key)
+			rt.ApproveUsage = a.webAccess.UsageApprover(key)
 			a.attachBrowser(run.ctx, rt, projectID, chatID)
 		})
 		defer rt.Close()
@@ -108,7 +110,7 @@ func (a *chatAPI) handleSendSlashCommand(w http.ResponseWriter, r *http.Request,
 		commandErr := rt.RunGUISlash(run.ctx, content)
 		// Name a new chat after the skill request once the turn ends, so the title request never competes with it.
 		if generateTitle && run.ctx.Err() == nil {
-			titleCtx, cancel := context.WithTimeout(a.daemonCtx, chatTitleTimeout)
+			titleCtx, cancel := context.WithTimeout(run.ctx, chatTitleTimeout)
 			if title := rt.FinalizeChatTitle(titleCtx, skillTitleInput(content)); title != "" {
 				run.Emit(apiEvent("chat_title", map[string]any{"chatID": chatID, "title": title}))
 			}

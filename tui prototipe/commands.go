@@ -10,6 +10,7 @@ func (m model) runSlashCommand(input string) (model, bool) {
 	if !strings.HasPrefix(command, "/") {
 		return m, false
 	}
+	if fields := strings.Fields(command); len(fields) > 0 && fields[0] == "/agent-permissions" { return m, false }
 	switch command {
 	case "/components":
 		m.componentOpen = true
@@ -49,14 +50,7 @@ func (m model) submitPrompt() (tea.Model, tea.Cmd) {
 		return updated, nil
 	}
 	if prompt != "" && len(m.streaming) == 0 {
-		m.history = append(m.history, prompt)
-		m.historyIndex = -1
-		m.draft = nil
-		m.scroll = 0
-		m.messages = append(m.messages, message{"YOU", prompt})
-		m.streaming = []rune("This is a simulated response, not a live agent run. Your message was received locally. Try resizing the terminal or scrolling the conversation. Press Ctrl+N to start a new thread and see the banner again.")
-		m.status = "Generating response…"
-		return m, pulse()
+		return m.sendBackend(prompt)
 	}
 
 	return m, nil

@@ -2,6 +2,7 @@ package test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -112,5 +113,86 @@ func TestServerRuntime_firstChatGeneratesTitleConcurrentlyWithAssistant(t *testi
 	}
 	if !bytes.Contains(responseBody, []byte("\"type\":\"chat_snapshot\"")) || !bytes.Contains(responseBody, []byte("\"title\":\"generated-title\"")) {
 		t.Fatalf("final snapshot does not contain generated title: %s", responseBody)
+	}
+}
+
+func TestServerRuntime_stopCancelsAssistantAndTitleRequests(t *testing.T) {
+	started := make(chan struct{}, 2)
+	canceled := make(chan struct{}, 2)
+	release := make(chan struct{})
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			return
+		}
+		if _, err := io.Copy(io.Discard, r.Body); err != nil {
+			return
+		}
+		started <- struct{}{}
+		select {
+		case <-r.Context().Done():
+			canceled <- struct{}{}
+		case <-release:
+		}
+	}))
+	defer provider.Close()
+	defer close(release)
+
+	server, stop := startServerForTest(t, serverruntime.Options{})
+	defer stop()
+	writeChatProviderConfig(t, provider.URL)
+	projectID, chatID := createServerTestChat(t, server.URL)
+	endpoint := server.URL + "/__solomon/projects/" + projectID + "/chats/" + chatID
+
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint+"/messages", bytes.NewBufferString(`{"content":"stop both requests"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "text/event-stream")
+	stream := make(chan []byte, 1)
+	go func() {
+		response, err := http.DefaultClient.Do(req)
+		if err != nil {
+			stream <- nil
+			return
+		}
+		defer response.Body.Close()
+		body, _ := io.ReadAll(response.Body)
+		stream <- body
+	}()
+	for range 2 {
+		select {
+		case <-started:
+		case <-ctx.Done():
+			t.Fatal("assistant and title requests did not start")
+		}
+	}
+	response := postJSONForServerTest(t, endpoint+"/stop?subagents=true", nil)
+	response.Body.Close()
+	if response.StatusCode != http.StatusAccepted {
+		t.Fatalf("stop status = %d, want %d", response.StatusCode, http.StatusAccepted)
+	}
+	for range 2 {
+		select {
+		case <-canceled:
+		case <-ctx.Done():
+			t.Fatal("stop did not cancel both provider requests")
+		}
+	}
+	if body := <-stream; !bytes.Contains(body, []byte(`"type":"chat_interrupted"`)) {
+		t.Fatalf("stream did not report interruption: %s", body)
+	}
+
+	response = postJSONForServerTest(t, endpoint+"/stop?subagents=true&request_id=delayed", nil)
+	response.Body.Close()
+	if response.StatusCode != http.StatusAccepted {
+		t.Fatalf("stop before admission status = %d, want %d", response.StatusCode, http.StatusAccepted)
+	}
+	response = postJSONForServerTest(t, endpoint+"/messages", map[string]string{"content": "delayed message", "request_id": "delayed"})
+	response.Body.Close()
+	if response.StatusCode != http.StatusConflict {
+		t.Fatalf("stopped message status = %d, want %d", response.StatusCode, http.StatusConflict)
 	}
 }

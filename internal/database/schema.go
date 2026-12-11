@@ -6,7 +6,7 @@ import (
 	"fmt"
 )
 
-const dataSchemaVersion = 11
+const dataSchemaVersion = 13
 
 const dataSchema = `
 CREATE TABLE IF NOT EXISTS project_registration (
@@ -202,6 +202,11 @@ func initialize(ctx context.Context, db *sql.DB, kind Kind) error {
 	}
 	if kind == Data && version < 8 {
 		if err := migrateSidebarOrder(ctx, tx); err != nil {
+			return err
+		}
+	}
+	if kind == Data && version < 13 {
+		if err := migrateChatPermissions(ctx, tx); err != nil {
 			return err
 		}
 	}

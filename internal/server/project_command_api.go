@@ -48,7 +48,7 @@ func (a *chatAPI) handleProjectCommand(w http.ResponseWriter, r *http.Request, p
 		}
 	}
 	key := projectID + "\x00commands"
-	run, ok := a.beginRun(key)
+	run, ok := a.beginRun(r.Context(), key, "")
 	if !ok {
 		writeAPIError(w, http.StatusConflict, errors.New("a project command is already running"))
 		return

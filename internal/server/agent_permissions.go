@@ -1,6 +1,7 @@
 package server
 
 import (
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
 	"net/http"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
@@ -14,4 +15,9 @@ func handleAgentPermissionReleaseVerification(w http.ResponseWriter, r *http.Req
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"verified": true})
+}
+
+func handleIsolationBackends(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, isolation.Available(r.Context()))
 }

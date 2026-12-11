@@ -14,7 +14,12 @@ import (
 	"solomon-tui-prototypes/daemon"
 )
 
-func TestWebApprovalClient(t *testing.T) {
+func TestWebApprovalClient(t *testing.T) { testApprovalClient(t, false) }
+
+func TestUsageApprovalClient(t *testing.T) { testApprovalClient(t, true) }
+
+func testApprovalClient(t *testing.T, usage bool) {
+	t.Helper()
 	home := t.TempDir()
 	dir := filepath.Join(home, "run", "server")
 	if err := os.MkdirAll(dir, 0700); err != nil {
@@ -36,11 +41,19 @@ func TestWebApprovalClient(t *testing.T) {
 			t.Error("expected local daemon credentials")
 		}
 		if r.Method == http.MethodGet {
+			if usage {
+				fmt.Fprint(w, `[{"id":"test","mode":"usage","kind":"usage","tool":"shell","parentTool":"orchestrate","toolCallId":"parent","host":true,"arguments":{"command":"pwd","trueshell":true}}]`)
+				return
+			}
 			fmt.Fprint(w, `[{"id":"test","mode":"ask-new-links","url":"https://example.com/docs/topic","reusable":true,"sections":["https://example.com/docs"],"redirects":[{"from":"https://example.org","to":"https://example.com/docs/topic","status":302}]}]`)
 			return
 		}
+		expectedAction, expectedSection := "chat-section", "https://example.com/docs"
+		if usage {
+			expectedAction, expectedSection = "once", ""
+		}
 		var decision map[string]string
-		if err := json.NewDecoder(r.Body).Decode(&decision); err != nil || decision["id"] != "test" || decision["action"] != "chat-section" || decision["section"] != "https://example.com/docs" {
+		if err := json.NewDecoder(r.Body).Decode(&decision); err != nil || decision["id"] != "test" || decision["action"] != expectedAction || decision["section"] != expectedSection {
 			t.Errorf("wrong decision: %+v, %v", decision, err)
 		}
 		w.WriteHeader(http.StatusNoContent)
@@ -62,6 +75,15 @@ func TestWebApprovalClient(t *testing.T) {
 		t.Fatal(err)
 	}
 	pending, err := client.WebApprovals(ctx, "project", "chat")
+	if usage {
+		if err != nil || len(pending) != 1 || pending[0].Kind != "usage" || pending[0].Tool != "shell" || pending[0].ParentTool != "orchestrate" || pending[0].ToolCallID != "parent" || !pending[0].Host || len(pending[0].Arguments) == 0 {
+			t.Fatalf("Usage approval: %+v %v", pending, err)
+		}
+		if err := client.DecideWebApproval(ctx, "project", "chat", pending[0].ID, "once", ""); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
 	if err != nil || len(pending) != 1 || !pending[0].Reusable || len(pending[0].Redirects) != 1 || len(pending[0].Sections) != 1 {
 		t.Fatalf("pending approvals: %+v, %v", pending, err)
 	}

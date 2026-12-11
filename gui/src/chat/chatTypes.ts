@@ -1,4 +1,4 @@
-import type { FileAccessLevel, WebAccessLevel } from "./permissionDefaults";
+import type { FileAccessLevel, WebAccessLevel, UsageAccessLevel } from "./permissionDefaults";
 /** Transcript model returned by the real daemon chat API. */
 export type ChatSource = "daemon";
 
@@ -109,6 +109,7 @@ export type ChatFileChange = {
 export type ChatMessage = {
   fileAccess?: FileAccessLevel;
   webAccess?: WebAccessLevel;
+  usageAccess?: UsageAccessLevel;
   fileChanges?: ChatFileChange[];
   checkpointBranch?: string;
   checkpointSeq?: number;
@@ -151,7 +152,13 @@ export type RateLimitResumeTarget = {
   subagents?: RateLimitResumeSubagent[];
 };
 
-export type Chat = {
+export type ChatPermissions = {
+  fileAccess?: FileAccessLevel;
+  webAccess?: WebAccessLevel;
+  usageAccess?: UsageAccessLevel;
+};
+
+export type Chat = ChatPermissions & {
   /** Transport metadata kept on cached API responses. */
   source?: ChatSource;
   createdAt?: number;

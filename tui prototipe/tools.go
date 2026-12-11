@@ -178,7 +178,15 @@ func formatToolDuration(milliseconds float64) string {
 }
 
 func insetToolCard(rows []string, width int, status string) string {
-	frame := []string{"   " + text("╭"+strings.Repeat("─", width)+"╮", border)}
+	return titledInsetToolCard(rows, width, status, "")
+}
+
+func titledInsetToolCard(rows []string, width int, status, title string) string {
+	top := text("╭"+strings.Repeat("─", width)+"╮", border)
+	if title != "" && width >= len(title)+4 {
+		top = text("╭─ ", border) + bold(title, cyan) + text(" "+strings.Repeat("─", width-len(title)-3)+"╮", border)
+	}
+	frame := []string{"   " + top}
 	first := true
 	for _, row := range rows {
 		for _, line := range highlightedWrappedLine(row, max(1, width)) {

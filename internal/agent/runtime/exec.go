@@ -45,6 +45,7 @@ func (r *Runtime) toolEnv(inv tooling.Invocation) *agenttools.Env {
 		FileChangesError: func(err error) {
 			logging.Diagnostic("file change tracking unavailable", map[string]any{"error": err.Error()})
 		},
+		ChatID:       r.currentSessionID(),
 		ProjHex:      r.ProjHex,
 		ProjRoot:     r.ProjRoot,
 		FileAccess:   r.FileAccess,
@@ -56,6 +57,7 @@ func (r *Runtime) toolEnv(inv tooling.Invocation) *agenttools.Env {
 			return r.ToolOut.OpenSpill(r.currentSessionID(), path)
 		},
 		Cfg:                     r.Cfg,
+		ActiveServerSettings:    r.ActiveServerSettings,
 		ReloadSettings:          r.reloadSettings,
 		MCP:                     r.MCP,
 		Cloak:                   r.Cloak,
@@ -113,7 +115,7 @@ func (r *Runtime) execTool(ctx context.Context, inv tooling.Invocation) (any, er
 	if execToolHook != nil {
 		return execToolHook(ctx, inv)
 	}
-	ctx = r.webContext(ctx)
+	ctx = r.usageContext(r.webContext(ctx))
 	env := r.toolEnv(inv)
 	env.ParentToolCallID = inv.ToolCallID
 	return agenttools.Exec(ctx, env, r.Mode, inv)

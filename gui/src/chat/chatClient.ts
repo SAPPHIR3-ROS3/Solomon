@@ -1,4 +1,4 @@
-import type { FileAccessLevel, WebAccessLevel } from "./permissionDefaults";
+import { fileAccessLevels, webAccessLevels, usageAccessLevels, type FileAccessLevel, type WebAccessLevel, type UsageAccessLevel } from "./permissionDefaults";
 import { chatRequest, contextualChatError } from "./chatRequest";
 import { notifyNotification } from "../notifications/store";
 import { measureNavigation, measureNavigationSync } from "./navigationPerformance";
@@ -6,7 +6,7 @@ import { initialClient, serverEndpoint } from "../platform";
 import type { ComposerImageAttachment } from "./composerTypes";
 export { applyLiveStreamEvent, preserveLiveWorkState } from "./events";
 import { arrayValue, objectValue, stringValue, firstString, messageFromPayload, dateToMilliseconds, chatStatusFromPayload, subchatStatusFromPayload } from "./payload";
-import type { Chat, ChatImage, ChatToolResult } from "./chatTypes";
+import type { Chat, ChatImage, ChatPermissions, ChatToolResult } from "./chatTypes";
 
 export type ChatImageInput = {
   data: string;
@@ -48,10 +48,10 @@ export async function fetchLiveChat(projectID: string, chatID: string, signal?: 
   return measureNavigationSync(navigationID, "chat.normalize", () => liveChatFromPayload(payload, projectID, assetOrigin(endpoint)));
 }
 
-export async function createLiveChat(projectID: string, title = "", signal?: AbortSignal): Promise<LiveChat> {
+export async function createLiveChat(projectID: string, title = "", signal?: AbortSignal, permissions?: ChatPermissions): Promise<LiveChat> {
   const endpoint = await serverEndpoint(`${projectChatsPath(projectID)}`);
   const response = await chatRequest("Unable to create chat", endpoint, {
-    body: JSON.stringify(title.trim() ? { title: title.trim() } : {}),
+    body: JSON.stringify({ title: title.trim() || undefined, ...permissions }),
     headers: { "Content-Type": "application/json" },
     method: "POST",
     signal,
@@ -78,6 +78,22 @@ export async function sendProjectCommand(projectID: string, content: string, sig
   return payload.open_chat === true;
 }
 
+export async function updateLiveChatPermissions(projectID: string, chatID: string, permissions: ChatPermissions): Promise<ChatPermissions> {
+  const endpoint = await serverEndpoint(`${chatPath(projectID, chatID)}/permissions`);
+  const operation = "Unable to save chat permissions";
+  const response = await chatRequest(operation, endpoint, {
+    body: JSON.stringify(permissions),
+    headers: { "Content-Type": "application/json" },
+    method: "PATCH",
+  });
+  const saved = objectValue(await readResponsePayload(response, operation));
+  return {
+    ...(typeof saved.fileAccess === "string" && { fileAccess: fileAccessLevels.find((level) => level === saved.fileAccess) }),
+    ...(typeof saved.usageAccess === "string" && { usageAccess: usageAccessLevels.find((level) => level === saved.usageAccess) }),
+    ...(typeof saved.webAccess === "string" && { webAccess: webAccessLevels.find((level) => level === saved.webAccess) }),
+  };
+}
+
 export async function renameLiveChat(projectID: string, chatID: string, title: string): Promise<LiveChat> {
   const endpoint = await serverEndpoint(chatPath(projectID, chatID));
   const response = await chatRequest("Unable to rename chat", endpoint, {
@@ -101,8 +117,11 @@ export async function deleteLiveChatMessage(projectID: string, chatID: string, m
   return liveChatFromPayload(payload, projectID, assetOrigin(endpoint));
 }
 
-export async function stopLiveChat(projectID: string, chatID: string, includeSubagents = false): Promise<void> {
-  const endpoint = await serverEndpoint(`${chatPath(projectID, chatID)}/stop${includeSubagents ? "?subagents=true" : ""}`);
+export async function stopLiveChat(projectID: string, chatID: string, includeSubagents = false, requestID?: string): Promise<void> {
+  const params = new URLSearchParams();
+  if (includeSubagents) params.set("subagents", "true");
+  if (requestID) params.set("request_id", requestID);
+  const endpoint = await serverEndpoint(`${chatPath(projectID, chatID)}/stop${params.size ? `?${params}` : ""}`);
   const response = await chatRequest("Unable to stop chat", endpoint, { method: "POST" });
   await readResponsePayload(response, "Unable to stop chat");
 }
@@ -140,12 +159,14 @@ export async function streamLiveChatMessage(
   clips: ChatClipInput[],
   fileAccess: FileAccessLevel | undefined,
   webAccess: WebAccessLevel | undefined,
+  requestID: string,
   signal: AbortSignal,
   onEvent: ChatStreamEventHandler,
+  usageAccess?: UsageAccessLevel,
 ): Promise<void> {
   const endpoint = await serverEndpoint(`${chatPath(projectID, chatID)}/messages`);
   const response = await chatRequest("Unable to send message", endpoint, {
-    body: JSON.stringify({ content, images, clips, fileAccess, webAccess, surface: initialClient().surface }),
+    body: JSON.stringify({ content, images, clips, fileAccess, webAccess, usageAccess, request_id: requestID, surface: initialClient().surface }),
     headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
     method: "POST",
     signal,
@@ -225,6 +246,9 @@ export function liveChatFromPayload(payload: unknown, projectID: string, imageOr
   return {
     createdAt: dateToMilliseconds(stringValue(record.createdAt)),
     id: stringValue(record.id),
+    fileAccess: fileAccessLevels.find((level) => level === record.fileAccess),
+    usageAccess: usageAccessLevels.find((level) => level === record.usageAccess),
+    webAccess: webAccessLevels.find((level) => level === record.webAccess),
     messages,
     modeSwitchTarget: record.mode === "agent" ? undefined : "agent",
     projectID,

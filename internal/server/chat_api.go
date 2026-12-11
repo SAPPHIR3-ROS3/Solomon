@@ -23,14 +23,16 @@ const (
 )
 
 type chatAPI struct {
-	daemonCtx          context.Context
-	activeMu           sync.Mutex
-	active             map[string]*chatRun
-	rateLimitSchedules map[string]*rateLimitSchedule
-	atMentionIndex     *atmention.IndexCache
-	browsers           *cloak.Sessions
-	webAccess          webaccess.Broker
-	webApprovalToken   string
+	ActiveServerSettings func() map[string]any
+	daemonCtx            context.Context
+	activeMu             sync.Mutex
+	active               map[string]*chatRun
+	rateLimitSchedules   map[string]*rateLimitSchedule
+	stoppedRequests      map[string]struct{}
+	atMentionIndex       *atmention.IndexCache
+	browsers             *cloak.Sessions
+	webAccess            webaccess.Broker
+	webApprovalToken     string
 }
 
 func newChatAPI(daemonCtx context.Context) *chatAPI {
@@ -39,14 +41,16 @@ func newChatAPI(daemonCtx context.Context) *chatAPI {
 		browsers:           cloak.NewSessions(daemonCtx, func() (*cloak.Client, error) { return cloak.NewClient(cloak.Options{WebPolicy: true}) }),
 		active:             make(map[string]*chatRun),
 		rateLimitSchedules: make(map[string]*rateLimitSchedule),
+		stoppedRequests:    make(map[string]struct{}),
 		atMentionIndex:     atmention.NewIndexCache(),
 	}
 }
 
-func (a *chatAPI) beginRun(key string) (*chatRun, bool) {
+func (a *chatAPI) beginRun(ctx context.Context, key, requestID string) (*chatRun, bool) {
 	a.activeMu.Lock()
 	defer a.activeMu.Unlock()
-	if _, ok := a.active[key]; ok {
+	_, stopped := a.stoppedRequests[chatRequestKey(key, requestID)]
+	if _, ok := a.active[key]; ok || stopped || ctx.Err() != nil {
 		return nil, false
 	}
 	a.cancelRateLimitScheduleLocked(key)
@@ -58,11 +62,11 @@ func (a *chatAPI) beginRun(key string) (*chatRun, bool) {
 
 func (a *chatAPI) finishRun(key string, run *chatRun) {
 	logging.Diagnostic("chat run finished", map[string]any{"run_id": fmt.Sprintf("%x", sha256.Sum256([]byte(key)))[:16], "duration_ms": time.Since(run.startedAt).Milliseconds(), "canceled": run.ctx.Err() != nil})
-	run.finish()
 	a.activeMu.Lock()
 	if a.active[key] == run {
 		delete(a.active, key)
 	}
+	run.finish()
 	a.activeMu.Unlock()
 }
 
@@ -73,15 +77,36 @@ func (a *chatAPI) runActive(key string) bool {
 	return ok
 }
 
-func (a *chatAPI) cancelRun(key string) bool {
+func chatRequestKey(key, id string) string {
+	if id == "" || len(id) > 80 {
+		return ""
+	}
+	return key + "\x00" + id
+}
+
+func (a *chatAPI) cancelRun(key, requestID string) bool {
 	a.activeMu.Lock()
+	if requestKey := chatRequestKey(key, requestID); requestKey != "" {
+		if _, exists := a.stoppedRequests[requestKey]; !exists {
+			a.stoppedRequests[requestKey] = struct{}{}
+			time.AfterFunc(time.Minute, func() {
+				a.activeMu.Lock()
+				delete(a.stoppedRequests, requestKey)
+				a.activeMu.Unlock()
+			})
+		}
+	}
 	run, ok := a.active[key]
+	scheduled := a.rateLimitSchedules[key] != nil
+	a.cancelRateLimitScheduleLocked(key)
+	if ok {
+		run.cancel()
+	}
 	a.activeMu.Unlock()
 	if !ok {
-		return false
+		return scheduled
 	}
 	logging.Diagnostic("chat run cancellation requested", map[string]any{"run_id": fmt.Sprintf("%x", sha256.Sum256([]byte(key)))[:16]})
-	run.cancel()
 	return true
 }
 

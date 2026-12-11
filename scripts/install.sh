@@ -347,22 +347,26 @@ ensure_go() {
 # Shared by the standalone installer and source builds.
 ensure_linux_desktop_libraries() {
   [[ "$(uname -s)" == Linux ]] || return 0
-  local mode="$1" cache manager
+  local mode="$1" cache manager libraries_ready=false
   local -a packages elevate=()
   case "$mode" in
     runtime)
       cache="$(ldconfig -p 2>/dev/null || true)"
       if [[ "$cache" == *'libgtk-3.so.0 '* && "$cache" == *'libwebkit2gtk-4.1.so.0 '* ]]; then
-        return 0
+        libraries_ready=true
       fi
       ;;
     build)
       if pkg-config --exists gtk+-3.0 webkit2gtk-4.1 2>/dev/null; then
-        return 0
+        libraries_ready=true
       fi
       ;;
     *) return 2 ;;
   esac
+
+  if [[ "$libraries_ready" == true ]] && command -v bwrap >/dev/null; then
+    return 0
+  fi
 
   # Match package names to the native package manager. On apt the WebKit
   # package pulls in GTK3, including the t64 variant where applicable.
@@ -383,9 +387,12 @@ ensure_linux_desktop_libraries() {
     packages=(libgtk-3-0 libwebkit2gtk-4_1-0)
     [[ "$mode" != build ]] || packages=(pkg-config gtk3-devel webkit2gtk4.1-devel)
   else
-    echo '[install] No supported Linux package manager found. Install GTK3 and WebKitGTK 4.1 manually (including development packages for a source build).' >&2
+    echo '[install] No supported Linux package manager found. Install Bubblewrap, GTK3 and WebKitGTK 4.1 manually (including development packages for a source build).' >&2
     return 1
   fi
+
+  [[ "$libraries_ready" != true ]] || packages=()
+  command -v bwrap >/dev/null || packages+=(bubblewrap)
 
   if (( EUID != 0 )); then
     if ! command -v sudo >/dev/null; then
@@ -401,6 +408,10 @@ ensure_linux_desktop_libraries() {
     pacman) "${elevate[@]}" pacman -S --needed --noconfirm "${packages[@]}" ;;
     zypper) "${elevate[@]}" zypper --non-interactive install "${packages[@]}" ;;
   esac || return $?
+  if ! command -v bwrap >/dev/null; then
+    echo '[install] Bubblewrap was installed but bwrap is still unavailable on PATH.' >&2
+    return 1
+  fi
   if [[ "$mode" == build ]] && ! pkg-config --exists gtk+-3.0 webkit2gtk-4.1; then
     echo '[install] GTK3 and WebKitGTK 4.1 are still not visible to pkg-config. Check PKG_CONFIG_PATH and the installed development packages.' >&2
     return 1
@@ -1099,7 +1110,7 @@ main() {
   installer_step 'Runtime configuration' 'Correct the reported port or JSON error; check configuration directory permissions.'
   configure_runtime_defaults
   if [[ "$(uname -s)" == Linux ]]; then
-    installer_step 'Linux desktop libraries' 'Check sudo permissions and that GTK3 and WebKitGTK 4.1 are available in the enabled repositories.'
+    installer_step 'Linux system dependencies' 'Check sudo permissions and that Bubblewrap, GTK3 and WebKitGTK 4.1 are available in the enabled repositories.'
     ensure_linux_desktop_libraries runtime
   fi
   installer_step 'Solomon CLI and desktop setup' 'Check the reported release URL, checksum, active daemon or desktop setup error. Use solomon upgrade if Solomon is running.'

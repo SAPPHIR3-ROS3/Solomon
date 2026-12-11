@@ -99,8 +99,8 @@ func storeChatWithDB(ctx context.Context, db chatTransactionStarter, home, proje
 		return err
 	}
 	_, err = tx.Exec(`
-INSERT INTO chat_session(sha256, project_id, chat_id, epoch_ns, format_version, title, last_activity, last_user_activity, metadata, sidebar_activity_ns)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO chat_session(sha256, project_id, chat_id, epoch_ns, format_version, title, last_activity, last_user_activity, metadata, sidebar_activity_ns, file_access, web_access, usage_access)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(sha256) DO UPDATE SET title = excluded.title, last_activity = excluded.last_activity,
 last_user_activity = excluded.last_user_activity, metadata = excluded.metadata,
 sidebar_activity_ns = excluded.sidebar_activity_ns
@@ -108,7 +108,7 @@ WHERE chat_session.title IS NOT excluded.title OR chat_session.last_activity IS 
 OR chat_session.last_user_activity IS NOT excluded.last_user_activity OR chat_session.metadata IS NOT excluded.metadata`,
 		key, project, session.ID, session.CreatedAt.UnixNano(), chatFormatVersion, session.Title,
 		SessionActivityTime(session).UTC().Format(time.RFC3339Nano),
-		summaryLastUserActivity(session).UTC().Format(time.RFC3339Nano), string(raw), sidebarActivity(session).UnixNano())
+		summaryLastUserActivity(session).UTC().Format(time.RFC3339Nano), string(raw), sidebarActivity(session).UnixNano(), session.FileAccess, session.WebAccess, session.UsageAccess)
 	if err != nil {
 		return err
 	}
@@ -158,12 +158,12 @@ func readStoredChat(db *sql.DB, home, project, id string) (*Session, bool, error
 		return nil, false, err
 	}
 	defer tx.Rollback()
-	var key, metadata, currentID string
+	var key, metadata, currentID, fileAccess, webAccess, usageAccess string
 	var version int
 	err = tx.QueryRow(`
-SELECT c.sha256, c.metadata, c.chat_id, c.format_version
+SELECT c.sha256, c.metadata, c.chat_id, c.format_version, c.file_access, c.web_access, c.usage_access
 FROM chat_session c JOIN chat_legacy_alias a ON a.session_id = c.sha256
-WHERE a.project_id = ? AND a.chat_id = ?`, project, id).Scan(&key, &metadata, &currentID, &version)
+WHERE a.project_id = ? AND a.chat_id = ?`, project, id).Scan(&key, &metadata, &currentID, &version, &fileAccess, &webAccess, &usageAccess)
 	if errors.Is(err, sql.ErrNoRows) {
 		var known bool
 		err := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM chat_legacy_alias WHERE project_id = ? AND chat_id = ?)", project, id).Scan(&known)
@@ -180,6 +180,7 @@ WHERE a.project_id = ? AND a.chat_id = ?`, project, id).Scan(&key, &metadata, &c
 		return nil, true, err
 	}
 	session.ID = currentID
+	session.FileAccess, session.WebAccess, session.UsageAccess = fileAccess, webAccess, usageAccess
 	streams := make(map[string]*[]Message)
 	for _, stream := range streamsFor(&session) {
 		streams[stream.name] = stream.messages

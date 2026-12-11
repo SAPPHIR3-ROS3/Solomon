@@ -51,3 +51,11 @@
   border-radius: 4px;
   font: inherit;
 }
+
+.web-approval pre.web-approval-section {
+  display: block;
+  max-height: 12rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

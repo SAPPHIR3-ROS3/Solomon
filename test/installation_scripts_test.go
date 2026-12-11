@@ -357,3 +357,51 @@ if ([IO.File]::ReadAllText($original) -ne 'previous binary') { throw 'Failed des
 		t.Fatalf("PowerShell installer regression: %v\n%s", err, output)
 	}
 }
+
+func TestLinuxInstallerInstallsMissingBubblewrap(t *testing.T) {
+	bash, installer := installerBash(t), installerScriptFixture(t)
+	for _, manager := range []string{"apt-get", "dnf", "pacman", "zypper"} {
+		for _, mode := range []string{"runtime", "build"} {
+			t.Run(manager+"/"+mode, func(t *testing.T) {
+				cmd := exec.Command(bash, "-c", `
+source "$1"
+fixture_manager="$2"
+mode="$3"
+installed=false
+calls=0
+uname() { echo Linux; }
+ldconfig() { printf 'libgtk-3.so.0 \nlibwebkit2gtk-4.1.so.0 \n'; }
+pkg-config() { return 0; }
+command() {
+  case "$2" in
+    bwrap) [[ "$installed" == true ]] ;;
+    apt-get|dnf|pacman|zypper) [[ "$2" == "$fixture_manager" ]] ;;
+    *) builtin command "$@" ;;
+  esac
+}
+sudo() { "$@"; }
+install_package() {
+  local package
+  [[ "$1" != update ]] || return 0
+  for package; do
+    case "$package" in
+      bubblewrap) installed=true; calls=$((calls + 1)) ;;
+      install|-y|-S|--needed|--noconfirm|--non-interactive) ;;
+      *) return 1 ;;
+    esac
+  done
+}
+apt-get() { install_package "$@"; }
+dnf() { install_package "$@"; }
+pacman() { install_package "$@"; }
+zypper() { install_package "$@"; }
+ensure_linux_desktop_libraries "$mode" && [[ "$installed" == true && "$calls" == 1 ]] &&
+  ensure_linux_desktop_libraries "$mode" && [[ "$calls" == 1 ]]
+`, "bash", installer, manager, mode)
+				if out, err := cmd.CombinedOutput(); err != nil {
+					t.Fatalf("installer failed: %v\n%s", err, out)
+				}
+			})
+		}
+	}
+}

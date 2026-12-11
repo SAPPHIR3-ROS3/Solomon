@@ -136,6 +136,7 @@ func (a *chatAPI) registerWebAccess(mux *http.ServeMux) (func(), error) {
 		return nil, err
 	}
 	a.webApprovalToken = token
+	mux.HandleFunc("GET /__solomon/agent-permissions/backends", handleIsolationBackends)
 	mux.HandleFunc("GET /__solomon/web-access/pending", a.handleWebPending)
 	mux.HandleFunc("POST /__solomon/web-access/pending", a.handleWebPending)
 	mux.HandleFunc("GET /__solomon/web-access/grants", a.handleWebGrants)

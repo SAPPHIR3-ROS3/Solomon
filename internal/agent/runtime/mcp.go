@@ -26,7 +26,7 @@ import (
 func (r *Runtime) InitMCP(ctx context.Context) {
 	options := &solomonmcp.ManagerOptions{LazyInternalAdapters: true}
 	if r.WebAccess != "" {
-		options.WebPolicy = r.webContext(ctx)
+		options.WebPolicy = r.usageContext(r.webContext(ctx))
 	}
 	if home, err := paths.SolomonHome(); err == nil {
 		options.InternalRateLimitPath = filepath.Join(home, "web-adapter-cooldowns.json")

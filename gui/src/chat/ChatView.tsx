@@ -1,5 +1,4 @@
 import { WebApprovalCard } from "./WebApprovalCard";
-import type { FileAccessLevel, WebAccessLevel } from "./permissionDefaults";
 import type { LiveChat } from "./chatClient";
 import { ScrollToBottom } from "./scroll/Bottom";
 import { SubchatNavigator } from "./subagents/Navigator";
@@ -17,10 +16,10 @@ import { composerDraftKey } from "./composerDrafts";
 import { NotificationControl } from "../notifications/Notifications";
 import { type CSSProperties, memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { markNavigationCommit, navigationForChat } from "./navigationPerformance";
-import type { Chat, ChatMessage, ChatToolCall } from "./chatTypes";
+import type { Chat, ChatMessage, ChatPermissions, ChatToolCall } from "./chatTypes";
 import { ChatComposer, type ChatComposerMenu } from "./ChatComposer";
 import type { ComposerImageAttachment, ComposerTerminalClip } from "./composerTypes";
-import { fetchChatHistory, snapshotComposerImages } from "./chatClient";
+import { fetchChatHistory, snapshotComposerImages, updateLiveChatPermissions } from "./chatClient";
 import { updateChat } from "./chatStore";
 import { useChatScroll } from "./useChatScroll";
 import { ModeSwitchNotice, RateLimitResumeCard, SubagentActivityIndicator } from "./ChatMessageParts";
@@ -226,14 +225,18 @@ export function ChatView({ bottomInset = 0, branch, chat, isStreaming = false, l
     };
   }, [deleteTarget]);
 
-  async function sendFromComposer(content: string, composerImages: ComposerImageAttachment[], composerClips: ComposerTerminalClip[] = [], fileAccess?: FileAccessLevel, webAccess?: WebAccessLevel) {
+  async function savePermissions(permissions: ChatPermissions) {
+    if (!chat.projectID) return;
+    const saved = await updateLiveChatPermissions(chat.projectID, chat.id, permissions);
+    updateChat(chat.id, (current) => ({ ...current, ...saved }));
+  }
+
+  async function sendFromComposer(content: string, composerImages: ComposerImageAttachment[], composerClips: ComposerTerminalClip[] = []) {
     const messageImages = await snapshotComposerImages(composerImages);
     await onSend(chat.id, {
       content,
       createdAt: Date.now(),
       clips: composerClips,
-      fileAccess,
-      webAccess,
       id: `user-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       images: messageImages,
       role: "user",
@@ -311,6 +314,8 @@ export function ChatView({ bottomInset = 0, branch, chat, isStreaming = false, l
               if (!isModeSwitchPending) setComposerMode(nextMode);
             }}
             onSend={sendFromComposer}
+            permissions={chat.projectID ? chat : undefined}
+            onPermissionsChange={chat.projectID ? savePermissions : undefined}
             onStopStreaming={() => onStopStreaming(chat.id)}
             projectID={chat.projectID}
             draftKey={composerDraftKey(chat.projectID, chat.id)}

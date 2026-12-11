@@ -24,13 +24,13 @@ export async function deletePersistedMessage(chat: Chat, messageID: string) {
   return deleteLiveChatMessage(projectID, chat.id, target);
 }
 
-export async function settleChatStop(projectID: string, chatID: string, includeSubagents = false) {
+export async function settleChatStop(projectID: string, chatID: string, includeSubagents = false, requestID?: string) {
   if (!includeSubagents) {
     const latest = await fetchLiveChat(projectID, chatID);
     if (latest.status !== "running") return latest;
   }
   try {
-    await stopLiveChat(projectID, chatID, includeSubagents);
+    await stopLiveChat(projectID, chatID, includeSubagents, requestID);
   } catch (reason) {
     if (includeSubagents) throw reason;
     const latest = await fetchLiveChat(projectID, chatID);
