@@ -70,6 +70,9 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 			_ = containerACL(changed[i].path, sid, windows.REVOKE_ACCESS, 0, changed[i].inherit)
 		}
 		if stage != "" {
+			if packages, sidErr := windows.StringToSid("S-1-15-2-1"); sidErr == nil {
+				_ = containerACL(stage, packages, windows.REVOKE_ACCESS, 0, true)
+			}
 			_ = os.RemoveAll(stage)
 		}
 		if scratch != "" {
@@ -185,7 +188,7 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 		if err != nil {
 			return fail(err)
 		}
-		if err = grant(stage, windows.GRANT_ACCESS, windows.FILE_GENERIC_READ|windows.FILE_GENERIC_WRITE|windows.FILE_GENERIC_EXECUTE|windows.DELETE); err != nil {
+		if err = grantWellKnown(stage, "S-1-15-2-1", windows.FILE_GENERIC_READ|windows.FILE_GENERIC_WRITE|windows.FILE_GENERIC_EXECUTE|windows.DELETE); err != nil {
 			return fail(err)
 		}
 		if err = copyTree(workspace, stage); err != nil {
@@ -291,21 +294,38 @@ func windowsPowerShell(path string) bool {
 }
 
 func stageWorkspace(target string) (string, error) {
-	volume := filepath.VolumeName(target)
-	if volume == "" {
-		return "", fmt.Errorf("stage workspace: %s has no volume", target)
+	var bases []string
+	if system := os.Getenv("SystemRoot"); system != "" {
+		bases = append(bases, filepath.Join(system, "Temp", "SolomonMounts"))
 	}
-	public := filepath.Join(volume+`\`, "Users", "Public", "SolomonMounts")
-	if err := os.MkdirAll(public, 0700); err != nil {
-		return "", fmt.Errorf("stage workspace: %w", err)
+	if volume := filepath.VolumeName(target); volume != "" {
+		bases = append(bases, filepath.Join(volume+`\`, "Users", "Public", "SolomonMounts"))
 	}
-	command := exec.Command(filepath.Join(os.Getenv("SystemRoot"), "System32", "icacls.exe"), public, "/grant", "*S-1-5-32-545:(OI)(CI)M", "/Q")
-	_ = command.Run()
-	stage := filepath.Join(public, "solomon-"+rand.Text())
-	if err := os.MkdirAll(stage, 0700); err != nil {
-		return "", fmt.Errorf("stage workspace: %w", err)
+	var last error
+	for _, base := range bases {
+		if err := os.MkdirAll(base, 0700); err != nil {
+			last = err
+			continue
+		}
+		stage := filepath.Join(base, "solomon-"+rand.Text())
+		if err := os.MkdirAll(stage, 0700); err != nil {
+			last = err
+			continue
+		}
+		return stage, nil
 	}
-	return stage, nil
+	if last == nil {
+		last = fmt.Errorf("stage workspace: %s has no usable directory", target)
+	}
+	return "", fmt.Errorf("stage workspace: %w", last)
+}
+
+func grantWellKnown(path, sid string, access windows.ACCESS_MASK) error {
+	parsed, err := windows.StringToSid(sid)
+	if err != nil {
+		return err
+	}
+	return containerACL(path, parsed, windows.GRANT_ACCESS, access, true)
 }
 
 func copyTree(src, dst string) error {
