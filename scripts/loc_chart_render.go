@@ -11,16 +11,11 @@ import (
 )
 
 const (
-	yGridStep    = 5000
-	minSlotW     = 10.0
-	minPlotW     = 1100.0
-	viewHMin     = 520.0
-	viewHOverW   = 0.28
-	viewAspectWH      = 2.0277
+	yGridStep         = 20000
 	viewportH         = "98vh"
-	chartML           = 12.0
+	chartML           = 65.0
 	chartMR           = 12.0
-	chartMT           = 16.0
+	chartMT           = 54.0
 	legendPadFromPlot = 40.0
 	legendHeight      = 20.0
 	chartBottomPad    = 24.0
@@ -35,51 +30,26 @@ type chartLayout struct {
 	mb    float64
 }
 
-func chartSize(n int) chartLayout {
-	plotW := float64(n) * minSlotW
-	if plotW < minPlotW {
-		plotW = minPlotW
-	}
-	w := int(chartML + chartMR + plotW)
-	targetH := float64(w) / viewAspectWH
-	minH := float64(w) * viewHOverW
-	if minH < viewHMin {
-		minH = viewHMin
-	}
-	if targetH < minH {
-		targetH = minH
-		w = int(targetH * viewAspectWH)
-	}
-	h := int(targetH)
+func chartSize() chartLayout {
+	const width, height = 1280, 560
 	mb := legendPadFromPlot + legendHeight + chartBottomPad
-	plotH := targetH - chartMT - mb
 	return chartLayout{
-		w: w, h: h, plotH: plotH,
+		w: width, h: height, plotH: height - chartMT - mb,
 		ml: chartML, mr: chartMR, mt: chartMT, mb: mb,
 	}
 }
 
 func writeChart(path string, stats []commitStat) error {
 	n := len(stats)
-	lay := chartSize(n)
+	lay := chartSize()
 	svgW, svgH, plotH := lay.w, lay.h, lay.plotH
 
 	maxY := 1
 	lastLOC := 0
-	for i, s := range stats {
-		if s.totalLOC > maxY {
-			maxY = s.totalLOC
-		}
-		if s.insertions > maxY {
-			maxY = s.insertions
-		}
-		if s.deletions > maxY {
-			maxY = s.deletions
-		}
-		if i == len(stats)-1 {
-			lastLOC = s.totalLOC
-		}
+	for _, stat := range stats {
+		maxY = max(maxY, stat.total())
 	}
+	lastLOC = stats[n-1].total()
 	maxY = ceilToStep(maxY, yGridStep)
 
 	pX0, pX1 := lay.ml, float64(svgW)-lay.mr
@@ -105,7 +75,7 @@ func writeChart(path string, stats []commitStat) error {
   .legend { font: 15px system-ui, Segoe UI, sans-serif; fill: #0f172a; }
   .ref-label { font: 600 14px system-ui, Segoe UI, sans-serif; fill: #1d4ed8; }
 </style>`)
-	fmt.Fprintf(&b, `<text class="title" x="%.0f" y="32">LOC totali (sfondo) con aggiunte e rimosse sovrapposte</text>`, pX0)
+	fmt.Fprintf(&b, `<text class="title" x="%.0f" y="32">Solomon source lines by commit</text>`, pX0)
 
 	for v := 0; v <= maxY; v += yGridStep {
 		y := yFor(v)
@@ -116,42 +86,35 @@ func writeChart(path string, stats []commitStat) error {
 	fmt.Fprintf(&b, `<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#64748b"/>`, pX0, pY0, pX0, pY1)
 
 	slotW := pW / float64(n)
-	if slotW < 3 {
-		slotW = 3
-	}
+
 	barW := slotW * 0.92
-	if barW < 6 {
-		barW = 6
-	}
 
-	barH := func(v int) float64 {
-		h := float64(v) * pH / float64(maxY)
-		if h < 1 && v > 0 {
-			return 1
-		}
-		return h
+	series := []struct {
+		area  sourceArea
+		label string
+		color string
+	}{
+		{serverArea, "Daemon/server and shared", "#60a5fa"},
+		{guiArea, "GUI", "#a78bfa"},
+		{tuiArea, "TUI", "#2dd4bf"},
+		{testArea, "Tests", "#fbbf24"},
 	}
-
-	for i, s := range stats {
+	for i, stat := range stats {
 		cx := pX0 + (float64(i)+0.5)*slotW
-		x0 := cx - barW/2
-
-		locH := barH(s.totalLOC)
-		fmt.Fprintf(&b, `<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" fill="#93c5fd" stroke="#2563eb" stroke-width="0.5"/>`, x0, pY1-locH, barW, locH)
-
-		addH := barH(s.insertions)
-		delH := barH(s.deletions)
-		if s.deletions > 0 {
-			fmt.Fprintf(&b, `<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" fill="#dc2626"/>`, x0, pY1-delH, barW, delH)
-		}
-		if s.insertions > 0 {
-			fmt.Fprintf(&b, `<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" fill="#16a34a"/>`, x0, pY1-delH-addH, barW, addH)
+		x := cx - barW/2
+		total := 0
+		for _, item := range series {
+			if lines := stat[item.area]; lines > 0 {
+				top := yFor(total + lines)
+				fmt.Fprintf(&b, `<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" fill="%s"/>`, x, top, barW, yFor(total)-top, item.color)
+				total += lines
+			}
 		}
 	}
 
 	if n > 0 && lastLOC > 0 {
 		refY := yFor(lastLOC)
-		refLbl := formatExact(lastLOC) + " righe (ultimo commit)"
+		refLbl := fmt.Sprintf("%s lines at HEAD", formatExact(lastLOC))
 		fmt.Fprintf(&b, `<line x1="%.1f" y1="%.2f" x2="%.1f" y2="%.2f" stroke="#1d4ed8" stroke-width="2" stroke-dasharray="8 6"/>`, pX0, refY, pX1, refY)
 		fmt.Fprintf(&b, `<text class="ref-label" x="%.1f" y="%.0f" text-anchor="end">%s</text>`, pX1, pY0-6, xmlEsc(refLbl))
 	}
@@ -166,18 +129,12 @@ func writeChart(path string, stats []commitStat) error {
 
 	ly := pY1 + 44
 	xLeg := pX0
-	fmt.Fprintf(&b, `<rect x="%.0f" y="%.0f" width="20" height="20" fill="#93c5fd" stroke="#2563eb" stroke-width="0.5" rx="2"/>`, xLeg, ly)
-	fmt.Fprintf(&b, `<text class="legend" x="%.0f" y="%.0f" dominant-baseline="middle">LOC totali (sfondo)</text>`, xLeg+28, ly+10)
-	xLeg += 190
-	fmt.Fprintf(&b, `<rect x="%.0f" y="%.0f" width="20" height="20" fill="#dc2626" rx="2"/>`, xLeg, ly)
-	fmt.Fprintf(&b, `<text class="legend" x="%.0f" y="%.0f" dominant-baseline="middle">rimosse (sotto)</text>`, xLeg+28, ly+10)
-	xLeg += 180
-	fmt.Fprintf(&b, `<rect x="%.0f" y="%.0f" width="20" height="20" fill="#16a34a" rx="2"/>`, xLeg, ly)
-	fmt.Fprintf(&b, `<text class="legend" x="%.0f" y="%.0f" dominant-baseline="middle">aggiunte (sopra)</text>`, xLeg+28, ly+10)
-	xLeg += 180
-	fmt.Fprintf(&b, `<line x1="%.0f" y1="%.0f" x2="%.0f" y2="%.0f" stroke="#1d4ed8" stroke-width="2" stroke-dasharray="8 6"/>`, xLeg, ly+10, xLeg+36, ly+10)
-	fmt.Fprintf(&b, `<text class="legend" x="%.0f" y="%.0f" dominant-baseline="middle">LOC ultimo commit</text>`, xLeg+44, ly+10)
-	fmt.Fprintf(&b, `<text class="axis" x="%.0f" y="%.0f" text-anchor="middle">numero commit</text>`, (pX0+pX1)/2, pY1+lay.mb-6)
+	for _, item := range series {
+		fmt.Fprintf(&b, `<rect x="%.0f" y="%.0f" width="20" height="20" fill="%s" rx="2"/>`, xLeg, ly, item.color)
+		fmt.Fprintf(&b, `<text class="legend" x="%.0f" y="%.0f" dominant-baseline="middle">%s</text>`, xLeg+28, ly+10, item.label)
+		xLeg += 60 + float64(len(item.label))*9
+	}
+	fmt.Fprintf(&b, `<text class="axis" x="%.0f" y="%.0f" text-anchor="middle">Commit number</text>`, (pX0+pX1)/2, pY1+lay.mb-6)
 	fmt.Fprint(&b, `</svg>`)
 
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -218,7 +175,8 @@ func commitLabelNums(n int) []int {
 		return nil
 	}
 	var nums []int
-	for v := 10; v < n; v += 10 {
+	step := max(10, ceilToStep(n/15, 10))
+	for v := step; v < n-step/2; v += step {
 		nums = append(nums, v)
 	}
 	if len(nums) == 0 || nums[len(nums)-1] != n {
@@ -236,9 +194,7 @@ func barCenterX(pX0, pW float64, n, commitNum int) float64 {
 		idx = n - 1
 	}
 	slotW := pW / float64(n)
-	if slotW < 3 {
-		slotW = 3
-	}
+
 	return pX0 + (float64(idx)+0.5)*slotW
 }
 

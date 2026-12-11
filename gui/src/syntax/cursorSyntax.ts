@@ -23,7 +23,7 @@ function fallbackHighlighter() {
     .then(([core, engine]) => core.createHighlighterCore({ themes: [cursorTheme as unknown as ThemeRegistrationRaw], langs: [], engine }));
 }
 
-export async function cursorTokenizer(pathOrLanguage: string, firstLine = "") {
+export async function cursorTokenizer(pathOrLanguage: string, firstLine = "", fallbackOnly = false) {
   const name = pathOrLanguage.replaceAll("\\", "/").split("/").at(-1)?.toLowerCase() ?? "";
   const labelAlias = name === "shell" ? "shellscript" : name;
   // Plain code fences need neither the language catalog nor the WASM engine.
@@ -37,7 +37,7 @@ export async function cursorTokenizer(pathOrLanguage: string, firstLine = "") {
     try { return new RegExp(language.firstLine).test(firstLine); } catch { return false; }
   }) : undefined;
   const selected = explicit ?? fileMatch ?? firstLineMatch;
-  if (selected) {
+  if (selected && !fallbackOnly) {
     const highlighter = await primaryHighlighter();
     if (!highlighter.getLoadedLanguages().includes(selected.grammar)) {
       const names = new Set<string>();

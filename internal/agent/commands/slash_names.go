@@ -11,7 +11,7 @@ import (
 // Interactive arguments are rejected by the GUI's noninteractive input adapter.
 func GUISlashAvailable(name string) bool {
 	switch name {
-	case "access", "clear", "terminal", "models", "connect", "disconnect", "new", "temp", "resume", "exit", "quit", "btw", "onboard", "upgrade", "rewind":
+	case "worktrees", "access", "clear", "terminal", "models", "connect", "disconnect", "new", "temp", "resume", "exit", "quit", "btw", "onboard", "upgrade", "rewind":
 		return false
 	default:
 		return true

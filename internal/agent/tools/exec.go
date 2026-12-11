@@ -85,7 +85,7 @@ func resolveToolInvocation(ctx context.Context, env *Env, mode string, inv tooli
 
 func isInternalToolName(name string) bool {
 	switch name {
-	case "docsRetrieval", "readChat",
+	case "docsRetrieval", "readChat", "searchCompaction",
 		"createPlan", "editPlan", "buildPlan", "addTodo", "todoList", "checkTodo", "removeTodo", "checkPlan", "deletePlan",
 		"shell", "readFile", "readBigMedia", "analyzePDFFast", "analyzePDFFull", "readPDFPage", "readPDFPages", "searchInPDF", "extractPDFImages", "annotatePDF", "editPDFPages", "mergePDFs", "deletePDFPages", "editFile", "find", "listDir", "tree", "subagent", "fetchWeb", "webSearch",
 		"deepResearch", "researchStatus", "cloakBrowser", "httpRequest", "stat", "copyFile", "createDir",
@@ -160,6 +160,8 @@ func dispatchInternal(ctx context.Context, env *Env, mode string, inv tooling.In
 		return execDocsRetrieval(env, inv.Args)
 	case "readChat":
 		return execReadChat(ctx, inv.Args)
+	case "searchCompaction":
+		return execSearchCompaction(ctx, env, inv.Args)
 	case "createPlan":
 		return execCreatePlan(env, inv.Args)
 	case "editPlan":

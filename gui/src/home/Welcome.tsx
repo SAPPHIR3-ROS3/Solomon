@@ -3,6 +3,7 @@ import { ProviderQuotaControl } from "../home/ProviderQuotaControl";
 import { useGUIChatPreferencesState } from "../settings/chatPreferences";
 import { composerDraftKey } from "../chat/composerDrafts";
 import { NotificationControl } from "../notifications/Notifications";
+import { notifyError } from "../notifications/store";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { AsciiBanner } from "./AsciiBanner";
 export { AsciiBanner } from "./AsciiBanner";
@@ -11,6 +12,7 @@ import { CatalogCounts, useCatalogCounts } from "./CatalogCounts";
 import { serverEndpoint } from "../platform";
 import {
   cacheHomeStats,
+  createProjectFromFolder,
   cacheUserName,
   fetchProjectSidebarData,
   getCachedProjectSidebarData,
@@ -20,6 +22,7 @@ import {
   type Project,
   type ProjectTokenStats,
 } from "../projects/projects";
+import { createProjectWorktree } from "../projects/worktreeCreation";
 import type { TemporaryWorkspace } from "../projects/temporaryWorkspace";
 import { BranchControl, WorktreeControl } from "./BranchControl";
 import { ChatComposer, ComposerCrownIcon, ComposerSendIcon, type ChatComposerMenu } from "../chat/ChatComposer";
@@ -37,7 +40,7 @@ type WelcomeProps = {
   onOpenNewProject?: () => void;
   onOpenTemporaryWorkspace?: () => void;
   onTemporaryWorkspacePathChange?: (path: string) => void;
-  onSend?: (content: string, images?: ComposerImageAttachment[], clips?: ComposerTerminalClip[], fileAccess?: FileAccessLevel, webAccess?: WebAccessLevel, usageAccess?: UsageAccessLevel) => void | Promise<void>;
+  onSend?: (content: string, images?: ComposerImageAttachment[], clips?: ComposerTerminalClip[], prepareProject?: () => Promise<Project>, fileAccess?: FileAccessLevel, webAccess?: WebAccessLevel, usageAccess?: UsageAccessLevel) => void | Promise<void>;
   onWorkspaceChange?: (project: Project | null) => void;
   isSending?: boolean;
   isTemporaryWorkspaceActive?: boolean;
@@ -67,6 +70,9 @@ export function Welcome({ bottomInset = 0, isSending = false, isTemporaryWorkspa
   const [homeStats, setHomeStats] = useState(() => getCachedHomeStats());
   const [workspaceName, setWorkspaceName] = useState("Home");
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+  const [newWorktreeProject, setNewWorktreeProject] = useState<string>();
+  const pendingWorktree = useRef<{ projectID: string; path: string } | null>(null);
+  const wantsNewWorktree = !isTemporaryWorkspaceActive && selectedProject !== null && newWorktreeProject === selectedProject.id;
   const [version, setVersion] = useState("");
   const [openMenu, setOpenMenu] = useState<"workspace" | "branch" | "worktree" | Exclude<ChatComposerMenu, null> | null>(null);
   const [visibility, setVisibility] = useState<Visibility>({ banner: true, title: true, folder: true, composer: true, version: true, chatCount: true, tokenCount: true });
@@ -265,8 +271,8 @@ export function Welcome({ bottomInset = 0, isSending = false, isTemporaryWorkspa
                 <button className="welcome-model-trigger" tabIndex={-1} type="button"><span>Select model</span><ChevronIcon /></button>
                 <span aria-hidden="true" className="welcome-toolbar-sep" />
                 <button className="welcome-reasoning-label" tabIndex={-1} type="button"><strong>None</strong><ChevronIcon /></button>
-                <button className="welcome-mode is-agent" tabIndex={-1} type="button"><span className="welcome-mode-icon"><ComposerCrownIcon /></span><span>Agent</span></button>
               </div>
+              <button className="welcome-mode is-agent" tabIndex={-1} type="button"><span className="welcome-mode-icon"><ComposerCrownIcon /></span><span>Agent</span></button>
               <button className="welcome-send" tabIndex={-1} type="button"><ComposerSendIcon /></button>
             </div>
           </div>
@@ -335,7 +341,22 @@ export function Welcome({ bottomInset = 0, isSending = false, isTemporaryWorkspa
               initialReasoning="none"
               isSending={isSending}
               onOpenMenuChange={(menu) => setOpenMenu(menu)}
-              onSend={onSend}
+              onSend={onSend && (async (content, images, clips, fileAccess, webAccess, usageAccess) => {
+                if (!wantsNewWorktree || !selectedProject) {
+                  await onSend(content, images, clips, undefined, fileAccess, webAccess, usageAccess);
+                  return;
+                }
+                const projectID = selectedProject.id;
+                await onSend(content, images, clips, async () => {
+                  if (pendingWorktree.current?.projectID !== projectID) {
+                    const path = await createProjectWorktree(projectID, content);
+                    pendingWorktree.current = { projectID, path };
+                  }
+                  return createProjectFromFolder(pendingWorktree.current.path);
+                }, fileAccess, webAccess, usageAccess);
+                pendingWorktree.current = null;
+                setNewWorktreeProject(undefined);
+              })}
               openMenu={openMenu === "model" || openMenu === "reasoning" || openMenu === "permissions" ? openMenu : null}
               projectID={selectedProject?.id}
               draftKey={composerDraftKey(isTemporaryWorkspaceActive ? temporaryWorkspace?.path : (workspaceFocus?.project ?? selectedProject)?.name === "Home" ? undefined : (workspaceFocus?.project ?? selectedProject)?.id)}
@@ -349,18 +370,23 @@ export function Welcome({ bottomInset = 0, isSending = false, isTemporaryWorkspa
                 project={selectedProject}
               />
               <WorktreeControl
+                newWorktreeSelected={wantsNewWorktree}
+                onNewWorktree={selectedProject && !isTemporaryWorkspaceActive ? () => setNewWorktreeProject(selectedProject.id) : undefined}
                 directoryPath={isTemporaryWorkspaceActive ? temporaryWorkspace?.path : undefined}
                 onOpenChange={(open) => setOpenMenu(open ? "worktree" : null)}
                 onSelect={(worktree) => {
+                  setNewWorktreeProject(undefined);
+                  if (worktree.current) return;
                   if (isTemporaryWorkspaceActive) {
                     onTemporaryWorkspacePathChange?.(worktree.path);
                     return;
                   }
                   const matched = projects.find((entry) => projectPathsMatch(entry.path, worktree.path));
-                  if (!matched) return;
-                  setWorkspaceName(matched.name);
-                  setSelectedProject(matched);
-                  onWorkspaceChange?.(matched);
+                  void (matched ? Promise.resolve(matched) : createProjectFromFolder(worktree.path)).then((workspace) => {
+                    setWorkspaceName(workspace.name);
+                    setSelectedProject(workspace);
+                    onWorkspaceChange?.(workspace);
+                  }).catch((error: unknown) => notifyError(error instanceof Error ? error.message : String(error)));
                 }}
                 open={openMenu === "worktree"}
                 project={selectedProject}

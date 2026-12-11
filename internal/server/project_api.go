@@ -185,6 +185,15 @@ func (a *projectAPI) handleProjectRoute(w http.ResponseWriter, r *http.Request) 
 		a.handleProjectBranches(w, projectID)
 		return
 	}
+	if len(parts) == 2 && parts[1] == "worktrees" && r.Method == http.MethodPost {
+		root, err := registeredProjectRoot(projectID)
+		if err != nil {
+			writeAPIError(w, http.StatusNotFound, err)
+			return
+		}
+		handleCreateProjectWorktree(w, r, projectID, root)
+		return
+	}
 	if len(parts) == 2 && parts[1] == "worktrees" && r.Method == http.MethodGet {
 		a.handleProjectWorktrees(w, projectID)
 		return

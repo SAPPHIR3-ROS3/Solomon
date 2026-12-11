@@ -17,6 +17,7 @@ const SOLOMON_NATIVE_ENTRY_TOOLS = [
   "loadSkill",
   "docsRetrieval",
   "readChat",
+  "searchCompaction",
   "fetchWeb",
   "webSearch",
   "deepResearch",

@@ -9,7 +9,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"path/filepath"
+	"path"
 	"strconv"
 	"strings"
 )
@@ -22,16 +22,26 @@ var skipDirs = map[string]bool{
 	"bundle":       true,
 	"bin":          true,
 	".github":      true,
-	"test":         true,
 	".test":        true,
 }
 
-var skipPrefixes = []string{"integrations/"}
+var skipPrefixes = []string{"tui/", "tui prototipe/", "gui/wailsjs/"}
 
-type commitStat struct {
-	totalLOC   int
-	insertions int
-	deletions  int
+type sourceArea int
+
+const (
+	noArea sourceArea = iota
+	serverArea
+	guiArea
+	tuiArea
+	testArea
+	areaCount
+)
+
+type commitStat [areaCount]int
+
+func (s commitStat) total() int {
+	return s[serverArea] + s[guiArea] + s[tuiArea] + s[testArea]
 }
 
 func main() {
@@ -87,13 +97,15 @@ func main() {
 	if err := writeChart(out, stats); err != nil {
 		fatal(err)
 	}
-	fmt.Printf("wrote %s (%d commits, last LOC %d)\n", out, len(stats), stats[len(stats)-1].totalLOC)
+	last := stats[len(stats)-1]
+	fmt.Printf("wrote %s (%d commits, %d LOC: %d daemon/server, %d GUI, %d TUI, %d tests)\n", out, len(stats), last.total(), last[serverArea], last[guiArea], last[tuiArea], last[testArea])
 }
 
 func usage() {
 	fmt.Fprintf(os.Stderr, `usage: go run scripts/loc_chart.go scripts/loc_chart_render.go [options]
 
-Counts .go and .ts lines per commit (skips node_modules,dist,bundle,bin,.github,test,.test,integrations/).
+Counts physical source lines grouped into daemon/server and shared code, GUI, terminal UI, and tests.
+Skips TUI 2.0, generated Wails bindings, build directories, and production integrations/.
 
 options:
   -out path          output SVG (default %s)
@@ -143,137 +155,60 @@ func collectStats(repo string, maxCommits int) ([]commitStat, error) {
 		hashes = hashes[len(hashes)-maxCommits:]
 	}
 
-	inv := make(map[string]int)
-	if len(hashes) > 0 && len(hashes) < len(all) {
-		parent, err := gitDir(repo, "rev-parse", strings.TrimSpace(hashes[0])+"^")
-		if err == nil {
-			parent = strings.TrimSpace(parent)
-			if parent != "" {
-				if err := seedInventory(inv, repo, parent); err != nil {
-					return nil, err
-				}
-			}
-		}
-	}
-
+	cache := make(map[string]int)
 	stats := make([]commitStat, 0, len(hashes))
-	for i, h := range hashes {
-		h = strings.TrimSpace(h)
-		if h == "" {
-			continue
-		}
-		ns, err := diffNumstat(repo, h)
+	for i, commit := range hashes {
+		stat, err := commitLines(repo, commit, cache)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("commit %.7s: %w", commit, err)
 		}
-		if len(inv) == 0 {
-			if err := seedInventory(inv, repo, h); err != nil {
-				return nil, fmt.Errorf("commit %s: %w", h[:7], err)
-			}
-		} else if len(ns) > 0 {
-			if err := applyDiff(inv, repo, h, ns); err != nil {
-				return nil, fmt.Errorf("commit %s: %w", h[:7], err)
-			}
-		}
-		if err := syncInv(inv, repo, h); err != nil {
-			return nil, fmt.Errorf("commit %s: %w", h[:7], err)
-		}
-		add, rem := sumNumstat(ns)
-		stats = append(stats, commitStat{totalLOC: sumInventory(inv), insertions: add, deletions: rem})
+		stats = append(stats, stat)
 		fmt.Fprintf(os.Stderr, "%d/%d commits\r", i+1, len(hashes))
 	}
 	fmt.Fprintln(os.Stderr)
 	return stats, nil
 }
 
-func syncInv(inv map[string]int, repo, commit string) error {
-	files, err := gitLines(repo, "ls-tree", "-r", "--name-only", commit)
+func commitLines(repo, commit string, cache map[string]int) (stat commitStat, err error) {
+	entries, err := gitDir(repo, "ls-tree", "-r", "-z", commit)
 	if err != nil {
-		return err
+		return commitStat{}, err
 	}
-	alive := make(map[string]struct{})
-	var missing []string
-	for _, path := range files {
-		if !countPath(path) {
+	unseen := make(map[string]struct{})
+	files := make(map[string]string)
+	for entry := range strings.SplitSeq(entries, "\x00") {
+		header, file, ok := strings.Cut(entry, "\t")
+		if !ok || classifySource(file) == noArea {
 			continue
 		}
-		alive[path] = struct{}{}
-		if _, ok := inv[path]; !ok {
-			missing = append(missing, path)
-		}
-	}
-	for path := range inv {
-		if _, ok := alive[path]; !ok {
-			delete(inv, path)
-		}
-	}
-	if len(missing) == 0 {
-		return nil
-	}
-	counts, err := batchLineCounts(repo, commit, missing)
-	if err != nil {
-		return err
-	}
-	for path, n := range counts {
-		if n > 0 {
-			inv[path] = n
-		}
-	}
-	return nil
-}
-
-func sumInventory(inv map[string]int) int {
-	n := 0
-	for _, v := range inv {
-		n += v
-	}
-	return n
-}
-
-func seedInventory(inv map[string]int, repo, commit string) error {
-	files, err := gitLines(repo, "ls-tree", "-r", "--name-only", commit)
-	if err != nil {
-		return err
-	}
-	var paths []string
-	for _, path := range files {
-		if countPath(path) {
-			paths = append(paths, path)
-		}
-	}
-	counts, err := batchLineCounts(repo, commit, paths)
-	if err != nil {
-		return err
-	}
-	for path, n := range counts {
-		if n > 0 {
-			inv[path] = n
-		}
-	}
-	return nil
-}
-
-func applyDiff(inv map[string]int, repo, commit string, ns map[string][2]int) error {
-	paths := make([]string, 0, len(ns))
-	for path := range ns {
-		paths = append(paths, path)
-	}
-	counts, err := batchLineCounts(repo, commit, paths)
-	if err != nil {
-		return err
-	}
-	for _, path := range paths {
-		n, ok := counts[path]
-		if !ok || n <= 0 || !countPath(path) {
-			delete(inv, path)
+		fields := strings.Fields(header)
+		if len(fields) != 3 || fields[1] != "blob" || fields[0] == "120000" {
 			continue
 		}
-		inv[path] = n
+		hash := fields[2]
+		files[file] = hash
+		if _, ok := cache[hash]; !ok {
+			unseen[hash] = struct{}{}
+		}
 	}
-	return nil
+	hashes := make([]string, 0, len(unseen))
+	for hash := range unseen {
+		hashes = append(hashes, hash)
+	}
+	counts, err := batchLineCounts(repo, hashes)
+	if err != nil {
+		return commitStat{}, err
+	}
+	for hash, count := range counts {
+		cache[hash] = count
+	}
+	for file, hash := range files {
+		stat[classifySource(file)] += cache[hash]
+	}
+	return stat, nil
 }
 
-func batchLineCounts(repo, commit string, paths []string) (map[string]int, error) {
+func batchLineCounts(repo string, paths []string) (map[string]int, error) {
 	out := make(map[string]int, len(paths))
 	if len(paths) == 0 {
 		return out, nil
@@ -294,7 +229,7 @@ func batchLineCounts(repo, commit string, paths []string) (map[string]int, error
 	go func() {
 		w := bufio.NewWriter(stdin)
 		for _, p := range paths {
-			fmt.Fprintf(w, "%s:%s\n", commit, p)
+			fmt.Fprintln(w, p)
 		}
 		w.Flush()
 		stdin.Close()
@@ -348,80 +283,46 @@ func lineCount(data []byte) int {
 	return n
 }
 
-func countPath(path string) bool {
-	p := filepath.ToSlash(path)
-	for _, pref := range skipPrefixes {
-		if strings.HasPrefix(p, pref) {
-			return false
+func classifySource(file string) sourceArea {
+	for _, prefix := range skipPrefixes {
+		if strings.HasPrefix(file, prefix) {
+			return noArea
 		}
 	}
-	for _, seg := range strings.Split(p, "/") {
-		if skipDirs[seg] {
-			return false
+	isTest := strings.HasPrefix(file, "gui/e2e/")
+	for segment := range strings.SplitSeq(file, "/") {
+		if skipDirs[segment] {
+			return noArea
+		}
+		isTest = isTest || segment == "test" || segment == "tests"
+	}
+	base := path.Base(file)
+	isTest = isTest || strings.HasSuffix(base, "_test.go") || strings.Contains(base, ".test.") || strings.Contains(base, ".spec.")
+	ext := strings.ToLower(path.Ext(base))
+	if isTest {
+		switch ext {
+		case ".go", ".ts", ".tsx", ".css", ".html", ".js", ".mjs", ".cjs", ".py":
+			return testArea
+		}
+		return noArea
+	}
+	if strings.HasPrefix(file, "integrations/") {
+		return noArea
+	}
+	if strings.HasPrefix(file, "gui/") {
+		switch ext {
+		case ".go", ".ts", ".tsx", ".css", ".html":
+			return guiArea
+		}
+		return noArea
+	}
+	if ext != ".go" && ext != ".ts" {
+		return noArea
+	}
+	for _, prefix := range []string{"internal/agent/runtime/repl", "internal/agent/runtime/multiline/", "internal/agent/runtime/btw/", "internal/termcolor/", "internal/terminalmedia/", "cmd/solomon/daemon_tui"} {
+		if strings.HasPrefix(file, prefix) {
+			return tuiArea
 		}
 	}
-	ext := strings.ToLower(filepath.Ext(path))
-	return ext == ".go" || ext == ".ts"
-}
-
-func diffNumstat(repo, commit string) (map[string][2]int, error) {
-	parents, err := gitDir(repo, "rev-list", "-n1", "--parents", commit)
-	if err != nil {
-		return nil, err
-	}
-	fields := strings.Fields(strings.TrimSpace(parents))
-	var diffArgs []string
-	if len(fields) <= 1 {
-		diffArgs = []string{"show", "--numstat", "--format=", commit}
-	} else {
-		diffArgs = []string{"diff", "--numstat", fields[1] + ".." + commit}
-	}
-	out, err := gitDir(repo, diffArgs...)
-	if err != nil {
-		return nil, err
-	}
-	return parseNumstat(out), nil
-}
-
-func parseNumstat(out string) map[string][2]int {
-	m := make(map[string][2]int)
-	sc := bufio.NewScanner(strings.NewReader(out))
-	for sc.Scan() {
-		line := sc.Text()
-		if line == "" {
-			continue
-		}
-		parts := strings.Fields(line)
-		if len(parts) < 3 {
-			continue
-		}
-		add, del := 0, 0
-		if parts[0] != "-" {
-			add, _ = strconv.Atoi(parts[0])
-		}
-		if parts[1] != "-" {
-			del, _ = strconv.Atoi(parts[1])
-		}
-		path := parts[len(parts)-1]
-		if i := strings.Index(path, " => "); i >= 0 {
-			old := strings.TrimSpace(path[:i])
-			path = strings.TrimSpace(path[i+4:])
-			if old != "" && old != path {
-				m[old] = [2]int{0, 0}
-			}
-		}
-		m[path] = [2]int{add, del}
-	}
-	return m
-}
-
-func sumNumstat(m map[string][2]int) (add, del int) {
-	for path, v := range m {
-		if !countPath(path) {
-			continue
-		}
-		add += v[0]
-		del += v[1]
-	}
-	return add, del
+	return serverArea
 }

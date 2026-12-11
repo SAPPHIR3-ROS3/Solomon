@@ -44,7 +44,7 @@ func galleryMessages() []message {
 		{"OUTPUT", "Tool output\nPreview source: 2048 bytes\nExit status: 0\nDuration: 128 ms"},
 		{"DIFF", "gui/src/editor/EditorPage.tsx · diff\n@@ image tab rendering @@\n- return <CodeEditor file={file} />;\n+ if (isImageFile(file.path)) {\n+   return <ImagePreview file={file} />;\n+ }\n+ return <CodeEditor file={file} />;"},
 		{"MEDIA", "Actual image attachment\nicon.png"},
-		{"MARKDOWN", "Markdown document\n# Image preview\n\nImages open in a read-only tab.\n\n| Format | Preview | Save |\n| --- | --- | --- |\n| PNG    | yes     | no   |\n| JPEG   | yes     | no   |\n| SVG    | yes     | no   |\n\n- Preserve aspect ratio\n- Show dimensions\n- Recover from invalid images"},
+		{"COMPONENT", "Code snippets"},
 		{"SUBAGENT", "Subagent\n● editor-regressions  completed\n  Model: gpt-6.1-sol\n  Reasoning: high\n  Fast: true\n  Task: verify image tabs do not trigger autosave\n  Result: preview checks passed\n  Subchat: mock-editor-regressions\n○ accessibility-review  queued\n  Depth: 2"},
 		{"ERROR", "Tool failure\nImage decode failed: unsupported header\nThe file was not modified.\nRetry: inspect MIME type and original bytes."},
 		{"PERMISSION", "Permission request\nAction: read a file outside the selected workspace\nPath: /example/reference.png\n[a] Allow once   [d] Deny\nThis screen does not request or grant access."},

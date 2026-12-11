@@ -4,6 +4,7 @@ import { AdvancedSettings } from "./AdvancedSettings";
 import { NavigationPerformanceSettings } from "./NavigationPerformanceSettings";
 import { GeneralSettings } from "./GeneralSettings";
 import { ProgrammingLanguages } from "../programming/Settings";
+import { ProjectsSettings } from "./ProjectsSettings";
 import { NetworkSettings } from "./NetworkSettings";
 import { AccessSettings, accessSettingsMatch } from "./AccessSettings";
 import { prefetchDeviceLinks } from "./DeviceLinks";
@@ -19,7 +20,7 @@ type SettingsPageProps = {
   onHome: () => void;
 };
 
-type SettingsSection = "programming-languages" | "network" | "access" | "general" | "chat" | "models" | "advanced" | "docs";
+type SettingsSection = "programming-languages" | "network" | "access" | "general" | "projects" | "chat" | "models" | "advanced" | "docs";
 
 const locationEvent = "solomon-settings-location";
 
@@ -94,6 +95,15 @@ export function SettingsPage({ onHome }: SettingsPageProps) {
           >
             <GeneralIcon />
             <span>General</span>
+          </button>
+          <button
+            aria-current={section === "projects" ? "page" : undefined}
+            className="settings-section-link"
+            onClick={() => setSection("projects")}
+            type="button"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" /></svg>
+            <span>Projects</span>
           </button>
           <button
             aria-current={section === "chat" ? "page" : undefined}
@@ -172,6 +182,7 @@ export function SettingsPage({ onHome }: SettingsPageProps) {
           : null}
         {isSearching || section === "programming-languages" ? <ProgrammingLanguages query={query} /> : null}
         {isSearching || section === "general" ? <GeneralSettings query={query} /> : null}
+        {isSearching || section === "projects" ? <ProjectsSettings query={query} /> : null}
         {isSearching || section === "chat" ? <ChatSettings query={query} /> : null}
         {isSearching || section === "advanced" ? <AdvancedSettings query={query} /> : null}
         {isSearching || section === "advanced" ? <NavigationPerformanceSettings query={query} /> : null}

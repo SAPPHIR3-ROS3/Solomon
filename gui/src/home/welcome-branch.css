@@ -127,7 +127,7 @@
 }
 
 .welcome-branch-menu > button:hover {
-  background: #182027;
+  background: var(--color-surface-raised);
   color: var(--color-text);
 }
 

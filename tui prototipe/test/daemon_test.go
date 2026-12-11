@@ -32,12 +32,22 @@ func TestDaemonWorkflow(t *testing.T) {
 			fmt.Fprintf(w, `{"project":{"id":"project","path":%q}}`, home)
 		case "/__solomon/projects/project/chats":
 			fmt.Fprint(w, `{"id":"chat","projectID":"project"}`)
+		case "/__solomon/projects/project/chats/chat":
+			if r.Method != http.MethodGet {
+				t.Errorf("load method: %s", r.Method)
+			}
+			fmt.Fprint(w, `{"id":"chat","status":"idle","messages":[{"role":"user","content":"saved prompt"}]}`)
 		case "/__solomon/projects/project/chats/chat/messages":
 			if r.Header.Get("Accept") != "text/event-stream" {
 				t.Error("missing SSE accept")
 			}
 			w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
 			fmt.Fprint(w, ": ping\r\nevent: update\r\nid: 4\r\ndata: {\"type\":\r\ndata: \"delta\"}\r\n\r\n")
+		case "/__solomon/projects/project/chats/chat/messages/m-0":
+			if r.Method != http.MethodDelete {
+				t.Errorf("delete method: %s", r.Method)
+			}
+			w.WriteHeader(http.StatusNoContent)
 		case "/__solomon/projects/project/chats/chat/stop":
 			w.WriteHeader(http.StatusAccepted)
 		default:
@@ -67,6 +77,10 @@ func TestDaemonWorkflow(t *testing.T) {
 	if err != nil || chat.ID != "chat" {
 		t.Fatalf("chat: %+v %v", chat, err)
 	}
+	saved, err := c.LoadChat(ctx, p.ID, chat.ID)
+	if err != nil || saved.ID != chat.ID || len(saved.Messages) != 1 || saved.Messages[0].Content != "saved prompt" {
+		t.Fatalf("saved chat: %+v %v", saved, err)
+	}
 	count := 0
 	err = c.Send(ctx, p.ID, chat.ID, "hello", func(event daemon.Event) error {
 		count++
@@ -77,6 +91,12 @@ func TestDaemonWorkflow(t *testing.T) {
 	})
 	if err != nil || count != 1 {
 		t.Fatalf("stream: %d %v", count, err)
+	}
+	if err := c.DeleteMessage(ctx, p.ID, chat.ID, "m-0"); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.DeleteMessage(ctx, p.ID, chat.ID, "0"); err == nil {
+		t.Fatal("accepted invalid message ID")
 	}
 	if err = c.Stop(ctx, p.ID, chat.ID); err != nil {
 		t.Fatal(err)

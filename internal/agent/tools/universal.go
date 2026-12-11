@@ -3,15 +3,15 @@ package tools
 import "github.com/openai/openai-go/v2"
 
 func IsUniversalTool(name string) bool {
-	return name == "docsRetrieval" || name == "readChat"
+	return name == "docsRetrieval" || name == "readChat" || name == "searchCompaction"
 }
 
 func universalToolParams() []openai.ChatCompletionToolUnionParam {
-	return []openai.ChatCompletionToolUnionParam{docsRetrievalOpenAI(), readChatOpenAI()}
+	return []openai.ChatCompletionToolUnionParam{docsRetrievalOpenAI(), readChatOpenAI(), searchCompactionOpenAI()}
 }
 
 func EnsureUniversalTools(tools []openai.ChatCompletionToolUnionParam) []openai.ChatCompletionToolUnionParam {
-	out := make([]openai.ChatCompletionToolUnionParam, 0, len(tools)+2)
+	out := make([]openai.ChatCompletionToolUnionParam, 0, len(tools)+3)
 	for _, tool := range universalToolParams() {
 		for _, existing := range tools {
 			if existing.OfFunction != nil && existing.OfFunction.Function.Name == tool.OfFunction.Function.Name {

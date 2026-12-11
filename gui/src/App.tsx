@@ -1,3 +1,4 @@
+import { useRestoreChat } from "./chat/useRestoreChat";
 import { clearComposerDraft, composerDraftKey } from "./chat/composerDrafts";
 import { WorkspaceFilesProvider } from "./editor/WorkspaceFiles";
 import { useAgentPages } from "./shell/useAgentPages";
@@ -278,7 +279,7 @@ export function App() {
     setWorkspaceFocus({ project, token: Date.now() });
     await chatRuntime.openProjectChat(project, chatID, navigationID);
   }, [chatRuntime.openProjectChat, closeNavigationPanels, panelOverlayOpen, selectedChat?.id, selectedChat?.projectID]);
-
+  useRestoreChat(openProjectChat);
   useEffect(() => {
     if (!panelOverlayOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -289,7 +290,6 @@ export function App() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [panelOverlayOpen]);
-
   return (
     <main
       className="app-shell"
@@ -428,12 +428,12 @@ export function App() {
         onOpenTemporaryWorkspace={openTemporaryWorkspace}
         onTemporaryWorkspacePathChange={selectTemporaryWorkspacePath}
         isSending={isChatLoading || isResolvingMessageProject}
-        onSend={workspaceNameOverride ? undefined : async (content, images, clips, fileAccess, webAccess, usageAccess) => {
+        onSend={workspaceNameOverride ? undefined : async (content, images, clips, prepareProject, fileAccess, webAccess, usageAccess) => {
           if (resolvingMessageProject.current) throw new Error("A message is already being sent");
           resolvingMessageProject.current = true;
           setIsResolvingMessageProject(true);
           try {
-            const project = await resolveMessageProject(selectedWorkspace);
+            const project = await (prepareProject ? prepareProject() : resolveMessageProject(selectedWorkspace));
             await chatRuntime.sendNewProjectMessage(project, content, images, clips, fileAccess, webAccess, usageAccess);
             handleWorkspaceChange(project);
           } finally {

@@ -2,6 +2,7 @@ package docs
 
 import (
 	"math"
+	"sort"
 	"strings"
 	"unicode"
 )
@@ -117,13 +118,9 @@ func (c *bm25Corpus) rankedDocs(qterms []string) []scoredDoc {
 			out = append(out, scoredDoc{index: i, raw: s})
 		}
 	}
-	for i := 0; i < len(out); i++ {
-		for j := i + 1; j < len(out); j++ {
-			if out[j].raw > out[i].raw {
-				out[i], out[j] = out[j], out[i]
-			}
-		}
-	}
+	sort.SliceStable(out, func(i, j int) bool {
+		return out[i].raw > out[j].raw
+	})
 	return out
 }
 

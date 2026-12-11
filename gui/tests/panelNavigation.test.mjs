@@ -21,6 +21,7 @@ for (const [name, overlay, mobile, expected] of [
 
 for (const action of ["goHome", "openNewProjectDialog", "openTemporaryWorkspace", "openSettings", "toggleActiveAgents", "toggleCustomization", "openProjectNewChat", "openProjectTerminal"]) {
   test(`${action} uses the shared navigation panel policy`, () => {
-    assert.ok(source.includes(`function ${action}() {\n    closeNavigationPanels();`) || new RegExp(`function ${action}\\([^)]*\\) \\{\\s*closeNavigationPanels\\(\\);`).test(source));
+    const body = source.match(new RegExp(`function ${action}\\([^)]*\\) \\{([\\s\\S]*?)\n  \\}`))?.[1];
+    assert.ok(body?.includes("closeNavigationPanels();"));
   });
 }

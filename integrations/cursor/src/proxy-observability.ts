@@ -14,6 +14,7 @@ const NATIVE_ENTRY_TOOLS = new Set([
   "loadSkill",
   "docsRetrieval",
   "readChat",
+  "searchCompaction",
 ]);
 
 const WORKSPACE_DEFERRED_TOOLS = new Set(["readFile", "editFile", "shell", "find"]);

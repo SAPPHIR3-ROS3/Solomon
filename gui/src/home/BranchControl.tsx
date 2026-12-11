@@ -184,6 +184,8 @@ export function BranchControl({
 }
 
 type WorktreeControlProps = {
+  newWorktreeSelected?: boolean;
+  onNewWorktree?: () => void;
   directoryPath?: string;
   onOpenChange?: (open: boolean) => void;
   onSelect?: (worktree: ProjectWorktree) => void;
@@ -192,6 +194,8 @@ type WorktreeControlProps = {
 };
 
 export function WorktreeControl({
+  newWorktreeSelected = false,
+  onNewWorktree,
   directoryPath,
   project,
   open,
@@ -252,11 +256,10 @@ export function WorktreeControl({
   if (worktrees.length === 0) return null;
 
   const current = worktrees.find((worktree) => worktree.current) ?? worktrees[0];
-  const currentLabel = worktrees.length === 1 ? "local" : projectWorktreeLabel(current.path);
+  const currentLabel = newWorktreeSelected ? "New worktree" : worktrees.length === 1 ? "Local" : projectWorktreeLabel(current.path);
 
   function selectWorktree(worktree: ProjectWorktree) {
     setOpen(false);
-    if (worktree.current) return;
     onSelect?.(worktree);
   }
 
@@ -276,7 +279,17 @@ export function WorktreeControl({
       </button>
       {isOpen ? (
         <div aria-label="Worktrees" className="welcome-branch-menu" role="listbox">
-          {worktrees.map((worktree) => (
+          {onNewWorktree ? <>
+            <button aria-selected={!newWorktreeSelected} className={!newWorktreeSelected ? "is-selected" : undefined}
+              onClick={() => selectWorktree(current)} role="option" type="button">
+              <WorktreeIcon /><span>Local</span>{!newWorktreeSelected ? <CheckIcon /> : null}
+            </button>
+            <button aria-selected={newWorktreeSelected} className={newWorktreeSelected ? "is-selected" : undefined}
+              onClick={() => { onNewWorktree(); setOpen(false); }} role="option" type="button">
+              <WorktreeIcon /><span>New worktree</span>{newWorktreeSelected ? <CheckIcon /> : null}
+            </button>
+          </> : null}
+          {worktrees.filter((worktree) => !onNewWorktree || worktree.path !== current.path).map((worktree) => (
             <button
               aria-selected={worktree.current}
               className={worktree.current ? "is-selected" : undefined}

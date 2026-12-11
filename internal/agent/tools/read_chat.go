@@ -62,53 +62,16 @@ func execReadChat(ctx context.Context, raw json.RawMessage) (any, error) {
 		return nil, fmt.Errorf("readChat: %w", err)
 	}
 	a.ChatID = strings.TrimSpace(a.ChatID)
-	if a.ChatID == "" || a.ChatID == "." || a.ChatID == ".." || len(a.ChatID) > 128 {
-		return nil, fmt.Errorf("readChat: invalid chatId")
-	}
-	for _, c := range a.ChatID {
-		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '_' || c == '.') {
-			return nil, fmt.Errorf("readChat: invalid chatId")
-		}
-	}
-	dir, err := paths.ProjectsDir()
+	data, projectID, err := findSavedChat(ctx, a.ChatID)
 	if err != nil {
-		return nil, err
-	}
-	entries, err := os.ReadDir(dir)
-	if err != nil && !os.IsNotExist(err) {
-		return nil, fmt.Errorf("readChat: list projects: %w", err)
-	}
-	var result *readChatResult
-	for _, entry := range entries {
-		if err := ctx.Err(); err != nil {
+		if ctx.Err() == err {
 			return nil, err
 		}
-		if !entry.IsDir() {
-			continue
-		}
-		for _, subdir := range []string{"chats", filepath.Join("chats", "subchats")} {
-			p := filepath.Join(dir, entry.Name(), subdir, a.ChatID+".json")
-			data, err := os.ReadFile(p)
-			if os.IsNotExist(err) {
-				continue
-			}
-			if err != nil {
-				return nil, fmt.Errorf("readChat: read chat: %w", err)
-			}
-			if result != nil {
-				return nil, fmt.Errorf("readChat: ambiguous chatId %q (multiple saved chats)", a.ChatID)
-			}
-			result, err = decodeReadChat(data, entry.Name(), a)
-			if err != nil {
-				return nil, err
-			}
-		}
+		return nil, fmt.Errorf("readChat: %w", err)
 	}
-	if err := ctx.Err(); err != nil {
+	result, err := decodeReadChat(data, projectID, a)
+	if err != nil {
 		return nil, err
-	}
-	if result == nil {
-		return nil, fmt.Errorf("readChat: chat %q not found in local Solomon projects", a.ChatID)
 	}
 	mapPath, err := paths.ProjectsMapPath()
 	if err != nil {
@@ -124,6 +87,57 @@ func execReadChat(ctx context.Context, raw json.RawMessage) (any, error) {
 		}
 	}
 	return result, nil
+}
+
+func findSavedChat(ctx context.Context, chatID string) ([]byte, string, error) {
+	chatID = strings.TrimSpace(chatID)
+	if chatID == "" || chatID == "." || chatID == ".." || len(chatID) > 128 {
+		return nil, "", fmt.Errorf("invalid chatId")
+	}
+	for _, c := range chatID {
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '_' || c == '.') {
+			return nil, "", fmt.Errorf("invalid chatId")
+		}
+	}
+	dir, err := paths.ProjectsDir()
+	if err != nil {
+		return nil, "", err
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil && !os.IsNotExist(err) {
+		return nil, "", fmt.Errorf("list projects: %w", err)
+	}
+	var saved []byte
+	var projectID string
+	for _, entry := range entries {
+		if err := ctx.Err(); err != nil {
+			return nil, "", err
+		}
+		if !entry.IsDir() {
+			continue
+		}
+		for _, subdir := range []string{"chats", filepath.Join("chats", "subchats")} {
+			p := filepath.Join(dir, entry.Name(), subdir, chatID+".json")
+			data, err := os.ReadFile(p)
+			if os.IsNotExist(err) {
+				continue
+			}
+			if err != nil {
+				return nil, "", fmt.Errorf("read chat: %w", err)
+			}
+			if saved != nil {
+				return nil, "", fmt.Errorf("ambiguous chatId %q (multiple saved chats)", chatID)
+			}
+			saved, projectID = data, entry.Name()
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, "", err
+	}
+	if saved == nil {
+		return nil, "", fmt.Errorf("chat %q not found in local Solomon projects", chatID)
+	}
+	return saved, projectID, nil
 }
 
 func decodeReadChat(data []byte, projectID string, a readChatArgs) (*readChatResult, error) {

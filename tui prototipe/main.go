@@ -47,10 +47,12 @@ type model struct {
 	componentState                                  int
 	componentScroll                                 int
 	subchatScroll                                   int
+	sessionLoading                                  bool
 	sessionRestored                                 bool
 	zones                                           *interaction.Map
 	mouseEvents                                     *mouseQueue
 	componentCache                                  *componentRenderCache
+	startupResume                                   tea.Cmd
 	backend                                         backendState
 	webApproval                                     webApprovalState
 }
@@ -77,6 +79,9 @@ func pulse() tea.Cmd {
 	return tea.Tick(35*time.Millisecond, func(t time.Time) tea.Msg { return tickMsg(t) })
 }
 func (m model) Init() tea.Cmd {
+	if m.startupResume != nil {
+		return tea.Batch(m.pollInterface(), m.pollWebApproval(), m.startupResume)
+	}
 	if len(m.streaming) > 0 || m.workedForActive() || m.notificationActive() || m.notificationActive() {
 		return tea.Batch(m.pollInterface(), m.pollWebApproval(), pulse())
 	}
@@ -90,6 +95,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.finishWebApproval(v)
 	case backendMsg:
 		return m.updateBackend(v)
+	case messageActionResult:
+		return m.applyMessageAction(v)
+	case sessionsMsg:
+		return m.applySessions(v), nil
 	case interfaceMsg:
 		index, offset := m.scrollAnchor()
 		atBottom := m.scroll == 0
@@ -401,6 +410,9 @@ func main() {
 			fmt.Print(strings.Join(lines, "\n"))
 			return
 		}
+	}
+	if !m.sessionRestored && len(os.Args) == 1 {
+		m, m.startupResume = m.restoreLastChat()
 	}
 	if _, err := runPreview(m); err != nil {
 		fmt.Fprintln(os.Stderr, err)
