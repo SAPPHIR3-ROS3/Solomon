@@ -27,6 +27,9 @@ func IsCommand(line string) bool {
 
 func splitSlashArgs(line string) []string {
 	line = strings.TrimSpace(line)
+	if i := strings.IndexAny(line, " \t"); i >= 0 && slashCommandName([]string{line[:i]}) == "worktrees" {
+		return []string{line[:i], strings.TrimSpace(line[i:])}
+	}
 	var fields []string
 	for len(line) > 0 {
 		if line[0] == '"' {

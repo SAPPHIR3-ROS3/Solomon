@@ -166,6 +166,16 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 		}
 		return nil
 	})
+	if cmd.Dir != "" {
+		cmd.Dir, err = longWindowsPath(cmd.Dir)
+		if err != nil {
+			return fail(err)
+		}
+	}
+	scratch, err = longWindowsPath(scratch)
+	if err != nil {
+		return fail(err)
+	}
 	setCommandLine(cmd)
 	setPowerShellDirectory(cmd)
 	cmd.Env = []string{"SystemRoot=" + os.Getenv("SystemRoot"), "PATH=" + os.Getenv("SystemRoot") + `\System32`, "TEMP=" + scratch, "TMP=" + scratch, "USERPROFILE=" + scratch}
@@ -206,4 +216,20 @@ func setCommandLine(cmd *exec.Cmd) {
 			return
 		}
 	}
+}
+
+func longWindowsPath(path string) (string, error) {
+	value, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return "", err
+	}
+	buffer := make([]uint16, 32768)
+	size, err := windows.GetLongPathName(value, &buffer[0], uint32(len(buffer)))
+	if err != nil {
+		return "", fmt.Errorf("resolve sandbox path: %w", err)
+	}
+	if size >= uint32(len(buffer)) {
+		return "", fmt.Errorf("sandbox path exceeds Windows path limit")
+	}
+	return windows.UTF16ToString(buffer[:size]), nil
 }

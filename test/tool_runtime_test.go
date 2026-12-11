@@ -21,7 +21,7 @@ func TestNativeToolParamsAgentChat(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(agent) != 12 {
+	if len(agent) != 13 {
 		t.Fatalf("agent tools: %d", len(agent))
 	}
 	if agent[0].OfFunction.Function.Name != "docsRetrieval" {
@@ -33,7 +33,7 @@ func TestNativeToolParamsAgentChat(t *testing.T) {
 			names[p.OfFunction.Function.Name] = true
 		}
 	}
-	for _, want := range []string{"readChat", "searchSkill", "loadSkill", "installSkill", "searchTools", "orchestrate", "subagent", "listSubAgents", "switchMode", "settings", "customizeUI"} {
+	for _, want := range []string{"readChat", "searchCompaction", "searchSkill", "loadSkill", "installSkill", "searchTools", "orchestrate", "subagent", "listSubAgents", "switchMode", "settings", "customizeUI"} {
 		if !names[want] {
 			t.Fatalf("missing agent tool %s", want)
 		}
@@ -42,7 +42,7 @@ func TestNativeToolParamsAgentChat(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(chat) != 9 {
+	if len(chat) != 10 {
 		t.Fatalf("chat tools: %d", len(chat))
 	}
 	if chat[0].OfFunction.Function.Name != "docsRetrieval" {

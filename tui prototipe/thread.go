@@ -1,6 +1,12 @@
 package main
 
 func (m model) newThread() model {
+	if m.backend.active {
+		m.status = "Stop the active run before opening a new thread"
+		return m
+	}
+	m = m.resetBackend()
+	m.sessionLoading = false
 	m.messages = nil
 	m.folded = nil
 	m.foldVersion++

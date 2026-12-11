@@ -353,7 +353,7 @@ func TestNativeToolParamsIncludesListSubAgents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(params) != 12 {
+	if len(params) != 13 {
 		t.Fatalf("agent tools: %d", len(params))
 	}
 	names := map[string]bool{}

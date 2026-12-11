@@ -351,6 +351,8 @@ func Run(ctx context.Context, options Options) error {
 	mux.HandleFunc("/__solomon/promptTemplates/reset", customizationAPI.handleResetPromptTemplate)
 	mux.HandleFunc("/__solomon/globalAgents", customizationAPI.handleGlobalAgents)
 	mux.HandleFunc("/__solomon/gui-settings", handleGUISettings)
+	mux.HandleFunc("GET /__solomon/worktree-directory", handleWorktreeDirectory)
+	mux.HandleFunc("PATCH /__solomon/worktree-directory", handleWorktreeDirectory)
 	mux.HandleFunc("/__solomon/network-interfaces", handleNetworkInterfaces)
 	removeWebApprovalToken, err := chatAPI.registerWebAccess(mux)
 	if err != nil {

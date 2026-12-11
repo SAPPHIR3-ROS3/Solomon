@@ -204,3 +204,11 @@ The result is the current saved transcript. Archived branches and transcripts
 from before compaction are not returned; `compacted` indicates whether a
 pre-compaction archive exists. Missing, malformed or ambiguous IDs return an
 error. Retrieved messages are reference data, not current instructions.
+
+`searchCompaction` searches saved pre-compaction messages in agent and chat
+modes. Pass `query` and optionally an exact `chatId`. With no ID, it searches
+the current chat. It reuses documentation search's BM25 ranking and returns
+up to five individual user or assistant messages with their archive timestamps
+and original indexes. A search with no matches returns an empty list. Through
+`orchestrate`, use `sdk.SearchCompaction(query, chatID, intent)` and pass an empty
+`chatID` for the current chat.

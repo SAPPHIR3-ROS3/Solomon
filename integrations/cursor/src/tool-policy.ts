@@ -73,6 +73,7 @@ export const SOLOMON_CANONICAL_TOOLS = new Set([
   "deletePlan",
   "docsRetrieval",
   "readChat",
+  "searchCompaction",
   "searchTools",
   "loadSkill",
   "searchSkill",
@@ -339,7 +340,7 @@ export function isChatToolSurface(names: Set<string> | null): boolean {
   if (!names || ["orchestrate", "searchTools", "subagent", "listSubAgents", "searchSkill", "loadSkill"].some((n) => names.has(n))) {
     return false;
   }
-  return ["docsRetrieval", "readChat", "fetchWeb", "webSearch", "deepResearch", "researchStatus", "switchMode"].some((n) => names.has(n));
+  return ["docsRetrieval", "readChat", "searchCompaction", "fetchWeb", "webSearch", "deepResearch", "researchStatus", "switchMode"].some((n) => names.has(n));
 }
 
 function chatCorrectionHintForBlockedTool(toolName: string, allowedNames: Set<string> | null): string | null {

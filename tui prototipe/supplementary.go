@@ -13,6 +13,8 @@ func (m model) supplementaryComponent(name string, width int) (string, bool) {
 	sample.sectionPrefix = fmt.Sprintf("component-%d.0.", m.componentIndex)
 	var body string
 	switch name {
+	case "Code snippets":
+		body = snippetGallery(max(8, width-3), sample.details)
 	case "Mermaid":
 		body = mermaidGallery(max(8, width-3), sample.details)
 	case "File summary":

@@ -184,7 +184,7 @@ func (m model) renderComponent(width, height int) string {
 	case "Transcript":
 		sample.messages = sampleMessages()
 	default:
-		role := map[string]string{"Tool result": "OUTPUT", "Markdown": "MARKDOWN", "Subagent": "SUBAGENT", "Checkpoint": "CHECKPOINT", "Notification": "NOTICE"}[name]
+		role := map[string]string{"Tool result": "OUTPUT", "Subagent": "SUBAGENT", "Checkpoint": "CHECKPOINT", "Notification": "NOTICE"}[name]
 		for _, entry := range galleryMessages() {
 			if entry.role == role {
 				sample.messages = []message{entry}

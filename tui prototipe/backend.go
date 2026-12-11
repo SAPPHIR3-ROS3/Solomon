@@ -116,7 +116,11 @@ func (m model) updateBackend(v backendMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	if v.client != nil {
+		previous := m.backend.chat
 		m.backend.client, m.backend.project, m.backend.chat = v.client, v.project, v.chat
+		if previous != v.chat {
+			m = m.rememberChat()
+		}
 	}
 	if v.event != nil {
 		var data struct {

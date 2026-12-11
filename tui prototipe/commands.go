@@ -10,7 +10,9 @@ func (m model) runSlashCommand(input string) (model, bool) {
 	if !strings.HasPrefix(command, "/") {
 		return m, false
 	}
-	if fields := strings.Fields(command); len(fields) > 0 && fields[0] == "/agent-permissions" { return m, false }
+	if fields := strings.Fields(command); len(fields) > 0 && fields[0] == "/agent-permissions" {
+		return m, false
+	}
 	switch command {
 	case "/components":
 		m.componentOpen = true
@@ -46,6 +48,28 @@ func (m model) submitPrompt() (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	prompt := strings.TrimSpace(string(m.draft))
+	if m.sessionLoading {
+		return m, nil
+	}
+	if prompt == "/sessions" || prompt == "/resume" || strings.HasPrefix(prompt, "/resume ") {
+		id := ""
+		if prompt != "/sessions" {
+			id = strings.TrimSpace(strings.TrimPrefix(prompt, "/resume"))
+		}
+		return m.requestSessions(id)
+	}
+	if m.backend.active {
+		if prompt == "/stop" {
+			return m.stopBackend()
+		}
+		return m, nil
+	}
+	if fields := strings.Fields(prompt); len(fields) > 0 {
+		switch fields[0] {
+		case "/messages", "/copy", "/resend", "/delete-message":
+			return m.requestMessageAction(fields)
+		}
+	}
 	if updated, handled := m.runSlashCommand(prompt); handled {
 		return updated, nil
 	}

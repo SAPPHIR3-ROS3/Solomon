@@ -18,7 +18,7 @@ func Default() []Component {
 		{"user", "User message", "User message frame"},
 		{"image", "Image", "Decoded image pixels"},
 		{"mermaid", "Mermaid", "All diagram families in one terminal gallery"},
-		{"markdown", "Markdown", "Formatted prose, lists and tables"},
+		{"markdown", "Code snippets", "Assistant code blocks in multiple languages"},
 		{"subagent", "Subagent", "Nested agent status"},
 		{"checkpoint", "Checkpoint", "Session checkpoint summary"},
 		{"notification", "Notification", "Transient session notification"},

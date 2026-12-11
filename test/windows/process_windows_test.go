@@ -46,7 +46,7 @@ func TestWindowsProcessChild(t *testing.T) {
 				panic(err)
 			}
 			child := exec.Command(executable, "-test.run=^TestWindowsProcessChild$", "--", "--sleep-child")
-			child.Stdout, child.Stderr = os.Stdout, os.Stderr
+			child.Stdin, child.Stdout, child.Stderr = os.Stdin, os.Stdout, os.Stderr
 			if err := child.Start(); err != nil {
 				panic(err)
 			}
