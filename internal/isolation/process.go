@@ -8,6 +8,7 @@ import (
 )
 
 var activations sync.Map
+var afterWait sync.Map
 
 func Start(cmd *exec.Cmd) error {
 	if err := cmd.Start(); err != nil {
@@ -33,5 +34,16 @@ func CombinedOutput(cmd *exec.Cmd) ([]byte, error) {
 		return output.Bytes(), err
 	}
 	err := cmd.Wait()
+	if syncErr := finishWait(cmd); err == nil {
+		err = syncErr
+	}
 	return output.Bytes(), err
+}
+
+func finishWait(cmd *exec.Cmd) error {
+	value, ok := afterWait.LoadAndDelete(cmd)
+	if !ok {
+		return nil
+	}
+	return value.(func() error)()
 }
