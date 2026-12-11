@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -52,11 +51,9 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 	var job windows.Handle
 	var changed []aclGrant
 	var closeDesktop func()
-	var stage string
 	scratch, err := os.MkdirTemp("", "solomon-sandbox-*")
 	cleanup := func() {
 		activations.Delete(cmd)
-		_ = finishWait(cmd)
 		if closeDesktop != nil {
 			closeDesktop()
 		}
@@ -68,12 +65,6 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 		}
 		for i := len(changed) - 1; i >= 0; i-- {
 			_ = containerACL(changed[i].path, sid, windows.REVOKE_ACCESS, 0, changed[i].inherit)
-		}
-		if stage != "" {
-			if packages, sidErr := windows.StringToSid("S-1-15-2-1"); sidErr == nil {
-				_ = containerACL(stage, packages, windows.REVOKE_ACCESS, 0, true)
-			}
-			_ = os.RemoveAll(stage)
 		}
 		if scratch != "" {
 			_ = os.RemoveAll(scratch)
@@ -181,23 +172,6 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 			return fail(err)
 		}
 	}
-	powershellRoot := ""
-	if windowsPowerShell(cmd.Path) && cmd.Dir != "" {
-		workspace := cmd.Dir
-		stage, err = stageWorkspace(workspace)
-		if err != nil {
-			return fail(err)
-		}
-		if err = grantWellKnown(stage, "S-1-15-2-1", windows.FILE_GENERIC_READ|windows.FILE_GENERIC_WRITE|windows.FILE_GENERIC_EXECUTE|windows.DELETE); err != nil {
-			return fail(err)
-		}
-		if err = copyTree(workspace, stage); err != nil {
-			return fail(err)
-		}
-		afterWait.Store(cmd, func() error { return copyTree(stage, workspace) })
-		cmd.Dir = stage
-		powershellRoot = stage
-	}
 	if !windowsPowerShell(cmd.Path) {
 		scratch, err = longWindowsPath(scratch)
 		if err != nil {
@@ -205,7 +179,7 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 		}
 	}
 	setCommandLine(cmd)
-	setPowerShellDirectory(cmd, powershellRoot)
+	setPowerShellDirectory(cmd)
 	cmd.Env = []string{"SystemRoot=" + os.Getenv("SystemRoot"), "PATH=" + os.Getenv("SystemRoot") + `\System32`, "TEMP=" + scratch, "TMP=" + scratch, "USERPROFILE=" + scratch}
 	if socket != "" {
 		cmd.Env = append(cmd.Env, "SOLOMON_WEB_SOCKET="+socket)
@@ -216,7 +190,7 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 	return cleanup, nil
 }
 
-func setPowerShellDirectory(cmd *exec.Cmd, powershellRoot string) {
+func setPowerShellDirectory(cmd *exec.Cmd) {
 	name := strings.ToLower(filepath.Base(cmd.Path))
 	if name != "powershell.exe" && name != "pwsh.exe" {
 		return
@@ -244,12 +218,15 @@ func setPowerShellDirectory(cmd *exec.Cmd, powershellRoot string) {
 	if cmd.Dir == "" || commandAt < 0 {
 		return
 	}
-	directory := cmd.Dir
-	if powershellRoot != "" {
-		directory = powershellRoot
+	directory := strings.ReplaceAll(cmd.Dir, "'", "''")
+	mount := "New-PSDrive -Name Solomon -PSProvider FileSystem -Root '" + directory + "' -Scope Global -ErrorAction Stop | Out-Null"
+	if name == "powershell.exe" {
+		mount = "$solomonDrive = [System.Management.Automation.PSDriveInfo]::new('Solomon', (Get-PSProvider FileSystem -ErrorAction Stop), '" +
+			directory + "', '', $null); $null = $ExecutionContext.SessionState.Drive.New($solomonDrive, 'global')"
 	}
-	directory = strings.ReplaceAll(directory, "'", "''")
-	cmd.Args[commandAt+1] = "[Console]::Out.WriteLine('ps-start'); [Console]::Out.Flush(); try { New-PSDrive -Name Solomon -PSProvider FileSystem -Root '" + directory + "' -Scope Global -ErrorAction Stop | Out-Null; [Console]::Out.WriteLine('ps-drive'); [Console]::Out.Flush(); Set-Location -LiteralPath 'Solomon:\\' -ErrorAction Stop; [Console]::Out.WriteLine('ps-location ' + (Get-Location).Path); [Console]::Out.Flush() } catch { [Console]::Out.WriteLine('ps-error ' + $_); [Console]::Out.Flush(); exit 1 }; " + cmd.Args[commandAt+1]
+	cmd.Args[commandAt+1] = "try { " + mount +
+		"; Set-Location -LiteralPath 'Solomon:\\' -ErrorAction Stop } catch { [Console]::Error.WriteLine('sandbox working directory: ' + $_.Exception.ToString()); exit 1 }; " +
+		cmd.Args[commandAt+1]
 }
 
 func setCommandLine(cmd *exec.Cmd) {
@@ -291,76 +268,4 @@ type aclGrant struct {
 
 func windowsPowerShell(path string) bool {
 	return strings.EqualFold(filepath.Base(path), "powershell.exe")
-}
-
-func stageWorkspace(target string) (string, error) {
-	var bases []string
-	if system := os.Getenv("SystemRoot"); system != "" {
-		bases = append(bases, filepath.Join(system, "Temp", "SolomonMounts"))
-	}
-	if volume := filepath.VolumeName(target); volume != "" {
-		bases = append(bases, filepath.Join(volume+`\`, "Users", "Public", "SolomonMounts"))
-	}
-	var last error
-	for _, base := range bases {
-		if err := os.MkdirAll(base, 0700); err != nil {
-			last = err
-			continue
-		}
-		stage := filepath.Join(base, "solomon-"+rand.Text())
-		if err := os.MkdirAll(stage, 0700); err != nil {
-			last = err
-			continue
-		}
-		return stage, nil
-	}
-	if last == nil {
-		last = fmt.Errorf("stage workspace: %s has no usable directory", target)
-	}
-	return "", fmt.Errorf("stage workspace: %w", last)
-}
-
-func grantWellKnown(path, sid string, access windows.ACCESS_MASK) error {
-	parsed, err := windows.StringToSid(sid)
-	if err != nil {
-		return err
-	}
-	return containerACL(path, parsed, windows.GRANT_ACCESS, access, true)
-}
-
-func copyTree(src, dst string) error {
-	return filepath.WalkDir(src, func(path string, entry os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(src, path)
-		if err != nil {
-			return err
-		}
-		target := filepath.Join(dst, rel)
-		if entry.IsDir() {
-			return os.MkdirAll(target, 0700)
-		}
-		if entry.Type()&os.ModeSymlink != 0 || !entry.Type().IsRegular() {
-			return nil
-		}
-		return copyFile(path, target)
-	})
-}
-
-func copyFile(src, dst string) error {
-	in, err := os.Open(src)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	out, err := os.OpenFile(dst, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
-	if err != nil {
-		return err
-	}
-	_, err = io.Copy(out, in)
-	if closeErr := out.Close(); err == nil {
-		err = closeErr
-	}
-	return err
 }
