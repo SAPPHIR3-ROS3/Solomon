@@ -195,17 +195,29 @@ func setPowerShellDirectory(cmd *exec.Cmd) {
 	}
 	commandAt := -1
 	hasInputFormat := false
-	for i := 1; i < len(cmd.Args)-1; i++ {
-		if strings.EqualFold(cmd.Args[i], "-InputFormat") {
+	hasApartment := false
+	for i := 1; i < len(cmd.Args); i++ {
+		switch strings.ToLower(cmd.Args[i]) {
+		case "-inputformat":
 			hasInputFormat = true
-		}
-		if strings.EqualFold(cmd.Args[i], "-Command") {
-			commandAt = i
+		case "-mta", "-sta":
+			hasApartment = true
+		case "-command":
+			if i+1 < len(cmd.Args) {
+				commandAt = i
+			}
 		}
 	}
+	var prefix []string
+	if name == "powershell.exe" && !hasApartment {
+		prefix = append(prefix, "-MTA")
+	}
 	if commandAt >= 0 && !hasInputFormat {
-		cmd.Args = append(cmd.Args[:commandAt], append([]string{"-InputFormat", "None"}, cmd.Args[commandAt:]...)...)
-		commandAt += 2
+		prefix = append(prefix, "-InputFormat", "None")
+	}
+	if commandAt >= 0 && len(prefix) > 0 {
+		cmd.Args = append(cmd.Args[:commandAt], append(prefix, cmd.Args[commandAt:]...)...)
+		commandAt += len(prefix)
 	}
 	if cmd.Dir == "" || commandAt < 0 {
 		return
