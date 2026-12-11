@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -51,10 +52,11 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 	var job windows.Handle
 	var changed []aclGrant
 	var closeDesktop func()
-	var junction string
+	var stage string
 	scratch, err := os.MkdirTemp("", "solomon-sandbox-*")
 	cleanup := func() {
 		activations.Delete(cmd)
+		_ = finishWait(cmd)
 		if closeDesktop != nil {
 			closeDesktop()
 		}
@@ -67,8 +69,8 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 		for i := len(changed) - 1; i >= 0; i-- {
 			_ = containerACL(changed[i].path, sid, windows.REVOKE_ACCESS, 0, changed[i].inherit)
 		}
-		if junction != "" {
-			_ = os.Remove(junction)
+		if stage != "" {
+			_ = os.RemoveAll(stage)
 		}
 		if scratch != "" {
 			_ = os.RemoveAll(scratch)
@@ -177,15 +179,21 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 		}
 	}
 	powershellRoot := ""
-	if windowsPowerShell(cmd.Path) && cmd.Dir != "" && highIntegrity() {
-		junction, err = mountWorkspace(cmd.Dir)
+	if windowsPowerShell(cmd.Path) && cmd.Dir != "" {
+		workspace := cmd.Dir
+		stage, err = stageWorkspace(workspace)
 		if err != nil {
 			return fail(err)
 		}
-		if err = grant(junction, windows.GRANT_ACCESS, windows.FILE_GENERIC_READ|windows.FILE_GENERIC_WRITE|windows.FILE_GENERIC_EXECUTE|windows.DELETE); err != nil {
+		if err = grant(stage, windows.GRANT_ACCESS, windows.FILE_GENERIC_READ|windows.FILE_GENERIC_WRITE|windows.FILE_GENERIC_EXECUTE|windows.DELETE); err != nil {
 			return fail(err)
 		}
-		powershellRoot = junction
+		if err = copyTree(workspace, stage); err != nil {
+			return fail(err)
+		}
+		afterWait.Store(cmd, func() error { return copyTree(stage, workspace) })
+		cmd.Dir = stage
+		powershellRoot = stage
 	}
 	if !windowsPowerShell(cmd.Path) {
 		scratch, err = longWindowsPath(scratch)
@@ -282,41 +290,57 @@ func windowsPowerShell(path string) bool {
 	return strings.EqualFold(filepath.Base(path), "powershell.exe")
 }
 
-func highIntegrity() bool {
-	token := windows.GetCurrentProcessToken()
-	var needed uint32
-	_ = windows.GetTokenInformation(token, windows.TokenIntegrityLevel, nil, 0, &needed)
-	if needed == 0 {
-		return false
+func stageWorkspace(target string) (string, error) {
+	volume := filepath.VolumeName(target)
+	if volume == "" {
+		return "", fmt.Errorf("stage workspace: %s has no volume", target)
 	}
-	buffer := make([]byte, needed)
-	if err := windows.GetTokenInformation(token, windows.TokenIntegrityLevel, &buffer[0], needed, &needed); err != nil {
-		return false
+	public := filepath.Join(volume+`\`, "Users", "Public", "SolomonMounts")
+	if err := os.MkdirAll(public, 0700); err != nil {
+		return "", fmt.Errorf("stage workspace: %w", err)
 	}
-	sid := (*windows.Tokenmandatorylabel)(unsafe.Pointer(&buffer[0])).Label.Sid.String()
-	return sid == "S-1-16-12288" || sid == "S-1-16-16384"
+	command := exec.Command(filepath.Join(os.Getenv("SystemRoot"), "System32", "icacls.exe"), public, "/grant", "*S-1-5-32-545:(OI)(CI)M", "/Q")
+	_ = command.Run()
+	stage := filepath.Join(public, "solomon-"+rand.Text())
+	if err := os.MkdirAll(stage, 0700); err != nil {
+		return "", fmt.Errorf("stage workspace: %w", err)
+	}
+	return stage, nil
 }
 
-func mountWorkspace(target string) (string, error) {
-	bases := []string{os.TempDir()}
-	if volume := filepath.VolumeName(target); volume != "" {
-		public := filepath.Join(volume+`\`, "Users", "Public", "SolomonMounts")
-		if err := os.MkdirAll(public, 0700); err == nil {
-			command := exec.Command(filepath.Join(os.Getenv("SystemRoot"), "System32", "icacls.exe"), public, "/grant", "*S-1-5-32-545:(OI)(CI)M", "/Q")
-			_ = command.Run()
-			bases = append([]string{public}, bases...)
+func copyTree(src, dst string) error {
+	return filepath.WalkDir(src, func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
 		}
-	}
-	var last error
-	for _, base := range bases {
-		link := filepath.Join(base, "solomon-"+rand.Text())
-		command := exec.Command(filepath.Join(os.Getenv("SystemRoot"), "System32", "cmd.exe"))
-		command.SysProcAttr = &syscall.SysProcAttr{CmdLine: `cmd /d /c mklink /J "` + link + `" "` + target + `"`}
-		out, err := command.CombinedOutput()
-		if err == nil {
-			return link, nil
+		rel, err := filepath.Rel(src, path)
+		if err != nil {
+			return err
 		}
-		last = fmt.Errorf("mount workspace: %v %s", err, out)
+		target := filepath.Join(dst, rel)
+		if entry.IsDir() {
+			return os.MkdirAll(target, 0700)
+		}
+		if entry.Type()&os.ModeSymlink != 0 || !entry.Type().IsRegular() {
+			return nil
+		}
+		return copyFile(path, target)
+	})
+}
+
+func copyFile(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
 	}
-	return "", last
+	defer in.Close()
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(out, in)
+	if closeErr := out.Close(); err == nil {
+		err = closeErr
+	}
+	return err
 }
