@@ -1,6 +1,6 @@
 //go:build windows
 
-package server
+package terminal
 
 // StartTerminalProcessForTest exercises ConPTY with redirected host handles.
 func StartTerminalProcessForTest(shell string, args []string, cwd string) (terminalProcess, error) {

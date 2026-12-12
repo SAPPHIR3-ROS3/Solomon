@@ -281,11 +281,6 @@ func IsGoCommandName(name string) bool {
 	return name == "go"
 }
 
-func InQuoteRange(line []rune, pos int) bool {
-	inQ, _ := QuoteStateAt(line, pos+1)
-	return inQ
-}
-
 func StripOuterQuotes(word string) string {
 	word = strings.TrimSpace(word)
 	if len(word) < 2 {

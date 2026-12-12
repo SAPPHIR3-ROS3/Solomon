@@ -27,10 +27,6 @@ func NewREPLReadline(defaultPrompt string) (*readline.Instance, func(string) (st
 	return repl.NewReadline(defaultPrompt)
 }
 
-func ReadlinePrompt(rl *readline.Instance, prompt string) (string, error) {
-	return repl.Prompt(rl, prompt)
-}
-
 func StdinIsTerminal() bool {
 	return repl.StdinIsTerminal()
 }

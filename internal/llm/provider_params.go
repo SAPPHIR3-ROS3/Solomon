@@ -5,10 +5,6 @@ import (
 	"github.com/openai/openai-go/v2"
 )
 
-func ApplyProviderTurnParams(proto Protocol, cfg *config.Root, openaiParams *openai.ChatCompletionNewParams, forceDisable bool) {
-	ApplyProviderTurnParamsWithEffort(proto, cfg, openaiParams, forceDisable, "")
-}
-
 func ApplyProviderTurnParamsWithEffort(proto Protocol, cfg *config.Root, openaiParams *openai.ChatCompletionNewParams, forceDisable bool, effort string) {
 	if openaiParams == nil {
 		return

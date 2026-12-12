@@ -1,4 +1,6 @@
-package server
+//go:build windows
+
+package sleepinhibitor
 
 import (
 	"fmt"
@@ -7,7 +9,7 @@ import (
 	"syscall"
 )
 
-func acquireSleepInhibitor() (func(), error) {
+func Acquire() (func(), error) {
 	stop, done := make(chan struct{}), make(chan struct{})
 	ready := make(chan error, 1)
 	go func() {

@@ -10,6 +10,7 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/customization"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 )
 
@@ -47,7 +48,7 @@ func ViteCommandForTest(directory string, port int) *exec.Cmd {
 
 // GlobalAgentsHandlerForTest exposes the handler to tests in test/.
 func GlobalAgentsHandlerForTest() http.HandlerFunc {
-	return newCustomizationAPI().handleGlobalAgents
+	return customization.New().HandleGlobalAgents
 }
 
 // UpdateAPIForTest provides controlled dependencies and synchronized state access

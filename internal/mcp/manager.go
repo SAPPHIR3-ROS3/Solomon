@@ -58,10 +58,6 @@ type remoteBinding struct {
 	tool   RemoteTool
 }
 
-func StartLazy(stderr io.Writer) (*Manager, error) {
-	return StartLazyWithOptions(stderr, nil)
-}
-
 func StartLazyWithOptions(stderr io.Writer, options *ManagerOptions) (*Manager, error) {
 	cfg, err := LoadConfig()
 	if err != nil {

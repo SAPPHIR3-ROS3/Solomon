@@ -113,14 +113,3 @@ func SkeletonBody(goal string) []byte {
 	g := strings.TrimSpace(goal)
 	return []byte("# Goal\n\n" + g + "\n\n## Context\n\n## Design\n\n## Todo\n\n")
 }
-
-func RefreshStatus(body []byte) ([]byte, Meta, error) {
-	meta, rest, err := ParseDocument(body)
-	if err != nil {
-		return nil, Meta{}, err
-	}
-	sec := ParseSections(rest)
-	meta.Status = StatusFromItems(sec.Todo.Checklist)
-	out, err := WriteDocument(meta, rest)
-	return out, meta, err
-}

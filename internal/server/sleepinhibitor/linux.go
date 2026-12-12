@@ -1,4 +1,6 @@
-package server
+//go:build linux
+
+package sleepinhibitor
 
 import (
 	"context"
@@ -9,7 +11,7 @@ import (
 	"github.com/godbus/dbus/v5"
 )
 
-func acquireSleepInhibitor() (func(), error) {
+func Acquire() (func(), error) {
 	connection, err := dbus.ConnectSystemBus()
 	if err != nil {
 		return nil, fmt.Errorf("connect to system power manager: %w", err)

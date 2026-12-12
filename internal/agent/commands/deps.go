@@ -103,10 +103,6 @@ func PrintSystemf(out io.Writer, format string, args ...any) {
 	PrintSystem(out, fmt.Sprintf(format, args...))
 }
 
-func PrintSystemValue(out io.Writer, v any) {
-	PrintSystem(out, termcolor.SystemMessageText(v))
-}
-
 func PrintSystemErr(out io.Writer, err error) {
 	if err == nil {
 		return

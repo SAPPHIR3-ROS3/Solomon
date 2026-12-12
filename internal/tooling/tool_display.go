@@ -82,11 +82,6 @@ func FormatToolDisplayLines(name string, rawArgs json.RawMessage) []string {
 	}
 }
 
-func ExtractToolIntent(rawArgs json.RawMessage) string {
-	intent, _ := ToolIntent(rawArgs)
-	return intent
-}
-
 func formatFindToolDisplayLines(m map[string]json.RawMessage) []string {
 	mode := "text"
 	if jsonDisplayBool(m["files"]) {

@@ -1,4 +1,4 @@
-package server
+package customization
 
 import (
 	"errors"
@@ -15,7 +15,7 @@ type apiCustomizationRule struct {
 	Enabled bool   `json:"enabled"`
 }
 
-func (a *customizationAPI) handleRules(w http.ResponseWriter, r *http.Request) {
+func (a *API) handleRules(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodPost {
 		writeAPIError(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
 		return
@@ -49,7 +49,7 @@ func (a *customizationAPI) handleRules(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"rules": rules})
 }
 
-func (a *customizationAPI) handleReorderRules(w http.ResponseWriter, r *http.Request) {
+func (a *API) handleReorderRules(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeAPIError(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
 		return
@@ -71,7 +71,7 @@ func (a *customizationAPI) handleReorderRules(w http.ResponseWriter, r *http.Req
 	writeJSON(w, http.StatusOK, map[string]any{"rules": rules})
 }
 
-func (a *customizationAPI) handleUpdateRule(w http.ResponseWriter, r *http.Request) {
+func (a *API) handleUpdateRule(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeAPIError(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
 		return
@@ -94,7 +94,7 @@ func (a *customizationAPI) handleUpdateRule(w http.ResponseWriter, r *http.Reque
 	writeJSON(w, http.StatusOK, map[string]any{"rules": rules})
 }
 
-func (a *customizationAPI) handleDeleteRule(w http.ResponseWriter, r *http.Request) {
+func (a *API) handleDeleteRule(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeAPIError(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
 		return

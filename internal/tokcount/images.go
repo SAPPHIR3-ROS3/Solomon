@@ -8,26 +8,10 @@ import (
 	_ "image/jpeg"
 	_ "image/png"
 	"math"
-	"os"
 	"strings"
 
 	_ "golang.org/x/image/webp"
 )
-
-func VisionTokensForFile(path string) int64 {
-	if path == "" {
-		return 0
-	}
-	data, err := os.ReadFile(path)
-	if err != nil || len(data) == 0 {
-		return 0
-	}
-	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
-	if err != nil {
-		return 85
-	}
-	return visionTokens(cfg.Width, cfg.Height)
-}
 
 func VisionTokensForDataURL(url string) int64 {
 	if !strings.HasPrefix(url, "data:") {

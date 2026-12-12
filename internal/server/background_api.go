@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/sleepinhibitor"
 )
 
 // The daemon owns the inhibitor, so closing a client does not release it.
@@ -19,7 +20,7 @@ type backgroundAPI struct {
 }
 
 func newBackgroundAPI() *backgroundAPI {
-	a := &backgroundAPI{acquire: acquireSleepInhibitor, save: config.UpdateGUIBackgroundSettings}
+	a := &backgroundAPI{acquire: sleepinhibitor.Acquire, save: config.UpdateGUIBackgroundSettings}
 	if settings, err := config.ReadGUISettings(); err == nil && settings.Background.KeepAwake {
 		a.release, err = a.acquire()
 		if err != nil {

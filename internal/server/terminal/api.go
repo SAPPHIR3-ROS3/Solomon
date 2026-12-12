@@ -1,4 +1,4 @@
-package server
+package terminal
 
 import (
 	"encoding/base64"
@@ -16,8 +16,8 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-type terminalAPI struct {
-	manager *terminalManager
+type API struct {
+	manager *Manager
 	clients sync.WaitGroup
 }
 
@@ -27,18 +27,18 @@ type terminalControlMessage struct {
 	Type string `json:"type"`
 }
 
-func newTerminalAPI(manager *terminalManager) *terminalAPI {
-	return &terminalAPI{manager: manager}
+func NewAPI(manager *Manager) *API {
+	return &API{manager: manager}
 }
 
-func (a *terminalAPI) handleWebSocket(w http.ResponseWriter, r *http.Request) {
+func (a *API) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 	a.clients.Add(1)
 	defer a.clients.Done()
 	if r.Method != http.MethodGet && r.Method != http.MethodDelete {
 		writeAPIError(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
 		return
 	}
-	if !terminalOriginAllowed(r) {
+	if !OriginAllowed(r) {
 		writeAPIError(w, http.StatusForbidden, errors.New("terminal origin is not allowed"))
 		return
 	}
@@ -73,7 +73,7 @@ func (a *terminalAPI) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	}
 
 	upgrader := websocket.Upgrader{
-		CheckOrigin:     terminalOriginAllowed,
+		CheckOrigin:     OriginAllowed,
 		ReadBufferSize:  32 << 10,
 		WriteBufferSize: 32 << 10,
 	}
@@ -200,7 +200,7 @@ func (a *terminalAPI) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func terminalOriginAllowed(r *http.Request) bool {
+func OriginAllowed(r *http.Request) bool {
 	origin := strings.TrimSpace(r.Header.Get("Origin"))
 	if origin == "" {
 		// CLI/TUI WebSocket clients do not send an Origin header. Browser
@@ -245,7 +245,7 @@ func requestHostname(hostport string) string {
 	return strings.Trim(hostport, "[]")
 }
 
-func (a *terminalAPI) handleInput(session *terminalSession, data []byte) error {
+func (a *API) handleInput(session *terminalSession, data []byte) error {
 	var control terminalControlMessage
 	if len(data) > 0 && data[0] == '{' && json.Unmarshal(data, &control) == nil {
 		switch control.Type {
@@ -266,6 +266,21 @@ func writeTerminalJSON(connection *websocket.Conn, value any) error {
 		return err
 	}
 	return connection.WriteJSON(value)
+}
+
+func RequestHostname(hostport string) string { return requestHostname(hostport) }
+func IsLoopbackHost(host string) bool        { return isLoopbackHost(host) }
+
+func (a *API) WaitClients() { a.clients.Wait() }
+
+func writeAPIError(w http.ResponseWriter, status int, err error) {
+	message := "request failed"
+	if err != nil && strings.TrimSpace(err.Error()) != "" {
+		message = err.Error()
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": message})
 }
 
 func writeTerminalOutput(connection *websocket.Conn, output terminalOutput) error {

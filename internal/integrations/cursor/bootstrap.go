@@ -42,13 +42,6 @@ func InstallRuntime(out BootstrapIO, dir string) error {
 	return nil
 }
 
-func InstallRuntimeClean(out BootstrapIO, dir string) error {
-	if err := removeInstallDirRobust(dir); err != nil {
-		return err
-	}
-	return InstallRuntime(out, dir)
-}
-
 func Bootstrap(out BootstrapIO, dir string) error {
 	ready := InstallDirReady(dir)
 	if ready {

@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 
 	"github.com/openai/openai-go/v2"
-	"github.com/openai/openai-go/v2/packages/param"
 )
 
 func CountOpenAIMessages(msgs []openai.ChatCompletionMessageParamUnion, model string) int64 {
@@ -90,12 +89,4 @@ func mustJSON(v any) json.RawMessage {
 
 func CountOpenAIChatCompletion(msgs []openai.ChatCompletionMessageParamUnion, tools []openai.ChatCompletionToolUnionParam, model string) int64 {
 	return CountOpenAIMessages(msgs, model) + CountTools(tools, model)
-}
-
-func CountOpenAIChatCompletionParams(p openai.ChatCompletionNewParams) int64 {
-	model := string(p.Model)
-	if param.IsOmitted(p.Model) {
-		model = DefaultModel
-	}
-	return CountOpenAIChatCompletion(p.Messages, p.Tools, model)
 }

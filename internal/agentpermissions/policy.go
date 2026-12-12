@@ -134,10 +134,6 @@ func (state State) WithFileAccess(level string, changeDefault bool) (State, erro
 	return next, nil
 }
 
-func CommitFileAccess(expected, level string, changeDefault bool) error {
-	return CommitPermission(expected, "files", level, changeDefault)
-}
-
 func CommitPermission(expected, category, level string, changeDefault bool) error {
 	if !IsAdministrator() {
 		return fmt.Errorf("an elevated administrator session is required")

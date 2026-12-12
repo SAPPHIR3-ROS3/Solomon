@@ -18,7 +18,3 @@ func normalizeMode(m string) string {
 func EffectiveSurfaceMode(m string) string {
 	return normalizeMode(m)
 }
-
-func LegacyDeferredToolNames() []string {
-	return AgentDeferredToolNames()
-}

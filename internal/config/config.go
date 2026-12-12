@@ -3,7 +3,6 @@ package config
 import (
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/url"
 	"strconv"
@@ -402,18 +401,6 @@ func NormalizeAPIBase(raw string) (string, error) {
 }
 
 const recentModelUseCap = 64
-
-func RunWizardIfNeeded(stdin io.Reader) (*Root, error) {
-	_ = stdin
-	r, err := LoadOptional()
-	if err != nil {
-		return nil, err
-	}
-	if NeedsOnboard(r) {
-		return nil, fmt.Errorf("config not set up; run solomon and use /onboard")
-	}
-	return r, nil
-}
 
 func ResolveProvider(r *Root) (*Provider, error) {
 	if r == nil {

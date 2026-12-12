@@ -1,4 +1,4 @@
-package server
+package terminal
 
 import (
 	"context"
@@ -55,7 +55,7 @@ type terminalSession struct {
 	nextSubID   uint64
 }
 
-type terminalManager struct {
+type Manager struct {
 	ctx      <-chan struct{}
 	mu       sync.Mutex
 	sessions map[string]*terminalSession
@@ -68,8 +68,8 @@ type terminalSessionInfo struct {
 	Seq     uint64 `json:"seq"`
 }
 
-func newTerminalManager(ctx <-chan struct{}) *terminalManager {
-	manager := &terminalManager{ctx: ctx, sessions: make(map[string]*terminalSession)}
+func NewManager(ctx <-chan struct{}) *Manager {
+	manager := &Manager{ctx: ctx, sessions: make(map[string]*terminalSession)}
 	go func() {
 		<-ctx
 		manager.CloseAll()
@@ -77,7 +77,7 @@ func newTerminalManager(ctx <-chan struct{}) *terminalManager {
 	return manager
 }
 
-func (m *terminalManager) Create(requestedCwd string, cols, rows int) (*terminalSession, error) {
+func (m *Manager) Create(requestedCwd string, cols, rows int) (*terminalSession, error) {
 	cwd, err := terminalWorkingDirectory(requestedCwd)
 	if err != nil {
 		return nil, err
@@ -93,7 +93,7 @@ func (m *terminalManager) Create(requestedCwd string, cols, rows int) (*terminal
 // CreateTUI starts the normal Solomon REPL as a daemon-owned child process.
 // The local CLI only transports keyboard/output bytes, so a dropped client
 // connection does not terminate the REPL or its runtime.
-func (m *terminalManager) CreateTUI(requestedCwd string, cols, rows int, resumeID ...string) (*terminalSession, error) {
+func (m *Manager) CreateTUI(requestedCwd string, cols, rows int, resumeID ...string) (*terminalSession, error) {
 	cwd, err := terminalWorkingDirectory(requestedCwd)
 	if err != nil {
 		return nil, err
@@ -106,7 +106,7 @@ func (m *terminalManager) CreateTUI(requestedCwd string, cols, rows int, resumeI
 	return m.create(cwd, cols, rows, executable, []string{"--daemon-tui", cwd}, resumeID...)
 }
 
-func (m *terminalManager) create(cwd string, cols, rows int, shell string, args []string, resumeID ...string) (*terminalSession, error) {
+func (m *Manager) create(cwd string, cols, rows int, shell string, args []string, resumeID ...string) (*terminalSession, error) {
 	id := newTerminalID()
 	if len(resumeID) > 0 && chatstore.ValidTerminalID(resumeID[0]) {
 		id = resumeID[0]
@@ -144,7 +144,7 @@ func (m *terminalManager) create(cwd string, cols, rows int, shell string, args 
 	return session, nil
 }
 
-func (m *terminalManager) Get(id string) (*terminalSession, error) {
+func (m *Manager) Get(id string) (*terminalSession, error) {
 	m.mu.Lock()
 	session := m.sessions[id]
 	m.mu.Unlock()
@@ -154,7 +154,7 @@ func (m *terminalManager) Get(id string) (*terminalSession, error) {
 	return session, nil
 }
 
-func (m *terminalManager) Close(id string) error {
+func (m *Manager) Close(id string) error {
 	m.mu.Lock()
 	session := m.sessions[id]
 	delete(m.sessions, id)
@@ -166,7 +166,7 @@ func (m *terminalManager) Close(id string) error {
 	return nil
 }
 
-func (m *terminalManager) CloseAll() {
+func (m *Manager) CloseAll() {
 	m.mu.Lock()
 	sessions := make([]*terminalSession, 0, len(m.sessions))
 	for id, session := range m.sessions {

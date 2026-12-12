@@ -1,4 +1,4 @@
-package server
+package customization
 
 import (
 	"errors"
@@ -9,7 +9,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/roles"
 )
 
-func (a *customizationAPI) handleRolesTable(w http.ResponseWriter, r *http.Request) {
+func (a *API) handleRolesTable(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
 		table, err := loadRolesTable()
 		if err != nil {

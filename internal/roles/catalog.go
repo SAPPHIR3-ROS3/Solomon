@@ -70,13 +70,6 @@ var characteristicAbbrevs = map[string]string{
 	"consistency":           "co",
 }
 
-func CharacteristicAbbrev(id string) string {
-	if a, ok := characteristicAbbrevs[id]; ok {
-		return a
-	}
-	return id
-}
-
 func CharacteristicColumn(id string) string {
 	return CharacteristicSymbol(id)
 }

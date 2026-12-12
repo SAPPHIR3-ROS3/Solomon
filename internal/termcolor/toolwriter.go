@@ -11,10 +11,6 @@ type ToolLineWriter struct {
 	b []byte
 }
 
-func NewToolLineWriter(w io.Writer) *ToolLineWriter {
-	return &ToolLineWriter{W: w}
-}
-
 func (w *ToolLineWriter) Write(p []byte) (int, error) {
 	w.b = append(w.b, p...)
 	for {

@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/compile"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/ipc"
 )
 
@@ -366,11 +365,6 @@ func releaseGlobalRunClient(client *Client, shared bool) {
 	if closeClient {
 		_ = client.Close()
 	}
-}
-
-func Warm(ctx context.Context, version string) {
-	_, _ = compile.EnsureReferenceWASM(version)
-	_, _ = Global(ctx)
 }
 
 func CloseGlobal() {

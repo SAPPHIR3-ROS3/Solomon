@@ -15,6 +15,9 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/clone"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/customization"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/quota"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/terminal"
 	"github.com/gofrs/flock"
 	"net"
 	"net/http"
@@ -250,9 +253,9 @@ func Run(ctx context.Context, options Options) error {
 	go chatstore.RunChatMigration(serviceCtx)
 	go database.RunArtifactCollection(serviceCtx, home)
 	frontend.ctx = serviceCtx
-	terminalManager := newTerminalManager(serviceCtx.Done())
+	terminalManager := terminal.NewManager(serviceCtx.Done())
 	defer terminalManager.CloseAll()
-	terminalAPI := newTerminalAPI(terminalManager)
+	terminalAPI := terminal.NewAPI(terminalManager)
 	httpServer := &http.Server{BaseContext: func(net.Listener) context.Context { return serviceCtx }}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/__solomon/development", frontend.handle)
@@ -270,7 +273,7 @@ func Run(ctx context.Context, options Options) error {
 	}
 	defer chatAPI.browsers.Close()
 	projectAPI := newProjectAPI()
-	customizationAPI := newCustomizationAPI()
+	customizationAPI := customization.New()
 	modelAPI := newModelAPI()
 	updateAPI := newUpdateAPI(serviceCtx, state)
 	defer updateAPI.close()
@@ -334,22 +337,8 @@ func Run(ctx context.Context, options Options) error {
 	mux.HandleFunc("/__solomon/home-git-checkout", projectAPI.handleHomeCheckout)
 	mux.HandleFunc("/__solomon/user-name", projectAPI.handleUserName)
 	mux.HandleFunc("/__solomon/reasoning-effort", projectAPI.handleReasoningEffort)
-	mux.HandleFunc("/__solomon/rules", customizationAPI.handleRules)
-	mux.HandleFunc("/__solomon/rules/reorder", customizationAPI.handleReorderRules)
-	mux.HandleFunc("/__solomon/rules/update", customizationAPI.handleUpdateRule)
-	mux.HandleFunc("/__solomon/rules/delete", customizationAPI.handleDeleteRule)
-	mux.HandleFunc("/__solomon/skills", customizationAPI.handleSkills)
-	mux.HandleFunc("/__solomon/mcps", customizationAPI.handleMCPs)
+	customizationAPI.Register(mux)
 	mux.HandleFunc("/__solomon/active-agents", chatAPI.handleActiveAgents)
-	mux.HandleFunc("/__solomon/subagents", customizationAPI.handleSubagents)
-	mux.HandleFunc("/__solomon/subagents/update", customizationAPI.handleUpdateSubagent)
-	mux.HandleFunc("/__solomon/subagents/delete", customizationAPI.handleDeleteSubagent)
-	mux.HandleFunc("/__solomon/roles-table", customizationAPI.handleRolesTable)
-	mux.HandleFunc("/__solomon/promptTemplates", customizationAPI.handlePromptTemplates)
-	mux.HandleFunc("/__solomon/promptTemplate", customizationAPI.handlePromptTemplate)
-	mux.HandleFunc("/__solomon/promptTemplates/update", customizationAPI.handleUpdatePromptTemplate)
-	mux.HandleFunc("/__solomon/promptTemplates/reset", customizationAPI.handleResetPromptTemplate)
-	mux.HandleFunc("/__solomon/globalAgents", customizationAPI.handleGlobalAgents)
 	mux.HandleFunc("/__solomon/gui-settings", handleGUISettings)
 	mux.HandleFunc("GET /__solomon/worktree-directory", handleWorktreeDirectory)
 	mux.HandleFunc("PATCH /__solomon/worktree-directory", handleWorktreeDirectory)
@@ -375,9 +364,9 @@ func Run(ctx context.Context, options Options) error {
 	mux.HandleFunc("/__solomon/model-visibility", modelAPI.handleVisibility)
 	mux.HandleFunc("/__solomon/disconnect-provider", modelAPI.handleDisconnectProvider)
 	mux.HandleFunc("/__solomon/connect-provider", modelAPI.handleConnectProvider)
-	mux.HandleFunc("/__solomon/provider-quotas", modelAPI.handleQuotas)
-	mux.HandleFunc("/__solomon/provider-quotas/reset", modelAPI.handleQuotaReset)
-	mux.HandleFunc("/__solomon/terminal", terminalAPI.handleWebSocket)
+	mux.HandleFunc("/__solomon/provider-quotas", quota.HandleQuotas)
+	mux.HandleFunc("/__solomon/provider-quotas/reset", quota.HandleQuotaReset)
+	mux.HandleFunc("/__solomon/terminal", terminalAPI.HandleWebSocket)
 	mux.Handle("/", frontend)
 	httpServer.Handler = requestDiagnostics(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !allowNetworkRequest(w, r) || !allowDeviceRequest(w, r) {
@@ -386,7 +375,7 @@ func Run(ctx context.Context, options Options) error {
 		if r.URL.Path == "/health" || r.URL.Path == "/__solomon" || strings.HasPrefix(r.URL.Path, "/__solomon/") {
 			origin := strings.TrimSpace(r.Header.Get("Origin"))
 			if origin != "" {
-				if !terminalOriginAllowed(r) {
+				if !terminal.OriginAllowed(r) {
 					if r.Method == http.MethodOptions {
 						writeAPIError(w, http.StatusForbidden, errors.New("request origin is not allowed"))
 						return
@@ -421,7 +410,7 @@ func Run(ctx context.Context, options Options) error {
 			_ = httpServer.Close()
 		}
 		// Let hijacked terminal connections send their restart notice.
-		terminalAPI.clients.Wait()
+		terminalAPI.WaitClients()
 		close(shutdownDone)
 	}()
 	err = httpServer.Serve(listener)
@@ -429,6 +418,10 @@ func Run(ctx context.Context, options Options) error {
 	<-shutdownDone
 	return err
 }
+
+func terminalOriginAllowed(r *http.Request) bool { return terminal.OriginAllowed(r) }
+func requestHostname(hostport string) string     { return terminal.RequestHostname(hostport) }
+func isLoopbackHost(host string) bool            { return terminal.IsLoopbackHost(host) }
 
 func startVite(directory string) (*url.URL, *exec.Cmd, error) {
 	portListener, err := net.Listen("tcp", "127.0.0.1:0")

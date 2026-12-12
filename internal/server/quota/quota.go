@@ -1,4 +1,4 @@
-package server
+package quota
 
 import (
 	"context"
@@ -40,7 +40,7 @@ type apiProviderQuotas struct {
 	Providers []apiProviderQuota `json:"providers"`
 }
 
-func (a *modelAPI) handleQuotas(w http.ResponseWriter, r *http.Request) {
+func HandleQuotas(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeAPIError(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
 		return

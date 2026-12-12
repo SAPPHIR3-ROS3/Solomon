@@ -1,4 +1,4 @@
-package server
+package quota
 
 import (
 	"encoding/json"

@@ -1,4 +1,4 @@
-package server
+package customization
 
 import (
 	"errors"
@@ -11,7 +11,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/prompt"
 )
 
-func (a *customizationAPI) handlePromptTemplates(w http.ResponseWriter, r *http.Request) {
+func (a *API) handlePromptTemplates(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeAPIError(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
 		return
@@ -24,7 +24,7 @@ func (a *customizationAPI) handlePromptTemplates(w http.ResponseWriter, r *http.
 	writeJSON(w, http.StatusOK, map[string]any{"promptTemplates": items})
 }
 
-func (a *customizationAPI) handlePromptTemplate(w http.ResponseWriter, r *http.Request) {
+func (a *API) handlePromptTemplate(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeAPIError(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
 		return
@@ -37,15 +37,15 @@ func (a *customizationAPI) handlePromptTemplate(w http.ResponseWriter, r *http.R
 	writeJSON(w, http.StatusOK, map[string]any{"promptTemplate": item})
 }
 
-func (a *customizationAPI) handleUpdatePromptTemplate(w http.ResponseWriter, r *http.Request) {
+func (a *API) handleUpdatePromptTemplate(w http.ResponseWriter, r *http.Request) {
 	a.handlePromptTemplateMutation(w, r, false)
 }
 
-func (a *customizationAPI) handleResetPromptTemplate(w http.ResponseWriter, r *http.Request) {
+func (a *API) handleResetPromptTemplate(w http.ResponseWriter, r *http.Request) {
 	a.handlePromptTemplateMutation(w, r, true)
 }
 
-func (a *customizationAPI) handlePromptTemplateMutation(w http.ResponseWriter, r *http.Request, reset bool) {
+func (a *API) handlePromptTemplateMutation(w http.ResponseWriter, r *http.Request, reset bool) {
 	if r.Method != http.MethodPost {
 		writeAPIError(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
 		return

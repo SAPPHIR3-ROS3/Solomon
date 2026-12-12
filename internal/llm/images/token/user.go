@@ -126,7 +126,3 @@ func CollectReferencedSeqs(content string) map[int]struct{} {
 	}
 	return ref
 }
-
-func CompleteTokenMatchIndices(content string) [][]int {
-	return completeTokenRE.FindAllStringSubmatchIndex(content, -1)
-}

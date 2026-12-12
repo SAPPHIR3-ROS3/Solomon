@@ -1,4 +1,4 @@
-package server
+package customization
 
 import (
 	"encoding/json"
@@ -12,7 +12,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 )
 
-func (a *customizationAPI) handleSkills(w http.ResponseWriter, r *http.Request) {
+func (a *API) handleSkills(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPatch || r.Method == http.MethodDelete || (r.Method == http.MethodGet && r.URL.Query().Get("id") != "") {
 		a.editSkill(w, r)
 		return
@@ -24,7 +24,7 @@ func (a *customizationAPI) handleSkills(w http.ResponseWriter, r *http.Request) 
 	a.handleCatalogGET(w, r, "skills", readGlobalSkills)
 }
 
-func (a *customizationAPI) handleMCPs(w http.ResponseWriter, r *http.Request) {
+func (a *API) handleMCPs(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		var request struct {
 			ID       string `json:"id"`

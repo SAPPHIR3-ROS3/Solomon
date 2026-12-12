@@ -1,4 +1,4 @@
-package server
+package customization
 
 import (
 	"errors"
@@ -11,7 +11,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/roles"
 )
 
-func (a *customizationAPI) handleSubagents(w http.ResponseWriter, r *http.Request) {
+func (a *API) handleSubagents(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		a.handleCreateSubagent(w, r)
 		return
@@ -28,7 +28,7 @@ func (a *customizationAPI) handleSubagents(w http.ResponseWriter, r *http.Reques
 	writeAPIError(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
 }
 
-func (a *customizationAPI) handleCreateSubagent(w http.ResponseWriter, r *http.Request) {
+func (a *API) handleCreateSubagent(w http.ResponseWriter, r *http.Request) {
 	var request struct {
 		Provider string                 `json:"provider"`
 		Model    string                 `json:"model"`
@@ -83,7 +83,7 @@ func (a *customizationAPI) handleCreateSubagent(w http.ResponseWriter, r *http.R
 	writeJSON(w, http.StatusOK, map[string]any{"subagents": items})
 }
 
-func (a *customizationAPI) handleUpdateSubagent(w http.ResponseWriter, r *http.Request) {
+func (a *API) handleUpdateSubagent(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeAPIError(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
 		return
@@ -149,7 +149,7 @@ type apiScorePatchRequest struct {
 	Value int    `json:"value"`
 }
 
-func (a *customizationAPI) handleDeleteSubagent(w http.ResponseWriter, r *http.Request) {
+func (a *API) handleDeleteSubagent(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeAPIError(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
 		return

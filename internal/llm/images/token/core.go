@@ -93,10 +93,6 @@ func PlaceholderWithDigest(seq int, digest [32]byte) string {
 	return fmt.Sprintf("[img-%d%c%s]", seq, PayloadSep, puaEncode(digest))
 }
 
-func PlaceholderREPL(seq int, digest [32]byte) string {
-	return VisibleTag(seq)
-}
-
 func PlaceholderBuffer(seq int) string {
 	return VisibleTag(seq)
 }

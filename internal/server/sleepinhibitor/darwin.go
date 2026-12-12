@@ -1,4 +1,6 @@
-package server
+//go:build darwin
+
+package sleepinhibitor
 
 import (
 	"os"
@@ -6,7 +8,7 @@ import (
 	"strconv"
 )
 
-func acquireSleepInhibitor() (func(), error) {
+func Acquire() (func(), error) {
 	command := exec.Command("/usr/bin/caffeinate", "-i", "-s", "-w", strconv.Itoa(os.Getpid()))
 	if err := command.Start(); err != nil {
 		return nil, err

@@ -152,8 +152,8 @@ sessions; the client then starts a fresh session instead of retrying a dead id.
 - [`cmd/solomon/server/`](../../cmd/solomon/server/) owns command parsing, detaching, logs, and lifecycle requests (including stale-state reclaim on `stop`).
 - [`internal/server/service.go`](../../internal/server/service.go) owns listening, state, health, Vite startup, proxying, and shutdown.
 - [`internal/server/chat_api.go`](../../internal/server/chat_api.go) owns daemon chat runs, SSE replay and persisted snapshots.
-- [`internal/server/project_api.go`](../../internal/server/project_api.go), [`customization_api.go`](../../internal/server/customization_api.go) and [`model_api.go`](../../internal/server/model_api.go) own the non-chat GUI surfaces.
-- [`internal/server/terminal.go`](../../internal/server/terminal.go) and [`terminal_api.go`](../../internal/server/terminal_api.go) own PTY sessions, output replay, resize and WebSocket attachment.
+- [`internal/server/project_api.go`](../../internal/server/project_api.go), [`customization/api.go`](../../internal/server/customization/api.go) and [`model_api.go`](../../internal/server/model_api.go) own the non-chat GUI surfaces.
+- [`internal/server/terminal/manager.go`](../../internal/server/terminal/manager.go) and [`terminal/api.go`](../../internal/server/terminal/api.go) own PTY sessions, output replay, resize and WebSocket attachment.
 - [`internal/server/process_windows.go`](../../internal/server/process_windows.go) / [`process_unix.go`](../../internal/server/process_unix.go) own child-process teardown and server/Vite force-stop cleanup.
 - [`scripts/desktop_dev.go`](../../scripts/desktop_dev.go) reads the server state and starts Wails with its current local server URL.
 - [`test/server_runtime_test.go`](../../test/server_runtime_test.go) starts real local server processes with a fake Vite command to verify health, proxying, stop, and child cleanup.

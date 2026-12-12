@@ -183,18 +183,3 @@ func ForcedSkillUserMessagePayload(entry SkillEntry, userText, projRoot string, 
 	}
 	return fmt.Sprintf("You must use the following installed skill for this turn.\n\nSkill: %q\n\n--- SKILL START ---\n%s\n--- SKILL END ---\n\nUser request:\n%s", strings.TrimSpace(entry.Name), body, userText), nil
 }
-
-func SkillInputPrefillText(entry SkillEntry, projRoot string, notify *atmention.Notifier) (string, error) {
-	p := strings.TrimSpace(entry.SkillMdPath)
-	if p == "" {
-		return "", fmt.Errorf("skill %q has no SKILL.md path", strings.TrimSpace(entry.Name))
-	}
-	body, err := SkillExpandedBody(context.Background(), p, projRoot, notify)
-	if err != nil {
-		return "", fmt.Errorf("read skill %q: %w", strings.TrimSpace(entry.Name), err)
-	}
-	if body == "" {
-		return "(empty skill body)", nil
-	}
-	return body, nil
-}

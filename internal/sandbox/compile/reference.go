@@ -49,8 +49,3 @@ func EnsureReferenceWASM(version string) ([]byte, error) {
 	}
 	return b, nil
 }
-
-func WarmSDKCache() error {
-	_, err := EnsureReferenceWASM("")
-	return err
-}

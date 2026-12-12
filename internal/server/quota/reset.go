@@ -1,4 +1,4 @@
-package server
+package quota
 
 import (
 	"context"
@@ -13,7 +13,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 )
 
-func (a *modelAPI) handleQuotaReset(w http.ResponseWriter, r *http.Request) {
+func HandleQuotaReset(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeAPIError(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
 		return
@@ -103,4 +103,28 @@ func consumeChatGPTResetWithClient(ctx context.Context, bearer, accountID, key s
 
 func ConsumeChatGPTResetForTest(ctx context.Context, bearer, accountID, key string, client *http.Client) (string, error) {
 	return consumeChatGPTResetWithClient(ctx, bearer, accountID, key, client)
+}
+
+func writeJSON(w http.ResponseWriter, status int, value any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(value)
+}
+
+func writeAPIError(w http.ResponseWriter, status int, err error) {
+	message := "request failed"
+	if err != nil && strings.TrimSpace(err.Error()) != "" {
+		message = err.Error()
+	}
+	writeJSON(w, status, map[string]string{"error": message})
+}
+
+func decodeJSONBody(w http.ResponseWriter, r *http.Request, out any, maxBytes int64) error {
+	r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
+	defer r.Body.Close()
+	dec := json.NewDecoder(r.Body)
+	if err := dec.Decode(out); err != nil {
+		return err
+	}
+	return nil
 }

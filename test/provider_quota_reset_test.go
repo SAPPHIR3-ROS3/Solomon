@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/quota"
 )
 
 type resetQuotaTransport func(*http.Request) (*http.Response, error)
@@ -36,7 +36,7 @@ func TestChatGPTBankedResetRequestAndOutcomes(t *testing.T) {
 				}
 				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"code":"` + code + `"}`)), Header: make(http.Header)}, nil
 			})}
-			got, err := server.ConsumeChatGPTResetForTest(context.Background(), "fixture", "account", "stable-id", client)
+			got, err := quota.ConsumeChatGPTResetForTest(context.Background(), "fixture", "account", "stable-id", client)
 			if code == "unexpected" {
 				if err == nil {
 					t.Fatal("accepted unknown outcome")
@@ -53,7 +53,7 @@ func TestChatGPTBankedResetRequestAndOutcomes(t *testing.T) {
 
 func TestChatGPTBankedResetAvailabilityIsStructured(t *testing.T) {
 	for _, count := range []int{0, 2} {
-		bars := server.QuotaBarsForTest(map[string]any{"available_count": float64(count)}, "chatgpt-resets")
+		bars := quota.QuotaBarsForTest(map[string]any{"available_count": float64(count)}, "chatgpt-resets")
 		if len(bars) != 1 || bars[0].AvailableResets != count {
 			t.Fatalf("unexpected reset availability: %#v", bars)
 		}

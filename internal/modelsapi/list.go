@@ -37,13 +37,6 @@ func List(baseURL, bearer string) ([]string, error) {
 	return ListWithOpts(baseURL, bearer, ListOpts{})
 }
 
-func ListForProvider(baseURL, bearer string, apiProtocol string) ([]string, error) {
-	if strings.TrimSpace(apiProtocol) == "anthropic" {
-		return ListAnthropic(baseURL, bearer, false)
-	}
-	return List(baseURL, bearer)
-}
-
 func ListWithOpts(baseURL, bearer string, opts ListOpts) (out []string, err error) {
 	level := logging.WARNING_LOG_LEVEL
 	defer func() {

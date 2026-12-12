@@ -389,21 +389,6 @@ func ForegroundRGB(r, g, b uint8) string {
 	return "\x1b[" + seq + "m"
 }
 
-func BackgroundRGB(r, g, b uint8) string {
-	if !colorEnabled() {
-		return ""
-	}
-	c := profile().Color(fmt.Sprintf("#%02x%02x%02x", r, g, b))
-	if c == nil {
-		return ""
-	}
-	seq := c.Sequence(true)
-	if seq == "" {
-		return ""
-	}
-	return "\x1b[" + seq + "m"
-}
-
 func WrapImgTag(tag string) string {
 	return renderThemeStyle(func() lipgloss.Style { return dark.imgTag }, tag)
 }

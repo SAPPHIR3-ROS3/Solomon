@@ -249,32 +249,6 @@ func StripFalseImgPlaceholdersFromNonUserSession(s *Session) int {
 	return n
 }
 
-func SessionValidImageTokenCount(s *Session) int {
-	if s == nil {
-		return 0
-	}
-	n := 0
-	count := func(m Message) {
-		if m.Role != "user" {
-			return
-		}
-		for _, tok := range images.FindAllCompleteTokens(m.Content) {
-			if images.TokenFileOK(tok, s.ImageFiles) {
-				n++
-			}
-		}
-	}
-	for _, m := range s.Messages {
-		count(m)
-	}
-	for _, seg := range s.Branches {
-		for _, m := range seg.Messages {
-			count(m)
-		}
-	}
-	return n
-}
-
 func SessionImgFragmentCount(s *Session) int {
 	if s == nil {
 		return 0

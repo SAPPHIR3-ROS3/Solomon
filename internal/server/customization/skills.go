@@ -1,4 +1,4 @@
-package server
+package customization
 
 import (
 	"errors"
@@ -9,7 +9,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/skills"
 )
 
-func (a *customizationAPI) addSkill(w http.ResponseWriter, r *http.Request) {
+func (a *API) addSkill(w http.ResponseWriter, r *http.Request) {
 	var request struct {
 		Source string `json:"source"`
 		Name   string `json:"name"`
@@ -45,7 +45,7 @@ func (a *customizationAPI) addSkill(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"skills": items})
 }
 
-func (a *customizationAPI) editSkill(w http.ResponseWriter, r *http.Request) {
+func (a *API) editSkill(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimSpace(r.URL.Query().Get("id"))
 	if id == "" {
 		writeAPIError(w, http.StatusBadRequest, errors.New("skill id is required"))
