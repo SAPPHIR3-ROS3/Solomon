@@ -65,10 +65,6 @@ func ClassifyExit(err error) (code int, reason string) {
 	return ExitGeneric, "error"
 }
 
-func ConfigError(err error) error {
-	return NewRunError(ExitConfig, "config", err)
-}
-
 func UsageError(msg string) error {
 	return NewRunError(ExitUsage, "usage", fmt.Errorf("%s", msg))
 }
