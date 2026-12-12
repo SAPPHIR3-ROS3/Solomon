@@ -1,0 +1,29 @@
+.app-shell[data-client-surface="desktop"][data-client-os="macos"] {
+  --side-panel-toggle-left: 78px;
+}
+
+.app-shell[data-client-surface="web"] .settings-wordmark {
+  left: 0;
+  margin-right: 0;
+  padding-left: 0;
+  transform: translate(0, var(--top-bar-wordmark-translate-y));
+  width: var(--settings-panel-width);
+}
+
+.app-shell[data-client-surface="desktop"][data-client-os="macos"] .settings-wordmark {
+  left: var(--side-panel-toggle-left);
+  margin-right: 0;
+  padding-left: 0;
+  transform: translate(0, var(--top-bar-wordmark-translate-y));
+  width: calc(var(--settings-panel-width) - var(--side-panel-toggle-left) - var(--side-panel-wordmark-right-inset));
+}
+
+.terminal-panel-group { position:relative; overflow:visible; }
+.terminal-pane-resize { position:absolute; top:0; bottom:0; right:-4px; width:8px; padding:0; border:0; background:transparent; cursor:col-resize; touch-action:none; z-index:5; }
+.terminal-pane-resize:hover,.terminal-pane-resize:focus-visible { background:color-mix(in srgb,var(--color-accent) 35%,transparent); }
+.terminal-session-host { min-width:0; min-height:0; }
+.terminal-panel.is-resizing { user-select:none; }
+
+.file-operation-dialog label { display:grid; gap:8px; color:var(--color-text-muted); }
+.file-operation-dialog input { width:100%; padding:10px; border:1px solid var(--color-border); border-radius:6px; background:var(--color-canvas); color:var(--color-text); }
+.project-context-menu button:disabled { opacity:.45; cursor:default; }

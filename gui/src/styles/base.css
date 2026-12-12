@@ -1,0 +1,213 @@
+:root {
+  --font-mono: "Geist Mono", "SFMono-Regular", "Cascadia Code", ui-monospace, monospace;
+  background: var(--color-canvas);
+  color: var(--color-text);
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* Keep characters separate, including in code and terminal output. */
+*,
+*::before,
+*::after {
+  font-variant-ligatures: none !important;
+  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0, "hlig" 0, "calt" 0 !important;
+}
+
+/* Native thin scrollbars can expand on hover. Use fixed geometry when the
+   browser supports custom scrollbars, retaining native styling elsewhere. */
+@supports selector(::-webkit-scrollbar) {
+  :root {
+    --app-scrollbar-width: auto;
+  }
+
+  * {
+    /* A native scrollbar color overrides the custom thumb in Chromium. */
+    scrollbar-color: auto !important;
+  }
+
+  *::-webkit-scrollbar {
+    height: 10px;
+    width: 10px;
+  }
+
+  *::-webkit-scrollbar-track,
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--color-border);
+    background-clip: padding-box;
+    border: 3px solid transparent;
+    border-radius: 999px;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-surface-raised);
+  }
+}
+
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+html {
+  height: 100%;
+  overflow: hidden;
+}
+
+.app-shell {
+  --side-panel-toggle-left: 8px;
+  --side-panel-toggle-size: 30px;
+  --side-panel-toggle-end: calc(var(--side-panel-toggle-left) + var(--side-panel-toggle-size));
+  --side-panel-wordmark-right-inset: 8px;
+  --viewport-scrollbar-width: 0px;
+  --top-bar-scrollbar-clearance: max(12px, var(--viewport-scrollbar-width));
+  --top-bar-height: 54px;
+  --top-bar-content-center: 29px;
+  --top-bar-control-top: calc(var(--top-bar-content-center) - 15px);
+  --top-bar-switch-top: calc(var(--top-bar-content-center) - 21.5px);
+  --top-bar-wordmark-translate-y: calc(var(--top-bar-content-center) - 27px);
+
+  min-height: 100vh;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.app-chat-loading,
+.app-chat-error {
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  left: 50%;
+  max-width: min(520px, calc(100vw - 32px));
+  padding: 8px 12px;
+  position: fixed;
+  top: calc(var(--top-bar-height) + 12px);
+  transform: translateX(-50%);
+  z-index: 20;
+}
+
+.app-chat-error {
+  align-items: flex-start;
+  background: color-mix(in srgb, var(--color-surface-raised) 88%, var(--color-danger));
+  border-color: color-mix(in srgb, var(--color-danger) 42%, var(--color-border));
+  box-shadow: 0 10px 28px color-mix(in srgb, #000 42%, transparent);
+  color: var(--color-text);
+  display: flex;
+  gap: 10px;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 12px 14px;
+}
+
+.app-chat-error-mark {
+  background: color-mix(in srgb, var(--color-danger) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-danger) 48%, var(--color-border));
+  border-radius: 999px;
+  flex: none;
+  height: 22px;
+  margin-top: 1px;
+  position: relative;
+  width: 22px;
+}
+
+.app-chat-error-mark::before,
+.app-chat-error-mark::after {
+  background: var(--color-danger);
+  content: "";
+  left: 50%;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.app-chat-error-mark::before {
+  border-radius: 1px;
+  height: 8px;
+  width: 2px;
+}
+
+.app-chat-error-mark::after {
+  border-radius: 50%;
+  height: 2px;
+  top: calc(50% + 6px);
+  width: 2px;
+}
+
+.app-chat-error-body {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.app-chat-error-title-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.app-chat-error-label {
+  color: color-mix(in srgb, #fff 88%, var(--color-danger));
+  flex: none;
+  font-size: 13px;
+  font-weight: 680;
+  letter-spacing: 0.01em;
+}
+
+.app-chat-error-chip {
+  background: color-mix(in srgb, var(--color-surface) 70%, var(--color-danger));
+  border: 1px solid color-mix(in srgb, var(--color-danger) 28%, var(--color-border));
+  border-radius: 999px;
+  color: color-mix(in srgb, #fff 78%, var(--color-danger));
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  padding: 2px 7px;
+}
+
+.app-chat-error-chip.is-plan {
+  text-transform: capitalize;
+}
+
+.app-chat-error-message,
+.app-chat-error-reset,
+.app-chat-error-hint {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.app-chat-error-message {
+  color: color-mix(in srgb, var(--color-text) 88%, var(--color-danger));
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.app-chat-error-reset {
+  color: color-mix(in srgb, var(--color-text) 72%, var(--color-accent, #8ab4ff));
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.app-chat-error-hint {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.app-shell input,
+.app-shell textarea,
+.app-shell [contenteditable="true"],
+.app-shell .chat-view {
+  -webkit-user-select: text;
+  user-select: text;
+}
+

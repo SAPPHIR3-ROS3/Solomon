@@ -1,0 +1,237 @@
+.side-panel-chat,
+.side-panel-show-more {
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  font-family: "Geist", ui-sans-serif, system-ui, sans-serif;
+  text-align: left;
+  width: 100%;
+}
+
+.side-panel-chat {
+  align-items: center;
+  display: grid;
+  font-size: 15px;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  line-height: 1.3;
+  min-height: 32px;
+  padding: 7px 9px 7px 9px;
+}
+
+.side-panel-chat.is-working,
+.side-panel-chat.is-unread-completed {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px 10px;
+}
+
+.side-panel-chat-working-dot {
+  background: var(--color-accent);
+  border-radius: 50%;
+  box-shadow: 0 0 var(--chat-pulse-ring-size) color-mix(in srgb, var(--color-accent) var(--chat-pulse-ring-opacity), transparent);
+  opacity: var(--chat-pulse-opacity);
+  display: block;
+  flex: 0 0 auto;
+  height: 7px;
+  width: 7px;
+}
+
+.side-panel-chat-working-dot.is-completed {
+  animation: none;
+  background: #5bd39a;
+  box-shadow: none;
+  opacity: 1;
+}
+
+.side-panel-chat span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.side-panel-chat time {
+  color: color-mix(in srgb, var(--color-text-muted) 55%, transparent);
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 10px;
+  line-height: 1;
+  justify-self: end;
+}
+
+.side-panel-chat:hover,
+.side-panel-chat:focus-visible {
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.side-panel-chat:focus-visible,
+.side-panel-show-more:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.side-panel-show-more {
+  color: var(--color-text-muted);
+  display: block;
+  font-size: 15px;
+  font-weight: 400;
+  min-height: 32px;
+  padding: 7px 9px 7px 9px;
+}
+
+.side-panel-show-more:hover {
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.side-panel-user {
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  display: flex;
+  gap: 2px;
+  margin-top: auto;
+  isolation: isolate;
+  padding: 4px;
+  position: relative;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.side-panel-user.is-editing {
+  border-color: var(--color-border);
+}
+
+.side-panel-user::after {
+  background: linear-gradient(to top, var(--color-surface), transparent);
+  bottom: 100%;
+  content: "";
+  height: 28px;
+  left: 0;
+  opacity: var(--side-panel-bottom-scroll-shadow-opacity, 0);
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+  transition: opacity 80ms linear;
+  z-index: 0;
+}
+
+.side-panel-user > * {
+  position: relative;
+  z-index: 1;
+}
+
+.side-panel-user:hover,
+.side-panel-user:focus-within {
+  background: var(--color-surface-raised);
+  border-color: var(--color-border);
+}
+
+.side-panel-user button {
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: var(--color-text);
+  cursor: pointer;
+  font-family: "Geist", ui-sans-serif, system-ui, sans-serif;
+}
+
+.side-panel-user-name {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 500;
+  height: 36px;
+  padding: 0 10px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.side-panel-user-edit {
+  align-items: center;
+  display: flex;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.side-panel-user-name-input {
+  background: var(--color-canvas);
+  border: 1px solid var(--focus-ring);
+  border-radius: 8px;
+  color: var(--color-text);
+  flex: 1;
+  font-family: "Geist", ui-sans-serif, system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  height: 36px;
+  min-width: 0;
+  padding: 0 9px;
+}
+
+.side-panel-user-name-input:focus {
+  outline: 0;
+}
+
+.side-panel-user-cancel {
+  align-items: center;
+  display: grid;
+  flex: 0 0 36px;
+  height: 36px;
+  padding: 0;
+  place-items: center;
+  width: 36px;
+}
+
+.side-panel-user-cancel svg {
+  fill: none;
+  height: 16px;
+  stroke: var(--color-text-muted);
+  stroke-linecap: round;
+  stroke-width: 1.75;
+  width: 16px;
+}
+
+.side-panel-user-error {
+  color: var(--color-crown-gold);
+  font-family: "Geist", ui-sans-serif, system-ui, sans-serif;
+  font-size: 10px;
+  left: 5px;
+  position: absolute;
+  right: 5px;
+  top: calc(100% + 4px);
+}
+
+.side-panel-user button:hover {
+  background: color-mix(in srgb, var(--color-surface-raised) 68%, var(--focus-ring));
+}
+
+.side-panel-user-settings {
+  display: grid;
+  flex: 0 0 36px;
+  height: 36px;
+  padding: 0;
+  place-items: center;
+  width: 36px;
+}
+
+.side-panel-user-cancel:disabled,
+.side-panel-user-name-input:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.side-panel-user-settings svg {
+  fill: none;
+  height: 16px;
+  stroke: var(--color-text-muted);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+  width: 17px;
+}
+
+.side-panel-user button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+

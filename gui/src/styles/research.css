@@ -1,0 +1,119 @@
+.right-side-panel-research {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px;
+  scrollbar-color: var(--color-border) transparent;
+  scrollbar-width: var(--app-scrollbar-width, thin);
+}
+
+.right-side-panel-research::-webkit-scrollbar {
+  width: 10px;
+}
+
+.right-side-panel-research::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.right-side-panel-research::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  background-clip: padding-box;
+  border: 3px solid transparent;
+  border-radius: 10px;
+}
+
+.right-side-panel-research-item {
+  align-items: flex-start;
+  background: color-mix(in srgb, var(--color-surface-raised) 46%, transparent);
+  border-radius: 7px;
+  color: var(--color-text);
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  margin: 0 0 5px;
+  padding: 9px 8px;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  width: 100%;
+}
+
+.right-side-panel-research-item:hover {
+  background: var(--color-surface-raised);
+}
+
+.right-side-panel-research-item > svg {
+  fill: none;
+  height: 16px;
+  margin-top: 1px;
+  stroke: var(--color-accent);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+  width: 16px;
+}
+
+.right-side-panel-research-item.is-failed > svg,
+.right-side-panel-research-item.is-cancelled > svg {
+  stroke: var(--color-danger);
+}
+
+.right-side-panel-research-item.is-paused > svg {
+  stroke: var(--color-text-muted);
+}
+
+.right-side-panel-research-item.is-running > svg {
+  filter: drop-shadow(0 0 var(--chat-pulse-ring-size) color-mix(in srgb, var(--color-crown-gold) var(--chat-pulse-ring-opacity), transparent));
+  opacity: var(--chat-pulse-opacity);
+  stroke: var(--color-crown-gold);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .right-side-panel-research-item.is-running > svg {
+    animation: none;
+    filter: none;
+    opacity: 1;
+  }
+}
+
+.right-side-panel-research-item h2,
+.right-side-panel-research-item p {
+  margin: 0;
+}
+
+.right-side-panel-research-item h2 {
+  color: var(--color-text);
+  font: 500 11px/1.35 "Geist", ui-sans-serif, system-ui, sans-serif;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.right-side-panel-research-item p,
+.right-side-panel-research-status {
+  color: var(--color-text-muted);
+  font: 9px/1.35 "Geist Mono", ui-monospace, monospace;
+}
+
+.right-side-panel-research-item p {
+  margin-top: 3px;
+}
+
+.right-side-panel-research-status {
+  align-self: center;
+  border-radius: 4px;
+  padding: 2px 4px;
+}
+
+.right-side-panel-research-status.is-done {
+  background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+  color: #fff;
+}
+
+.right-side-panel-research-status.is-failed,
+.right-side-panel-research-status.is-cancelled {
+  background: color-mix(in srgb, var(--color-danger) 18%, transparent);
+  color: var(--color-danger);
+}
+

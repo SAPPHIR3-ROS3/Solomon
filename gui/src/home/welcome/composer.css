@@ -1,0 +1,81 @@
+.welcome-composer {
+  --composer-border-width: 1px;
+  --composer-inline-padding: 13px;
+  --composer-radius: 24px;
+  background: var(--color-surface);
+  border: var(--composer-border-width) solid var(--color-border);
+  border-radius: var(--composer-radius);
+  display: grid;
+  flex: none;
+  gap: 14px;
+  overflow: visible;
+  padding: 12px var(--composer-inline-padding) var(--composer-inline-padding);
+  position: relative;
+  width: 100%;
+  z-index: 1;
+}
+
+.welcome-input {
+  background: transparent;
+  border: 0;
+  color: var(--color-text);
+  font-family: "Geist", ui-sans-serif, system-ui, sans-serif;
+  font-size: 15px;
+  box-sizing: border-box;
+  line-height: 22px;
+  min-height: 72px;
+  outline: none;
+  overflow-wrap: break-word;
+  padding: 0;
+  resize: none;
+  white-space: pre-wrap;
+  word-break: normal;
+  width: 100%;
+}
+
+.welcome-composer:has(.is-image-drop-target) {
+  border-color: var(--color-accent);
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+.welcome-input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.at-mention-input-shell {
+  min-height: 72px;
+  min-width: 0;
+  position: relative;
+  width: 100%;
+}
+
+.composer-image-previews {
+  display: flex;
+  gap: 10px;
+  margin: 6px 0 12px;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 1px;
+}
+
+.composer-image-preview {
+  background: #07111d;
+  border: 1px solid color-mix(in srgb, var(--color-border) 72%, transparent);
+  border-radius: 14px;
+  flex: 0 0 96px;
+  height: 96px;
+  margin: 0;
+  overflow: hidden;
+  position: relative;
+  width: 96px;
+  cursor: zoom-in;
+}
+
+.composer-image-preview img {
+  display: block;
+  height: 100%;
+  object-fit: cover;
+  width: 100%;
+}
+

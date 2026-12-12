@@ -1,0 +1,311 @@
+.settings-model-row,
+.settings-provider-row {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  display: flex;
+  min-height: 62px;
+  padding: 0;
+  text-align: left;
+  width: 100%;
+}
+
+.settings-model-row {
+  justify-content: space-between;
+}
+
+.settings-model-select:hover,
+.settings-model-row.is-current .settings-model-select {
+  color: var(--color-text);
+}
+
+.settings-model-select,
+.settings-model-toggle {
+  --wails-draggable: no-drag;
+
+  appearance: none;
+  border: 0;
+  font: inherit;
+}
+
+.settings-model-select {
+  align-items: center;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  flex: 1;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+}
+
+.settings-model-select:focus-visible,
+.settings-models-add-provider:focus-visible,
+.settings-models-refresh:focus-visible,
+.settings-provider-form button:focus-visible,
+.settings-model-toggle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.settings-model-select:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.settings-model-toggle {
+  align-items: center;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  cursor: pointer;
+  display: flex;
+  flex: none;
+  height: 24px;
+  justify-content: flex-start;
+  margin: 0 2px 0 16px;
+  padding: 2px;
+  transition: background 140ms ease, border-color 140ms ease;
+  width: 42px;
+}
+
+.settings-model-toggle > span {
+  background: var(--color-text-muted);
+  border-radius: 50%;
+  height: 18px;
+  transition: background 140ms ease, transform 140ms ease;
+  width: 18px;
+}
+
+.settings-model-toggle.is-enabled {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.settings-model-toggle.is-enabled > span {
+  background: var(--color-accent-contrast);
+  transform: translateX(18px);
+}
+
+.settings-model-toggle:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-model-provider-chevron {
+    transition: none;
+  }
+}
+
+.settings-model-row-copy,
+.settings-provider-row-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.settings-model-row-title {
+  align-items: center;
+  display: flex;
+  gap: 9px;
+  min-width: 0;
+}
+
+.settings-model-row-title > strong {
+  min-width: 0;
+}
+
+.settings-model-row:first-child,
+.settings-provider-row:first-child {
+  border-top: 0;
+}
+
+.settings-model-row:last-child,
+.settings-provider-row:last-child {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.settings-provider-row-main {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+}
+
+.settings-provider-icon {
+  align-items: center;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-text-muted);
+  display: grid;
+  flex: none;
+  height: 27px;
+  place-items: center;
+  width: 27px;
+}
+
+.settings-provider-icon svg {
+  height: 15px;
+  width: 15px;
+}
+
+.settings-provider-icon svg:not([fill="currentColor"]) {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.settings-model-row strong,
+.settings-provider-row strong {
+  color: inherit;
+  font: 15px/1.2 "Geist Mono", ui-monospace, monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-model-row small,
+.settings-provider-row small {
+  color: var(--color-text-muted);
+  font: 11px/1 "Geist Mono", ui-monospace, monospace;
+}
+
+.settings-model-select > svg {
+  fill: none;
+  flex: none;
+  height: 20px;
+  stroke: var(--color-accent);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+  width: 20px;
+}
+
+.settings-model-saving,
+.settings-provider-connected {
+  color: var(--color-text-muted);
+  flex: none;
+  font: 11px/1 "Geist Mono", ui-monospace, monospace;
+}
+
+.settings-provider-row {
+  justify-content: space-between;
+}
+
+.settings-provider-section + .settings-provider-section {
+  border-top: 1px solid var(--color-border);
+}
+
+.settings-provider-toggle {
+  align-items: center;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  justify-content: space-between;
+  min-height: 62px;
+  padding: 0;
+  text-align: left;
+  width: 100%;
+}
+
+.settings-provider-toggle:disabled {
+  cursor: default;
+}
+
+.settings-provider-toggle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.settings-provider-row-meta {
+  align-items: center;
+  display: flex;
+  flex: none;
+  gap: 10px;
+}
+
+.settings-provider-quota {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 0 16px;
+}
+
+.settings-provider-quota-error-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.settings-provider-quota-error {
+  color: var(--color-danger);
+  font: 11px/1.4 "Geist Mono", ui-monospace, monospace;
+  margin: 0;
+}
+
+.settings-provider-relogin {
+  appearance: none;
+  background: color-mix(in srgb, var(--color-danger) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-danger) 48%, var(--color-border));
+  border-radius: 6px;
+  color: var(--color-danger);
+  cursor: pointer;
+  font: 11px/1 "Geist", ui-sans-serif, system-ui, sans-serif;
+  height: 26px;
+  padding: 0 10px;
+}
+
+.settings-provider-relogin:hover {
+  background: color-mix(in srgb, var(--color-danger) 26%, transparent);
+}
+
+.settings-provider-relogin:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.settings-provider-quota-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.settings-provider-quota-label {
+  color: var(--color-text-muted);
+  display: flex;
+  font: 11px/1 "Geist Mono", ui-monospace, monospace;
+  justify-content: space-between;
+}
+
+.settings-provider-quota-track {
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  height: 6px;
+  overflow: hidden;
+  width: 100%;
+}
+
+.settings-provider-quota-track > span {
+  background: var(--color-accent);
+  display: block;
+  height: 100%;
+}
+
+.settings-provider-quota-track.is-limited > span {
+  background: var(--color-danger);
+}
+

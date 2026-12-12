@@ -1,0 +1,271 @@
+.customization-rules {
+  border-bottom: 1px solid var(--color-border);
+  border-top: 1px solid var(--color-border);
+  margin-top: 10px;
+}
+
+.customization-rule {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-border) 75%, transparent);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 68px;
+  width: 100%;
+}
+
+.customization-rule[draggable="true"] {
+  cursor: grab;
+}
+
+.customization-rule.is-dragging {
+  opacity: 0.45;
+}
+
+.customization-rule.drop-before,
+.customization-rule.drop-after {
+  position: relative;
+}
+
+.customization-rule.drop-before::before,
+.customization-rule.drop-after::after {
+  background: var(--color-accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-accent) 35%, transparent);
+  content: "";
+  height: 2px;
+  left: 16px;
+  pointer-events: none;
+  position: absolute;
+  right: 16px;
+  z-index: 1;
+}
+
+.customization-rule.drop-before::before {
+  top: -1px;
+}
+
+.customization-rule.drop-after::after {
+  bottom: -1px;
+}
+
+.customization-rule:last-child {
+  border-bottom: 0;
+}
+
+.customization-rule-main {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  color: var(--color-text);
+  cursor: pointer;
+  display: grid;
+  font: 15px/1.4 "Geist", ui-sans-serif, system-ui, sans-serif;
+  gap: 13px;
+  grid-template-columns: 36px minmax(0, 1fr);
+  min-height: 68px;
+  padding: 12px 0 12px 16px;
+  text-align: left;
+}
+
+.customization-rule:hover,
+.customization-rule:focus-within {
+  background: color-mix(in srgb, var(--color-surface-raised) 42%, transparent);
+}
+
+.customization-rule-icon,
+.customization-rule-more {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: var(--color-text-muted);
+  display: grid;
+  height: 36px;
+  justify-content: center;
+  padding: 0;
+  place-items: center;
+  width: 36px;
+}
+
+.customization-rule-icon svg,
+.customization-rule-more svg {
+  fill: none;
+  color: var(--color-text-muted);
+  height: 18px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+  width: 18px;
+}
+
+.customization-rule-main > span:last-child:not(.customization-catalog-text) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.customization-catalog-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: normal;
+}
+
+.customization-catalog-heading {
+  align-items: center;
+  display: inline-flex;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+  vertical-align: middle;
+}
+
+.customization-catalog-title,
+.customization-catalog-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.customization-catalog-title {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.customization-catalog-badge {
+  background: color-mix(in srgb, var(--color-surface-raised) 80%, var(--color-border));
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  color: var(--color-text);
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  max-width: 18ch;
+  overflow: hidden;
+  padding: 5px 7px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.customization-catalog-detail {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.customization-subagent-chevron.is-expanded svg {
+  transform: rotate(90deg);
+}
+
+.customization-subagent-details {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 0 16px 16px 65px;
+}
+
+.customization-subagent-description {
+  color: var(--color-text-muted);
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.customization-subagent-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin: 14px 0 0;
+}
+
+.customization-subagent-stats dt {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.customization-subagent-stats dd {
+  color: var(--color-text);
+  font-size: 16px;
+  font-weight: 500;
+  margin: 4px 0 0;
+}
+
+.customization-subagent-stats dd span {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.customization-rule-editor .customization-catalog-heading {
+  margin: 0;
+}
+
+.customization-rule-editor .customization-catalog-title {
+  color: var(--color-text);
+  font: 500 14px "Geist", ui-sans-serif, system-ui, sans-serif;
+}
+
+.customization-rule-more {
+  cursor: pointer;
+  margin-right: 16px;
+}
+
+.customization-rule-more-wrap {
+  position: relative;
+}
+
+.customization-rule-menu {
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 128px;
+  padding: 6px;
+  position: absolute;
+  right: 12px;
+  top: calc(100% - 8px);
+  z-index: 5;
+}
+
+.customization-rule-menu button {
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  color: var(--color-text);
+  cursor: pointer;
+  font: 500 13px "Geist", ui-sans-serif, system-ui, sans-serif;
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.customization-rule-menu button:hover {
+  background: color-mix(in srgb, var(--color-canvas) 55%, transparent);
+}
+
+.customization-rule-menu button.is-danger {
+  color: var(--color-danger);
+}
+
+.customization-rule-menu button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.customization-rule-main:hover .customization-rule-icon,
+.customization-rule-more:hover {
+  background: color-mix(in srgb, var(--color-surface-raised) 58%, transparent);
+  color: var(--color-text);
+}
+
+.customization-rule-main:focus-visible .customization-rule-icon {
+  background: color-mix(in srgb, var(--color-surface-raised) 58%, transparent);
+}
+

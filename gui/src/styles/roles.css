@@ -1,0 +1,160 @@
+.customization-roles-table {
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  display: grid;
+  gap: 14px;
+  margin-top: 10px;
+  padding: 16px;
+}
+
+.customization-roles-table-hint {
+  color: var(--color-text-muted);
+  font: 400 13px/1.4 "Geist", ui-sans-serif, system-ui, sans-serif;
+  margin: 0;
+}
+
+.customization-roles-table-options {
+  display: grid;
+  gap: 7px;
+}
+
+.customization-roles-table-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-height: 36px;
+}
+
+.customization-roles-table-option {
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  flex: 0 0 auto;
+  font-family: "Geist", ui-sans-serif, system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  height: 36px;
+  min-width: calc(16ch + 26px);
+  padding: 0 13px;
+  white-space: nowrap;
+}
+
+.customization-roles-table-option:hover:not(:disabled) {
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.customization-roles-table-option.is-selected {
+  background: var(--color-surface-raised);
+  border-color: var(--focus-ring);
+  color: var(--color-text);
+}
+
+.customization-roles-table-option:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.customization-roles-table .customization-rule-error {
+  margin: 0;
+}
+
+.customization-subagent-scores {
+  align-items: center;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 20px;
+  overflow-x: auto;
+}
+
+.customization-subagent-fields {
+  border: 0;
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.customization-subagent-fields > label {
+  display: grid;
+  gap: 8px;
+  color: var(--color-text-muted);
+}
+
+.customization-subagent-score {
+  align-items: center;
+  color: var(--color-text-muted);
+  display: inline-flex;
+  flex: 0 0 auto;
+  font: 500 12px "Geist", ui-sans-serif, system-ui, sans-serif;
+  gap: 8px;
+}
+
+.customization-subagent-score > span {
+  flex: none;
+  white-space: nowrap;
+}
+
+.customization-subagent-score input {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-text);
+  flex: none;
+  font: 500 13px "Geist", ui-sans-serif, system-ui, sans-serif;
+  height: 34px;
+  padding: 0 8px;
+  width: 56px;
+}
+
+.customization-subagent-score input:focus {
+  border-color: var(--focus-ring);
+  outline: none;
+}
+
+.customization-score-input {
+  display: inline-flex;
+  position: relative;
+}
+
+.customization-score-input input {
+  -webkit-appearance: none;
+  appearance: textfield;
+  padding-right: 23px;
+}
+
+.customization-score-input input::-webkit-inner-spin-button,
+.customization-score-input input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.customization-score-stepper {
+  bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 14px;
+}
+
+.customization-score-stepper button {
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  cursor: pointer;
+  flex: 1;
+  font: 9px/7px ui-sans-serif, sans-serif;
+  padding: 0;
+}
+
+.customization-score-stepper button:hover:enabled {
+  background: var(--color-info);
+}
+
