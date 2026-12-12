@@ -22,10 +22,10 @@ usage = "ask-execution"
 ```
 
 - `files` accepts `none`, `workspace`, `user`, or `system`. The composer can request a level up to the daemon maximum for the next turn. The daemon rejects unknown levels and requests above the maximum.
-- `web` accepts `none`, `ask`, `ask-new-sites`, or `open`.
+- `web` accepts `none`, `ask`, `ask-new-links`, or `open`. The stored value `ask-new-sites` is read as `ask-new-links`.
 - `usage` accepts `read-only`, `ask`, `ask-execution`, or `full`.
 
-The default and maximum for native file tools are stored in the machine-wide policy. Without a trusted revision the daemon uses the compiled Workspace default and maximum. The composer can choose a level within that maximum for one turn. Web and Usage await enforcement. Shell and MCP calls retain their existing pre-execution checks on recognized paths to the protected configuration.
+Files, Web and Usage defaults and maximums live in the machine-wide policy. Without a trusted revision the daemon uses the compiled defaults and maximums (Files `workspace`, Web `ask` with maximum `ask-new-links`, Usage `ask-execution`). The composer can choose a level within that maximum for one turn. Shell and MCP calls retain their existing pre-execution checks on recognized paths to the protected configuration.
 
 The installers and `make hot-install` try to install the signed `solomonh` asset from the current public release. They request administrator authorization only after verifying the download. If the release has no helper or authorization is declined, Solomon installation can finish and the existing permission policy stays in effect. The helper is installed at the following protected location:
 

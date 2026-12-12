@@ -26,25 +26,6 @@ Task ordinate con questa **priorità**: (1) **indipendenza** — prima le voci c
 - **Stato:** non integrato; sessioni e contesto restano chat + file progetto come oggi.
 - **Cosa manca:** layer di **memoria esterna** basato su MemPalace (o equivalente scelto), con regole di lettura/scrittura; **integrazione Obsidian** (vault path, note come artefatti, sync convenzioni link/path) e confini tra memoria di progetto vs memoria personale.
 
-## 5 — Sicurezza
-
-- **Stato:** Files, Web e Usage hanno policy nel daemon. Usage distingue Read only, Ask first, Ask for execution e Full access; GUI, composer e `/agent-permissions` condividono default e maximum. Il backend è globale. Su Linux sono verificati Bubblewrap e Docker con mount limitati dai Files e accesso Web tramite broker; Podman usa lo stesso percorso OCI ma non era installato sulla macchina di test. AppContainer è stato provato su Beast anche con privilegi ridotti; Seatbelt nella recovery Sonoma in VM, come root e UID 501, e sul desktop Sonoma 14.8.9 installato con UID 501.
-- **Limite del controllo:** l'uscita esplicita sull'host tramite `trueshell` e Full access usa i privilegi dell'account e lascia il confinamento filesystem. Restano i controlli sugli argomenti per la configurazione protetta; questi non garantiscono il blocco di percorsi costruiti durante l'esecuzione di codice arbitrario sull'host. I collegamenti nascosti dentro servizi MCP remoti restano fuori dal controllo completo del daemon.
-- **Modifiche ai permessi:** `solomonh` applica le modifiche dopo autorizzazione di sistema e verifica della release, con confronto della revisione protetta. Le preferenze globali sono conservate anche in `config.toml`. Le approvazioni delle azioni sono monouso, legate alla chat, agli argomenti esatti e alla tool call `orchestrate`; l'agente non può raggiungere le API di controllo tramite i percorsi Web gestiti.
-- **Cosa manca:** completare gateway Linux e mapping dei filesystem per Docker/Podman su host non Linux; validare Podman e macOS Apple Silicon, estendere la matrice AppContainer ai livelli User e System oltre ai casi Workspace, None e allegati verificati su Beast; gestire ulteriormente i discendenti macOS che creano sessioni indipendenti dal gruppo del comando; distinguere ulteriormente i permessi di lettura e scrittura e definire limiti per gli output sensibili. Su Windows l’esecuzione host con Web restrittivo è bloccata finché manca un controllo di rete affidabile per quel percorso. Dettagli e limiti in [Usage permissions](docs/architecture/usage.md).
-- **`intent`** su shell/edit è **solo metadati per il modello**, non un sistema di approvazioni.
-
-### Perimetro dei permessi
-
-- **Dispositivi e punti di accesso:** collegamento e revoca dei dispositivi, accesso locale o remoto via app, CLI e API, visibilità di host e progetti.
-- **Chat e sessioni:** lettura di cronologia e allegati, invio di messaggi, avvio e interruzione dell'agente, risposta alle richieste di approvazione, sincronizzazione ed esportazione.
-- **Filesystem dell'agente:** permessi distinti per lettura e scrittura dentro e fuori dalla cartella assegnata. Il confine vale anche per i processi avviati dall'agente.
-- **Internet e servizi:** ricerca, lettura, download, invio di dati, chiamate API e MCP. Distinguere l'accesso al servizio dalle operazioni che vi si possono compiere.
-- **Esecuzione locale:** avvio di processi, uso del terminale e controllo di app o emulatori.
-- **Credenziali e identità:** distinguere l'uso di una credenziale dalla sua lettura o esportazione. Rimandare i permessi legati alle sessioni autenticate del browser ai cambiamenti previsti per l'integrazione browser.
-- **Delega tra dispositivi:** solo placeholder nel design. L'interazione tra dispositivi e l'esecuzione di task su un altro host sono fuori dal perimetro attuale.
-- **Gestione dei permessi:** definire chi può concedere, modificare e revocare permessi, da quali dispositivi e per quali host o progetti.
-
 ---
 
 ## LOW PRIORITY
