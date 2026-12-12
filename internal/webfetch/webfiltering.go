@@ -10,10 +10,6 @@ func ClassifyHTTPStatusForTest(status int, body []byte) string {
 	return classifyHTTPStatus(status, body)
 }
 
-func RetryableFetchErrorForTest(err error) bool {
-	return retryableFetchError(err)
-}
-
 func ResetSharedClientForTest() {
 	clientMu.Lock()
 	defer clientMu.Unlock()

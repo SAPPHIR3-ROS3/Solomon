@@ -7,14 +7,6 @@ import (
 	"strings"
 )
 
-func FuncName(fn any) (string, error) {
-	f := runtime.FuncForPC(reflect.ValueOf(fn).Pointer())
-	if f != nil {
-		return f.Name(), nil
-	}
-	return "", fmt.Errorf("invalid function")
-}
-
 func FuncSignature(fn any) (string, error) {
 	v := reflect.ValueOf(fn)
 	if !v.IsValid() || v.Kind() != reflect.Func {
@@ -57,11 +49,4 @@ func FuncSignature(fn any) (string, error) {
 	default:
 		return sig + " (" + strings.Join(out, ", ") + ")", nil
 	}
-}
-
-func BaseNameFromFuncName(full string) string {
-	if i := strings.LastIndex(full, "."); i >= 0 {
-		return full[i+1:]
-	}
-	return full
 }
