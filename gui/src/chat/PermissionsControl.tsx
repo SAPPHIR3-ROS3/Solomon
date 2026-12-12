@@ -136,35 +136,44 @@ export function PermissionsControl({ open, onOpenChange, value, onChange, webVal
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d={sandboxLevels[sandboxLevel].icon} /></svg>
       </button>
       {open ? (
-        <section aria-label="Access" className="welcome-reasoning-popover composer-permissions-panel" id={panelID}>
+        <section aria-label="Agent permission" className="welcome-reasoning-popover composer-permissions-panel" id={panelID}>
+          <header>Agent permission</header>
           <dl>
-            <dt>Files</dt>
+            <div className="composer-permission-heading">
+              <dt>Files</dt>
+              <strong>{fileLevels[previewFileLevel].label}</strong>
+            </div>
             <PermissionLevels label="File access" levels={fileLevels} selected={fileLevel}
               maximum={maxLevel} disabled={disabled} onSelect={(index) => onChange(fileAccessLevels[index])}
               onHover={setHoveredFileLevel} onFocus={setFocusedFileLevel} />
             <dd className="composer-permission-descriptions">
               {fileLevels.map((level, index) => (
-                <div key={level.label} aria-hidden={index !== previewFileLevel}>
-                  <strong>{level.label}</strong>
-                  <small>{level.description}</small>
-                </div>
+                <small key={level.label} aria-hidden={index !== previewFileLevel}>{level.description}</small>
               ))}
             </dd>
-            <dt>Web</dt>
+            <div className="composer-permission-heading">
+              <dt>Web</dt>
+              <strong>{webLevels[previewWeb ?? webLevel].label}</strong>
+            </div>
             <PermissionLevels label="Web access" levels={webLevels} selected={webLevel} maximum={maxWeb} disabled={disabled}
               onSelect={(index) => onWebChange(webAccessLevels[index])}
               onHover={setPreviewWeb} onFocus={setPreviewWeb} />
             <dd className="composer-permission-descriptions">
               {webLevels.map((level, index) => (
-                <div key={level.label} aria-hidden={index !== (previewWeb ?? webLevel)}>
-                  <small>{level.description}</small>
-                </div>
+                <small key={level.label} aria-hidden={index !== (previewWeb ?? webLevel)}>{level.description}</small>
               ))}
             </dd>
-            <dt>Usage</dt>
+            <div className="composer-permission-heading">
+              <dt>Usage</dt>
+              <strong>{sandboxLevels[previewUsage ?? sandboxLevel].label}</strong>
+            </div>
             <PermissionLevels label="Usage" levels={sandboxLevels} selected={sandboxLevel} maximum={maxUsage} disabled={disabled}
               onSelect={(index) => onUsageChange(usageAccessLevels[index])} onHover={setPreviewUsage} onFocus={setPreviewUsage} />
-            <dd><small>{sandboxLevels[previewUsage ?? sandboxLevel].description}</small></dd>
+            <dd className="composer-permission-descriptions">
+              {sandboxLevels.map((level, index) => (
+                <small key={level.label} aria-hidden={index !== (previewUsage ?? sandboxLevel)}>{level.description}</small>
+              ))}
+            </dd>
           </dl>
         </section>
       ) : null}

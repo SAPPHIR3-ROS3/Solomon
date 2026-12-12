@@ -36,6 +36,18 @@
   width: min(214px, calc(100vw - 32px));
 }
 
+.composer-permissions-panel header {
+  margin-bottom: 2px;
+}
+
+.composer-permissions-panel dl {
+  margin: 0;
+}
+
+.composer-permissions-panel dt {
+  font-size: 13px;
+}
+
 .composer-permissions-panel small {
   color: var(--color-text-muted);
   display: block;
@@ -43,8 +55,23 @@
   margin-top: 4px;
 }
 
-.composer-permissions-panel dd + dt {
+.composer-permission-heading {
+  align-items: baseline;
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.composer-permission-heading + .composer-permission-heading,
+.composer-permissions-panel dd + .composer-permission-heading {
   margin-top: 8px;
+}
+
+.composer-permission-heading strong {
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: right;
 }
 
 .composer-permissions-panel dd:not(.composer-permission-levels) {
@@ -123,15 +150,8 @@
   display: grid;
 }
 
-.composer-permission-descriptions > div {
+.composer-permission-descriptions > small {
   grid-area: 1 / 1;
-}
-
-.composer-permission-descriptions strong {
-  color: var(--color-text);
-  display: block;
-  font-size: 13px;
-  margin-top: 6px;
 }
 
 .composer-permission-descriptions [aria-hidden="true"] {
