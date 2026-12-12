@@ -33,6 +33,7 @@ export function ImageLightbox(props: Props) {
   const [history, setHistory] = useState<History[]>(props.image.editState?.history ?? [{ strokes: [] }]);
   const [historyIndex, setHistoryIndex] = useState(props.image.editState?.index ?? 0);
   const [draft, setDraft] = useState<Stroke | null>(null);
+  const [penHover, setPenHover] = useState<Point | null>(null);
   const [imageLoaded, setImageLoaded] = useState(0);
   const [selectedStroke, setSelectedStroke] = useState<number | null>(null);
   const dragRef = useRef<{ kind: string; last: Point; origin: Point; start: History } | null>(null);
@@ -68,9 +69,10 @@ export function ImageLightbox(props: Props) {
     const overlayContext = overlay.getContext("2d");
     if (!overlayContext) return;
     for (const stroke of current.strokes) drawStroke(overlayContext, stroke);
-    if (draft) drawStroke(overlayContext, draft, true);
+    const shown = draft?.kind === "pen" && penHover ? { ...draft, points: [...draft.points, penHover] } : draft;
+    if (shown) drawStroke(overlayContext, shown);
     ctx.drawImage(overlay, 0, 0);
-  }, [current, draft, imageLoaded, sourceURL]);
+  }, [current, draft, imageLoaded, penHover, sourceURL]);
 
   function pointFromEvent(event: React.PointerEvent<HTMLCanvasElement>): Point | null {
     const canvas = canvasRef.current;
@@ -107,7 +109,18 @@ export function ImageLightbox(props: Props) {
   }, [current, draft, history, historyIndex, imageLoaded, source, props.image.id]);
 
   function startStroke(kind: StrokeKind, point: Point) {
-    setDraft({ color: props.color, kind, points: [point], size: kind === "text" ? props.textSize : kind === "pen" ? 3 : 8 });
+    setPenHover(null);
+    setDraft({ color: props.color, kind, points: [point], size: kind === "freehand" ? 6 : kind === "text" ? props.textSize : 8 });
+  }
+
+  function finishPen() {
+    const stroke = draft?.kind === "pen" ? draft : null;
+    setPenHover(null);
+    if (!stroke || stroke.points.length < 2) {
+      setDraft(null);
+      return;
+    }
+    commit({ ...current, strokes: [...current.strokes, stroke] });
   }
 
   function onPointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
@@ -115,6 +128,15 @@ export function ImageLightbox(props: Props) {
     event.stopPropagation();
     const point = pointFromEvent(event);
     if (!point) return;
+    if (props.tool === "sketch" && props.sketchTool === "pen") {
+      if (event.detail > 1) {
+        finishPen();
+        return;
+      }
+      setDraft(draft?.kind === "pen" ? { ...draft, points: [...draft.points, point] } : { color: props.color, kind: "pen", points: [point], size: 6 });
+      return;
+    }
+    if (draft?.kind === "pen") finishPen();
     event.currentTarget.setPointerCapture(event.pointerId);
     if (props.tool === "sketch") {
       startStroke(props.sketchTool, point);
@@ -145,8 +167,12 @@ export function ImageLightbox(props: Props) {
   function onPointerMove(event: React.PointerEvent<HTMLCanvasElement>) {
     const point = pointFromEvent(event);
     if (!point) return;
+    if (draft?.kind === "pen") {
+      setPenHover(point);
+      return;
+    }
     if (draft && !dragRef.current) {
-      setDraft({ ...draft, points: draft.kind === "freehand" || draft.kind === "eraser" || draft.kind === "pen" ? [...draft.points, point] : [draft.points[0], point] });
+      setDraft({ ...draft, points: draft.kind === "freehand" || draft.kind === "eraser" ? [...draft.points, point] : [draft.points[0], point] });
       return;
     }
     const drag = dragRef.current;
@@ -172,7 +198,7 @@ export function ImageLightbox(props: Props) {
   }
 
   function onPointerUp() {
-    if (draft && (draft.kind === "arrow" || draft.kind === "ellipse" || draft.kind === "eraser" || draft.kind === "freehand" || draft.kind === "pen" || draft.kind === "rectangle")) {
+    if (draft && draft.kind !== "pen" && (draft.kind === "arrow" || draft.kind === "ellipse" || draft.kind === "eraser" || draft.kind === "freehand" || draft.kind === "rectangle")) {
       if (props.tool === "cursor" && props.selectionTool === "crop" && draft.points.length > 1) {
         const cropped = cropStrokes(current.strokes, draft.points[0], draft.points[1]);
         if (cropped.box.width > 1 && cropped.box.height > 1) commit({
@@ -197,7 +223,7 @@ export function ImageLightbox(props: Props) {
   function reset() { commit({ strokes: [] }); setSelectedStroke(null); }
 
   return (
-    <div aria-label={"Image preview: " + props.image.name} aria-modal="true" className={"composer-image-lightbox" + (props.isColorPaletteOpen ? " is-color-open" : "")} onClick={props.onClose} onMouseDown={(event) => event.stopPropagation()} role="dialog">
+    <div aria-label={"Image preview: " + props.image.name} aria-modal="true" className={"composer-image-lightbox" + (props.isColorPaletteOpen ? " is-color-open" : "")} onClick={() => { if (draft?.kind === "pen") finishPen(); else props.onClose(); }} onMouseDown={(event) => event.stopPropagation()} role="dialog">
       <div aria-label="Image editing history" className="composer-image-lightbox-actions" onClick={(event) => event.stopPropagation()}>
         <button aria-label="Undo" className="composer-image-lightbox-action" disabled={historyIndex === 0} onClick={undo} title="Undo" type="button"><HistoryIcon action="undo" /></button>
         <button aria-label="Redo" className="composer-image-lightbox-action" disabled={historyIndex === history.length - 1} onClick={redo} title="Redo" type="button"><HistoryIcon action="redo" /></button>
