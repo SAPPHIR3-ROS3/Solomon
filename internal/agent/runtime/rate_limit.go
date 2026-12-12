@@ -59,7 +59,7 @@ func (r *Runtime) resumeRateLimitedAgents(ctx context.Context, agents []*chatsto
 }
 
 func (r *Runtime) resumeRateLimitedAgent(ctx context.Context, agent *chatstore.SubSession) (string, error) {
-	if globalSubagentRegistry.isRunning(agent.ID) {
+	if subagentRuns.IsRunning(agent.ID) {
 		return "", fmt.Errorf("subagent %s is already running", agent.ID)
 	}
 	provider, model := subagentRoleFromSession(agent)

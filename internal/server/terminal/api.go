@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/httpx"
 	"github.com/gorilla/websocket"
 )
 
@@ -273,15 +274,7 @@ func IsLoopbackHost(host string) bool        { return isLoopbackHost(host) }
 
 func (a *API) WaitClients() { a.clients.Wait() }
 
-func writeAPIError(w http.ResponseWriter, status int, err error) {
-	message := "request failed"
-	if err != nil && strings.TrimSpace(err.Error()) != "" {
-		message = err.Error()
-	}
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(map[string]string{"error": message})
-}
+func writeAPIError(w http.ResponseWriter, status int, err error) { httpx.WriteError(w, status, err) }
 
 func writeTerminalOutput(connection *websocket.Conn, output terminalOutput) error {
 	return writeTerminalJSON(connection, map[string]any{

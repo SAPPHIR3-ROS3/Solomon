@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logo"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/oauthutil"
 )
 
 // The fixed OpenAI callback port belongs to one attempt at a time. A retry
@@ -180,10 +180,5 @@ func callbackHandler(ctx context.Context, pkce PKCE, redirect string, results ch
 }
 
 func writeOAuthHTML(w http.ResponseWriter, status int, title, body string, ok bool) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Referrer-Policy", "no-referrer")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.WriteHeader(status)
-	fmt.Fprint(w, logo.OAuthCallbackHTML(title, body, ok))
+	oauthutil.WriteOAuthHTML(w, status, title, body, ok)
 }

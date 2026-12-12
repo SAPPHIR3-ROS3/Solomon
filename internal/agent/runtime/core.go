@@ -73,7 +73,7 @@ func NewRuntime(rl *readline.Instance, cfg *config.Root, prov *config.Provider, 
 	} else {
 		rt.sandboxRetained = true
 	}
-	globalSubagentRegistry.reconcileOnStartup()
+	subagentRuns.ReconcileOnStartup()
 	rt.ensureCursorAPISidecar(context.Background())
 	if prov != nil {
 		p := prov

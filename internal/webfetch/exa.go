@@ -62,18 +62,22 @@ func (f *ExaFetcher) Fetch(ctx context.Context, req Request) (Result, error) {
 	return result, nil
 }
 
+type invalidFetchURL string
+
+func (e invalidFetchURL) Error() string { return string(e) }
+
 func validateFetchURL(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
-		return "", fmt.Errorf("empty url")
+		return "", invalidFetchURL("empty url")
 	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme == "" || u.Host == "" {
-		return "", fmt.Errorf("invalid url")
+		return "", invalidFetchURL("invalid url")
 	}
 	scheme := strings.ToLower(u.Scheme)
 	if scheme != "http" && scheme != "https" {
-		return "", fmt.Errorf("only http and https URLs are allowed")
+		return "", invalidFetchURL("only http and https URLs are allowed")
 	}
 	return u.String(), nil
 }

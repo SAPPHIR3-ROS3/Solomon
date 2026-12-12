@@ -36,11 +36,11 @@ func (r *Runtime) runSubagent(ctx context.Context, cfg NestedRunConfig) (NestedR
 		if cfg.ResumeID == "" {
 			return NestedRunResult{}, fmt.Errorf("interrupt requires resume")
 		}
-		if err := globalSubagentRegistry.cancelAndWait(cfg.ResumeID, 10*time.Second); err != nil {
+		if err := subagentRuns.CancelAndWait(cfg.ResumeID, 10*time.Second); err != nil {
 			return NestedRunResult{}, err
 		}
 	}
-	if cfg.ResumeID != "" && globalSubagentRegistry.isRunning(cfg.ResumeID) {
+	if cfg.ResumeID != "" && subagentRuns.IsRunning(cfg.ResumeID) {
 		return NestedRunResult{SubchatID: cfg.ResumeID, Status: chatstore.SubStatusRunning}, fmt.Errorf("subchat %s is running; use /subagent stop first", cfg.ResumeID)
 	}
 	if cfg.RunInBackground {
@@ -69,21 +69,20 @@ func (r *Runtime) startSubagentBackground(ctx context.Context, cfg NestedRunConf
 		}
 	}
 	bgCtx, cancel := context.WithCancel(context.WithoutCancel(r.webContext(ctx)))
-	h, err := globalSubagentRegistry.registerRun(ctx, sess, cancel)
-	if err != nil {
+	if err := subagentRuns.RegisterRun(ctx, sess, cancel); err != nil {
 		cancel()
 		return NestedRunResult{}, err
 	}
 	if err := r.persistSubSession(sess); err != nil {
 		cancel()
-		globalSubagentRegistry.finishRun(id)
+		subagentRuns.FinishRun(id)
 		return NestedRunResult{}, err
 	}
 	title := sess.Title
-	_ = globalSubagentRegistry.upsertActiveEntry(r.activeEntryFor(sess))
+	_ = subagentRuns.UpsertActiveEntry(r.activeEntryFor(sess))
 	r.subagentCompletions.begin()
 	go func() {
-		defer globalSubagentRegistry.finishRun(id)
+		defer subagentRuns.FinishRun(id)
 		defer cancel()
 		res, err := r.runNestedWithConfig(bgCtx, cfgWithID(cfg, sess))
 		r.finishSubagent(cfg, res, err)
@@ -95,7 +94,6 @@ func (r *Runtime) startSubagentBackground(ctx context.Context, cfg NestedRunConf
 			}
 		}
 	}()
-	_ = h
 	return NestedRunResult{SubchatID: id, Status: chatstore.SubStatusRunning, Output: ""}, nil
 }
 

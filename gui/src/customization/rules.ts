@@ -1,21 +1,13 @@
-import { serverEndpoint } from "../platform";
+import { getJSON, postJSON, serverEndpoint } from "../platform";
 
 export type GlobalAgents = { path: string; content: string };
 
 export async function fetchGlobalAgents(signal?: AbortSignal): Promise<GlobalAgents> {
-  const response = await fetch(await serverEndpoint("/__solomon/globalAgents"), { cache: "no-store", signal });
-  if (!response.ok) throw new Error(`Unable to load global instructions: ${response.status}`);
-  return globalAgentsFromPayload(await response.json());
+  return globalAgentsFromPayload(await getJSON("/__solomon/globalAgents", "Unable to load global instructions", { cache: "no-store", signal }));
 }
 
 export async function updateGlobalAgents(content: string): Promise<GlobalAgents> {
-  const response = await fetch(await serverEndpoint("/__solomon/globalAgents"), {
-    body: JSON.stringify({ content }),
-    headers: { "Content-Type": "application/json" },
-    method: "POST",
-  });
-  if (!response.ok) throw new Error(`Unable to save global instructions: ${response.status}`);
-  return globalAgentsFromPayload(await response.json());
+  return globalAgentsFromPayload(await postJSON("/__solomon/globalAgents", { content }, "Unable to save global instructions"));
 }
 
 function globalAgentsFromPayload(payload: unknown): GlobalAgents {
@@ -61,22 +53,11 @@ export type RolesTable = {
 };
 
 export async function fetchCustomizationRules(signal?: AbortSignal): Promise<CustomizationRule[]> {
-  const response = await fetch(await serverEndpoint("/__solomon/rules"), { cache: "no-store", signal });
-  if (!response.ok) throw new Error(`Unable to load rules: ${response.status}`);
-
-  const payload: unknown = await response.json();
-  return customizationRulesFromPayload(payload);
+  return customizationRulesFromPayload(await getJSON("/__solomon/rules", "Unable to load rules", { cache: "no-store", signal }));
 }
 
 export async function reorderCustomizationRules(ruleIds: number[]): Promise<CustomizationRule[]> {
-  const response = await fetch(await serverEndpoint("/__solomon/rules/reorder"), {
-    body: JSON.stringify({ ruleIds }),
-    headers: { "Content-Type": "application/json" },
-    method: "POST",
-  });
-  if (!response.ok) throw new Error(`Unable to reorder rules: ${response.status}`);
-
-  const payload: unknown = await response.json();
+  const payload = await postJSON("/__solomon/rules/reorder", { ruleIds }, "Unable to reorder rules");
   if (!payload || typeof payload !== "object" || !("rules" in payload) || !Array.isArray(payload.rules)) {
     throw new Error("Unable to reorder rules: invalid response");
   }
@@ -84,33 +65,15 @@ export async function reorderCustomizationRules(ruleIds: number[]): Promise<Cust
 }
 
 export async function createCustomizationRule(text: string): Promise<CustomizationRule[]> {
-  const response = await fetch(await serverEndpoint("/__solomon/rules"), {
-    body: JSON.stringify({ text }),
-    headers: { "Content-Type": "application/json" },
-    method: "POST",
-  });
-  if (!response.ok) throw new Error(`Unable to create rule: ${response.status}`);
-  return customizationRulesFromPayload(await response.json());
+  return customizationRulesFromPayload(await postJSON("/__solomon/rules", { text }, "Unable to create rule"));
 }
 
 export async function updateCustomizationRule(ruleId: number, text: string): Promise<CustomizationRule[]> {
-  const response = await fetch(await serverEndpoint("/__solomon/rules/update"), {
-    body: JSON.stringify({ id: ruleId, text }),
-    headers: { "Content-Type": "application/json" },
-    method: "POST",
-  });
-  if (!response.ok) throw new Error(`Unable to update rule: ${response.status}`);
-  return customizationRulesFromPayload(await response.json());
+  return customizationRulesFromPayload(await postJSON("/__solomon/rules/update", { id: ruleId, text }, "Unable to update rule"));
 }
 
 export async function deleteCustomizationRule(ruleId: number): Promise<CustomizationRule[]> {
-  const response = await fetch(await serverEndpoint("/__solomon/rules/delete"), {
-    body: JSON.stringify({ id: ruleId }),
-    headers: { "Content-Type": "application/json" },
-    method: "POST",
-  });
-  if (!response.ok) throw new Error(`Unable to delete rule: ${response.status}`);
-  return customizationRulesFromPayload(await response.json());
+  return customizationRulesFromPayload(await postJSON("/__solomon/rules/delete", { id: ruleId }, "Unable to delete rule"));
 }
 
 export function sameCustomizationRules(left: CustomizationRule[], right: CustomizationRule[]): boolean {
@@ -127,13 +90,7 @@ export async function fetchCustomizationMcps(signal?: AbortSignal): Promise<Cust
 }
 
 export async function setCustomizationMcpDisabled(id: string, disabled: boolean): Promise<CustomizationCatalogItem[]> {
-  const response = await fetch(await serverEndpoint("/__solomon/mcps"), {
-    body: JSON.stringify({ id, disabled }),
-    headers: { "Content-Type": "application/json" },
-    method: "POST",
-  });
-  if (!response.ok) throw new Error(`Unable to update MCP: ${response.status}`);
-  return catalogItemsFromPayload(await response.json(), "mcps");
+  return catalogItemsFromPayload(await postJSON("/__solomon/mcps", { id, disabled }, "Unable to update MCP"), "mcps");
 }
 
 export async function fetchCustomizationSubagents(signal?: AbortSignal): Promise<CustomizationCatalogItem[]> {
@@ -165,29 +122,15 @@ export type PromptTemplate = {
 };
 
 export async function fetchCustomizationPromptTemplate(id: string, signal?: AbortSignal): Promise<PromptTemplate> {
-  const response = await fetch(await serverEndpoint(`/__solomon/promptTemplate?id=${encodeURIComponent(id)}`), { cache: "no-store", signal });
-  if (!response.ok) throw new Error(`Unable to load prompt template: ${response.status}`);
-  return promptTemplateFromPayload(await response.json());
+  return promptTemplateFromPayload(await getJSON(`/__solomon/promptTemplate?id=${encodeURIComponent(id)}`, "Unable to load prompt template", { cache: "no-store", signal }));
 }
 
 export async function updateCustomizationPromptTemplate(id: string, content: string): Promise<PromptTemplate> {
-  const response = await fetch(await serverEndpoint("/__solomon/promptTemplates/update"), {
-    body: JSON.stringify({ id, content }),
-    headers: { "Content-Type": "application/json" },
-    method: "POST",
-  });
-  if (!response.ok) throw new Error(`Unable to update prompt template: ${response.status}`);
-  return promptTemplateFromPayload(await response.json());
+  return promptTemplateFromPayload(await postJSON("/__solomon/promptTemplates/update", { id, content }, "Unable to update prompt template"));
 }
 
 export async function resetCustomizationPromptTemplate(id: string): Promise<PromptTemplate> {
-  const response = await fetch(await serverEndpoint("/__solomon/promptTemplates/reset"), {
-    body: JSON.stringify({ id }),
-    headers: { "Content-Type": "application/json" },
-    method: "POST",
-  });
-  if (!response.ok) throw new Error(`Unable to reset prompt template: ${response.status}`);
-  return promptTemplateFromPayload(await response.json());
+  return promptTemplateFromPayload(await postJSON("/__solomon/promptTemplates/reset", { id }, "Unable to reset prompt template"));
 }
 
 function promptTemplateFromPayload(payload: unknown): PromptTemplate {
@@ -208,23 +151,11 @@ function promptTemplateFromPayload(payload: unknown): PromptTemplate {
 }
 
 export async function updateCustomizationSubagent(id: string, detail: string, scores: Array<{ id: string; value: number }> = []): Promise<CustomizationCatalogItem[]> {
-  const response = await fetch(await serverEndpoint("/__solomon/subagents/update"), {
-    body: JSON.stringify({ id, detail, scores }),
-    headers: { "Content-Type": "application/json" },
-    method: "POST",
-  });
-  if (!response.ok) throw new Error(`Unable to update subagent: ${response.status}`);
-  return catalogItemsFromPayload(await response.json(), "subagents");
+  return catalogItemsFromPayload(await postJSON("/__solomon/subagents/update", { id, detail, scores }, "Unable to update subagent"), "subagents");
 }
 
 export async function deleteCustomizationSubagent(id: string): Promise<CustomizationCatalogItem[]> {
-  const response = await fetch(await serverEndpoint("/__solomon/subagents/delete"), {
-    body: JSON.stringify({ id }),
-    headers: { "Content-Type": "application/json" },
-    method: "POST",
-  });
-  if (!response.ok) throw new Error(`Unable to delete subagent: ${response.status}`);
-  return catalogItemsFromPayload(await response.json(), "subagents");
+  return catalogItemsFromPayload(await postJSON("/__solomon/subagents/delete", { id }, "Unable to delete subagent"), "subagents");
 }
 
 export function sameCustomizationCatalog(left: CustomizationCatalogItem[], right: CustomizationCatalogItem[]): boolean {
@@ -240,28 +171,18 @@ export function sameCustomizationCatalog(left: CustomizationCatalogItem[], right
 }
 
 export async function fetchRolesTable(signal?: AbortSignal): Promise<RolesTable> {
-  const response = await fetch(await serverEndpoint("/__solomon/roles-table"), { cache: "no-store", signal });
-  if (!response.ok) throw new Error(`Unable to load roles table: ${response.status}`);
-  return rolesTableFromPayload(await response.json());
+  return rolesTableFromPayload(await getJSON("/__solomon/roles-table", "Unable to load roles table", { cache: "no-store", signal }));
 }
 
 export async function saveRolesTable(characteristics: string[]): Promise<RolesTable> {
-  const response = await fetch(await serverEndpoint("/__solomon/roles-table"), {
-    body: JSON.stringify({ characteristics }),
-    headers: { "Content-Type": "application/json" },
-    method: "POST",
-  });
-  if (!response.ok) throw new Error(`Unable to save roles table: ${response.status}`);
-  return rolesTableFromPayload(await response.json());
+  return rolesTableFromPayload(await postJSON("/__solomon/roles-table", { characteristics }, "Unable to save roles table"));
 }
 
 async function fetchCatalogItems(
   key: "skills" | "mcps" | "subagents" | "promptTemplates",
   signal?: AbortSignal,
 ): Promise<CustomizationCatalogItem[]> {
-  const response = await fetch(await serverEndpoint(`/__solomon/${key}`), { cache: "no-store", signal });
-  if (!response.ok) throw new Error(`Unable to load ${key}: ${response.status}`);
-  return catalogItemsFromPayload(await response.json(), key);
+  return catalogItemsFromPayload(await getJSON(`/__solomon/${key}`, `Unable to load ${key}`, { cache: "no-store", signal }), key);
 }
 
 function customizationRulesFromPayload(payload: unknown): CustomizationRule[] {

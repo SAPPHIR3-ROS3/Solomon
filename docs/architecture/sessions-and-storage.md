@@ -89,7 +89,7 @@ See [Data layout](../user-guide/data-layout.md) for the full `~/.solomon` tree d
 
 - [`internal/chatstore/store.go`](../../internal/chatstore/store.go)
 - [`internal/chatstore/subsession.go`](../../internal/chatstore/subsession.go)
-- [`internal/agent/runtime/subagent_registry.go`](../../internal/agent/runtime/subagent_registry.go)
+- [`internal/agent/subagent/registry.go`](../../internal/agent/subagent/registry.go)
 - [`internal/project/project.go`](../../internal/project/project.go)
 
 ## See also

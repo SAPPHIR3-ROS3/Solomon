@@ -1,58 +1,17 @@
 package codex
 
 import (
-	"crypto/rand"
-	"crypto/sha256"
-	"encoding/base64"
 	"fmt"
 	"net/url"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/oauthutil"
 )
 
-const pkceUnreserved = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
+type PKCE = oauthutil.PKCE
 
-type PKCE struct {
-	Verifier  string
-	Challenge string
-	State     string
-}
+func NewPKCE() (PKCE, error) { return oauthutil.NewPKCE() }
 
-func NewPKCE() (PKCE, error) {
-	ver, err := randomPKCEString(64)
-	if err != nil {
-		return PKCE{}, err
-	}
-	state, err := randomState()
-	if err != nil {
-		return PKCE{}, err
-	}
-	sum := sha256.Sum256([]byte(ver))
-	challenge := base64.RawURLEncoding.EncodeToString(sum[:])
-	return PKCE{Verifier: ver, Challenge: challenge, State: state}, nil
-}
-
-func randomPKCEString(n int) (string, error) {
-	b := make([]byte, n)
-	if _, err := rand.Read(b); err != nil {
-		return "", err
-	}
-	out := make([]byte, n)
-	for i := range b {
-		out[i] = pkceUnreserved[int(b[i])%len(pkceUnreserved)]
-	}
-	return string(out), nil
-}
-
-func randomState() (string, error) {
-	b := make([]byte, 32)
-	if _, err := rand.Read(b); err != nil {
-		return "", err
-	}
-	return base64.RawURLEncoding.EncodeToString(b), nil
-}
-
-func BuildAuthorizeURL(pkce PKCE) string {
-	return buildAuthorizeURL(pkce, RedirectURI)
-}
+func BuildAuthorizeURL(pkce PKCE) string { return buildAuthorizeURL(pkce, RedirectURI) }
 
 func buildAuthorizeURL(pkce PKCE, redirect string) string {
 	params := url.Values{}

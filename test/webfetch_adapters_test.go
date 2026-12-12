@@ -131,35 +131,65 @@ func (f *webfetchRouterTestDouble) Fetch(_ context.Context, _ webfetch.Request) 
 }
 
 func TestWebFetchRouterBalancesAndFallsBack(t *testing.T) {
-	month := time.Date(2026, time.September, 8, 12, 0, 0, 0, time.UTC)
+	now := time.Date(2026, time.September, 8, 12, 0, 0, 0, time.UTC)
 	store := search.NewMemoryBalanceStore(search.BalanceState{})
 	exa := &webfetchRouterTestDouble{name: webfetch.ExaAdapterName, responses: []webfetchRouterResponse{
-		{err: errors.New("exa unavailable")},
+		{err: errors.New(`HTTP 429: {"type":"rate_limit_error","resets_in_seconds":3600}`)},
 		{result: webfetch.Result{URL: "https://example.com/exa", Markdown: "exa recovered"}},
 	}}
-	parallel := &webfetchRouterTestDouble{name: webfetch.ParallelAdapterName, responses: []webfetchRouterResponse{{result: webfetch.Result{URL: "https://example.com/parallel", Markdown: "parallel fallback"}}}}
+	parallel := &webfetchRouterTestDouble{name: webfetch.ParallelAdapterName, responses: []webfetchRouterResponse{
+		{result: webfetch.Result{URL: "https://example.com/parallel", Markdown: "parallel fallback"}},
+		{result: webfetch.Result{URL: "https://example.com/parallel", Markdown: "parallel second page"}},
+	}}
 	router := webfetch.NewRouter(map[string]webfetch.Fetcher{
 		webfetch.ExaAdapterName:      exa,
 		webfetch.ParallelAdapterName: parallel,
-	}, webfetch.RouterOptions{Store: store, Now: func() time.Time { return month }})
+	}, webfetch.RouterOptions{Store: store, Now: func() time.Time { return now }})
 
 	result, err := router.Fetch(context.Background(), webfetch.Request{URL: "https://example.com/page"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Metadata == nil || !result.Metadata.Fallback || len(result.Metadata.Attempts) != 2 || result.URL != "https://example.com/parallel" || !strings.Contains(result.Metadata.Reason, "exa unavailable") {
+	if result.Metadata == nil || !result.Metadata.Fallback || len(result.Metadata.Attempts) != 2 || result.URL != "https://example.com/parallel" || !strings.Contains(result.Metadata.Reason, "rate_limit_error") {
 		t.Fatalf("fallback result=%+v", result)
 	}
 	state := store.Snapshot()
 	if state.Counts[webfetch.ExaAdapterName] != 1 || state.Counts[webfetch.ParallelAdapterName] != 1 || state.Next != webfetch.ExaAdapterName {
 		t.Fatalf("balance state=%+v", state)
 	}
+	now = now.Add(59 * time.Minute)
 	result, err = router.Fetch(context.Background(), webfetch.Request{URL: "https://example.com/page-2"})
+	if err != nil || result.URL != "https://example.com/parallel" || exa.calls != 1 {
+		t.Fatalf("fetch before reset: result=%+v exa_calls=%d err=%v", result, exa.calls, err)
+	}
+
+	now = now.Add(time.Minute)
+	result, err = router.Fetch(context.Background(), webfetch.Request{URL: "https://example.com/page-3"})
+	if err != nil || result.URL != "https://example.com/exa" || exa.calls != 2 {
+		t.Fatalf("fetch after reset: result=%+v exa_calls=%d err=%v", result, exa.calls, err)
+	}
+}
+
+func TestWebFetchRouterKeepsBackendAvailableAfterPageErrors(t *testing.T) {
+	caller := &webfetchMCPToolCallerTestDouble{
+		results: []any{"No content found for the provided URL(s).", "# Example\n\nPage content."},
+	}
+	router, err := webfetch.NewMCPRouter(caller, []webfetch.MCPAdapterServer{
+		{ServerName: "exa-web", Adapter: webfetch.ExaAdapterName},
+	}, webfetch.RouterOptions{Store: search.NewMemoryBalanceStore(search.BalanceState{})})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.URL != "https://example.com/exa" || exa.calls != 2 {
-		t.Fatalf("next result=%+v exa_calls=%d", result, exa.calls)
+	ctx := context.Background()
+	if _, err := router.Fetch(ctx, webfetch.Request{URL: "invalid"}); err == nil || !strings.Contains(err.Error(), "invalid url") {
+		t.Fatalf("invalid request error: %v", err)
+	}
+	if _, err := router.Fetch(ctx, webfetch.Request{URL: "https://example.com/empty"}); !errors.Is(err, webfetch.ErrNoContent) {
+		t.Fatalf("empty page error: %v", err)
+	}
+	result, err := router.Fetch(ctx, webfetch.Request{URL: "https://example.com/page"})
+	if err != nil || len(caller.calls) != 2 || result.Markdown == "" {
+		t.Fatalf("fetch after page errors: result=%+v calls=%d err=%v", result, len(caller.calls), err)
 	}
 }
 

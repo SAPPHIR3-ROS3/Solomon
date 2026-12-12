@@ -53,7 +53,6 @@ body { font-size: 17px; }
 .welcome-workspace-empty { font-size: 13px; }
 .welcome-input { font-size: 16px; }
 .welcome-menu { font-size: 13px; }
-.welcome-menu-label { font-size: 12px; }
 .welcome-fast, .welcome-mode { font-size: 12px; }
 
 .welcome-branch-trigger, .welcome-branch-menu > button { font-size: 11px; }

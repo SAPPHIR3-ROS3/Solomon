@@ -8,13 +8,10 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"os/exec"
-	"runtime"
-	"strings"
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logo"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/oauthutil"
 )
 
 type loginResult struct {
@@ -146,30 +143,7 @@ func callbackHandler(ctx context.Context, pkce PKCE, redirect string, results ch
 }
 
 func writeOAuthHTML(w http.ResponseWriter, status int, title, body string, ok bool) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Referrer-Policy", "no-referrer")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.WriteHeader(status)
-	fmt.Fprint(w, logo.OAuthCallbackHTML(title, body, ok))
+	oauthutil.WriteOAuthHTML(w, status, title, body, ok)
 }
 
-func openBrowser(rawURL string) error {
-	if strings.TrimSpace(rawURL) == "" {
-		return errors.New("open browser: empty URL")
-	}
-	var cmd *exec.Cmd
-	switch runtime.GOOS {
-	case "windows":
-		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", rawURL)
-	case "darwin":
-		cmd = exec.Command("open", rawURL)
-	default:
-		cmd = exec.Command("xdg-open", rawURL)
-	}
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	go func() { _ = cmd.Wait() }()
-	return nil
-}
+func openBrowser(rawURL string) error { return oauthutil.OpenBrowser(rawURL) }

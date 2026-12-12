@@ -1,14 +1,13 @@
 package customization
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"os"
-	"strings"
 	"sync"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/httpx"
 )
 
 // API is deliberately daemon-owned. The mutex serializes file
@@ -123,22 +122,10 @@ func (a *API) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/__solomon/globalAgents", a.HandleGlobalAgents)
 }
 
-func writeJSON(w http.ResponseWriter, status int, value any) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(value)
-}
-
+func writeJSON(w http.ResponseWriter, status int, value any) { httpx.WriteJSON(w, status, value) }
 func writeAPIError(w http.ResponseWriter, status int, err error) {
-	message := "request failed"
-	if err != nil && strings.TrimSpace(err.Error()) != "" {
-		message = err.Error()
-	}
-	writeJSON(w, status, map[string]string{"error": message})
+	httpx.WriteError(w, status, err)
 }
-
 func decodeJSONBody(w http.ResponseWriter, r *http.Request, out any, maxBytes int64) error {
-	r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
-	defer r.Body.Close()
-	return json.NewDecoder(r.Body).Decode(out)
+	return httpx.DecodeJSON(w, r, out, maxBytes)
 }

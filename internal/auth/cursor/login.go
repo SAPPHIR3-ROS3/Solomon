@@ -2,13 +2,10 @@ package cursor
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
-	"os/exec"
-	"runtime"
-	"strings"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/oauthutil"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 )
 
@@ -41,19 +38,4 @@ func Login(ctx context.Context, out io.Writer) (ts TokenSet, err error) {
 	return tokens, nil
 }
 
-func openBrowser(rawURL string) error {
-	rawURL = strings.TrimSpace(rawURL)
-	if rawURL == "" {
-		return errors.New("open browser: empty URL")
-	}
-	var cmd *exec.Cmd
-	switch runtime.GOOS {
-	case "windows":
-		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", rawURL)
-	case "darwin":
-		cmd = exec.Command("open", rawURL)
-	default:
-		cmd = exec.Command("xdg-open", rawURL)
-	}
-	return cmd.Start()
-}
+func openBrowser(rawURL string) error { return oauthutil.OpenBrowser(rawURL) }

@@ -15,7 +15,7 @@ func (r *Runtime) controlSubagent(id, action string) error {
 		return err
 	}
 	if action == "resume" {
-		if chatstore.SubSessionRunning(sess.Status) || globalSubagentRegistry.isRunning(id) {
+		if chatstore.SubSessionRunning(sess.Status) || subagentRuns.IsRunning(id) {
 			return fmt.Errorf("subagent %s is already running", id)
 		}
 		res, err := r.runSubagentTool(context.Background(), NestedRunConfig{
@@ -40,7 +40,7 @@ func (r *Runtime) controlSubagent(id, action string) error {
 	if action != "stop" && action != "cancel" {
 		return fmt.Errorf("unknown subagent control action: %s", action)
 	}
-	if err := globalSubagentRegistry.cancelAndWait(id, 10*time.Second); err != nil {
+	if err := subagentRuns.CancelAndWait(id, 10*time.Second); err != nil {
 		return err
 	}
 	sess.RateLimitNotice, sess.RateLimitResetAt = "", time.Time{}
@@ -52,7 +52,7 @@ func (r *Runtime) controlSubagent(id, action string) error {
 	if err := chatstore.WriteSubSession(sess.ProjectHex, sess); err != nil {
 		return err
 	}
-	return globalSubagentRegistry.removeActiveEntry(id)
+	return subagentRuns.RemoveActiveEntry(id)
 }
 
 // ControlSubagent exposes the same lifecycle operation used by the REPL to

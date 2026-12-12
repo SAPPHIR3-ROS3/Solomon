@@ -1,6 +1,6 @@
 import { reportGUIError } from "../diagnostics";
 import { reasoningFromPayload, type ReasoningCapability } from "./reasoning";
-import { serverEndpoint } from "../platform";
+import { getJSON, jsonErrorMessage, readJSON, sendJSON } from "../platform";
 
 const CURRENT_MODEL_CACHE_KEY = "solomon:current-model";
 const MODEL_CATALOG_CACHE_KEY = "solomon:model-catalog";
@@ -106,10 +106,7 @@ export type ProviderQuota = {
 };
 
 export async function consumeProviderReset(provider: string, idempotencyKey: string): Promise<string> {
-  const response = await fetch(await serverEndpoint("/__solomon/provider-quotas/reset"), {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ provider, idempotencyKey }), signal: AbortSignal.timeout(20000),
-  });
+  const response = await sendJSON("/__solomon/provider-quotas/reset", { provider, idempotencyKey }, { signal: AbortSignal.timeout(20000) });
   const payload = await response.json();
   if (!response.ok) throw new Error(payload.error || "Unable to use reset.");
   if (!["reset", "already_redeemed", "nothing_to_reset", "no_credit"].includes(payload.code)) throw new Error("Unexpected reset response.");
@@ -150,9 +147,7 @@ export function liveQuotaDetail(detail: string, now = Date.now()): string {
 }
 
 async function requestProviderQuotas(): Promise<ProviderQuota[]> {
-  const response = await fetch(await serverEndpoint("/__solomon/provider-quotas"), { cache: "no-store" });
-  if (!response.ok) throw new Error(`Unable to load quotas: ${response.status}`);
-  const quotas = providerQuotasFromPayload(await response.json());
+  const quotas = providerQuotasFromPayload(await getJSON("/__solomon/provider-quotas", "Unable to load quotas", { cache: "no-store" }));
   providerQuotaCache = quotas;
   writeProviderQuotaCache(quotas);
   return quotas;
@@ -252,9 +247,7 @@ function startModelCatalogRequest(forceRefresh = false): Promise<ModelCatalog> {
   modelCatalogRequest = (async () => {
     await visibilityWriteQueue;
     const endpoint = forceRefresh ? "/__solomon/models?refresh=1" : "/__solomon/models";
-    const response = await fetch(await serverEndpoint(endpoint), { cache: "no-store", signal: controller.signal });
-    if (!response.ok) throw new Error(`Unable to load models: ${response.status}`);
-    return modelCatalogFromPayload(await response.json());
+    return modelCatalogFromPayload(await getJSON(endpoint, "Unable to load models", { cache: "no-store", signal: controller.signal }));
   })()
     .then((catalog) => {
       if (modelCatalogController !== controller) return catalog;
@@ -290,17 +283,12 @@ export type SavedCurrentModel = ModelChoice & {
 };
 
 export async function saveCurrentModel(provider: string, model: string): Promise<SavedCurrentModel> {
-  const response = await fetch(await serverEndpoint("/__solomon/current-model"), {
-    body: JSON.stringify({ provider, model }),
-    headers: { "Content-Type": "application/json" },
-    method: "PUT",
-  });
+  const response = await sendJSON("/__solomon/current-model", { provider, model }, { method: "PUT" });
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
     throw new Error(detail || `Unable to save model: ${response.status}`);
   }
-  const payload = await response.json();
-  const saved = savedCurrentModelFromPayload(payload);
+  const saved = savedCurrentModelFromPayload(await readJSON(response, "Unable to save model"));
   invalidateModelCatalogCache();
   cacheCurrentModel(saved);
   return saved;
@@ -332,19 +320,15 @@ export function setModelEnabled(provider: string, model: string, enabled: boolea
 }
 
 async function persistModelVisibility(provider: string, model: string, enabled: boolean): Promise<ModelVisibility> {
-  const response = await fetch(await serverEndpoint("/__solomon/model-visibility"), {
-    body: JSON.stringify({ enabled, model, provider }),
+  const response = await sendJSON("/__solomon/model-visibility", { enabled, model, provider }, {
     keepalive: true,
     signal: AbortSignal.timeout(15_000),
-    headers: { "Content-Type": "application/json" },
     method: "PUT",
   });
   if (!response.ok) {
-    const payload = await response.json().catch(() => null);
-    const detail = payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string" ? payload.error : "Unable to save model visibility";
-    throw new Error(detail);
+    throw new Error((await jsonErrorMessage(response)) ?? "Unable to save model visibility");
   }
-  const result = modelVisibilityFromPayload(await response.json());
+  const result = modelVisibilityFromPayload(await readJSON(response, "Unable to save model visibility"));
   if (result.provider !== provider || result.model !== model || result.enabled !== enabled) {
     throw new Error("Unable to verify model visibility update");
   }
@@ -352,18 +336,12 @@ async function persistModelVisibility(provider: string, model: string, enabled: 
 }
 
 export async function connectProvider(request: ConnectProviderRequest): Promise<ModelChoice> {
-  const response = await fetch(await serverEndpoint("/__solomon/connect-provider"), {
-    body: JSON.stringify(request),
-    headers: { "Content-Type": "application/json" },
-    method: "POST",
-  });
+  const response = await sendJSON("/__solomon/connect-provider", request);
   invalidateModelCatalogCache();
   if (!response.ok) {
-    const payload = await response.json().catch(() => null);
-    const detail = payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string" ? payload.error : "Unable to connect provider";
-    throw new Error(detail);
+    throw new Error((await jsonErrorMessage(response)) ?? "Unable to connect provider");
   }
-  return modelChoiceFromPayload(await response.json());
+  return modelChoiceFromPayload(await readJSON(response, "Unable to connect provider"));
 }
 
 function modelCatalogFromPayload(payload: unknown): ModelCatalog {

@@ -175,3 +175,29 @@ function osFromPlatform(platform: string): ClientOS {
   }
   return "unknown";
 }
+
+export async function getJSON(path: string, errorLabel: string, init?: RequestInit): Promise<unknown> {
+  return readJSON(await fetch(await serverEndpoint(path), init), errorLabel);
+}
+
+export async function postJSON(path: string, body: unknown, errorLabel: string, init?: RequestInit): Promise<unknown> {
+  return readJSON(await sendJSON(path, body, init), errorLabel);
+}
+
+export async function sendJSON(path: string, body: unknown, init?: RequestInit): Promise<Response> {
+  const headers = new Headers(init?.headers);
+  if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  return fetch(await serverEndpoint(path), { method: "POST", ...init, headers, body: JSON.stringify(body) });
+}
+
+export async function readJSON(response: Response, errorLabel: string): Promise<unknown> {
+  if (!response.ok) throw new Error(`${errorLabel}: ${response.status}`);
+  return response.json();
+}
+
+export async function jsonErrorMessage(response: Response): Promise<string | undefined> {
+  const payload: unknown = await response.json().catch(() => null);
+  if (payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string") {
+    return payload.error;
+  }
+}

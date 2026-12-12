@@ -15,35 +15,21 @@ import (
 	"time"
 )
 
-func (a *projectAPI) handleProjectHistory(w http.ResponseWriter, projectID string) {
+func serveProjectJSON[T any](w http.ResponseWriter, projectID string, fn func(string) (T, error)) {
 	root, err := registeredProjectRoot(projectID)
 	if err != nil {
 		writeAPIError(w, http.StatusNotFound, err)
 		return
 	}
-	history, err := gitHistory(root)
+	res, err := fn(root)
 	if err != nil {
 		writeAPIError(w, http.StatusInternalServerError, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, history)
+	writeJSON(w, http.StatusOK, res)
 }
 
-func (a *projectAPI) handleProjectStatus(w http.ResponseWriter, projectID string) {
-	root, err := registeredProjectRoot(projectID)
-	if err != nil {
-		writeAPIError(w, http.StatusNotFound, err)
-		return
-	}
-	status, err := gitStatus(root)
-	if err != nil {
-		writeAPIError(w, http.StatusInternalServerError, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, status)
-}
-
-func (a *projectAPI) handleProjectStage(w http.ResponseWriter, r *http.Request, projectID string) {
+func serveProjectPathsMutation[T any](w http.ResponseWriter, r *http.Request, projectID string, fn func(string, []string) (T, error)) {
 	var request struct {
 		Paths []string `json:"paths"`
 	}
@@ -56,85 +42,15 @@ func (a *projectAPI) handleProjectStage(w http.ResponseWriter, r *http.Request, 
 		writeAPIError(w, http.StatusNotFound, err)
 		return
 	}
-	status, err := stageGitPaths(root, request.Paths)
+	res, err := fn(root, request.Paths)
 	if err != nil {
 		writeAPIError(w, http.StatusBadRequest, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, status)
+	writeJSON(w, http.StatusOK, res)
 }
 
-func (a *projectAPI) handleProjectUnstage(w http.ResponseWriter, r *http.Request, projectID string) {
-	var request struct {
-		Paths []string `json:"paths"`
-	}
-	if err := decodeJSONBody(w, r, &request, 1<<20); err != nil {
-		writeAPIError(w, http.StatusBadRequest, err)
-		return
-	}
-	root, err := registeredProjectRoot(projectID)
-	if err != nil {
-		writeAPIError(w, http.StatusNotFound, err)
-		return
-	}
-	status, err := unstageGitPaths(root, request.Paths)
-	if err != nil {
-		writeAPIError(w, http.StatusBadRequest, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, status)
-}
-
-func (a *projectAPI) handleProjectRestore(w http.ResponseWriter, r *http.Request, projectID string) {
-	var request struct {
-		Paths []string `json:"paths"`
-	}
-	if err := decodeJSONBody(w, r, &request, 1<<20); err != nil {
-		writeAPIError(w, http.StatusBadRequest, err)
-		return
-	}
-	root, err := registeredProjectRoot(projectID)
-	if err != nil {
-		writeAPIError(w, http.StatusNotFound, err)
-		return
-	}
-	status, err := restoreGitPaths(root, request.Paths)
-	if err != nil {
-		writeAPIError(w, http.StatusBadRequest, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, status)
-}
-
-func (a *projectAPI) handleProjectBranches(w http.ResponseWriter, projectID string) {
-	root, err := registeredProjectRoot(projectID)
-	if err != nil {
-		writeAPIError(w, http.StatusNotFound, err)
-		return
-	}
-	branches, err := gitBranches(root)
-	if err != nil {
-		writeAPIError(w, http.StatusInternalServerError, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, branches)
-}
-
-func (a *projectAPI) handleProjectWorktrees(w http.ResponseWriter, projectID string) {
-	root, err := registeredProjectRoot(projectID)
-	if err != nil {
-		writeAPIError(w, http.StatusNotFound, err)
-		return
-	}
-	worktrees, err := gitWorktrees(root)
-	if err != nil {
-		writeAPIError(w, http.StatusInternalServerError, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, worktrees)
-}
-
-func (a *projectAPI) handleProjectCheckout(w http.ResponseWriter, r *http.Request, projectID string) {
+func serveCheckout(w http.ResponseWriter, r *http.Request, root string, rootErr error, rootErrStatus int) {
 	var request struct {
 		Branch string `json:"branch"`
 	}
@@ -142,9 +58,8 @@ func (a *projectAPI) handleProjectCheckout(w http.ResponseWriter, r *http.Reques
 		writeAPIError(w, http.StatusBadRequest, err)
 		return
 	}
-	root, err := registeredProjectRoot(projectID)
-	if err != nil {
-		writeAPIError(w, http.StatusNotFound, err)
+	if rootErr != nil {
+		writeAPIError(w, rootErrStatus, rootErr)
 		return
 	}
 	branches, err := checkoutGitBranch(root, request.Branch)
@@ -153,6 +68,39 @@ func (a *projectAPI) handleProjectCheckout(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	writeJSON(w, http.StatusOK, branches)
+}
+
+func (a *projectAPI) handleProjectHistory(w http.ResponseWriter, projectID string) {
+	serveProjectJSON(w, projectID, gitHistory)
+}
+
+func (a *projectAPI) handleProjectStatus(w http.ResponseWriter, projectID string) {
+	serveProjectJSON(w, projectID, gitStatus)
+}
+
+func (a *projectAPI) handleProjectStage(w http.ResponseWriter, r *http.Request, projectID string) {
+	serveProjectPathsMutation(w, r, projectID, stageGitPaths)
+}
+
+func (a *projectAPI) handleProjectUnstage(w http.ResponseWriter, r *http.Request, projectID string) {
+	serveProjectPathsMutation(w, r, projectID, unstageGitPaths)
+}
+
+func (a *projectAPI) handleProjectRestore(w http.ResponseWriter, r *http.Request, projectID string) {
+	serveProjectPathsMutation(w, r, projectID, restoreGitPaths)
+}
+
+func (a *projectAPI) handleProjectBranches(w http.ResponseWriter, projectID string) {
+	serveProjectJSON(w, projectID, gitBranches)
+}
+
+func (a *projectAPI) handleProjectWorktrees(w http.ResponseWriter, projectID string) {
+	serveProjectJSON(w, projectID, gitWorktrees)
+}
+
+func (a *projectAPI) handleProjectCheckout(w http.ResponseWriter, r *http.Request, projectID string) {
+	root, err := registeredProjectRoot(projectID)
+	serveCheckout(w, r, root, err, http.StatusNotFound)
 }
 
 func (a *projectAPI) handleHomeBranches(w http.ResponseWriter, r *http.Request) {
@@ -188,24 +136,8 @@ func (a *projectAPI) handleHomeWorktrees(w http.ResponseWriter, r *http.Request)
 }
 
 func (a *projectAPI) handleHomeCheckout(w http.ResponseWriter, r *http.Request) {
-	var request struct {
-		Branch string `json:"branch"`
-	}
-	if err := decodeJSONBody(w, r, &request, 4096); err != nil {
-		writeAPIError(w, http.StatusBadRequest, err)
-		return
-	}
 	root, err := homeDirectoryRoot(r.URL.Query().Get("path"))
-	if err != nil {
-		writeAPIError(w, http.StatusBadRequest, err)
-		return
-	}
-	branches, err := checkoutGitBranch(root, request.Branch)
-	if err != nil {
-		writeAPIError(w, http.StatusBadRequest, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, branches)
+	serveCheckout(w, r, root, err, http.StatusBadRequest)
 }
 
 func runGit(root string, args ...string) (string, error) {

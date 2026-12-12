@@ -1,5 +1,5 @@
 import { normalizeReasoningEffort } from "./reasoning";
-import { serverEndpoint } from "../platform";
+import { getJSON, jsonErrorMessage, postJSON, readJSON, sendJSON, serverEndpoint } from "../platform";
 import {
   atMentionSuggestionsFromPayload,
   isProject,
@@ -179,11 +179,7 @@ export function projectWorktreeLabel(worktreePath: string): string {
 }
 
 export async function fetchProjectDirectoryEntries(projectID: string, directoryPath = ""): Promise<ProjectDirectoryEntry[]> {
-  const response = await fetch(await serverEndpoint(
-    `/__solomon/projects/${encodeURIComponent(projectID)}/files?path=${encodeURIComponent(directoryPath)}`,
-  ));
-  if (!response.ok) throw new Error(`Unable to read project files: ${response.status}`);
-  return projectDirectoryEntriesFromPayload(await response.json());
+  return projectDirectoryEntriesFromPayload(await getJSON(`/__solomon/projects/${encodeURIComponent(projectID)}/files?path=${encodeURIComponent(directoryPath)}`, "Unable to read project files"));
 }
 
 export async function fetchProjectFile(projectID: string, filePath: string): Promise<string> {
@@ -203,29 +199,18 @@ export async function saveProjectFile(projectID: string, filePath: string, conte
 }
 
 export async function fetchHomeDirectoryEntries(directoryPath = "", signal?: AbortSignal): Promise<ProjectDirectoryEntry[]> {
-  const response = await fetch(await serverEndpoint(
-    `/__solomon/home-directories?path=${encodeURIComponent(directoryPath)}`,
-  ), { signal });
-  if (!response.ok) throw new Error(`Unable to read home directories: ${response.status}`);
-  return projectDirectoryEntriesFromPayload(await response.json());
+  return projectDirectoryEntriesFromPayload(await getJSON(`/__solomon/home-directories?path=${encodeURIComponent(directoryPath)}`, "Unable to read home directories", { signal }));
 }
 
 export async function createFilesystemFolder(parentPath: string, name: string): Promise<ProjectDirectoryEntry> {
-  const response = await fetch(await serverEndpoint("/__solomon/filesystem-directories"), {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: parentPath, name }),
-  });
+  const response = await sendJSON("/__solomon/filesystem-directories", { path: parentPath, name });
   const payload = await response.json();
   if (!response.ok) throw new Error(payload.error || "Unable to create folder.");
   return payload as ProjectDirectoryEntry;
 }
 
 export async function fetchFilesystemDirectoryListing(directoryPath = "", signal?: AbortSignal): Promise<FilesystemDirectoryListing> {
-  const response = await fetch(await serverEndpoint(
-    `/__solomon/filesystem-directories?path=${encodeURIComponent(directoryPath)}`,
-  ), { signal });
-  if (!response.ok) throw new Error(`Unable to read directory: ${response.status}`);
-
-  const payload: unknown = await response.json();
+  const payload: unknown = await getJSON(`/__solomon/filesystem-directories?path=${encodeURIComponent(directoryPath)}`, "Unable to read directory", { signal });
   if (!payload || typeof payload !== "object") throw new Error("Unable to read directory");
   const record = payload as Record<string, unknown>;
   return {
@@ -236,17 +221,11 @@ export async function fetchFilesystemDirectoryListing(directoryPath = "", signal
 }
 
 export async function fetchProjectAtMentionSuggestions(projectID: string, query: string): Promise<ProjectAtMentionSuggestion[]> {
-  const response = await fetch(await serverEndpoint(
-    `/__solomon/projects/${encodeURIComponent(projectID)}/at-mentions?query=${encodeURIComponent(query)}`,
-  ));
-  if (!response.ok) throw new Error(`Unable to read project mentions: ${response.status}`);
-  return atMentionSuggestionsFromPayload(await response.json());
+  return atMentionSuggestionsFromPayload(await getJSON(`/__solomon/projects/${encodeURIComponent(projectID)}/at-mentions?query=${encodeURIComponent(query)}`, "Unable to read project mentions"));
 }
 
 export async function fetchProjectResearch(projectID: string): Promise<ProjectResearch[]> {
-  const response = await fetch(await serverEndpoint(`/__solomon/projects/${encodeURIComponent(projectID)}/research`));
-  if (!response.ok) throw new Error(`Unable to read project research: ${response.status}`);
-  return projectResearchFromPayload(await response.json());
+  return projectResearchFromPayload(await getJSON(`/__solomon/projects/${encodeURIComponent(projectID)}/research`, "Unable to read project research"));
 }
 
 export async function fetchProjectResearchReport(projectID: string, researchID: string): Promise<string> {
@@ -293,9 +272,7 @@ function startProjectSidebarRequest(): Promise<ProjectSidebarData> {
   if (projectSidebarRequest) return projectSidebarRequest;
   const stale = projectSidebarCache;
   projectSidebarRequest = (async () => {
-    const response = await fetch(await serverEndpoint(`/__solomon/projects?chat_limit=${sidebarChatLimit}`));
-    if (!response.ok) throw new Error(`Unable to load projects: ${response.status}`);
-    const payload: unknown = await response.json();
+    const payload: unknown = await getJSON(`/__solomon/projects?chat_limit=${sidebarChatLimit}`, "Unable to load projects");
     return projectSidebarDataFromPayload(payload);
   })()
     .then((data) => {
@@ -321,22 +298,11 @@ export async function resolveMessageProject(project: Project | null): Promise<Pr
 }
 
 export async function createProjectFromFolder(path: string): Promise<Project> {
-  const response = await fetch(await serverEndpoint("/__solomon/projects"), {
-    body: JSON.stringify({ path }),
-    headers: { "Content-Type": "application/json" },
-    method: "POST",
-  });
+  const response = await sendJSON("/__solomon/projects", { path });
   if (!response.ok) {
-    let message = `Unable to create project: ${response.status}`;
-    try {
-      const payload: unknown = await response.json();
-      if (payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string") message = payload.error;
-    } catch {
-      // Keep the status-based message when the server did not return JSON.
-    }
-    throw new Error(message);
+    throw new Error((await jsonErrorMessage(response)) ?? `Unable to create project: ${response.status}`);
   }
-  const payload: unknown = await response.json();
+  const payload = await readJSON(response, "Unable to create project");
   if (!payload || typeof payload !== "object" || !("project" in payload) || !isProject(payload.project)) {
     throw new Error("Unable to read the created project");
   }
@@ -405,14 +371,7 @@ export function cacheHomeStats(project: Project): void {
 }
 
 export async function saveUserName(userName: string): Promise<string> {
-  const response = await fetch(await serverEndpoint("/__solomon/user-name"), {
-    body: JSON.stringify({ userName }),
-    headers: { "Content-Type": "application/json" },
-    method: "PUT",
-  });
-  if (!response.ok) throw new Error(`Unable to save user name: ${response.status}`);
-
-  const payload: unknown = await response.json();
+  const payload = await postJSON("/__solomon/user-name", { userName }, "Unable to save user name", { method: "PUT" });
   if (!payload || typeof payload !== "object" || !("userName" in payload) || typeof payload.userName !== "string") {
     throw new Error("Unable to save user name: invalid response");
   }
@@ -428,9 +387,7 @@ export async function removeProjectFromDisk(projectID: string): Promise<void> {
 }
 
 export async function fetchProjectRemovalInfo(projectID: string): Promise<ProjectRemovalInfo> {
-  const response = await fetch(await serverEndpoint(`/__solomon/projects/${encodeURIComponent(projectID)}/removal-info`));
-  if (!response.ok) throw new Error(`Unable to read project details: ${response.status}`);
-  return projectRemovalInfoFromPayload(await response.json());
+  return projectRemovalInfoFromPayload(await getJSON(`/__solomon/projects/${encodeURIComponent(projectID)}/removal-info`, "Unable to read project details"));
 }
 
 async function removeProject(projectID: string, removeData: boolean): Promise<void> {
@@ -442,13 +399,7 @@ async function removeProject(projectID: string, removeData: boolean): Promise<vo
 }
 
 export async function saveReasoningEffort(effort: string): Promise<ReasoningEffort> {
-  const response = await fetch(await serverEndpoint("/__solomon/reasoning-effort"), {
-    body: JSON.stringify({ reasoningEffort: effort }),
-    headers: { "Content-Type": "application/json" },
-    method: "PUT",
-  });
-  if (!response.ok) throw new Error(`Unable to save reasoning effort: ${response.status}`);
-  const payload: unknown = await response.json();
+  const payload = await postJSON("/__solomon/reasoning-effort", { reasoningEffort: effort }, "Unable to save reasoning effort", { method: "PUT" });
   if (!payload || typeof payload !== "object" || !("reasoningEffort" in payload) || typeof payload.reasoningEffort !== "string") {
     throw new Error("Unable to save reasoning effort: invalid response");
   }
@@ -458,13 +409,7 @@ export async function saveReasoningEffort(effort: string): Promise<ReasoningEffo
 }
 
 export async function saveFastMode(enabled: boolean): Promise<boolean> {
-  const response = await fetch(await serverEndpoint("/__solomon/fast-mode"), {
-    body: JSON.stringify({ fastMode: enabled }),
-    headers: { "Content-Type": "application/json" },
-    method: "PUT",
-  });
-  if (!response.ok) throw new Error(`Unable to save fast mode: ${response.status}`);
-  const payload: unknown = await response.json();
+  const payload = await postJSON("/__solomon/fast-mode", { fastMode: enabled }, "Unable to save fast mode", { method: "PUT" });
   if (!payload || typeof payload !== "object" || !("fastMode" in payload) || typeof payload.fastMode !== "boolean") {
     throw new Error("Unable to save fast mode: invalid response");
   }

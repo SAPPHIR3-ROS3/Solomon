@@ -51,10 +51,10 @@ func (r *Runtime) runNestedWithConfig(ctx context.Context, cfg NestedRunConfig) 
 	if !cfg.RunInBackground {
 		runCtx, cancel := context.WithCancel(ctx)
 		defer cancel()
-		if _, err := globalSubagentRegistry.registerRun(runCtx, sess, cancel); err != nil {
+		if err := subagentRuns.RegisterRun(runCtx, sess, cancel); err != nil {
 			return NestedRunResult{}, err
 		}
-		defer globalSubagentRegistry.finishRun(id)
+		defer subagentRuns.FinishRun(id)
 		ctx = runCtx
 	}
 	defer func() {
@@ -99,8 +99,8 @@ func (r *Runtime) runNestedWithConfig(ctx context.Context, cfg NestedRunConfig) 
 			r.ciEmit(cievents.SubagentStart(cfg.ParentToolCallID, id, sess.Status))
 		}
 		if cfg.RunInBackground {
-			_ = globalSubagentRegistry.upsertActiveEntry(r.activeEntryFor(sess))
-			defer func() { _ = globalSubagentRegistry.removeActiveEntry(id) }()
+			_ = subagentRuns.UpsertActiveEntry(r.activeEntryFor(sess))
+			defer func() { _ = subagentRuns.RemoveActiveEntry(id) }()
 		}
 	}
 	ctx = context.WithValue(ctx, subagentCallerKey{}, activeNestedState{
@@ -280,7 +280,7 @@ func (r *Runtime) runNestedWithConfig(ctx context.Context, cfg NestedRunConfig) 
 				return NestedRunResult{Output: transcript.String(), SubchatID: id, Status: sess.Status}, err
 			}
 			if cfg.RunInBackground {
-				_ = globalSubagentRegistry.removeActiveEntry(id)
+				_ = subagentRuns.RemoveActiveEntry(id)
 			}
 			return NestedRunResult{Output: transcript.String(), SubchatID: id, Status: sess.Status}, nil
 		}

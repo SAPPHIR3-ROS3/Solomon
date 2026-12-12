@@ -80,8 +80,7 @@ html {
   user-select: none;
 }
 
-.app-chat-loading,
-.app-chat-error {
+.app-chat-loading {
   background: var(--color-surface-raised);
   border: 1px solid var(--color-border);
   border-radius: 8px;
@@ -94,113 +93,6 @@ html {
   top: calc(var(--top-bar-height) + 12px);
   transform: translateX(-50%);
   z-index: 20;
-}
-
-.app-chat-error {
-  align-items: flex-start;
-  background: color-mix(in srgb, var(--color-surface-raised) 88%, var(--color-danger));
-  border-color: color-mix(in srgb, var(--color-danger) 42%, var(--color-border));
-  box-shadow: 0 10px 28px color-mix(in srgb, #000 42%, transparent);
-  color: var(--color-text);
-  display: flex;
-  gap: 10px;
-  max-width: min(420px, calc(100vw - 32px));
-  padding: 12px 14px;
-}
-
-.app-chat-error-mark {
-  background: color-mix(in srgb, var(--color-danger) 18%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-danger) 48%, var(--color-border));
-  border-radius: 999px;
-  flex: none;
-  height: 22px;
-  margin-top: 1px;
-  position: relative;
-  width: 22px;
-}
-
-.app-chat-error-mark::before,
-.app-chat-error-mark::after {
-  background: var(--color-danger);
-  content: "";
-  left: 50%;
-  position: absolute;
-  top: 50%;
-  transform: translate(-50%, -50%);
-}
-
-.app-chat-error-mark::before {
-  border-radius: 1px;
-  height: 8px;
-  width: 2px;
-}
-
-.app-chat-error-mark::after {
-  border-radius: 50%;
-  height: 2px;
-  top: calc(50% + 6px);
-  width: 2px;
-}
-
-.app-chat-error-body {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-
-.app-chat-error-title-row {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.app-chat-error-label {
-  color: color-mix(in srgb, #fff 88%, var(--color-danger));
-  flex: none;
-  font-size: 13px;
-  font-weight: 680;
-  letter-spacing: 0.01em;
-}
-
-.app-chat-error-chip {
-  background: color-mix(in srgb, var(--color-surface) 70%, var(--color-danger));
-  border: 1px solid color-mix(in srgb, var(--color-danger) 28%, var(--color-border));
-  border-radius: 999px;
-  color: color-mix(in srgb, #fff 78%, var(--color-danger));
-  font-size: 10px;
-  font-weight: 650;
-  letter-spacing: 0.02em;
-  padding: 2px 7px;
-}
-
-.app-chat-error-chip.is-plan {
-  text-transform: capitalize;
-}
-
-.app-chat-error-message,
-.app-chat-error-reset,
-.app-chat-error-hint {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.app-chat-error-message {
-  color: color-mix(in srgb, var(--color-text) 88%, var(--color-danger));
-  font-size: 12px;
-  line-height: 1.4;
-}
-
-.app-chat-error-reset {
-  color: color-mix(in srgb, var(--color-text) 72%, var(--color-accent, #8ab4ff));
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.app-chat-error-hint {
-  color: var(--color-text-muted);
-  font-size: 11px;
-  line-height: 1.35;
 }
 
 .app-shell input,

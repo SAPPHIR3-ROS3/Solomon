@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/search"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/weblimit"
 )
 
@@ -25,13 +25,9 @@ type RouterOptions struct {
 }
 
 type Router struct {
-	adapters      map[string]Fetcher
-	primaryOrder  []string
-	fallbackOrder []string
-	store         search.BalanceStore
-	volatile      *search.MemoryBalanceStore
-	now           func() time.Time
-	availability  map[string]func(context.Context) error
+	search.BalancePlanner
+	adapters     map[string]Fetcher
+	availability map[string]func(context.Context) error
 }
 
 type RouterError struct {
@@ -65,36 +61,13 @@ func NewRouter(adapters map[string]Fetcher, options RouterOptions) *Router {
 	if options.Fallback != nil {
 		normalized[CloakAdapterName] = options.Fallback
 	}
-	order := make([]string, 0, len(normalized))
+	names := make([]string, 0, len(normalized))
 	for name := range normalized {
-		order = append(order, name)
-	}
-	sort.Strings(order)
-	order = preferredFetchOrder(order)
-	primaryOrder := make([]string, 0, len(order))
-	fallbackOrder := make([]string, 0, len(order))
-	for _, name := range order {
-		if name == ExaAdapterName || name == ParallelAdapterName {
-			primaryOrder = append(primaryOrder, name)
-		} else {
-			fallbackOrder = append(fallbackOrder, name)
-		}
-	}
-	now := options.Now
-	if now == nil {
-		now = time.Now
-	}
-	store := options.Store
-	if store == nil {
-		store = search.DefaultBalanceStore()
+		names = append(names, name)
 	}
 	return &Router{
-		adapters:      normalized,
-		primaryOrder:  primaryOrder,
-		fallbackOrder: fallbackOrder,
-		store:         store,
-		volatile:      search.NewMemoryBalanceStore(search.BalanceState{}),
-		now:           now,
+		BalancePlanner: search.NewBalancePlanner("web fetch", names, options.Store, options.Now),
+		adapters:       normalized,
 	}
 }
 
@@ -165,12 +138,7 @@ func (r *Router) Fetch(ctx context.Context, req Request) (Result, error) {
 		}})
 	}
 	check := func(backend string) error {
-		if available := r.availability[backend]; available != nil {
-			if err := available(ctx); err != nil {
-				return err
-			}
-		}
-		return nil
+		return r.CheckBackend(ctx, backend, r.availability[backend])
 	}
 	available := func(order []string) []string {
 		var selected []string
@@ -183,15 +151,15 @@ func (r *Router) Fetch(ctx context.Context, req Request) (Result, error) {
 		}
 		return selected
 	}
-	primaries, fallbacks := available(r.primaryOrder), available(r.fallbackOrder)
+	primaries, fallbacks := available(r.PrimaryOrder), available(r.FallbackOrder)
 	if len(primaries)+len(fallbacks) == 0 {
 		return Result{}, &RouterError{Attempts: attempts, Err: errors.Join(errs...)}
 	}
-	primary, err := r.reservePrimary(primaries, fallbacks)
+	primary, err := r.ReservePrimary(primaries, fallbacks)
 	if err != nil {
 		return Result{}, err
 	}
-	order := attemptOrder(primary, primaries, fallbacks)
+	order := search.AttemptOrder(primary, primaries, fallbacks)
 	for index, backend := range order {
 		if err := ctx.Err(); err != nil {
 			return Result{}, err
@@ -201,18 +169,25 @@ func (r *Router) Fetch(ctx context.Context, req Request) (Result, error) {
 			continue
 		}
 		if index > 0 {
-			if err := r.reserveAttempt(backend); err != nil {
+			if err := r.ReserveAttempt(backend); err != nil {
 				return Result{}, err
 			}
 		}
-		usedFallback := index > 0 || (len(r.primaryOrder) > 0 && !r.isPrimary(backend))
+		usedFallback := index > 0 || (len(r.PrimaryOrder) > 0 && !r.IsPrimary(backend))
 		started := time.Now()
 		result, fetchErr := r.adapters[backend].Fetch(ctx, req)
+		if errors.Is(fetchErr, webaccess.ErrDenied) {
+			return Result{}, fetchErr
+		}
 		attempt := Attempt{Backend: backend, Success: fetchErr == nil, DurationMs: time.Since(started).Milliseconds()}
 		if fetchErr != nil {
 			if weblimit.IsSuspended(fetchErr) {
 				recordBlocked(backend, fetchErr)
 				continue
+			}
+			var invalidURL invalidFetchURL
+			if _, native := r.adapters[backend].(*NativeCloakFetcher); !native && !errors.Is(fetchErr, ErrNoContent) && !errors.As(fetchErr, &invalidURL) {
+				r.RecordFailure(ctx, backend, fetchErr, r.availability[backend] != nil)
 			}
 			attempt.Error = fetchErr.Error()
 			attempts = append(attempts, attempt)
@@ -232,7 +207,7 @@ func (r *Router) Fetch(ctx context.Context, req Request) (Result, error) {
 		}
 		attempts = append(attempts, attempt)
 		result = withFetchMetadata(result, backend, usedFallback, attempts)
-		r.recordNext(backend, primary, usedFallback)
+		r.RecordNext(backend, primary, usedFallback)
 		if result.Metadata != nil && result.Metadata.Reason != "" {
 			logging.Log(logging.WARNING_LOG_LEVEL, "web fetch backend forced", logging.LogOptions{Params: map[string]any{
 				"backend": backend, "url": req.URL, "reason": result.Metadata.Reason, "attempts": len(attempts),
@@ -244,180 +219,6 @@ func (r *Router) Fetch(ctx context.Context, req Request) (Result, error) {
 		}
 		return result, nil
 	}
-	r.recordNext(primary, primary, true)
+	r.RecordNext(primary, primary, true)
 	return Result{}, &RouterError{Attempts: attempts, Err: errors.Join(errs...)}
-}
-
-func (r *Router) reservePrimary(primaries, fallbacks []string) (string, error) {
-	var selected string
-	month := r.currentMonth()
-	_, err := r.store.Update(func(state *search.BalanceState) error {
-		normalizeFetchBalanceState(state, month)
-		selected = chooseFetchBackend(*state, primaries)
-		if selected == "" && len(fallbacks) > 0 {
-			selected = fallbacks[0]
-		}
-		if selected == "" {
-			return errors.New("web fetch router has no configured adapters")
-		}
-		if r.isPrimary(selected) {
-			state.Counts[selected]++
-		}
-		return nil
-	})
-	if err == nil {
-		return selected, nil
-	}
-	logging.Log(logging.WARNING_LOG_LEVEL, "web fetch balance persistence failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
-	return r.reserveVolatile(month, "", primaries, fallbacks)
-}
-
-func (r *Router) reserveAttempt(backend string) error {
-	if !r.isPrimary(backend) {
-		return nil
-	}
-	month := r.currentMonth()
-	_, err := r.store.Update(func(state *search.BalanceState) error {
-		normalizeFetchBalanceState(state, month)
-		state.Counts[backend]++
-		return nil
-	})
-	if err == nil {
-		return nil
-	}
-	logging.Log(logging.WARNING_LOG_LEVEL, "web fetch balance persistence failed", logging.LogOptions{Params: map[string]any{"backend": backend, "err": err.Error()}})
-	_, fallbackErr := r.reserveVolatile(month, backend, nil, nil)
-	return fallbackErr
-}
-
-func (r *Router) reserveVolatile(month, preferred string, primaries, fallbacks []string) (string, error) {
-	var selected string
-	_, err := r.volatile.Update(func(state *search.BalanceState) error {
-		normalizeFetchBalanceState(state, month)
-		if preferred != "" {
-			selected = preferred
-		} else {
-			selected = chooseFetchBackend(*state, primaries)
-			if selected == "" && len(fallbacks) > 0 {
-				selected = fallbacks[0]
-			}
-		}
-		if selected == "" {
-			return errors.New("web fetch router has no configured adapters")
-		}
-		if r.isPrimary(selected) {
-			state.Counts[selected]++
-		}
-		return nil
-	})
-	return selected, err
-}
-
-func (r *Router) recordNext(backend, primary string, usedFallback bool) {
-	next := ""
-	if usedFallback && len(r.primaryOrder) > 0 {
-		next = primary
-	} else {
-		for _, candidate := range r.primaryOrder {
-			if candidate != backend {
-				next = candidate
-				break
-			}
-		}
-	}
-	month := r.currentMonth()
-	_, err := r.store.Update(func(state *search.BalanceState) error {
-		normalizeFetchBalanceState(state, month)
-		state.Next = next
-		return nil
-	})
-	if err != nil {
-		logging.Log(logging.WARNING_LOG_LEVEL, "web fetch balance preference persistence failed", logging.LogOptions{Params: map[string]any{"backend": backend, "err": err.Error()}})
-		_, _ = r.volatile.Update(func(state *search.BalanceState) error {
-			normalizeFetchBalanceState(state, month)
-			state.Next = next
-			return nil
-		})
-	}
-}
-
-func attemptOrder(primary string, primaries, fallbacks []string) []string {
-	out := []string{primary}
-	for _, order := range [][]string{primaries, fallbacks} {
-		for _, backend := range order {
-			if backend != primary {
-				out = append(out, backend)
-			}
-		}
-	}
-	return out
-}
-
-func (r *Router) isPrimary(backend string) bool {
-	for _, name := range r.primaryOrder {
-		if name == backend {
-			return true
-		}
-	}
-	return false
-}
-
-func (r *Router) currentMonth() string {
-	return r.now().UTC().Format("2006-01")
-}
-
-func normalizeFetchBalanceState(state *search.BalanceState, month string) {
-	if state.Counts == nil {
-		state.Counts = map[string]int64{}
-	}
-	if state.Month != month {
-		state.Month = month
-		state.Counts = map[string]int64{}
-		state.Next = ""
-	}
-	for name, count := range state.Counts {
-		if count < 0 {
-			state.Counts[name] = 0
-		}
-	}
-}
-
-func chooseFetchBackend(state search.BalanceState, order []string) string {
-	var selected string
-	var minimum int64
-	for _, backend := range order {
-		count := state.Counts[backend]
-		if selected == "" || count < minimum {
-			selected = backend
-			minimum = count
-		}
-	}
-	if state.Next != "" {
-		for _, backend := range order {
-			if backend == state.Next && state.Counts[backend] == minimum {
-				return backend
-			}
-		}
-	}
-	return selected
-}
-
-func preferredFetchOrder(order []string) []string {
-	preferred := []string{ExaAdapterName, ParallelAdapterName}
-	out := make([]string, 0, len(order))
-	used := map[string]bool{}
-	for _, name := range preferred {
-		for _, candidate := range order {
-			if candidate == name {
-				out = append(out, candidate)
-				used[candidate] = true
-			}
-		}
-	}
-	for _, name := range order {
-		if !used[name] {
-			out = append(out, name)
-		}
-	}
-	return out
 }

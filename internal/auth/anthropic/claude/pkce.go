@@ -1,44 +1,17 @@
 package claude
 
 import (
-	"crypto/rand"
-	"crypto/sha256"
-	"encoding/base64"
 	"fmt"
 	"net/url"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/oauthutil"
 )
 
-type PKCE struct {
-	Verifier  string
-	Challenge string
-	State     string
-}
+type PKCE = oauthutil.PKCE
 
-func NewPKCE() (PKCE, error) {
-	ver, err := randomPKCEString(64)
-	if err != nil {
-		return PKCE{}, err
-	}
-	state, err := randomPKCEString(32)
-	if err != nil {
-		return PKCE{}, err
-	}
-	sum := sha256.Sum256([]byte(ver))
-	challenge := base64.RawURLEncoding.EncodeToString(sum[:])
-	return PKCE{Verifier: ver, Challenge: challenge, State: state}, nil
-}
+func NewPKCE() (PKCE, error) { return oauthutil.NewPKCE() }
 
-func randomPKCEString(n int) (string, error) {
-	b := make([]byte, n)
-	if _, err := rand.Read(b); err != nil {
-		return "", err
-	}
-	return base64.RawURLEncoding.EncodeToString(b), nil
-}
-
-func BuildAuthorizeURL(pkce PKCE) string {
-	return buildAuthorizeURL(pkce, RedirectURI)
-}
+func BuildAuthorizeURL(pkce PKCE) string { return buildAuthorizeURL(pkce, RedirectURI) }
 
 func buildAuthorizeURL(pkce PKCE, redirect string) string {
 	params := url.Values{}

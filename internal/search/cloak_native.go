@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/cloak"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/weblimit"
@@ -77,7 +76,7 @@ func (a *NativeCloakAdapter) Search(ctx context.Context, req Request) (Response,
 	if err != nil {
 		return Response{}, fmt.Errorf("native cloak new tab: %w", err)
 	}
-	defer closeNativeCloakTab(a.browser, tabID, intent)
+	defer cloak.CloseTabQuiet(a.browser, tabID, intent)
 
 	navigation, err := a.browser.Navigate(ctx, tabID, searchURL, intent)
 	if err != nil {
@@ -224,12 +223,6 @@ func isKnownSearchHost(host string) bool {
 		host == "search.brave.com" || host == "search.yahoo.com" ||
 		host == "yahoo.com" || strings.HasSuffix(host, ".yahoo.com") ||
 		host == "yandex.com" || strings.HasSuffix(host, ".yandex.com")
-}
-
-func closeNativeCloakTab(browser cloak.Browser, tabID, intent string) {
-	cleanupCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	_ = browser.CloseTab(cleanupCtx, tabID, intent)
 }
 
 func firstNonEmpty(values ...string) string {

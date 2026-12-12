@@ -11,6 +11,7 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/httpx"
 )
 
 func HandleQuotaReset(w http.ResponseWriter, r *http.Request) {
@@ -105,26 +106,10 @@ func ConsumeChatGPTResetForTest(ctx context.Context, bearer, accountID, key stri
 	return consumeChatGPTResetWithClient(ctx, bearer, accountID, key, client)
 }
 
-func writeJSON(w http.ResponseWriter, status int, value any) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(value)
-}
-
+func writeJSON(w http.ResponseWriter, status int, value any) { httpx.WriteJSON(w, status, value) }
 func writeAPIError(w http.ResponseWriter, status int, err error) {
-	message := "request failed"
-	if err != nil && strings.TrimSpace(err.Error()) != "" {
-		message = err.Error()
-	}
-	writeJSON(w, status, map[string]string{"error": message})
+	httpx.WriteError(w, status, err)
 }
-
 func decodeJSONBody(w http.ResponseWriter, r *http.Request, out any, maxBytes int64) error {
-	r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
-	defer r.Body.Close()
-	dec := json.NewDecoder(r.Body)
-	if err := dec.Decode(out); err != nil {
-		return err
-	}
-	return nil
+	return httpx.DecodeJSON(w, r, out, maxBytes)
 }

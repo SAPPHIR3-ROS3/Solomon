@@ -4,9 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
@@ -31,14 +29,9 @@ type RouterOptions struct {
 // attempt is reserved before the call, so failures are counted just like
 // successful requests and the monthly usage stays balanced across fallbacks.
 type Router struct {
-	adapters      map[string]Engine
-	primaryOrder  []string
-	fallbackOrder []string
-	store         BalanceStore
-	volatile      *MemoryBalanceStore
-	now           func() time.Time
-	availability  map[string]func(context.Context) error
-	failures      sync.Map
+	BalancePlanner
+	adapters     map[string]Engine
+	availability map[string]func(context.Context) error
 }
 
 // RouterError reports that every selected backend failed. Its Unwrap method
@@ -74,36 +67,13 @@ func NewRouter(adapters map[string]Engine, options RouterOptions) *Router {
 	if options.Fallback != nil {
 		normalized[CloakAdapterName] = options.Fallback
 	}
-	order := make([]string, 0, len(normalized))
+	names := make([]string, 0, len(normalized))
 	for name := range normalized {
-		order = append(order, name)
-	}
-	sort.Strings(order)
-	order = preferredAdapterOrder(order)
-	primaryOrder := make([]string, 0, len(order))
-	fallbackOrder := make([]string, 0, len(order))
-	for _, name := range order {
-		if name == ExaAdapterName || name == ParallelAdapterName {
-			primaryOrder = append(primaryOrder, name)
-		} else {
-			fallbackOrder = append(fallbackOrder, name)
-		}
-	}
-	now := options.Now
-	if now == nil {
-		now = time.Now
-	}
-	store := options.Store
-	if store == nil {
-		store = DefaultBalanceStore()
+		names = append(names, name)
 	}
 	return &Router{
-		adapters:      normalized,
-		primaryOrder:  primaryOrder,
-		fallbackOrder: fallbackOrder,
-		store:         store,
-		volatile:      NewMemoryBalanceStore(BalanceState{}),
-		now:           now,
+		BalancePlanner: NewBalancePlanner("web search", names, options.Store, options.Now),
+		adapters:       normalized,
 	}
 }
 
@@ -177,19 +147,7 @@ func (r *Router) Search(ctx context.Context, req Request) (Response, error) {
 		}})
 	}
 	check := func(backend string) error {
-		if available := r.availability[backend]; available != nil {
-			if err := available(ctx); err != nil {
-				return err
-			}
-		}
-
-		if value, blocked := r.failures.Load(backend); blocked {
-			failure := value.(error)
-			if limit, ok := failure.(*weblimit.Suspended); !ok || r.now().Before(limit.Until) {
-				return failure
-			}
-		}
-		return nil
+		return r.CheckBackend(ctx, backend, r.availability[backend])
 	}
 	available := func(order []string) []string {
 		var selected []string
@@ -202,15 +160,15 @@ func (r *Router) Search(ctx context.Context, req Request) (Response, error) {
 		}
 		return selected
 	}
-	primaries, fallbacks := available(r.primaryOrder), available(r.fallbackOrder)
+	primaries, fallbacks := available(r.PrimaryOrder), available(r.FallbackOrder)
 	if len(primaries)+len(fallbacks) == 0 {
 		return Response{}, &RouterError{Attempts: attempts, Err: errors.Join(errs...)}
 	}
-	primary, err := r.reservePrimary(primaries, fallbacks)
+	primary, err := r.ReservePrimary(primaries, fallbacks)
 	if err != nil {
 		return Response{}, err
 	}
-	order := attemptOrder(primary, primaries, fallbacks)
+	order := AttemptOrder(primary, primaries, fallbacks)
 	for index, backend := range order {
 		if err := ctx.Err(); err != nil {
 			return Response{}, err
@@ -220,11 +178,11 @@ func (r *Router) Search(ctx context.Context, req Request) (Response, error) {
 			continue
 		}
 		if index > 0 {
-			if err := r.reserveAttempt(backend); err != nil {
+			if err := r.ReserveAttempt(backend); err != nil {
 				return Response{}, err
 			}
 		}
-		usedFallback := index > 0 || (len(r.primaryOrder) > 0 && !r.isPrimary(backend))
+		usedFallback := index > 0 || (len(r.PrimaryOrder) > 0 && !r.IsPrimary(backend))
 		started := time.Now()
 		response, callErr := r.adapters[backend].Search(ctx, req)
 		if errors.Is(callErr, webaccess.ErrDenied) {
@@ -239,12 +197,9 @@ func (r *Router) Search(ctx context.Context, req Request) (Response, error) {
 				recordBlocked(backend, callErr)
 				continue
 			}
-			if until, limited := weblimit.Reset(callErr, r.now()); limited {
-				if _, native := r.adapters[backend].(*NativeCloakAdapter); !native && r.availability[backend] == nil {
-					r.failures.Store(backend, &weblimit.Suspended{Until: until})
-				}
-			} else if !errors.Is(callErr, ErrNoResults) && ctx.Err() == nil && !errors.Is(callErr, context.Canceled) {
-				r.failures.Store(backend, fmt.Errorf("search backend suspended after failure: %w", callErr))
+			if !errors.Is(callErr, ErrNoResults) {
+				_, native := r.adapters[backend].(*NativeCloakAdapter)
+				r.RecordFailure(ctx, backend, callErr, native || r.availability[backend] != nil)
 			}
 			attempt.Error = callErr.Error()
 			attempts = append(attempts, attempt)
@@ -273,7 +228,7 @@ func (r *Router) Search(ctx context.Context, req Request) (Response, error) {
 		metadata.Reason = reason
 		metadata.Attempts = append(metadata.Attempts, attempts...)
 		response.Metadata = metadata
-		r.recordNext(backend, primary, usedFallback)
+		r.RecordNext(backend, primary, usedFallback)
 		if reason != "" {
 			logging.Log(logging.WARNING_LOG_LEVEL, "web search backend forced", logging.LogOptions{Params: map[string]any{
 				"backend": backend, "query": req.Query, "reason": reason, "attempts": len(attempts),
@@ -285,180 +240,6 @@ func (r *Router) Search(ctx context.Context, req Request) (Response, error) {
 		}
 		return response, nil
 	}
-	r.recordNext(primary, primary, true)
+	r.RecordNext(primary, primary, true)
 	return Response{}, &RouterError{Attempts: attempts, Err: errors.Join(errs...)}
-}
-
-func (r *Router) reservePrimary(primaries, fallbacks []string) (string, error) {
-	var selected string
-	month := r.currentMonth()
-	_, err := r.store.Update(func(state *BalanceState) error {
-		normalizeBalanceState(state, month)
-		selected = chooseBackend(*state, primaries)
-		if selected == "" && len(fallbacks) > 0 {
-			selected = fallbacks[0]
-		}
-		if selected == "" {
-			return errors.New("web search router has no configured adapters")
-		}
-		if r.isPrimary(selected) {
-			state.Counts[selected]++
-		}
-		return nil
-	})
-	if err == nil {
-		return selected, nil
-	}
-	logging.Log(logging.WARNING_LOG_LEVEL, "web search balance persistence failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
-	return r.reserveVolatile(month, "", primaries, fallbacks)
-}
-
-func (r *Router) reserveAttempt(backend string) error {
-	if !r.isPrimary(backend) {
-		return nil
-	}
-	month := r.currentMonth()
-	_, err := r.store.Update(func(state *BalanceState) error {
-		normalizeBalanceState(state, month)
-		state.Counts[backend]++
-		return nil
-	})
-	if err == nil {
-		return nil
-	}
-	logging.Log(logging.WARNING_LOG_LEVEL, "web search balance persistence failed", logging.LogOptions{Params: map[string]any{"backend": backend, "err": err.Error()}})
-	_, fallbackErr := r.reserveVolatile(month, backend, nil, nil)
-	return fallbackErr
-}
-
-func (r *Router) reserveVolatile(month, preferred string, primaries, fallbacks []string) (string, error) {
-	var selected string
-	_, err := r.volatile.Update(func(state *BalanceState) error {
-		normalizeBalanceState(state, month)
-		if preferred != "" {
-			selected = preferred
-		} else {
-			selected = chooseBackend(*state, primaries)
-			if selected == "" && len(fallbacks) > 0 {
-				selected = fallbacks[0]
-			}
-		}
-		if selected == "" {
-			return errors.New("web search router has no configured adapters")
-		}
-		if r.isPrimary(selected) {
-			state.Counts[selected]++
-		}
-		return nil
-	})
-	return selected, err
-}
-
-func (r *Router) recordNext(backend, primary string, usedFallback bool) {
-	next := ""
-	if usedFallback && len(r.primaryOrder) > 0 {
-		next = primary
-	} else {
-		for _, candidate := range r.primaryOrder {
-			if candidate != backend {
-				next = candidate
-				break
-			}
-		}
-	}
-	month := r.currentMonth()
-	_, err := r.store.Update(func(state *BalanceState) error {
-		normalizeBalanceState(state, month)
-		state.Next = next
-		return nil
-	})
-	if err != nil {
-		logging.Log(logging.WARNING_LOG_LEVEL, "web search balance preference persistence failed", logging.LogOptions{Params: map[string]any{"backend": backend, "err": err.Error()}})
-		_, _ = r.volatile.Update(func(state *BalanceState) error {
-			normalizeBalanceState(state, month)
-			state.Next = next
-			return nil
-		})
-	}
-}
-
-func attemptOrder(primary string, primaries, fallbacks []string) []string {
-	out := []string{primary}
-	for _, order := range [][]string{primaries, fallbacks} {
-		for _, backend := range order {
-			if backend != primary {
-				out = append(out, backend)
-			}
-		}
-	}
-	return out
-}
-
-func (r *Router) isPrimary(backend string) bool {
-	for _, name := range r.primaryOrder {
-		if name == backend {
-			return true
-		}
-	}
-	return false
-}
-
-func (r *Router) currentMonth() string {
-	return r.now().UTC().Format("2006-01")
-}
-
-func normalizeBalanceState(state *BalanceState, month string) {
-	if state.Counts == nil {
-		state.Counts = map[string]int64{}
-	}
-	if state.Month != month {
-		state.Month = month
-		state.Counts = map[string]int64{}
-		state.Next = ""
-	}
-	for name, count := range state.Counts {
-		if count < 0 {
-			state.Counts[name] = 0
-		}
-	}
-}
-
-func chooseBackend(state BalanceState, order []string) string {
-	var selected string
-	var minimum int64
-	for _, backend := range order {
-		count := state.Counts[backend]
-		if selected == "" || count < minimum {
-			selected = backend
-			minimum = count
-		}
-	}
-	if state.Next != "" {
-		for _, backend := range order {
-			if backend == state.Next && state.Counts[backend] == minimum {
-				return backend
-			}
-		}
-	}
-	return selected
-}
-
-func preferredAdapterOrder(order []string) []string {
-	preferred := []string{ExaAdapterName, ParallelAdapterName}
-	out := make([]string, 0, len(order))
-	used := make(map[string]bool, len(order))
-	for _, name := range preferred {
-		for _, candidate := range order {
-			if candidate == name {
-				out = append(out, candidate)
-				used[candidate] = true
-			}
-		}
-	}
-	for _, name := range order {
-		if !used[name] {
-			out = append(out, name)
-		}
-	}
-	return out
 }

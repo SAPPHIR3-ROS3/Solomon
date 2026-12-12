@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/cloak"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/weblimit"
@@ -60,7 +59,7 @@ func (f *NativeCloakFetcher) Fetch(ctx context.Context, req Request) (Result, er
 	if err != nil {
 		return Result{}, fmt.Errorf("native cloak new tab: %w", err)
 	}
-	defer closeNativeCloakTab(f.browser, tabID, intent)
+	defer cloak.CloseTabQuiet(f.browser, tabID, intent)
 
 	navigation, err := f.browser.Navigate(requestCtx, tabID, rawURL, intent)
 	if err != nil {
@@ -129,12 +128,6 @@ func (f *NativeCloakFetcher) Fetch(ctx context.Context, req Request) (Result, er
 }
 
 var _ Fetcher = (*NativeCloakFetcher)(nil)
-
-func closeNativeCloakTab(browser cloak.Browser, tabID, intent string) {
-	cleanupCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	_ = browser.CloseTab(cleanupCtx, tabID, intent)
-}
 
 func firstNonEmpty(values ...string) string {
 	for _, value := range values {

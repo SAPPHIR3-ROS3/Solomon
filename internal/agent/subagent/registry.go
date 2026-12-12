@@ -1,4 +1,4 @@
-package agentruntime
+package subagent
 
 import (
 	"context"
@@ -9,84 +9,23 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 )
 
-type NestedRunConfig struct {
-	savedTarget      bool
-	ParentSubchatID  string
-	Depth            int
-	SysPromptPath    string
-	Task             string
-	ResumeID         string
-	Interrupt        bool
-	RunInBackground  bool
-	ReasoningEffort  string
-	ParentChatID     string
-	ParentToolCallID string
-	ToolCall         chatstore.ToolCall
-	SpawnTime        time.Time
-	Origin           string
-	ProjectHex       string
-	SysPrompt        string
-	RoleProvider     string
-	RoleModel        string
-}
-
-type NestedRunResult struct {
-	Output    string
-	SubchatID string
-	Status    string
-}
-
-type activeNestedState struct {
-	subchatID    string
-	origin       string
-	parentChatID string
-	projectHex   string
-}
-
-type subagentRunHandle struct {
+type runHandle struct {
 	projectID, chatID string
 	cancel            func()
 	done              chan struct{}
 }
 
-type subagentRegistry struct {
+type Registry struct {
 	mu     sync.Mutex
-	runs   map[string]*subagentRunHandle
+	runs   map[string]*runHandle
 	active *chatstore.ActiveSubagentsFile
 }
 
-var (
-	globalSubagentRegistry subagentRegistry
-	activeUserSessionsMu   sync.Mutex
-	activeUserSessions     int
-)
-
-func init() {
-	globalSubagentRegistry.runs = make(map[string]*subagentRunHandle)
+func NewRegistry() *Registry {
+	return &Registry{runs: make(map[string]*runHandle)}
 }
 
-func registerActiveUserSession() {
-	activeUserSessionsMu.Lock()
-	activeUserSessions++
-	activeUserSessionsMu.Unlock()
-}
-
-func unregisterActiveUserSession() {
-	activeUserSessionsMu.Lock()
-	if activeUserSessions > 0 {
-		activeUserSessions--
-	}
-	activeUserSessionsMu.Unlock()
-}
-
-func hasActiveUserSession() bool {
-	activeUserSessionsMu.Lock()
-	n := activeUserSessions
-	activeUserSessionsMu.Unlock()
-	return n > 0
-}
-
-func (reg *subagentRegistry) loadActiveFile() error {
+func (reg *Registry) loadActiveFile() error {
 	f, err := chatstore.ReadActiveSubagents()
 	if err != nil {
 		return err
@@ -95,14 +34,14 @@ func (reg *subagentRegistry) loadActiveFile() error {
 	return nil
 }
 
-func (reg *subagentRegistry) persistActive() error {
+func (reg *Registry) persistActive() error {
 	if reg.active == nil {
 		reg.active = &chatstore.ActiveSubagentsFile{}
 	}
 	return chatstore.WriteActiveSubagents(reg.active)
 }
 
-func (reg *subagentRegistry) isRunning(id string) bool {
+func (reg *Registry) IsRunning(id string) bool {
 	reg.mu.Lock()
 	defer reg.mu.Unlock()
 	_, ok := reg.runs[id]
@@ -120,7 +59,7 @@ func (reg *subagentRegistry) isRunning(id string) bool {
 	return false
 }
 
-func (reg *subagentRegistry) upsertActiveEntry(e chatstore.ActiveSubagentEntry) error {
+func (reg *Registry) UpsertActiveEntry(e chatstore.ActiveSubagentEntry) error {
 	// Serialize the read-modify-write so concurrent lifecycle transitions do not
 	// race over activeSubagents.json or its temporary file.
 	reg.mu.Lock()
@@ -143,14 +82,14 @@ func (reg *subagentRegistry) upsertActiveEntry(e chatstore.ActiveSubagentEntry) 
 	return reg.persistActive()
 }
 
-func (reg *subagentRegistry) removeActiveEntry(id string) error {
+func (reg *Registry) RemoveActiveEntry(id string) error {
 	reg.mu.Lock()
 	defer reg.mu.Unlock()
 
 	return reg.removeActiveEntryLocked(id)
 }
 
-func (reg *subagentRegistry) removeActiveEntryLocked(id string) error {
+func (reg *Registry) removeActiveEntryLocked(id string) error {
 	if err := reg.loadActiveFile(); err != nil {
 		return err
 	}
@@ -164,24 +103,23 @@ func (reg *subagentRegistry) removeActiveEntryLocked(id string) error {
 	return reg.persistActive()
 }
 
-func (reg *subagentRegistry) registerRun(ctx context.Context, sess *chatstore.SubSession, cancel func()) (*subagentRunHandle, error) {
+func (reg *Registry) RegisterRun(ctx context.Context, sess *chatstore.SubSession, cancel func()) error {
 	reg.mu.Lock()
 	defer reg.mu.Unlock()
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return err
 	}
 	if _, running := reg.runs[sess.ID]; running {
-		return nil, fmt.Errorf("subchat %s is running; use /subagent stop first", sess.ID)
+		return fmt.Errorf("subchat %s is running; use /subagent stop first", sess.ID)
 	}
-	h := &subagentRunHandle{projectID: sess.ProjectHex, chatID: sess.ParentChatID, cancel: cancel, done: make(chan struct{})}
+	h := &runHandle{projectID: sess.ProjectHex, chatID: sess.ParentChatID, cancel: cancel, done: make(chan struct{})}
 	reg.runs[sess.ID] = h
-	return h, nil
+	return nil
 }
 
-func StopChatSubagents(ctx context.Context, projectID, chatID string) error {
-	reg := &globalSubagentRegistry
+func (reg *Registry) StopChat(ctx context.Context, projectID, chatID string) error {
 	reg.mu.Lock()
-	var runs []*subagentRunHandle
+	var runs []*runHandle
 	for _, h := range reg.runs {
 		if h.projectID == projectID && h.chatID == chatID {
 			h.cancel()
@@ -199,7 +137,7 @@ func StopChatSubagents(ctx context.Context, projectID, chatID string) error {
 	return nil
 }
 
-func (reg *subagentRegistry) finishRun(id string) {
+func (reg *Registry) FinishRun(id string) {
 	reg.mu.Lock()
 	defer reg.mu.Unlock()
 	_ = reg.removeActiveEntryLocked(id)
@@ -209,7 +147,7 @@ func (reg *subagentRegistry) finishRun(id string) {
 	}
 }
 
-func (reg *subagentRegistry) cancelAndWait(id string, timeout time.Duration) error {
+func (reg *Registry) CancelAndWait(id string, timeout time.Duration) error {
 	reg.mu.Lock()
 	h, ok := reg.runs[id]
 	reg.mu.Unlock()
@@ -231,7 +169,7 @@ func (reg *subagentRegistry) cancelAndWait(id string, timeout time.Duration) err
 	}
 }
 
-func (reg *subagentRegistry) reconcileOnStartup() {
+func (reg *Registry) ReconcileOnStartup() {
 	reg.mu.Lock()
 	defer reg.mu.Unlock()
 

@@ -190,8 +190,7 @@
   width: 20px;
 }
 
-.settings-model-saving,
-.settings-provider-connected {
+.settings-model-saving {
   color: var(--color-text-muted);
   flex: none;
   font: 11px/1 "Geist Mono", ui-monospace, monospace;
@@ -203,38 +202,6 @@
 
 .settings-provider-section + .settings-provider-section {
   border-top: 1px solid var(--color-border);
-}
-
-.settings-provider-toggle {
-  align-items: center;
-  appearance: none;
-  background: transparent;
-  border: 0;
-  color: inherit;
-  cursor: pointer;
-  display: flex;
-  font: inherit;
-  justify-content: space-between;
-  min-height: 62px;
-  padding: 0;
-  text-align: left;
-  width: 100%;
-}
-
-.settings-provider-toggle:disabled {
-  cursor: default;
-}
-
-.settings-provider-toggle:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
-.settings-provider-row-meta {
-  align-items: center;
-  display: flex;
-  flex: none;
-  gap: 10px;
 }
 
 .settings-provider-quota {
