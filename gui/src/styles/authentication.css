@@ -1,0 +1,170 @@
+.settings-provider-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0 0 14px;
+  padding: 4px 0 2px;
+}
+
+.settings-provider-modal-backdrop {
+  align-items: center;
+  background: color-mix(in srgb, var(--color-canvas) 76%, transparent);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  padding: 24px;
+  position: absolute;
+  z-index: 10;
+}
+
+.settings-provider-modal-backdrop.is-viewport {
+  position: fixed;
+  z-index: 40;
+}
+
+.settings-provider-modal {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  box-shadow: 0 18px 60px color-mix(in srgb, #000 45%, transparent);
+  max-width: 520px;
+  padding: 20px;
+  width: 100%;
+}
+
+.settings-provider-modal-header {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+}
+
+.settings-provider-modal-header h2 {
+  color: var(--color-text);
+  font: 500 16px/1.2 "Geist", ui-sans-serif, system-ui, sans-serif;
+  margin: 0;
+}
+
+.settings-provider-modal-close {
+  align-items: center;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  height: 30px;
+  justify-content: center;
+  padding: 0;
+  width: 30px;
+}
+
+.settings-provider-modal-close:hover {
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.settings-provider-modal-close:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.settings-provider-modal-close svg {
+  fill: none;
+  height: 17px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.6;
+  width: 17px;
+}
+
+.settings-provider-modal .settings-provider-form {
+  margin: 0;
+  padding: 20px 0 0;
+}
+
+.settings-provider-form > label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.settings-provider-step {
+  color: var(--color-text-muted);
+  font: 11px/1 "Geist Mono", ui-monospace, monospace;
+  letter-spacing: 0.04em;
+  margin: 0 0 2px;
+  text-transform: uppercase;
+}
+
+.settings-provider-form > label > span:not(.shared-select) {
+  color: var(--color-text-muted);
+  font: 11px/1 "Geist Mono", ui-monospace, monospace;
+}
+
+.settings-provider-form input,
+.settings-provider-form select {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  color: var(--color-text);
+  font: 13px/1 "Geist", ui-sans-serif, system-ui, sans-serif;
+  height: 34px;
+  outline: 0;
+  padding: 0 9px;
+  width: 100%;
+}
+
+.settings-provider-form input:focus,
+.settings-provider-form select:focus {
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus-ring) 20%, transparent);
+}
+
+.settings-provider-form-note,
+.settings-models-empty,
+.settings-models-error {
+  color: var(--color-text-muted);
+  font: 12px/1.45 "Geist", ui-sans-serif, system-ui, sans-serif;
+  margin: 12px 2px;
+}
+
+.settings-models-error {
+  color: var(--color-crown-gold);
+  margin: 0;
+}
+
+.settings-provider-form-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.settings-provider-form-actions button {
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  font: 12px/1 "Geist", ui-sans-serif, system-ui, sans-serif;
+  height: 32px;
+  padding: 0 12px;
+}
+
+.settings-provider-cancel {
+  background: transparent;
+  color: var(--color-text-muted);
+}
+
+.settings-provider-cancel:hover {
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.settings-provider-submit {
+  background: var(--color-accent);
+  color: #fff;
+}
+
+.settings-provider-submit:hover {
+  filter: brightness(1.1);
+}
+

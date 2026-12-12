@@ -1,0 +1,119 @@
+.welcome-meta-row {
+  align-items: center;
+  display: flex;
+  gap: 28px;
+  justify-content: center;
+  margin: 12px auto 0;
+}
+
+.welcome-version {
+  color: var(--color-text-muted);
+  font: 10px/1.2 "Geist Mono", ui-monospace, monospace;
+  letter-spacing: 0.04em;
+  user-select: none;
+}
+
+.welcome-version strong {
+  color: var(--color-crown-gold);
+  font-weight: 650;
+}
+
+.welcome-chat-count {
+  color: var(--color-text-muted);
+  font: 10px/1.2 "Geist Mono", ui-monospace, monospace;
+  user-select: none;
+}
+
+.welcome-chat-count strong {
+  color: color-mix(in srgb, var(--color-text) 82%, var(--color-crown-gold));
+  font-weight: 400;
+}
+
+.welcome-token-count {
+  color: var(--color-text-muted);
+  font: 10px/1.2 "Geist Mono", ui-monospace, monospace;
+  white-space: nowrap;
+}
+
+.welcome-token-breakdown {
+  align-items: center;
+  display: inline-flex;
+}
+
+.welcome-token-part {
+  font-weight: 400;
+}
+
+.welcome-token-approximation {
+  color: var(--color-text-muted);
+}
+
+.welcome-token-part.is-user {
+  color: #00ffff;
+}
+
+.welcome-token-part.is-reasoning {
+  color: var(--color-thinking);
+}
+
+.welcome-token-part.is-response {
+  color: #00ff00;
+}
+
+.welcome-token-part.is-total {
+  color: #fff;
+}
+
+.welcome-token-separator {
+  color: var(--color-text-muted);
+  font-style: normal;
+  padding: 0 2px;
+}
+
+.welcome-token-label {
+  color: var(--color-text-muted);
+  margin-left: 5px;
+}
+
+@media (max-width: 640px) {
+  .welcome-meta-row {
+    gap: 20px;
+    margin-top: 8px;
+  }
+}
+
+.composer-image-lightbox-stage { position: relative; }
+.composer-image-editor-stage > .composer-image-lightbox-image { display: none; }
+.composer-image-lightbox-canvas {
+  display: block;
+  max-width: 88vw;
+  max-height: calc(88vh - var(--composer-image-tools-space));
+  object-fit: contain;
+  touch-action: none;
+  cursor: crosshair;
+  box-shadow: 0 30px 90px rgb(0 0 0 / 50%);
+}
+
+.welcome-workspace-search {
+  box-sizing: border-box;
+  height: 44px;
+  padding: 2px 2px 8px;
+}
+
+.welcome-workspace-search input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 34px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 12px;
+  padding: 0 8px;
+}
+
+.welcome-workspace-search input:focus {
+  outline: 1px solid var(--color-crown-gold);
+  outline-offset: -1px;
+}

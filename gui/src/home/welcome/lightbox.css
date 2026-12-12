@@ -1,0 +1,123 @@
+.composer-image-lightbox {
+  --composer-image-bottom-safe: clamp(24px, 4vh, 48px);
+  --composer-image-tools-space: clamp(150px, 18vh, 220px);
+  align-items: center;
+  background: rgb(3 9 17 / 78%);
+  backdrop-filter: blur(18px) saturate(72%);
+  -webkit-backdrop-filter: blur(18px) saturate(72%);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  padding: clamp(24px, 6vw, 96px) clamp(24px, 6vw, 96px) calc(var(--composer-image-tools-space) + var(--composer-image-bottom-safe));
+  pointer-events: auto;
+  position: fixed;
+  z-index: 10000;
+}
+
+.composer-image-lightbox-stage {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+  max-height: calc(88vh - var(--composer-image-tools-space));
+  max-width: 88vw;
+}
+
+.composer-image-lightbox-actions {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  position: fixed;
+  right: clamp(16px, 3vw, 48px);
+  top: clamp(16px, 3vh, 34px);
+  z-index: 3;
+}
+
+.composer-image-lightbox-action {
+  align-items: center;
+  appearance: none;
+  background: rgb(6 20 34 / 58%);
+  border: 0;
+  border-radius: 10px;
+  color: var(--color-text-muted);
+  cursor: default;
+  display: flex;
+  height: 38px;
+  justify-content: center;
+  padding: 0;
+  width: 38px;
+}
+
+.composer-image-lightbox-action:disabled {
+  opacity: 0.68;
+}
+
+.composer-image-lightbox-action svg {
+  fill: none;
+  height: 19px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+  width: 19px;
+}
+
+.composer-image-lightbox-nav {
+  align-items: center;
+  appearance: none;
+  background: rgb(6 20 34 / 88%);
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 999px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 30%);
+  color: var(--color-text);
+  cursor: pointer;
+  display: flex;
+  height: 50px;
+  justify-content: center;
+  padding: 0;
+  position: fixed;
+  top: calc(50% - (var(--composer-image-tools-space) / 2) + (var(--composer-image-bottom-safe) / 2));
+  transform: translateY(-50%);
+  transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
+  width: 50px;
+  z-index: 1;
+}
+
+.composer-image-lightbox-nav:hover {
+  background: rgb(11 39 61 / 96%);
+  border-color: rgb(65 230 242 / 62%);
+  transform: translateY(-50%) scale(1.04);
+}
+
+.composer-image-lightbox-nav:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+.composer-image-lightbox-nav.is-previous {
+  left: clamp(16px, 3vw, 48px);
+}
+
+.composer-image-lightbox-nav.is-next {
+  right: clamp(16px, 3vw, 48px);
+}
+
+.composer-image-lightbox-nav svg {
+  fill: none;
+  height: 24px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+  width: 24px;
+}
+
+.composer-image-lightbox-count {
+  background: rgb(6 20 34 / 82%);
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 999px;
+  color: var(--color-text-muted);
+  font: 600 12px/1 "Geist Mono", ui-monospace, monospace;
+  padding: 8px 11px;
+  pointer-events: none;
+}
+

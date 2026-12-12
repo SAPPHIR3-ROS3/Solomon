@@ -56,7 +56,7 @@ test("renders a steady green indicator for completed unread chats but keeps acti
 
 test("activity pulse excludes completed sidebar indicators", async () => {
   const pulseCSS = await readFile(new URL("../src/pulse.css", import.meta.url), "utf8");
-  const stylesCSS = await readFile(new URL("../src/styles.css", import.meta.url), "utf8");
+  const stylesCSS = await readFile(new URL("../src/styles/chats.css", import.meta.url), "utf8");
   assert.match(pulseCSS, /\.app-shell \.side-panel-chat-working-dot:not\(\.is-completed\),/);
   assert.doesNotMatch(pulseCSS, /\.app-shell \.side-panel-chat-working-dot\s*[,\{]/);
   assert.match(stylesCSS, /\.side-panel-chat-working-dot\.is-completed\s*\{[^}]*animation: none;[^}]*opacity: 1;/);

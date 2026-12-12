@@ -1,0 +1,115 @@
+package config
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	cursorauth "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/cursor"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+)
+
+func ApplyCursorOAuthTokens(p *Provider, t cursorauth.TokenSet) {
+	keepKey := strings.TrimSpace(p.APIKey)
+	if strings.TrimSpace(t.APIKey) != "" {
+		keepKey = strings.TrimSpace(t.APIKey)
+	}
+	applyOAuthTokens(p, AuthKindOAuthCursor, OAuthTokenSet{
+		AccessToken:  t.AccessToken,
+		RefreshToken: t.RefreshToken,
+		ExpiresAt:    t.ExpiresAt,
+	})
+	p.APIKey = keepKey
+}
+
+func ResolveCursorSessionBearer(ctx context.Context, r *Root, p *Provider) (string, error) {
+	return resolveCursorSessionBearer(ctx, r, p)
+}
+
+func resolveCursorOAuthBearer(ctx context.Context, r *Root, p *Provider) (string, error) {
+	if key := strings.TrimSpace(p.APIKey); key != "" {
+		return key, nil
+	}
+	return resolveCursorSessionBearer(ctx, r, p)
+}
+
+func cursorSessionToken(p *Provider) string {
+	if p == nil {
+		return ""
+	}
+	for _, candidate := range []string{p.OAuthAccessToken, p.APIKey} {
+		tok := strings.TrimSpace(candidate)
+		if tok == "" || strings.HasPrefix(strings.ToLower(tok), "crsr_") {
+			continue
+		}
+		return tok
+	}
+	return ""
+}
+
+func cursorRefreshSeed(p *Provider) string {
+	if p == nil {
+		return ""
+	}
+	if refresh := strings.TrimSpace(p.OAuthRefreshToken); refresh != "" {
+		return refresh
+	}
+	return cursorSessionToken(p)
+}
+
+func cursorSessionNeedsRefresh(p *Provider, now time.Time) bool {
+	tok := cursorSessionToken(p)
+	if tok == "" {
+		return true
+	}
+	exp, ok := p.oauthExpiresAt()
+	if !ok {
+		exp = cursorauth.AccessTokenExpiry(tok)
+	}
+	return now.Add(3 * time.Minute).After(exp)
+}
+
+func resolveCursorSessionBearer(ctx context.Context, r *Root, p *Provider) (string, error) {
+	now := time.Now()
+	stored := cursorSessionToken(p)
+	// Cursor Sub owns its OAuth session. A local Cursor installation must not
+	// supply credentials implicitly for the subscription provider.
+	var desktop string
+	if p != nil && !p.IsCursorSub() {
+		desktop = cursorauth.DesktopAccessToken()
+	}
+	tok := stored
+	if tok == "" {
+		tok = desktop
+	}
+	if stored != "" && !cursorSessionNeedsRefresh(p, now) {
+		return stored, nil
+	}
+	if stored == "" && desktop != "" {
+		return desktop, nil
+	}
+	seed := cursorRefreshSeed(p)
+	if seed == "" {
+		logging.Log(logging.ERROR_LOG_LEVEL, "Cursor OAuth refresh token missing", logging.LogOptions{Params: map[string]any{"provider": p.Name}})
+		return "", errors.New("Cursor: missing OAuth tokens; run /connect")
+	}
+	tokens, err := cursorauth.Refresh(ctx, seed)
+	if err != nil {
+		if tok != "" {
+			logging.Log(logging.WARNING_LOG_LEVEL, "Cursor OAuth token refresh failed; using stored session", logging.LogOptions{Params: map[string]any{"provider": p.Name, "err": err.Error()}})
+			return tok, nil
+		}
+		logging.Log(logging.ERROR_LOG_LEVEL, "Cursor OAuth token refresh failed", logging.LogOptions{Params: map[string]any{"provider": p.Name, "err": err.Error()}})
+		return "", fmt.Errorf("Cursor token refresh: %w", err)
+	}
+	ApplyCursorOAuthTokens(p, tokens)
+	if r != nil {
+		if err := Save(r); err != nil {
+			logging.Log(logging.ERROR_LOG_LEVEL, "save config after Cursor OAuth refresh failed", logging.LogOptions{Params: map[string]any{"provider": p.Name, "err": err.Error()}})
+			return "", err
+		}
+	}
+	return tokens.AccessToken, nil
+}

@@ -1,0 +1,206 @@
+.composer-image-lightbox-tools {
+  align-items: center;
+  bottom: clamp(18px, 3vh, 34px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  left: 50%;
+  position: fixed;
+  transform: translateX(-50%);
+  z-index: 3;
+}
+
+.composer-image-lightbox-secondary-stack {
+  height: 48px;
+  position: relative;
+  width: 252px;
+}
+
+.composer-image-lightbox-tool-row {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  justify-content: center;
+  min-height: 48px;
+  width: 252px;
+}
+
+.composer-image-lightbox-secondary-stack > .composer-image-lightbox-tool-row,
+.composer-image-lightbox-secondary-stack > .composer-image-lightbox-color-row {
+  inset: 0;
+  position: absolute;
+}
+
+.composer-image-lightbox-tool-row.is-hidden {
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.composer-image-lightbox-tool-row.is-visible {
+  visibility: visible;
+}
+
+.composer-image-lightbox-tool-row.is-specific-tools {
+  min-width: 0;
+}
+
+.composer-image-lightbox-tool {
+  align-items: center;
+  appearance: none;
+  background: rgb(6 20 34 / 58%);
+  border: 1px solid rgb(255 255 255 / 28%);
+  border-radius: 999px;
+  box-sizing: border-box;
+  color: var(--color-text-muted);
+  cursor: default;
+  display: grid;
+  height: 44px;
+  justify-content: center;
+  opacity: 0.78;
+  padding: 0;
+  place-items: center;
+  width: 44px;
+}
+
+.composer-image-lightbox-tool:disabled {
+  opacity: 0.78;
+}
+
+.composer-image-lightbox-tool.is-selected {
+  border-color: transparent;
+  box-shadow: 0 12px 28px rgb(0 0 0 / 30%);
+  opacity: 1;
+  outline: 3px solid #ffc704;
+  outline-offset: 2px;
+}
+
+.composer-image-lightbox-tool svg {
+  fill: none;
+  height: 22px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+  width: 22px;
+}
+
+.composer-image-lightbox-text-step {
+  color: var(--color-text);
+  font: 500 23px/1 "Geist", ui-sans-serif, sans-serif;
+}
+
+.composer-image-lightbox-text-size {
+  align-items: center;
+  background: rgb(6 20 34 / 58%);
+  border: 1px solid rgb(255 255 255 / 28%);
+  border-radius: 999px;
+  box-sizing: border-box;
+  color: var(--color-text);
+  display: flex;
+  font: 600 12px/1 "Geist Mono", ui-monospace, monospace;
+  height: 44px;
+  justify-content: center;
+  min-width: 64px;
+  padding: 0 12px;
+}
+
+.composer-image-lightbox-tool-row:not(.is-specific-tools) .composer-image-lightbox-tool:first-child svg {
+  fill: currentColor;
+  stroke: none;
+}
+
+.composer-image-lightbox-color-row {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  height: 48px;
+  min-height: 48px;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.composer-image-lightbox-color-row.is-hidden {
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.composer-image-lightbox-color-row.is-open,
+.composer-image-lightbox-color-row.is-visible {
+  pointer-events: auto;
+  visibility: visible;
+}
+
+.composer-image-lightbox-color-swatch {
+  appearance: none;
+  border: 2px solid rgb(255 255 255 / 18%);
+  border-radius: 999px;
+  box-shadow: 0 5px 16px rgb(0 0 0 / 24%);
+  cursor: pointer;
+  height: 26px;
+  padding: 0;
+  width: 26px;
+}
+
+.composer-image-lightbox-color-swatch:hover {
+  transform: scale(1.08);
+}
+
+.composer-image-lightbox-color-swatch.is-selected {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px rgb(3 9 17 / 86%), 0 0 0 4px rgb(255 255 255 / 80%), 0 5px 16px rgb(0 0 0 / 30%);
+}
+
+.composer-image-lightbox-color-swatch:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+.composer-image-lightbox-image {
+  border-radius: 18px;
+  box-shadow: 0 30px 90px rgb(0 0 0 / 50%);
+  display: block;
+  max-height: calc(88vh - var(--composer-image-tools-space));
+  max-width: 88vw;
+  object-fit: contain;
+}
+
+.composer-image-remove {
+  align-items: center;
+  appearance: none;
+  background: rgb(5 12 20 / 78%);
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 999px;
+  color: var(--color-danger);
+  cursor: pointer;
+  display: flex;
+  height: 27px;
+  justify-content: center;
+  padding: 0;
+  position: absolute;
+  right: 7px;
+  top: 7px;
+  width: 27px;
+}
+
+.composer-image-remove:hover {
+  background: rgb(5 12 20 / 92%);
+  color: color-mix(in srgb, var(--color-danger) 72%, #fff);
+}
+
+.composer-image-remove:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.composer-image-remove svg {
+  fill: none;
+  height: 15px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.8;
+  width: 15px;
+}
+

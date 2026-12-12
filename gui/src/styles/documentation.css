@@ -1,0 +1,245 @@
+.settings-docs {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+}
+
+.settings-docs-header {
+  align-items: center;
+  border-bottom: 1px solid var(--color-border);
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  gap: 16px;
+  height: var(--top-bar-height);
+  justify-content: space-between;
+  min-height: var(--top-bar-height);
+  padding: 0 32px;
+}
+
+.settings-docs-header h1,
+.settings-docs-header p {
+  margin: 0;
+}
+
+.settings-docs-header h1 {
+  color: var(--color-text);
+  font: 500 18px/1 "Geist", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.015em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-docs-header code {
+  color: var(--color-text-muted);
+  font: 12px/1 "Geist Mono", ui-monospace, monospace;
+  max-width: 48%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-docs-layout {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(190px, 240px) minmax(0, 1fr);
+  min-height: 0;
+}
+
+.settings-docs-files {
+  border-right: 1px solid var(--color-border);
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 8px;
+}
+
+.settings-docs-search {
+  align-items: center;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+  color: var(--color-text-muted);
+  display: flex;
+  gap: 7px;
+  height: 32px;
+  padding: 0 8px;
+}
+
+.settings-docs-search:focus-within {
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus-ring) 20%, transparent);
+}
+
+.settings-docs-search svg {
+  fill: none;
+  flex: none;
+  height: 15px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+  width: 15px;
+}
+
+.settings-docs-search input {
+  background: transparent;
+  border: 0;
+  color: var(--color-text);
+  font: 13px/1 "Geist", ui-sans-serif, system-ui, sans-serif;
+  min-width: 0;
+  outline: 0;
+  padding: 0;
+  width: 100%;
+}
+
+.settings-docs-search input::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+
+.settings-docs-file-list {
+  margin-top: 10px;
+}
+
+.settings-docs-file-list .right-side-panel-file-row {
+  font-size: 14px;
+  height: 32px;
+}
+
+.settings-docs-empty {
+  color: var(--color-text-muted);
+  font: 12px/1.45 "Geist", ui-sans-serif, system-ui, sans-serif;
+  margin: 12px 8px;
+}
+
+.settings-docs-article {
+  color: var(--color-text);
+  min-width: 0;
+  overflow: auto;
+  padding: 34px clamp(24px, 6vw, 92px) 72px;
+}
+
+.settings-docs-article > * {
+  margin-left: auto;
+  margin-right: auto;
+  max-width: 850px;
+}
+
+.settings-docs-article h1,
+.settings-docs-article h2,
+.settings-docs-article h3,
+.settings-docs-article h4 {
+  color: var(--color-text);
+  font-family: "Geist", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+.settings-docs-article h1 {
+  font-size: 30px;
+  line-height: 1.1;
+  margin-bottom: 24px;
+}
+
+.settings-docs-article h2 {
+  border-bottom: 1px solid var(--color-border);
+  font-size: 21px;
+  line-height: 1.2;
+  margin-bottom: 12px;
+  margin-top: 36px;
+  padding-bottom: 7px;
+}
+
+.settings-docs-article h3 {
+  font-size: 16px;
+  line-height: 1.3;
+  margin-top: 28px;
+}
+
+.settings-docs-article p,
+.settings-docs-article li {
+  font: 14px/1.65 "Geist", ui-sans-serif, system-ui, sans-serif;
+}
+
+.settings-docs-article p,
+.settings-docs-article ul,
+.settings-docs-article ol,
+.settings-docs-article table,
+.settings-docs-article blockquote,
+.settings-docs-article pre {
+  margin-bottom: 16px;
+  margin-top: 0;
+}
+
+.settings-docs-article a {
+  color: var(--focus-ring);
+}
+
+.settings-docs-article blockquote {
+  border-left: 2px solid var(--color-accent);
+  color: var(--color-text-muted);
+  padding-left: 14px;
+}
+
+.settings-docs-article code {
+  background: var(--color-surface-raised);
+  border-radius: 4px;
+  font: 12px/1.4 "Geist Mono", ui-monospace, monospace;
+  padding: 2px 4px;
+}
+
+.settings-docs-article pre {
+  background: #04162f;
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+  overflow: auto;
+  padding: 14px 16px;
+}
+
+.settings-docs-article pre code {
+  background: transparent;
+  border-radius: 0;
+  display: block;
+  padding: 0;
+  white-space: pre;
+}
+
+.settings-docs-article table {
+  border-collapse: collapse;
+  display: block;
+  font: 13px/1.45 "Geist", ui-sans-serif, system-ui, sans-serif;
+  overflow-x: auto;
+  width: 100%;
+}
+
+.settings-docs-article th,
+.settings-docs-article td {
+  border: 1px solid var(--color-border);
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.settings-docs-article th {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.settings-docs-article hr {
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  margin: 28px 0;
+}
+
+@media (max-width: 900px) {
+  .settings-docs-layout {
+    grid-template-columns: minmax(150px, 190px) minmax(0, 1fr);
+  }
+
+  .settings-docs-article {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+}
+

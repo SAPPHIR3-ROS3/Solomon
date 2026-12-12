@@ -1,0 +1,188 @@
+.customization-content {
+  margin: 0 auto;
+  max-width: min(960px, calc(100% - 72px));
+  width: min(960px, calc(100% - 72px));
+}
+
+.customization-toolbar {
+  display: flex;
+  gap: 12px;
+}
+
+.customization-search {
+  align-items: center;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  display: flex;
+  flex: 1;
+  height: 44px;
+  min-width: 0;
+  padding: 0 13px;
+}
+
+.customization-search:focus-within {
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus-ring) 20%, transparent);
+}
+
+.customization-search svg,
+.customization-rule svg {
+  fill: none;
+  flex: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.customization-search svg {
+  color: var(--color-text-muted);
+  height: 17px;
+  margin-right: 9px;
+  stroke-width: 1.5;
+  width: 17px;
+}
+
+.customization-search input {
+  background: transparent;
+  border: 0;
+  color: var(--color-text);
+  font: 15px "Geist", ui-sans-serif, system-ui, sans-serif;
+  min-width: 0;
+  outline: 0;
+  width: 100%;
+}
+
+.customization-search input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.customization-filter,
+.customization-new {
+  border-radius: 8px;
+  font-family: "Geist", ui-sans-serif, system-ui, sans-serif;
+  font-weight: 500;
+}
+
+.customization-filters-shell {
+  margin-top: 28px;
+  min-width: 0;
+  position: relative;
+  width: 100%;
+}
+
+.customization-filters-shell::before,
+.customization-filters-shell::after {
+  content: "";
+  height: 100%;
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  transition: opacity 80ms linear;
+  width: 18px;
+  z-index: 1;
+}
+
+.customization-filters-shell::before {
+  background: linear-gradient(to right, var(--color-canvas), transparent);
+  left: 0;
+  opacity: var(--customization-filters-left-fade, 0);
+}
+
+.customization-filters-shell::after {
+  background: linear-gradient(to left, var(--color-canvas), transparent);
+  opacity: var(--customization-filters-right-fade, 0);
+  right: 0;
+}
+
+.customization-filters-scrollport {
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.customization-filters-scrollport::-webkit-scrollbar {
+  display: none;
+}
+
+.customization-filters {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 7px;
+  width: max-content;
+}
+
+.customization-filter,
+.customization-new {
+  background: transparent;
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  font-size: 13px;
+  height: 36px;
+  padding: 0 13px;
+}
+
+.customization-filter {
+  flex: 0 0 auto;
+  min-width: calc(16ch + 26px);
+  white-space: nowrap;
+}
+
+.customization-filter:hover,
+.customization-new:hover {
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.customization-filter.is-active,
+.customization-new.is-active {
+  background: var(--color-surface-raised);
+  border-color: var(--focus-ring);
+  color: var(--color-text);
+}
+
+.customization-list-head {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  margin-top: 24px;
+  min-height: 36px;
+  padding: 0 10px;
+}
+
+.customization-list-head-title {
+  align-items: center;
+  display: inline-flex;
+  gap: 10px;
+  min-width: 0;
+}
+
+.customization-list-head h1 {
+  align-items: baseline;
+  color: var(--color-text);
+  display: inline-flex;
+  font: 500 18px "Geist", ui-sans-serif, system-ui, sans-serif;
+  gap: 10px;
+  margin: 0;
+}
+
+.customization-list-head-title .customization-new {
+  font-size: 13px;
+  height: 36px;
+}
+
+.customization-list-count {
+  color: var(--color-text-muted);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.customization-new {
+  color: var(--color-text);
+  flex: none;
+}
+
