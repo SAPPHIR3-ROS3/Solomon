@@ -404,3 +404,5 @@
 .git-clone-name-clear:hover { background: var(--color-surface-raised); color: var(--color-danger); }
 
 .new-project-dialog-embedded .new-project-dialog-search { height: 48px; }
+
+.new-project-dialog-folder-row[aria-pressed="true"] { background: color-mix(in srgb, var(--color-accent) 18%, transparent); }

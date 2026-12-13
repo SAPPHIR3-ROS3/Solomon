@@ -1,3 +1,4 @@
+import { FolderIcon, FolderPlusIcon, GitUrlIcon, ChevronLeftIcon, ChevronRightIcon, CheckIcon, normalizeFolderPath, displayFolderPath, parentFolderPath, isAbsoluteFolderPath, isWindowsFolderPath, sameFolderPath, joinFolderPath, resolveFolderInputPath, folderInputDraft } from "./picker/support";
 import { useEffect, useRef, useState } from "react";
 import { createFilesystemFolder, fetchFilesystemDirectoryListing, type ProjectDirectoryEntry } from "./projects";
 import type { LocalFolderSelection } from "./temporaryWorkspace";
@@ -6,6 +7,7 @@ import { GitCloneForm } from "./GitCloneForm";
 
 type NewProjectDialogProps = {
   embedded?: boolean;
+  onConfirmFiles?: (paths: string[]) => Promise<void>;
   repositoryName?: string;
   onRepositoryNameChange?: (name: string) => void;
   maxFolderRows?: number;
@@ -32,7 +34,9 @@ const projectSources = [
   },
 ] as const;
 
-export function NewProjectDialog({ isOpen, onConfirmLocalFolder, onClose, folderOnly = false, initialPath = "~", title, embedded = false, repositoryName = "", onRepositoryNameChange, maxFolderRows = 10 }: NewProjectDialogProps) {
+export function NewProjectDialog({ isOpen, onConfirmLocalFolder, onClose, folderOnly = false, initialPath = "~", title, embedded = false, repositoryName = "", onRepositoryNameChange, maxFolderRows = 10, onConfirmFiles }: NewProjectDialogProps) {
+  const filesOnly = Boolean(onConfirmFiles);
+  const [selectedFiles, setSelectedFiles] = useState<string[]>([]);
   const [gitOpen, setGitOpen] = useState(false);
   const [activeSourceId, setActiveSourceId] = useState<string | null>(null);
   const [isFolderPickerOpen, setIsFolderPickerOpen] = useState(false);
@@ -63,14 +67,15 @@ export function NewProjectDialog({ isOpen, onConfirmLocalFolder, onClose, folder
   useEffect(() => {
     if (!isOpen) return;
     setQuery("");
+    setSelectedFiles([]);
     setGitOpen(false);
     setActiveSourceId(null);
     setFolderEntries([]);
     setFolderError("");
-    setFolderPath(folderOnly ? initialPath : "~");
+    setFolderPath(folderOnly || filesOnly ? initialPath : "~");
     setHomePath("");
-    setFolderInput(folderOnly ? initialPath : "~");
-    setIsFolderPickerOpen(folderOnly);
+    setFolderInput(folderOnly || filesOnly ? initialPath : "~");
+    setIsFolderPickerOpen(folderOnly || filesOnly);
     setIsConfirming(false);
     setIsCreatingFolder(false);
     setNewFolderName("");
@@ -83,7 +88,7 @@ export function NewProjectDialog({ isOpen, onConfirmLocalFolder, onClose, folder
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [isOpen, folderOnly, initialPath, embedded]);
+  }, [isOpen, folderOnly, filesOnly, initialPath, embedded]);
 
   useEffect(() => {
     if (!isOpen || !isFolderPickerOpen) return;
@@ -94,7 +99,7 @@ export function NewProjectDialog({ isOpen, onConfirmLocalFolder, onClose, folder
       .then((listing) => {
         if (controller.signal.aborted) return;
         setHomePath(listing.homePath);
-        setFolderEntries(listing.entries.filter((entry) => entry.isDirectory));
+        setFolderEntries(listing.entries.filter((entry) => filesOnly || entry.isDirectory));
         if (folderPath === "~" || folderPath.startsWith("~/")) {
           const draft = folderInputDraft(folderInputRef.current, listing.path, listing.homePath);
           setFolderPath(draft.path);
@@ -107,13 +112,13 @@ export function NewProjectDialog({ isOpen, onConfirmLocalFolder, onClose, folder
       .catch(() => {
         if (controller.signal.aborted) return;
         setFolderEntries([]);
-        setFolderError("Unable to load folders.");
+        setFolderError(filesOnly ? "Unable to load files." : "Unable to load folders.");
       })
       .finally(() => {
         if (!controller.signal.aborted) setIsFolderLoading(false);
       });
     return () => controller.abort();
-  }, [folderPath, isFolderPickerOpen, isOpen]);
+  }, [folderPath, isFolderPickerOpen, isOpen, filesOnly]);
 
   const visibleFolderEntries = folderEntries.filter((entry) => (
     !normalizedQuery || entry.name.toLowerCase().includes(normalizedQuery)
@@ -166,7 +171,10 @@ export function NewProjectDialog({ isOpen, onConfirmLocalFolder, onClose, folder
   }
 
   function openFolder(entry: ProjectDirectoryEntry) {
-    if (!entry.isDirectory) return;
+    if (!entry.isDirectory) {
+      setSelectedFiles(current => current.includes(entry.path) ? current.filter(path => path !== entry.path) : [...current, entry.path]);
+      return;
+    }
     const path = normalizeFolderPath(entry.path);
     setFolderPath(path);
     setFolderInput(displayFolderPath(path, homePath));
@@ -205,6 +213,14 @@ export function NewProjectDialog({ isOpen, onConfirmLocalFolder, onClose, folder
   }
 
   async function confirmCurrentFolder() {
+    if (filesOnly) {
+      if (!selectedFiles.length || isConfirming) return;
+      setIsConfirming(true);
+      try { await onConfirmFiles?.(selectedFiles); onClose(); }
+      catch (error) { setFolderError(error instanceof Error ? error.message : "Unable to attach files."); }
+      finally { setIsConfirming(false); }
+      return;
+    }
     if (isConfirming || isFolderLoading || !folderSelectionPath || folderSelectionPath === "~") return;
     if (onRepositoryNameChange && (repositoryName === "." || repositoryName === ".." || /[/\\\0]/.test(repositoryName))) {
       setFolderError("Enter a folder name without path separators."); return;
@@ -244,12 +260,12 @@ export function NewProjectDialog({ isOpen, onConfirmLocalFolder, onClose, folder
       <Container aria-label={title ?? "Project sources"} aria-modal={embedded ? undefined : true} className={embedded ? undefined : "new-project-dialog"} role={embedded ? undefined : "dialog"}>
         <div hidden={gitOpen} style={gitOpen ? { display: "none" } : undefined} className={`new-project-dialog-search${isFolderPickerOpen ? " is-folder-picker" : ""}`}>
           {isFolderPickerOpen && !embedded ? (
-            <button aria-label={folderOnly ? "Close folder picker" : "Back to project sources"} disabled={isFolderCreatePending} className="new-project-dialog-search-back" onClick={folderOnly ? onClose : goBackFromFolderPicker} type="button">
+            <button aria-label={filesOnly ? "Close file picker" : folderOnly ? "Close folder picker" : "Back to project sources"} disabled={isFolderCreatePending} className="new-project-dialog-search-back" onClick={folderOnly || filesOnly ? onClose : goBackFromFolderPicker} type="button">
               <ChevronLeftIcon />
             </button>
           ) : null}
           <input
-            aria-label={isFolderPickerOpen ? "Folder path or search folders" : "Search project sources"}
+            aria-label={filesOnly ? "File path or search files" : isFolderPickerOpen ? "Folder path or search folders" : "Search project sources"}
             disabled={isFolderCreatePending}
             onChange={(event) => handleSearchChange(event.target.value)}
             onKeyDown={(event) => {
@@ -258,7 +274,7 @@ export function NewProjectDialog({ isOpen, onConfirmLocalFolder, onClose, folder
                 navigateToFolderInput();
               }
             }}
-            placeholder={isFolderPickerOpen ? "Type a path to filter folders, then press Enter to open" : "Search project sources"}
+            placeholder={filesOnly ? "Type a path to filter files, then press Enter to open" : isFolderPickerOpen ? "Type a path to filter folders, then press Enter to open" : "Search project sources"}
             ref={searchRef}
             type={isFolderPickerOpen ? "text" : "search"}
             style={onRepositoryNameChange ? { flex: "0 1 auto", width: `${Math.max(folderInput.length + (folderInput.endsWith("/") ? 0 : 1), 1)}ch` } : undefined}
@@ -266,7 +282,7 @@ export function NewProjectDialog({ isOpen, onConfirmLocalFolder, onClose, folder
           />
           {onRepositoryNameChange ? <span className="git-clone-path-suffix"><input aria-label="Destination folder name" disabled={isConfirming} value={repositoryName} style={{ width: `${Math.max(repositoryName.length, 1)}ch` }} onChange={(event) => onRepositoryNameChange(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void confirmCurrentFolder(); } }} />{repositoryName ? <button className="git-clone-name-clear" aria-label="Clear destination folder name" disabled={isConfirming} type="button" onClick={(event) => { onRepositoryNameChange(""); event.currentTarget.parentElement?.querySelector("input")?.focus(); }}>×</button> : null}</span> : null}
           {isFolderPickerOpen ? (
-            <button aria-label={`Use folder ${folderSelectionLabel}`} className="new-project-dialog-search-confirm" disabled={isConfirming || isFolderCreatePending || isFolderLoading || !folderSelectionPath || folderSelectionPath === "~"} onClick={() => void confirmCurrentFolder()} title="Use this folder" type="button">
+            <button aria-label={filesOnly ? `Attach selected files (${selectedFiles.length})` : `Use folder ${folderSelectionLabel}`} className="new-project-dialog-search-confirm" disabled={isConfirming || isFolderCreatePending || isFolderLoading || (filesOnly ? !selectedFiles.length : !folderSelectionPath || folderSelectionPath === "~")} onClick={() => void confirmCurrentFolder()} title={filesOnly ? "Attach selected files" : "Use this folder"} type="button">
               <CheckIcon />
             </button>
           ) : null}
@@ -275,7 +291,7 @@ export function NewProjectDialog({ isOpen, onConfirmLocalFolder, onClose, folder
         {gitOpen ? <GitCloneForm onConfirm={onConfirmLocalFolder} onBack={() => setGitOpen(false)} /> : isFolderPickerOpen ? (
           <div className="new-project-dialog-folder-picker">
             <div
-              aria-label={`Folders in ${folderLocation}`}
+              aria-label={`${filesOnly ? "Files" : "Folders"} in ${folderLocation}`}
               className="new-project-dialog-folder-list"
               role="list"
               style={{ height: `${(embedded ? maxFolderRows : folderListRowCount) * 44}px` }}
@@ -288,20 +304,20 @@ export function NewProjectDialog({ isOpen, onConfirmLocalFolder, onClose, folder
                 </button>
               ) : null}
               {isFolderLoading ? (
-                <p className="new-project-dialog-folder-message">Loading folders…</p>
+                <p className="new-project-dialog-folder-message">{filesOnly ? "Loading files…" : "Loading folders…"}</p>
               ) : folderError ? (
                 <p className="new-project-dialog-folder-message is-error">{folderError}</p>
               ) : visibleFolderEntries.length ? visibleFolderEntries.map((entry) => (
-                <button className="new-project-dialog-folder-row" disabled={isFolderCreatePending} key={entry.path} onClick={() => openFolder(entry)} type="button">
-                  <span aria-hidden="true" className="new-project-dialog-folder-icon"><FolderIcon /></span>
+                <button className="new-project-dialog-folder-row" aria-pressed={filesOnly && !entry.isDirectory ? selectedFiles.includes(entry.path) : undefined} disabled={isFolderCreatePending || isConfirming} key={entry.path} onClick={() => openFolder(entry)} type="button">
+                  <span aria-hidden="true" className="new-project-dialog-folder-icon">{entry.isDirectory ? <FolderIcon /> : selectedFiles.includes(entry.path) ? <CheckIcon /> : <span>□</span>}</span>
                   <span>{entry.name}</span>
-                  <ChevronRightIcon />
+                  {entry.isDirectory ? <ChevronRightIcon /> : null}
                 </button>
               )) : (
-                <p className="new-project-dialog-folder-message">No folders match “{query}”.</p>
+                <p className="new-project-dialog-folder-message">No {filesOnly ? "files" : "folders"} match “{query}”.</p>
               )}
             </div>
-            <div className="new-project-dialog-folder-footer">
+            <div className="new-project-dialog-folder-footer" style={filesOnly ? {display: "none"} : undefined}>
               {isCreatingFolder ? (
                 <form className="new-project-dialog-create-form" onSubmit={(event) => { event.preventDefault(); void createFolder(); }}>
                   <input aria-label="New folder name" autoFocus disabled={isFolderCreatePending} onChange={(event) => setNewFolderName(event.target.value)} placeholder="Folder name" value={newFolderName} />
@@ -345,140 +361,4 @@ export function NewProjectDialog({ isOpen, onConfirmLocalFolder, onClose, folder
       </Container>
     </div>
   );
-}
-
-function FolderIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24">
-      <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
-    </svg>
-  );
-}
-
-function FolderPlusIcon() {
-  return <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" /><path d="M12 10v6m-3-3h6" /></svg>;
-}
-
-function GitUrlIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24">
-      <path d="M10 13a5 5 0 0 0 7.07 0l2-2a5 5 0 0 0-7.07-7.07l-1.15 1.15" />
-      <path d="M14 11a5 5 0 0 0-7.07 0l-2 2A5 5 0 0 0 12 20.07l1.15-1.15" />
-    </svg>
-  );
-}
-
-function ChevronLeftIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24">
-      <path d="m14 5-7 7 7 7" />
-    </svg>
-  );
-}
-
-function ChevronRightIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24">
-      <path d="m10 5 7 7-7 7" />
-    </svg>
-  );
-}
-
-function CheckIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24">
-      <path d="m5 12.5 4.2 4.2L19 7" />
-    </svg>
-  );
-}
-
-function normalizeFolderPath(path: string) {
-  const normalized = path.replaceAll("\\", "/");
-  if (normalized === "/" || normalized === "~" || normalized === "~/") return normalized;
-  if (/^[a-zA-Z]:\/?$/.test(normalized)) return `${normalized.slice(0, 2)}/`;
-  return normalized.replace(/\/+$/, "");
-}
-
-function displayFolderPath(path: string, homePath: string) {
-  const normalized = normalizeFolderPath(path);
-  const home = normalizeFolderPath(homePath);
-  if (!normalized) return "This PC";
-  if (!home) return normalized;
-  if (sameFolderPath(normalized, home)) return "~/";
-
-  const prefix = home.endsWith("/") ? home : `${home}/`;
-  const insensitive = isWindowsFolderPath(home);
-  const matchesHome = insensitive
-    ? normalized.toLowerCase().startsWith(prefix.toLowerCase())
-    : normalized.startsWith(prefix);
-  return matchesHome ? `~/${normalized.slice(prefix.length)}` : normalized;
-}
-
-function parentFolderPath(path: string) {
-  const normalized = normalizeFolderPath(path);
-  if (normalized === "/") return "/";
-  if (/^[a-zA-Z]:\/$/.test(normalized)) return "";
-  if (normalized.startsWith("//") && normalized.slice(2).split("/").filter(Boolean).length <= 2) return "";
-  const lastSlash = normalized.lastIndexOf("/");
-  if (lastSlash < 0) return "";
-  return lastSlash === 0 ? "/" : normalizeFolderPath(normalized.slice(0, lastSlash));
-}
-
-function isAbsoluteFolderPath(path: string) {
-  const normalized = normalizeFolderPath(path);
-  return normalized.startsWith("/")
-    || normalized === "~"
-    || normalized.startsWith("~/")
-    || /^[a-zA-Z]:\//.test(normalized);
-}
-
-function isWindowsFolderPath(path: string) {
-  return /^[a-zA-Z]:\//.test(path) || path.startsWith("//");
-}
-
-function sameFolderPath(leftPath: string, rightPath: string) {
-  const left = normalizeFolderPath(leftPath);
-  const right = normalizeFolderPath(rightPath);
-  if (isWindowsFolderPath(left) || isWindowsFolderPath(right)) return left.toLowerCase() === right.toLowerCase();
-  return left === right;
-}
-
-function joinFolderPath(parent: string, child: string) {
-  const normalizedParent = normalizeFolderPath(parent);
-  const normalizedChild = normalizeFolderPath(child).replace(/^\/+/, "");
-  if (!normalizedParent) return normalizedChild;
-  if (normalizedParent === "/") return `/${normalizedChild}`;
-  return `${normalizedParent.replace(/\/$/, "")}/${normalizedChild}`;
-}
-
-function resolveFolderInputPath(input: string, currentPath: string, homePath: string) {
-  const normalized = normalizeFolderPath(input.trim());
-  if (!normalized || normalized === "This PC") return "";
-  if (normalized === "~" || normalized === "~/") return homePath || "~";
-  if (normalized.startsWith("~/")) return homePath ? joinFolderPath(homePath, normalized.slice(2)) : "~";
-  if (/^[a-zA-Z]:$/.test(input.trim())) return `${normalized.slice(0, 2)}/`;
-  if (isAbsoluteFolderPath(normalized)) return normalized;
-  return joinFolderPath(currentPath || homePath || "~", normalized);
-}
-
-function folderInputDraft(input: string, currentPath: string, homePath: string) {
-  const trimmed = input.trim();
-  if (!trimmed) return { path: currentPath, query: "" };
-  if (trimmed === "This PC") return { path: "", query: "" };
-
-  const normalizedInput = normalizeFolderPath(trimmed);
-  const targetPath = resolveFolderInputPath(trimmed, currentPath, homePath);
-  if (!targetPath) return { path: currentPath, query: "" };
-  if (trimmed === "~" || trimmed === "~/" || /^[a-zA-Z]:$/.test(trimmed) || /[\\/]$/.test(trimmed)) {
-    return { path: targetPath, query: "" };
-  }
-  if (sameFolderPath(targetPath, currentPath)) return { path: currentPath, query: "" };
-
-  const uncParts = normalizedInput.startsWith("//") ? normalizedInput.slice(2).split("/").filter(Boolean) : [];
-  if (uncParts.length === 2) return { path: targetPath, query: "" };
-
-  const lastSlash = targetPath.lastIndexOf("/");
-  if (lastSlash < 0) return { path: currentPath, query: targetPath };
-  const parentPath = lastSlash === 0 ? "/" : normalizeFolderPath(targetPath.slice(0, lastSlash));
-  return { path: parentPath, query: targetPath.slice(lastSlash + 1) };
 }

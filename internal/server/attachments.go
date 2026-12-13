@@ -99,7 +99,7 @@ func (a *chatAPI) attachIncomingImages(projectID string, sess *chatstore.Session
 				return content, errors.New("image attachment tag is missing from content")
 			}
 			label := strings.NewReplacer("[", "_", "]", "_", "\n", "_", "\r", "_").Replace(filepath.Base(incomingImage.Name))
-			nextContent = strings.Replace(nextContent, incomingImage.Tag, images.VisibleTag(seq)+" ("+label+")", 1)
+			nextContent = strings.Replace(nextContent, incomingImage.Tag, images.VisibleTag(seq)+imageAttachmentLabel(incomingImage.Tag, label), 1)
 		} else if index < len(tags) {
 			nextContent = strings.ReplaceAll(nextContent, tags[index][0], images.VisibleTag(seq))
 		} else {
@@ -197,4 +197,11 @@ func incomingClips(values []incomingClip) []atmention.TerminalClip {
 		out = append(out, atmention.TerminalClip{End: value.End, Start: value.Start, Tag: value.Tag, Text: value.Text})
 	}
 	return out
+}
+
+func imageAttachmentLabel(tag, name string) string {
+	if imageTagPattern.MatchString(tag) {
+		return ""
+	}
+	return " (" + name + ")"
 }

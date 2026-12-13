@@ -38,7 +38,7 @@ test('dropped images share pasted previews, editing and sent attachments', async
  await page.waitForFunction(()=>document.querySelectorAll('.welcome-composer .composer-image-preview').length===4);
  await page.waitForFunction(()=>!document.querySelector('.is-image-drop-target'));
  assert.deepEqual(await page.evaluate(()=>Array.from(document.querySelectorAll('.welcome-composer .composer-image-preview img'),img=>img.alt)),['Open preview of pasted.png','Open preview of dropped one.png','Open preview of dropped two.png']);
- assert.equal(await page.evaluate(()=>document.querySelector('textarea').value),'Explain these [img-0: pasted.png] [img-1: dropped one.png] [img-2: dropped two.png] [file-3: notes.txt] ');
+ assert.equal(await page.evaluate(()=>document.querySelector('textarea').value),'Explain these [img-0] [img-1: dropped one.png] [img-2: dropped two.png] [file-3: notes.txt] ');
  await page.evaluate(()=>document.querySelectorAll('.welcome-composer .composer-image-preview')[1].click());
  await page.waitForFunction(()=>!!document.querySelector('[role="dialog"][aria-label="Image preview: dropped one.png"]'));
  assert.equal(await page.evaluate(()=>!!document.querySelector('[aria-label="Image editing tools"]')),true);

@@ -1,4 +1,5 @@
-import { attachmentKind, normalizeAttachment } from "./attachments";
+import { NewProjectDialog } from "../projects/NewProjectDialog";
+import { attachmentKind, normalizeAttachment, readNativeAttachments } from "./attachments";
 import { reportGUIError } from "../diagnostics";
 import { useTextHistory } from "./useTextHistory";
 import { overlayTags, insertImageTags, removeImageTag, jumpAcrossImageTag, imageAtCursor, snapSelectionOutsideImageTag, positionImageTags, pickerPositionFor, resizeInput, type ImageTagPosition } from "./atMention/helpers";
@@ -42,11 +43,11 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
   const shellRef = useRef<HTMLDivElement>(null);
   const requestRef = useRef(0);
   const nextImageIDRef = useRef(Math.max(-1, ...images.map(image => image.id)) + 1);
-  const imagePickerRef = useRef<HTMLInputElement>(null);
+  const [attachmentPickerOpen, setAttachmentPickerOpen] = useState(false);
   const recoveredImageIDsRef = useRef(new Set<number>());
   const pasteRequestRef = useRef(0);
-  const latestComposerRef = useRef({ attach: (files: File[]) => attachImages(files), value, images });
-  latestComposerRef.current = { attach: (files) => attachImages(files), value, images };
+  const latestComposerRef = useRef({ attach: (files: File[], clipboard = false) => attachImages(files, clipboard), value, images });
+  latestComposerRef.current = { attach: (files, clipboard = false) => attachImages(files, clipboard), value, images };
   const [suggestions, setSuggestions] = useState<InputSuggestion[]>(emptySuggestions);
   const [selected, setSelected] = useState(0);
   const [pickerPosition, setPickerPosition] = useState<{ left: number; top: number } | null>(null);
@@ -212,7 +213,7 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
     if (files.length) {
       pasteRequestRef.current += 1;
       event.preventDefault();
-      attachImages(files);
+      attachImages(files, true);
     } else if (event.clipboardData.getData("text/plain")) {
       pasteRequestRef.current += 1;
     } else {
@@ -227,20 +228,20 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
     void readNativeClipboardImage().then((files) => {
       if (request !== pasteRequestRef.current || !inputRef.current ||
           composer.value !== latestComposerRef.current.value || composer.images !== latestComposerRef.current.images) return;
-      latestComposerRef.current.attach(files);
+      latestComposerRef.current.attach(files, true);
     }).catch((error: unknown) => {
       if (request === pasteRequestRef.current) notifyError(`Unable to paste image: ${String(error)}`);
     });
   }
 
-  function attachImages(files: File[]) {
+  function attachImages(files: File[], clipboard = false) {
     files = files.map(normalizeAttachment);
     if (!files.length || !onImagesChange) return;
     if (files.some(file => file.size > 5 * 1024 * 1024) || [...images.map(image => image.blob?.size ?? 0), ...files.map(file => file.size)].reduce((sum, size) => sum + size, 0) > 20 * 1024 * 1024) { notifyError("Attachments must be at most 5 MiB each and 20 MiB in total"); return; }
     const pasted = files.map((file) => {
       const id = nextImageIDRef.current++;
       const kind = attachmentKind(file);
-      return { blob: file, kind, id, name: file.name || `image-${id}.png`, tag: `[${kind === "image" ? "img" : "file"}-${id}: ${(file.name || `image-${id}.png`).replace(/[\[\]\r\n]/g, "_")}]`, url: URL.createObjectURL(file) };
+      return { blob: file, kind, id, name: file.name || `image-${id}.png`, tag: clipboard && kind === "image" ? `[img-${id}]` : `[${kind === "image" ? "img" : "file"}-${id}: ${(file.name || `image-${id}.png`).replace(/[\[\]\r\n]/g, "_")}]`, url: URL.createObjectURL(file) };
     });
     if (!pasted.length) return;
     const input = inputRef.current;
@@ -445,11 +446,13 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
       ) : null}
     </div>
     {onImagesChange ? <>
-      <input aria-label="Choose files" hidden multiple onChange={(event) => {
-        attachImages(Array.from(event.currentTarget.files ?? []));
-        event.currentTarget.value = "";
-      }} ref={imagePickerRef} type="file" />
-      <button aria-label="Attach files" title="Attach files" className="composer-image-upload" onClick={() => imagePickerRef.current?.click()} type="button">
+      {attachmentPickerOpen ? createPortal(<NewProjectDialog isOpen folderOnly title="Attach files" onConfirmLocalFolder={() => {}} onClose={() => setAttachmentPickerOpen(false)} onConfirmFiles={async paths => {
+        const composer = latestComposerRef.current;
+        const files = await readNativeAttachments(paths);
+        if (composer.value !== latestComposerRef.current.value || composer.images !== latestComposerRef.current.images) throw new Error("The message changed. Select the files again.");
+        latestComposerRef.current.attach(files);
+      }} />, document.body) : null}
+      <button aria-label="Attach files" title="Attach files" className="composer-image-upload" onClick={() => setAttachmentPickerOpen(true)} type="button">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" /></svg>
       </button>
     </> : null}

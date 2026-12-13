@@ -18,6 +18,7 @@ type attachmentResult struct {
 func pasteAttachment(request uint64) tea.Cmd {
 	return func() tea.Msg {
 		image, err := attachments.Clipboard()
+		image.Tag = "clipboard"
 		return attachmentResult{request: request, images: []daemon.Image{image}, err: err}
 	}
 }
@@ -38,7 +39,11 @@ func (m model) attachImages(images []daemon.Image) model {
 		if image.Kind == "file" {
 			kind = "file"
 		}
-		image.Tag = fmt.Sprintf("[%s-%d: %s]", kind, m.nextImage, name)
+		if image.Tag == "clipboard" {
+			image.Tag = fmt.Sprintf("[img-%d]", m.nextImage)
+		} else {
+			image.Tag = fmt.Sprintf("[%s-%d: %s]", kind, m.nextImage, name)
+		}
 		m.draft = append(m.draft, []rune(" "+image.Tag+" ")...)
 		m.images = append(m.images, image)
 	}

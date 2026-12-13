@@ -47,8 +47,8 @@ func TestFileAttachmentsReachAgentAndPersist(t *testing.T) {
 	pdf := []byte("%PDF-1.7\nattachment bytes")
 	tag := "[file-0: report.pdf]"
 	response := postJSONForServerTest(t, base+"/"+chat.ID+"/messages", map[string]any{
-		"content": "Inspect " + tag + " [img-0: screen.png]",
-		"images":  []map[string]string{{"name": "screen.png", "tag": "[img-0: screen.png]", "data": "data:image/png;base64," + base64.StdEncoding.EncodeToString(png)}},
+		"content": "Inspect " + tag + " [img-0: screen.png] [img-9]",
+		"images":  []map[string]string{{"name": "screen.png", "tag": "[img-0: screen.png]", "data": "data:image/png;base64," + base64.StdEncoding.EncodeToString(png)}, {"name": "clipboard.png", "tag": "[img-9]", "data": "data:image/png;base64," + base64.StdEncoding.EncodeToString(png)}},
 		"files":   []map[string]string{{"name": "report.pdf", "tag": tag, "data": "data:application/pdf;base64," + base64.StdEncoding.EncodeToString(pdf)}},
 	})
 	body, err := io.ReadAll(response.Body)
@@ -60,7 +60,7 @@ func TestFileAttachmentsReachAgentAndPersist(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(session.ImageFiles) != 1 {
+	if len(session.ImageFiles) != 2 {
 		t.Fatalf("image was not attached: %+v", session.ImageFiles)
 	}
 	if len(session.FileAttachments) != 1 {
@@ -74,6 +74,9 @@ func TestFileAttachmentsReachAgentAndPersist(t *testing.T) {
 		found := false
 		for _, message := range session.Messages {
 			if message.Role == "user" && strings.Contains(message.Content, savedTag) {
+				if strings.Contains(message.Content, "clipboard.png") {
+					t.Fatal("clipboard tag gained a filename")
+				}
 				found = true
 				if strings.Contains(message.Content, path) {
 					t.Fatal("internal path leaked into visible message")
@@ -117,5 +120,32 @@ func TestAttachmentExpansionOnlyIncludesReferencedFiles(t *testing.T) {
 	result := atmention.ExpandAttachments("Read [file-1: report.pdf]", "", attachments)
 	if !strings.Contains(result, "/private/report.pdf") || strings.Contains(result, "/private/other.txt") {
 		t.Fatalf("incorrect expansion: %s", result)
+	}
+}
+
+func TestFilePickerReadsSelectedFiles(t *testing.T) {
+	server, stop := startServerForTest(t, serverruntime.Options{})
+	defer stop()
+	path := filepath.Join(t.TempDir(), "selected report.pdf")
+	data := []byte("%PDF-selected document")
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	response := postJSONForServerTest(t, server.URL+"/__solomon/filesystem-attachments", map[string]any{"paths": []string{path}})
+	if response.StatusCode != http.StatusOK {
+		response.Body.Close()
+		t.Fatalf("file picker status: %d", response.StatusCode)
+	}
+	var files []clipboard.DroppedImage
+	decodeServerTestJSON(t, response, &files)
+	if len(files) != 1 || files[0].Name != filepath.Base(path) || !strings.HasSuffix(files[0].Data, base64.StdEncoding.EncodeToString(data)) {
+		t.Fatalf("selected file changed: %+v", files)
+	}
+	for _, paths := range [][]string{nil, {"relative.pdf"}, {filepath.Dir(path)}} {
+		response := postJSONForServerTest(t, server.URL+"/__solomon/filesystem-attachments", map[string]any{"paths": paths})
+		response.Body.Close()
+		if response.StatusCode != http.StatusBadRequest {
+			t.Fatalf("invalid picker paths accepted: %v", paths)
+		}
 	}
 }

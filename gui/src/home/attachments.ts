@@ -1,4 +1,4 @@
-import { nativeBindings } from "../platform";
+import { nativeBindings, postJSON } from "../platform";
 
 export function attachmentFiles(data: DataTransfer): File[] {
   const files = Array.from(data.items ?? []).filter(item => item.kind === "file").flatMap(item => item.getAsFile() ?? []);
@@ -30,8 +30,8 @@ export function supportsNativeAttachments(): boolean {
 export async function readNativeAttachments(paths: string[]): Promise<File[]> {
   const bridge = nativeBindings()?.ServerBridge;
   const read = bridge?.ReadDroppedFiles ?? bridge?.ReadDroppedImages;
-  if (!read) throw new Error("Native file attachments are unavailable in this desktop build");
-  const files = await read(paths);
+  const files = read ? await read(paths) : await postJSON("/__solomon/filesystem-attachments", {paths}, "Unable to read selected files");
+  if (!Array.isArray(files) || files.some(file => !file || typeof file.name !== "string" || typeof file.data !== "string")) throw new Error("Invalid file attachment response");
   return Promise.all(files.map(async file => {
     const blob = await (await fetch(file.data)).blob();
     return new File([blob], file.name, { type: blob.type });

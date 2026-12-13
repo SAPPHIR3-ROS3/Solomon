@@ -4,6 +4,8 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/clipboard"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -85,4 +87,28 @@ func attachIncomingFiles(projectID string, sess *chatstore.Session, content stri
 	}
 	committed = true
 	return content, nil
+}
+
+func (a *projectAPI) handleFilesystemAttachments(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeAPIError(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
+		return
+	}
+	var request struct {
+		Paths []string `json:"paths"`
+	}
+	if err := decodeJSONBody(w, r, &request, 1<<20); err != nil {
+		writeAPIError(w, http.StatusBadRequest, err)
+		return
+	}
+	if len(request.Paths) == 0 || len(request.Paths) > 100 {
+		writeAPIError(w, http.StatusBadRequest, errors.New("select between 1 and 100 files"))
+		return
+	}
+	files, err := clipboard.ReadDroppedFiles(request.Paths)
+	if err != nil {
+		writeAPIError(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, files)
 }

@@ -38,7 +38,7 @@ test('composer pastes browser images once, recovers native images, and preserves
     // A WebView may never emit a paste event for an image. Only the shortcut fires.
     await input.evaluate(node => node.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'v', ctrlKey: true })));
     await page.waitForFunction(() => document.querySelector('output').textContent === '1');
-    assert.equal((await input.inputValue()).trim(), '[img-0: clipboard.png]');
+    assert.equal((await input.inputValue()).trim(), '[img-0]');
 
     // A browser exposing the image must not also attach the native fallback.
     await page.evaluate(async () => {
@@ -53,7 +53,7 @@ test('composer pastes browser images once, recovers native images, and preserves
     await page.waitForFunction(() => document.querySelector('output').textContent === '2');
     await page.waitForTimeout(150);
     assert.equal(await page.locator('output').textContent(), '2');
-    assert.equal((await input.inputValue()).match(/\[img-1: screenshot\.png\]/g).length, 1);
+    assert.equal((await input.inputValue()).match(/\[img-1\]/g).length, 1);
 
     // A genuine text paste retains browser behavior, even with a pending read.
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -73,7 +73,7 @@ test('composer pastes browser images once, recovers native images, and preserves
     // Context-menu paste can supply an empty event instead of a shortcut.
     await input.evaluate(node => node.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: new DataTransfer() })));
     await page.waitForFunction(() => document.querySelector('output').textContent === '1');
-    assert.ok((await input.inputValue()).includes('[img-2: clipboard.png]'));
+    assert.ok((await input.inputValue()).includes('[img-2]'));
   } finally { await page.close(); }
 });
 
@@ -83,9 +83,15 @@ test('paperclip selects documents, named tags remove them, and mixed drops prese
   try {
     await page.route('**/__paste', route => route.fulfill({ contentType: 'text/html', body: '<div id="root"></div><script type="module" src="/__paste.tsx"></script>' }));
     await page.goto(`${server.resolvedUrls.local[0]}__paste`);
-    const picker = page.waitForEvent('filechooser');
+    await page.route('**/__solomon/filesystem-directories?*', route => route.fulfill({json: {path:'/tmp', homePath:'/tmp', entries:[{name:'report.pdf', path:'/tmp/report.pdf', isDirectory:false}]}}));
+    await page.route('**/__solomon/filesystem-attachments', route => route.fulfill({json: [{name:'report.pdf', data:'data:application/pdf;base64,JVBERi0xLjc='}]}));
+    let systemPickerOpened = false;
+    page.on('filechooser', () => { systemPickerOpened = true; });
     await page.getByRole('button', { name: 'Attach files', exact: true }).click();
-    await (await picker).setFiles({ name: 'report.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7') });
+    const dialog = page.getByRole('dialog', {name:'Attach files', exact:true});
+    await dialog.getByRole('button', {name:'report.pdf'}).click();
+    await dialog.getByRole('button', {name:'Attach selected files (1)', exact:true}).click();
+    assert.equal(systemPickerOpened, false);
     await page.waitForFunction(() => document.querySelector('output').textContent === '1');
     const input = page.getByRole('textbox', { name: 'Message', exact: true });
     assert.equal((await input.inputValue()).trim(), '[file-0: report.pdf]');
