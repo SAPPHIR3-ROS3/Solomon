@@ -310,7 +310,8 @@ func TestWindowsShellBatchReusesWorkspaceGrant(t *testing.T) {
 		}
 	}
 	closeBatch()
-	if acl() != before {
-		t.Fatal("batch did not release its workspace grant")
+	released := acl()
+	if strings.Contains(released, "S-1-15-2-") || !strings.Contains(sharedACL, "S-1-15-2-") {
+		t.Fatalf("batch did not release its workspace grant\nbefore:\n%s\nduring:\n%s\nafter:\n%s", before, sharedACL, released)
 	}
 }

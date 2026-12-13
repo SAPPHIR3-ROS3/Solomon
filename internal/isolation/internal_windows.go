@@ -303,6 +303,7 @@ func grantWindowsPaths(ctx context.Context, roots []string, sid *windows.SID, gr
 		}
 	}
 	const access = windows.FILE_GENERIC_READ | windows.FILE_GENERIC_WRITE | windows.FILE_GENERIC_EXECUTE | windows.DELETE
+	_ = addWindowsGrant(ctx, sid, grants, `\\.\NUL`, windows.GRANT_ACCESS, windows.FILE_GENERIC_READ|windows.FILE_GENERIC_WRITE)
 	for _, root := range roots {
 		if err := addWindowsGrant(ctx, sid, grants, root, windows.GRANT_ACCESS, access); err != nil {
 			return nil, fmt.Errorf("authorize AppContainer filesystem: %w", err)
