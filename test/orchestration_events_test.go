@@ -34,6 +34,9 @@ func main() { _, _ = sdk.ReadFile("missing.txt", "inspect missing file") }`})
 	)
 	var count atomic.Int32
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if respondToAnthropicTitle(w, r) {
+			return
+		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		if count.Add(1) == 1 {
 			_, _ = io.WriteString(w, first)

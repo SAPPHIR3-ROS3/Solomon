@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	terminal "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/terminal"
 )
 
 func TestWindowsTerminalRedirectedDaemon(t *testing.T) {
@@ -76,7 +76,7 @@ func TestWindowsTerminalHelper(t *testing.T) {
 	}
 	executable, _ := os.Executable()
 	cwd, _ := os.Getwd()
-	process, err := serverruntime.StartTerminalProcessForTest(executable,
+	process, err := terminal.StartTerminalProcessForTest(executable,
 		[]string{"-test.run=^TestWindowsTerminalHelper$", "--", "child"}, cwd)
 	if err != nil {
 		t.Fatal(err)

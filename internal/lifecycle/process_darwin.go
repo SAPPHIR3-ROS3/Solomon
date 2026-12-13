@@ -3,6 +3,7 @@ package lifecycle
 import (
 	"bytes"
 	"os"
+	"path/filepath"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
 	"golang.org/x/sys/unix"
@@ -20,6 +21,14 @@ func processExecutable(pid int) string {
 		return ""
 	}
 	return string(data[4 : 4+end])
+}
+
+func canonicalExecutable(path string) string {
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil || resolved == "" {
+		return path
+	}
+	return resolved
 }
 func installedDesktopProcesses(executable string) ([]desktopUpdateProcess, error) {
 	processes, err := unix.SysctlKinfoProcSlice("kern.proc.uid", os.Getuid())

@@ -1,6 +1,7 @@
 package test
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"net/http"
@@ -70,7 +71,12 @@ func TestUsageIsolationWebPolicy(t *testing.T) {
 					return "", err
 				}
 				defer close()
-				out, err := isolation.CombinedOutput(cmd)
+				var stdout, stderr bytes.Buffer
+				cmd.Stdout, cmd.Stderr = &stdout, &stderr
+				err = isolation.Start(cmd)
+				if err == nil {
+					err = cmd.Wait()
+				}
 				close()
 				if backend == "docker" {
 					name := ""
@@ -85,7 +91,10 @@ func TestUsageIsolationWebPolicy(t *testing.T) {
 					}
 					stop()
 				}
-				return string(out), err
+				if err != nil && stderr.Len() > 0 {
+					err = fmt.Errorf("%w: %s", err, stderr.String())
+				}
+				return stdout.String(), err
 			}
 			bridge := `/tmp/solomon-tools/solomon -test.run='^TestUsageWebChild$' -- --usage-web-child ` + target.URL
 			before := hits.Load()

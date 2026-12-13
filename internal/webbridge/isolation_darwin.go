@@ -2,6 +2,7 @@ package webbridge
 
 import (
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -29,6 +30,9 @@ func isolateNetwork(cmd *exec.Cmd, socket string, browser bool) error {
 	if !browser {
 		profile += "(allow network-outbound (remote unix-socket (path-literal (param \"PROXY_SOCKET\"))))"
 	}
+	if allow := darwinProxyAllow(cmd); allow != "" {
+		profile += allow
+	}
 	cmd.Args = append([]string{seatbelt, "-D", "WEB_SOCKET=" + realSocket, "-D", "PROXY_SOCKET=" + ProxySocketPath(realSocket), "-p", profile, cmd.Path}, cmd.Args[1:]...)
 	cmd.Path = seatbelt
 	return nil
@@ -36,4 +40,16 @@ func isolateNetwork(cmd *exec.Cmd, socket string, browser bool) error {
 
 func RunBrowserChild([]string) error {
 	return fmt.Errorf("browser namespace child is available only on Linux")
+}
+
+func darwinProxyAllow(cmd *exec.Cmd) string {
+	addr := getEnvVar(cmd.Env, DarwinProxyEnv)
+	if addr == "" {
+		return ""
+	}
+	_, port, err := net.SplitHostPort(addr)
+	if err != nil || port == "" {
+		return ""
+	}
+	return "\n (allow network-outbound (remote ip \"localhost:" + port + "\"))"
 }

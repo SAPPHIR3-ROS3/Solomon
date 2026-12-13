@@ -25,10 +25,16 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/acp/` | ACP transport, session lifecycle, model configuration and client integration | [ACP integration](../user-guide/acp.md) |
 | `internal/modelreasoning/` | Automatic provider reasoning capability decoding and model-scoped metadata cache | [ACP integration](../user-guide/acp.md) |
 | `internal/server/` | Local HTTP host: health, Vite reverse proxy, process lifecycle | [Local server](server.md) |
+| `internal/server/customization/` | Customization HTTP APIs for rules, skills, models, and agents | [Local server](server.md) |
+| `internal/server/httpx/` | Shared HTTP request decoding and response helpers | [Local server](server.md) |
+| `internal/server/quota/` | Provider quota parsing and reset APIs | [Local server](server.md) |
+| `internal/server/sleepinhibitor/` | Platform sleep inhibition during active runs | [Local server](server.md) |
+| `internal/server/terminal/` | Terminal sessions, process adapters, and HTTP endpoints | [Local server](server.md) |
 | `internal/server/clone/` | Git repository cloning and discovery of GitHub, Git credential helper, and SSH identities | [Local server](server.md) |
 | `internal/guicustom/` | Local daemon client for chat-driven GUI customization without restarting sessions | [Local server](server.md#development-frontend) |
 | `internal/agent/slash/` | Slash command dispatch (`dispatch.go`) | [Skills and slash](skills-and-slash.md) |
 | `internal/agent/runtime/` | REPL, turns, session I/O, MCP init, Cursor hooks | [Runtime hub](runtime.md) |
+| `internal/agent/subagent/` | Active subagent registry and lifecycle tracking | [Runtime hub](runtime.md) |
 | `internal/agent/runtime/btw/` | Transient `/btw` side questions and output buffering | [Agent turn pipeline](agent-turn-pipeline.md#btw-side-stream) |
 | `internal/agent/runtime/btw/input/` | Terminal acquisition for `/btw` listener input | [Agent turn pipeline](agent-turn-pipeline.md#btw-side-stream) |
 | `internal/agent/runtime/btw/listener/` | Streaming-time `/btw` trigger listener | [Agent turn pipeline](agent-turn-pipeline.md#btw-side-stream) |
@@ -56,6 +62,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/project/` | Project hex id, workspace root resolution | [Sessions and storage](sessions-and-storage.md) |
 | `internal/paths/` | `~/.solomon` layout helpers | [Sessions and storage](sessions-and-storage.md) |
 | `internal/config/` | TOML config load/merge | [Configuration](../user-guide/configuration.md) |
+| `internal/config/guisettings/` | GUI settings document and persistence | [Configuration](../user-guide/configuration.md) |
 | `internal/prompt/` | System prompt render (`RenderAgent`, `RenderChat`) | [Plan vs build](plan-vs-build.md) |
 | `internal/prompt/templates/` | Embedded `.tmpl` defaults (copied to `~/.solomon/prompts/templates/` at runtime) | [Plan vs build](plan-vs-build.md), [Configuration](../user-guide/configuration.md#prompt_templates-system-prompt-templates) |
 | `internal/prompt/shellutils/` | OS-specific shell hints in templates | [Supporting packages](supporting-packages.md) |
@@ -133,6 +140,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/auth/openai/codex/` | ChatGPT Sub OAuth, token refresh | [LLM layer](llm-layer.md) |
 | `internal/auth/openai/codex/chat/` | Codex chat request shaping | [LLM layer](llm-layer.md) |
 | `internal/auth/cursor/` | Cursor Sub OAuth, model catalog, direct Agent endpoint | [LLM layer](llm-layer.md#cursor-sub-direct-agent-connection) |
+| `internal/auth/oauthutil/` | Shared OAuth browser and PKCE utilities | [Supporting packages](supporting-packages.md) |
 | `internal/providersetup/` | Provider onboard during `/connect` | [Supporting packages](supporting-packages.md) |
 | `internal/providerui/` | Provider connection bridge for the desktop UI | [Supporting packages](supporting-packages.md) |
 | `internal/webfetch/` | HTTP client for fetching web content (cookie jar, user agent) | [Supporting packages](supporting-packages.md) |

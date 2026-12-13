@@ -27,6 +27,13 @@ gh() {
    printf 'HTTP/2.0 404 Not Found\n'; return 1 ;;;
  esac
 }
+jq() {
+ [[ "$*" == '-er .id' ]] || return 1
+ local body
+ read -r body
+ [[ "$body" == '{"id":42}' ]] || return 1
+ printf '%s\n' 42
+}
 sleep() { :; }
 source "$1"
 `

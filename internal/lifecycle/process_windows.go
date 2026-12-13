@@ -15,6 +15,8 @@ import (
 
 func processIdentity(pid int) string { return processidentity.Read(pid) }
 
+func canonicalExecutable(path string) string { return path }
+
 func processExecutable(pid int) string {
 	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
 	if err != nil {

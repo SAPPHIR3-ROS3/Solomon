@@ -29,6 +29,9 @@ func ProxySocketPath(gatewaySocket string) string {
 // private socket directory. The SOCKS connection carries HTTP(S) only. The
 // daemon checks each HTTP request and opens all upstream connections itself.
 func ConfigureSandboxProxy(ctx context.Context, cmd *exec.Cmd, gatewaySocket string, authorize func(string) error) (func(), error) {
+	if runtime.GOOS == "darwin" {
+		return configureDarwinSandboxProxy(ctx, cmd)
+	}
 	dir := filepath.Dir(gatewaySocket)
 	ca, err := createProxyCA(dir)
 	if err != nil {

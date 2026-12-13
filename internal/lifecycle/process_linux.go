@@ -53,3 +53,5 @@ func processExecutable(pid int) string {
 	p, _ := os.Readlink(fmt.Sprintf("/proc/%d/exe", pid))
 	return strings.TrimSuffix(p, " (deleted)")
 }
+
+func canonicalExecutable(path string) string { return path }

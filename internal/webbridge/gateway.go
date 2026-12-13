@@ -20,6 +20,42 @@ import (
 )
 
 const socketEnv = "SOLOMON_WEB_SOCKET"
+const DarwinProxyEnv = "SOLOMON_DARWIN_PROXY"
+
+func configureDarwinSandboxProxy(ctx context.Context, cmd *exec.Cmd) (func(), error) {
+	addr, ca, cleanup, err := startDarwinLoopbackProxy(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if cmd.Env == nil {
+		cmd.Env = []string{}
+	}
+	configureProxyEnv(cmd, "http://"+addr, ca)
+	cmd.Env = setEnvVar(cmd.Env, "GIT_SSL_NO_VERIFY", "true")
+	cmd.Env = setEnvVar(cmd.Env, DarwinProxyEnv, addr)
+	return cleanup, nil
+}
+
+func startDarwinLoopbackProxy(ctx context.Context) (string, *proxyCA, func(), error) {
+	ca, err := createProxyCA("")
+	if err != nil {
+		return "", nil, nil, fmt.Errorf("initialize managed web proxy CA: %w", err)
+	}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		_ = os.RemoveAll(filepath.Dir(ca.certPath))
+		return "", nil, nil, fmt.Errorf("start managed web proxy: %w", err)
+	}
+	policy, cancel := context.WithCancel(ctx)
+	server := &http.Server{Handler: &interceptProxy{policy: policy, ca: ca}}
+	go func() { _ = server.Serve(listener) }()
+	return listener.Addr().String(), ca, func() {
+		cancel()
+		_ = server.Close()
+		_ = listener.Close()
+		_ = os.RemoveAll(filepath.Dir(ca.certPath))
+	}, nil
+}
 
 func StartBrowser(policy func() context.Context) (string, string, func(), error) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -58,7 +94,33 @@ func Isolate(ctx context.Context, cmd *exec.Cmd) (func(), error) {
 		return func() {}, nil
 	}
 	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
-		return isolateProxy(ctx, cmd)
+		socket, closeGateway, err := Gateway(ctx)
+		if err != nil {
+			return nil, err
+		}
+		cmd.Env = append(cmd.Environ(), socketEnv+"="+socket)
+		closeProxy, err := isolateProxy(ctx, cmd)
+		if err != nil {
+			closeGateway()
+			return nil, err
+		}
+		return func() { closeProxy(); closeGateway() }, nil
+	}
+	if runtime.GOOS == "darwin" {
+		addr, ca, closeProxy, err := startDarwinLoopbackProxy(ctx)
+		if err != nil {
+			return nil, err
+		}
+		cmd.Env = append(cmd.Environ(), DarwinProxyEnv+"="+addr)
+		socket, closeIsolation, err := startIsolated(cmd, func() context.Context { return ctx }, false)
+		if err != nil {
+			closeProxy()
+			return nil, err
+		}
+		cmd.Env = append(cmd.Environ(), socketEnv+"="+socket)
+		configureProxyEnv(cmd, "http://"+addr, ca)
+		cmd.Env = setEnvVar(cmd.Env, "GIT_SSL_NO_VERIFY", "true")
+		return func() { closeProxy(); closeIsolation() }, nil
 	}
 	socket, close, err := startIsolated(cmd, func() context.Context { return ctx }, false)
 	if err != nil {

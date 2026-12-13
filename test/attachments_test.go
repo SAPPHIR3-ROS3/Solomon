@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -81,7 +82,7 @@ func TestFileAttachmentsReachAgentAndPersist(t *testing.T) {
 				if strings.Contains(message.Content, path) {
 					t.Fatal("internal path leaked into visible message")
 				}
-				if !strings.Contains(message.APIContent, path) {
+				if !strings.Contains(message.APIContent, strconv.Quote(path)) {
 					t.Fatal("agent did not receive attachment path")
 				}
 			}

@@ -783,6 +783,9 @@ function Install-Solomon {
             if ($LASTEXITCODE -ne 0) { Write-Warning "Agent Permissions unchanged. The signed helper may require a newer Solomon release or administrator authorization." }
         } catch {
             Write-Warning "Agent Permissions unchanged. $($_.Exception.Message)"
+        } finally {
+            # The CLI version check succeeded. The optional helper must not change the installer exit code.
+            $global:LASTEXITCODE = 0
         }
         $cmd = Get-Command solomon -ErrorAction SilentlyContinue
         if ($cmd) {

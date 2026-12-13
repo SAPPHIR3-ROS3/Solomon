@@ -3,14 +3,16 @@ package isolation
 import (
 	"context"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"syscall"
 	"time"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 )
 
 func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket string) (func(), error) {
@@ -74,6 +76,14 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 		profile += fmt.Sprintf("(allow network-outbound (remote unix-socket (path-literal %s)))", strconv.Quote(socket))
 		profile += fmt.Sprintf("(allow network-outbound (remote unix-socket (path-literal %s)))(allow file-read* (subpath %s))",
 			strconv.Quote(webbridge.ProxySocketPath(socket)), strconv.Quote(filepath.Dir(socket)))
+		if addr := policy.Environment[webbridge.DarwinProxyEnv]; addr != "" {
+			_, port, err := net.SplitHostPort(addr)
+			if err != nil {
+				cleanup()
+				return nil, err
+			}
+			profile += fmt.Sprintf("(allow network-outbound (remote ip \"localhost:%s\"))", port)
+		}
 	}
 	args := []string{"-p", profile, cmd.Path}
 	args = append(args, cmd.Args[1:]...)

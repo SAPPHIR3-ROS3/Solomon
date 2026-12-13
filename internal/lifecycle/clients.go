@@ -162,7 +162,7 @@ func sameExecutable(a, b string) bool {
 	if runtime.GOOS == "windows" {
 		return strings.EqualFold(filepath.Clean(a), filepath.Clean(b))
 	}
-	return a == b
+	return canonicalExecutable(a) == canonicalExecutable(b)
 }
 func requestClientStop(client desktopUpdateProcess) error {
 	if processIdentity(client.pid) != client.identity {
