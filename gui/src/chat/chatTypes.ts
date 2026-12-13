@@ -3,6 +3,8 @@ import type { FileAccessLevel, WebAccessLevel, UsageAccessLevel } from "./permis
 export type ChatSource = "daemon";
 
 export type ChatImage = {
+  kind?: "image" | "file";
+  tag?: string;
   name: string;
   url: string;
 };

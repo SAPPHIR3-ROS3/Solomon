@@ -93,7 +93,14 @@ func (a *chatAPI) attachIncomingImages(projectID string, sess *chatstore.Session
 		}
 		created = append(created, filePath)
 		addedFiles[seq] = filePath
-		if index < len(tags) {
+		if incomingImage.Tag != "" {
+			if !strings.Contains(nextContent, incomingImage.Tag) {
+				cleanup()
+				return content, errors.New("image attachment tag is missing from content")
+			}
+			label := strings.NewReplacer("[", "_", "]", "_", "\n", "_", "\r", "_").Replace(filepath.Base(incomingImage.Name))
+			nextContent = strings.Replace(nextContent, incomingImage.Tag, images.VisibleTag(seq)+" ("+label+")", 1)
+		} else if index < len(tags) {
 			nextContent = strings.ReplaceAll(nextContent, tags[index][0], images.VisibleTag(seq))
 		} else {
 			nextContent = strings.TrimSpace(nextContent + " " + images.VisibleTag(seq))

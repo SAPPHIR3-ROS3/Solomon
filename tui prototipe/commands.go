@@ -2,6 +2,7 @@ package main
 
 import (
 	tea "github.com/charmbracelet/bubbletea"
+	"solomon-tui-prototypes/attachments"
 	"strings"
 )
 
@@ -48,7 +49,15 @@ func (m model) submitPrompt() (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	prompt := strings.TrimSpace(string(m.draft))
-	if m.sessionLoading {
+	if images, handled, err := attachments.ReadPaths(prompt); handled {
+		if err != nil {
+			m.status = "Attachment failed: " + err.Error()
+			return m, nil
+		}
+		m.draft = nil
+		return m.attachImages(images), nil
+	}
+	if m.sessionLoading || m.attachmentLoading {
 		return m, nil
 	}
 	if prompt == "/sessions" || prompt == "/resume" || strings.HasPrefix(prompt, "/resume ") {

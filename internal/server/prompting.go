@@ -37,7 +37,7 @@ func (a *chatAPI) handleSendChatMessage(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	content := strings.TrimSpace(req.Content)
-	if content == "" && len(req.Images) == 0 {
+	if content == "" && len(req.Images) == 0 && len(req.Files) == 0 {
 		writeAPIError(w, http.StatusBadRequest, errors.New("message is empty"))
 		return
 	}
@@ -52,7 +52,7 @@ func (a *chatAPI) handleSendChatMessage(w http.ResponseWriter, r *http.Request, 
 	}
 	generateTitle := needsChatTitleGeneration(sess)
 	if slash.IsCommand(content) {
-		if len(req.Images) != 0 || len(req.Clips) != 0 {
+		if len(req.Images) != 0 || len(req.Files) != 0 || len(req.Clips) != 0 {
 			writeAPIError(w, http.StatusBadRequest, errors.New("send attachments as a message, separately from slash commands"))
 			return
 		}
@@ -102,6 +102,9 @@ func (a *chatAPI) handleSendChatMessage(w http.ResponseWriter, r *http.Request, 
 	previousImageFiles := cloneImageFiles(sess.ImageFiles)
 	previousImageSeq := sess.ImageSeq
 	content, err = a.attachIncomingImages(projectID, sess, content, req.Images)
+	if err == nil {
+		content, err = attachIncomingFiles(projectID, sess, content, req.Files)
+	}
 	if err != nil {
 		run.cancel()
 		a.finishRun(key, run)

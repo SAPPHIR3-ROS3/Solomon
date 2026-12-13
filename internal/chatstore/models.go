@@ -114,6 +114,7 @@ type Session struct {
 	LastCommitOID            string            `json:"last_commit_oid,omitempty"`
 	ImageSeq                 int               `json:"image_seq,omitempty"`
 	ImageFiles               map[int]string    `json:"image_files,omitempty"`
+	FileAttachments          map[string]string `json:"file_attachments,omitempty"`
 	TerminalClips            map[string]string `json:"terminal_clips,omitempty"`
 	ActivatedInstructionDirs []string          `json:"activated_instruction_dirs,omitempty"`
 	UncompactedRaw           []UncompactedDump `json:"uncompactedRaw,omitempty"`

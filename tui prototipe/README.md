@@ -61,7 +61,7 @@ The separate artifact gallery contains illustrative plan, decision summary, diff
 
 A stateful input normalizer handles SGR and legacy X10 wheel/click reports before Bubble Tea decoding, including fragmented reads. Mouse bytes never become composer text. Bracketed paste is preserved. A normalized pipe avoids races between terminal polling and buffered reads. Raw terminal attributes are restored on exit.
 
-Scrolling clamps to real viewport limits. Layout changes, resize and fold/expand preserve an artifact anchor. Idle mockups do not repaint on a timer. The composer supports append, backspace, paste, multiline entry, history and slash completion. Cursor editing, live attachment upload, real permissions/checkpoint actions and persistence remain outside the mockup.
+Scrolling clamps to real viewport limits. Layout changes, resize and fold/expand preserve an artifact anchor. Idle mockups do not repaint on a timer. The composer supports append, backspace, paste, multiline entry, history and slash completion. Ctrl+V attaches a clipboard image. Drop image or document files into a terminal that pastes local file paths; bracketed drops attach immediately, while plain paths attach when Enter is pressed. Tags include filenames, and Backspace removes the complete tag. Attachments are sent through the daemon with a 5 MiB per-file and 20 MiB combined limit. Linux clipboard reads use existing wl-paste or xclip commands; no packages are installed. Cursor editing and real checkpoint actions remain outside the mockup.
 
 ## Build and verify
 

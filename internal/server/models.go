@@ -180,6 +180,7 @@ type sendChatRequest struct {
 	Mode        string          `json:"mode,omitempty"`
 	Content     string          `json:"content"`
 	Images      []incomingImage `json:"images,omitempty"`
+	Files       []incomingImage `json:"files,omitempty"`
 	Clips       []incomingClip  `json:"clips,omitempty"`
 	Surface     string          `json:"surface,omitempty"`
 }
@@ -192,6 +193,7 @@ type incomingClip struct {
 }
 
 type incomingImage struct {
+	Tag  string `json:"tag,omitempty"`
 	Data string `json:"data,omitempty"`
 	Name string `json:"name,omitempty"`
 	URL  string `json:"url,omitempty"`

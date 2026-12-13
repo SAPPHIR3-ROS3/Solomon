@@ -145,7 +145,7 @@
   .editor-empty .welcome-ascii-banner { max-width: 100%; overflow: hidden; }
 }
 
-.composer-image-upload, .editor-save { display: none; }
+.editor-save { display: none; }
 @media (max-width: 720px), (pointer: coarse) and (max-width: 1024px) {
   .view-switch button { min-width: 0; width: 50%; }
   .editor-save {
@@ -207,8 +207,8 @@
   }
   .welcome-composer:has(.composer-image-upload) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "field" "tools";
+    grid-template-columns: 36px minmax(0, 1fr);
+    grid-template-areas: "field field" "attach tools";
     align-items: center;
     row-gap: 2px;
   }

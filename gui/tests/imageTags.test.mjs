@@ -117,3 +117,12 @@ test('recovers a Java snippet with single-backtick delimiters as one code block'
   assert.ok(html.includes('src="/images/sailboat.png"'));
   assert.ok(html.includes('type="button"'));
 });
+
+test('named image and document tags keep filename badges after reopening', () => {
+  const content = '[img-4: screenshot.png] [file-123-0: report.pdf]';
+  const html = render(content);
+  assert.equal(badges(html), 2);
+  assert.ok(html.includes('>[img-4: screenshot.png]</span>'));
+  assert.ok(html.includes('>[file-123-0: report.pdf]</span>'));
+  assert.equal(render(JSON.parse(JSON.stringify({content})).content), html);
+});

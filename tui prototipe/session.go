@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"os"
+	"solomon-tui-prototypes/daemon"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/tui/live"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/tui/state"
@@ -13,6 +14,8 @@ type sessionMessage struct {
 	Text string
 }
 type sessionSnapshot struct {
+	Images                                          []daemon.Image
+	NextImage                                       int
 	Variant, Width, Height, Scroll, Selected, Frame int
 	Draft                                           string
 	Messages                                        []sessionMessage
@@ -33,7 +36,7 @@ type sessionSnapshot struct {
 }
 
 func (m model) saveSession(token string) error {
-	value := sessionSnapshot{Variant: m.variant, Width: m.width, Height: m.height, Scroll: m.scroll, Selected: m.selected, Frame: m.frame, Draft: string(m.draft), Streaming: string(m.streaming), Revealed: m.revealed, Details: m.details, Palette: m.palette, History: m.history, HistoryIndex: m.historyIndex, Suggestion: m.suggestion, MenuHidden: m.menuHidden, Folded: m.folded, Sections: m.sections, ModelChoice: m.modelChoice, ReasoningChoice: m.reasoningChoice, GUIMenu: m.guiMenu, ComponentOpen: m.componentOpen, ComponentIndex: m.componentIndex, ComponentState: m.componentState, ComponentScroll: m.componentScroll, SubchatScroll: m.subchatScroll, Config: m.liveCfg}
+	value := sessionSnapshot{Images: m.images, NextImage: m.nextImage, Variant: m.variant, Width: m.width, Height: m.height, Scroll: m.scroll, Selected: m.selected, Frame: m.frame, Draft: string(m.draft), Streaming: string(m.streaming), Revealed: m.revealed, Details: m.details, Palette: m.palette, History: m.history, HistoryIndex: m.historyIndex, Suggestion: m.suggestion, MenuHidden: m.menuHidden, Folded: m.folded, Sections: m.sections, ModelChoice: m.modelChoice, ReasoningChoice: m.reasoningChoice, GUIMenu: m.guiMenu, ComponentOpen: m.componentOpen, ComponentIndex: m.componentIndex, ComponentState: m.componentState, ComponentScroll: m.componentScroll, SubchatScroll: m.subchatScroll, Config: m.liveCfg}
 	for _, entry := range m.messages {
 		value.Messages = append(value.Messages, sessionMessage{entry.role, entry.text})
 	}
@@ -73,6 +76,8 @@ func (m *model) restoreSession() error {
 	m.selected = value.Selected
 	m.frame = value.Frame
 	m.draft = []rune(value.Draft)
+	m.images = value.Images
+	m.nextImage = value.NextImage
 	m.messages = nil
 	for _, entry := range value.Messages {
 		m.messages = append(m.messages, message{entry.Role, entry.Text})

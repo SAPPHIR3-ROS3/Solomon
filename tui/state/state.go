@@ -10,7 +10,7 @@ import (
 )
 
 const Version = 1
-const MaxBytes = 16 << 20
+const MaxBytes = 32 << 20
 
 type Envelope struct {
 	Version     int             `json:"version"`

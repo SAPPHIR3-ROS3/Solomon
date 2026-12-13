@@ -9,6 +9,8 @@ import { arrayValue, objectValue, stringValue, firstString, messageFromPayload, 
 import type { Chat, ChatImage, ChatPermissions, ChatToolResult } from "./chatTypes";
 
 export type ChatImageInput = {
+  kind?: "image" | "file";
+  tag?: string;
   data: string;
   name: string;
 };
@@ -166,7 +168,7 @@ export async function streamLiveChatMessage(
 ): Promise<void> {
   const endpoint = await serverEndpoint(`${chatPath(projectID, chatID)}/messages`);
   const response = await chatRequest("Unable to send message", endpoint, {
-    body: JSON.stringify({ content, images, clips, fileAccess, webAccess, usageAccess, request_id: requestID, surface: initialClient().surface }),
+    body: JSON.stringify({ content, images: images.filter(image => image.kind !== "file"), files: images.filter(image => image.kind === "file"), clips, fileAccess, webAccess, usageAccess, request_id: requestID, surface: initialClient().surface }),
     headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
     method: "POST",
     signal,
@@ -228,12 +230,14 @@ async function consumeChatStream(
 export async function snapshotComposerImages(images: ComposerImageAttachment[]): Promise<ChatImage[]> {
   return Promise.all(images.map(async (image) => ({
     name: image.name,
+    kind: image.kind,
+    tag: image.tag,
     url: image.blob ? await blobToDataURL(image.blob) : image.url,
   })));
 }
 
 export function chatImageInputs(images: ChatImage[] | undefined): ChatImageInput[] {
-  return (images ?? []).map((image) => ({ data: image.url, name: image.name }));
+  return (images ?? []).map((image) => ({ data: image.url, name: image.name, tag: image.tag, kind: image.kind }));
 }
 
 export function liveChatFromPayload(payload: unknown, projectID: string, imageOrigin = ""): LiveChat {

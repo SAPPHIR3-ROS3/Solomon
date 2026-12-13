@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"os"
+	"solomon-tui-prototypes/attachments"
+	"solomon-tui-prototypes/daemon"
 	"strconv"
 	"strings"
 	"time"
@@ -17,6 +19,10 @@ type tickMsg time.Time
 type message struct{ role, text string }
 
 type model struct {
+	images                                          []daemon.Image
+	nextImage                                       int
+	attachmentLoading                               bool
+	attachmentRequest                               uint64
 	variant, width, height, scroll, frame, selected int
 	draft                                           []rune
 	messages                                        []message
@@ -89,6 +95,16 @@ func (m model) Init() tea.Cmd {
 }
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
+	case attachmentResult:
+		if v.request != m.attachmentRequest {
+			return m, nil
+		}
+		m.attachmentLoading = false
+		if v.err != nil {
+			m.status = "Attachment failed: " + v.err.Error()
+			return m, nil
+		}
+		return m.attachImages(v.images), nil
 	case webApprovalPoll:
 		return m.updateWebApprovals(v)
 	case webApprovalDecision:
@@ -204,6 +220,21 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.componentOpen {
 			return m.handleComponentKey(v)
 		}
+		if v.String() == "ctrl+v" && !m.attachmentLoading {
+			m.attachmentLoading = true
+			m.attachmentRequest++
+			return m, pasteAttachment(m.attachmentRequest)
+		}
+		if v.Paste {
+			images, handled, err := attachments.ReadPaths(string(v.Runes))
+			if handled {
+				if err != nil {
+					m.status = "Attachment failed: " + err.Error()
+					return m, nil
+				}
+				return m.attachImages(images), nil
+			}
+		}
 		var handled bool
 		m, handled = m.guiControlKey(v)
 		if handled {
@@ -303,11 +334,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.draft = nil
 			}
 		case "backspace":
-			if len(m.draft) > 0 {
-				m.draft = m.draft[:len(m.draft)-1]
-			}
+			m = m.backspaceDraft()
 		case "clear_draft":
 			m.draft = nil
+			m.images = nil
 		case "newline":
 			m.draft = append(m.draft, '\n')
 		case "send":

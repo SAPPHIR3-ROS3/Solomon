@@ -13,6 +13,9 @@ func (m model) newThread() model {
 	m.streaming = nil
 	m.revealed = 0
 	m.draft = nil
+	m.images = nil
+	m.attachmentRequest++
+	m.attachmentLoading = false
 	m.scroll = 0
 	m.palette = false
 	m.guiMenu = ""

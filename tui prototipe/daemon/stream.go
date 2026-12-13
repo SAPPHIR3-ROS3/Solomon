@@ -19,6 +19,17 @@ type Event struct {
 }
 
 func (c *Client) Send(ctx context.Context, project, chat, content string, handle func(Event) error) error {
+	return c.SendImages(ctx, project, chat, content, nil, handle)
+}
+
+type Image struct {
+	Kind string `json:"kind,omitempty"`
+	Data string `json:"data"`
+	Name string `json:"name"`
+	Tag  string `json:"tag,omitempty"`
+}
+
+func (c *Client) SendImages(ctx context.Context, project, chat, content string, images []Image, handle func(Event) error) error {
 	if handle == nil {
 		return errors.New("event handler is required")
 	}
@@ -26,7 +37,15 @@ func (c *Client) Send(ctx context.Context, project, chat, content string, handle
 	if err != nil {
 		return err
 	}
-	resp, err := c.request(ctx, http.MethodPost, path+"/messages", map[string]string{"content": content, "surface": "tui"}, "text/event-stream")
+	var pictures, files []Image
+	for _, image := range images {
+		if image.Kind == "file" {
+			files = append(files, image)
+		} else {
+			pictures = append(pictures, image)
+		}
+	}
+	resp, err := c.request(ctx, http.MethodPost, path+"/messages", map[string]any{"content": content, "surface": "tui", "images": pictures, "files": files}, "text/event-stream")
 	if err != nil {
 		return err
 	}

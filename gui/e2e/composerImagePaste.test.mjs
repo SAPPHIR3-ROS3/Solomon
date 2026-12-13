@@ -38,7 +38,7 @@ test('composer pastes browser images once, recovers native images, and preserves
     // A WebView may never emit a paste event for an image. Only the shortcut fires.
     await input.evaluate(node => node.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'v', ctrlKey: true })));
     await page.waitForFunction(() => document.querySelector('output').textContent === '1');
-    assert.equal((await input.inputValue()).trim(), '[img-0]');
+    assert.equal((await input.inputValue()).trim(), '[img-0: clipboard.png]');
 
     // A browser exposing the image must not also attach the native fallback.
     await page.evaluate(async () => {
@@ -53,7 +53,7 @@ test('composer pastes browser images once, recovers native images, and preserves
     await page.waitForFunction(() => document.querySelector('output').textContent === '2');
     await page.waitForTimeout(150);
     assert.equal(await page.locator('output').textContent(), '2');
-    assert.equal((await input.inputValue()).match(/\[img-1\]/g).length, 1);
+    assert.equal((await input.inputValue()).match(/\[img-1: screenshot\.png\]/g).length, 1);
 
     // A genuine text paste retains browser behavior, even with a pending read.
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -73,6 +73,37 @@ test('composer pastes browser images once, recovers native images, and preserves
     // Context-menu paste can supply an empty event instead of a shortcut.
     await input.evaluate(node => node.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: new DataTransfer() })));
     await page.waitForFunction(() => document.querySelector('output').textContent === '1');
-    assert.ok((await input.inputValue()).includes('[img-2]'));
+    assert.ok((await input.inputValue()).includes('[img-2: clipboard.png]'));
+  } finally { await page.close(); }
+});
+
+test('paperclip selects documents, named tags remove them, and mixed drops preserve image previews', async () => {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(10000);
+  try {
+    await page.route('**/__paste', route => route.fulfill({ contentType: 'text/html', body: '<div id="root"></div><script type="module" src="/__paste.tsx"></script>' }));
+    await page.goto(`${server.resolvedUrls.local[0]}__paste`);
+    const picker = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Attach files', exact: true }).click();
+    await (await picker).setFiles({ name: 'report.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7') });
+    await page.waitForFunction(() => document.querySelector('output').textContent === '1');
+    const input = page.getByRole('textbox', { name: 'Message', exact: true });
+    assert.equal((await input.inputValue()).trim(), '[file-0: report.pdf]');
+    assert.equal(await page.locator('.composer-file-preview').textContent(), 'report.pdf');
+    assert.equal(await page.locator('.composer-image-preview img').count(), 0);
+    await page.getByRole('button', { name: 'Remove report.pdf', exact: true }).click();
+    await page.waitForFunction(() => document.querySelector('output').textContent === '0');
+    assert.equal((await input.inputValue()).trim(), '');
+    await page.evaluate(async () => {
+      const data = new DataTransfer();
+      const blob = await (await fetch(window.nativeImage)).blob();
+      data.items.add(new File([blob], 'screenshot.png', {type: 'image/png'}));
+      data.items.add(new File(['document'], 'notes.txt', {type: 'text/plain'}));
+      document.querySelector('textarea').dispatchEvent(new DragEvent('drop', {bubbles: true, cancelable: true, dataTransfer: data}));
+    });
+    await page.waitForFunction(() => document.querySelector('output').textContent === '2');
+    assert.equal((await input.inputValue()).trim(), '[img-1: screenshot.png] [file-2: notes.txt]');
+    assert.equal(await page.locator('.composer-image-preview img').count(), 1);
+    assert.equal(await page.locator('.composer-file-preview').textContent(), 'notes.txt');
   } finally { await page.close(); }
 });

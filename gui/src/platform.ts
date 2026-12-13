@@ -26,6 +26,7 @@ type WailsServerBridge = {
   DaemonRunning?: () => Promise<boolean>;
   SetDaemonEnabled?: (enabled: boolean) => Promise<boolean>;
   ClipboardImage?: () => Promise<string>;
+  ReadDroppedFiles?: (paths: string[]) => Promise<Array<{ name: string; data: string }>>;
   ReadDroppedImages?: (paths: string[]) => Promise<Array<{ name: string; data: string }>>;
 };
 

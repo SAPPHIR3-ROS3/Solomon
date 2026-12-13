@@ -1,3 +1,4 @@
+import { attachmentKind, normalizeAttachment } from "./attachments";
 import { reportGUIError } from "../diagnostics";
 import { useTextHistory } from "./useTextHistory";
 import { overlayTags, insertImageTags, removeImageTag, jumpAcrossImageTag, imageAtCursor, snapSelectionOutsideImageTag, positionImageTags, pickerPositionFor, resizeInput, type ImageTagPosition } from "./atMention/helpers";
@@ -54,7 +55,8 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
   const { isColorPaletteOpen, selectedTool, selectedSketchTool, selectedEraserTool, selectedSelectionTool, textSize, selectedToolColor } = lightboxTools;
   const contextRef = useRef<SuggestionContext | null>(null);
   const selectedImage = images.find((image) => image.id === selectedImageID);
-  const selectedImageIndex = images.findIndex((image) => image.id === selectedImageID);
+  const previewImages = images.filter(image => image.kind !== "file");
+  const selectedImageIndex = previewImages.findIndex((image) => image.id === selectedImageID);
 
   useImageDrop({ canAttachImages, shellRef, latestComposerRef, pasteRequestRef, setIsDraggingImages });
 
@@ -220,10 +222,13 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
   }
 
   function attachImages(files: File[]) {
+    files = files.map(normalizeAttachment);
     if (!files.length || !onImagesChange) return;
-    const pasted = files.filter((file) => file.type.startsWith("image/")).map((file) => {
+    if (files.some(file => file.size > 5 * 1024 * 1024) || [...images.map(image => image.blob?.size ?? 0), ...files.map(file => file.size)].reduce((sum, size) => sum + size, 0) > 20 * 1024 * 1024) { notifyError("Attachments must be at most 5 MiB each and 20 MiB in total"); return; }
+    const pasted = files.map((file) => {
       const id = nextImageIDRef.current++;
-      return { blob: file, id, name: file.name || `image-${id}.png`, tag: `[img-${id}]`, url: URL.createObjectURL(file) };
+      const kind = attachmentKind(file);
+      return { blob: file, kind, id, name: file.name || `image-${id}.png`, tag: `[${kind === "image" ? "img" : "file"}-${id}: ${(file.name || `image-${id}.png`).replace(/[\[\]\r\n]/g, "_")}]`, url: URL.createObjectURL(file) };
     });
     if (!pasted.length) return;
     const input = inputRef.current;
@@ -259,9 +264,9 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
   }
 
   function moveSelectedImage(offset: number) {
-    if (images.length < 2 || selectedImageIndex < 0) return;
-    const nextIndex = (selectedImageIndex + offset + images.length) % images.length;
-    setSelectedImageID(images[nextIndex].id);
+    if (previewImages.length < 2 || selectedImageIndex < 0) return;
+    const nextIndex = (selectedImageIndex + offset + previewImages.length) % previewImages.length;
+    setSelectedImageID(previewImages[nextIndex].id);
   }
 
   function removeImageFromKeyboard(image: ComposerImageAttachment, event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -275,22 +280,22 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
     <>
     <div className={`at-mention-input-shell${isDraggingImages ? " is-image-drop-target" : ""}`} ref={shellRef}>
       {images.length ? (
-        <div aria-label="Pasted images" className="composer-image-previews">
+        <div aria-label="Attachments" className="composer-image-previews">
           {images.map((image) => (
             <figure
               className="composer-image-preview"
               key={image.id}
-              onClick={() => setSelectedImageID(image.id)}
+              onClick={() => { if (image.kind !== "file") setSelectedImageID(image.id); }}
               onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ") {
+                if (image.kind !== "file" && (event.key === "Enter" || event.key === " ")) {
                   event.preventDefault();
                   setSelectedImageID(image.id);
                 }
               }}
-              role="button"
-              tabIndex={0}
+              role={image.kind === "file" ? "group" : "button"}
+              tabIndex={image.kind === "file" ? undefined : 0}
             >
-              <img alt={`Open preview of ${image.name}`} onError={() => refreshImageSource(image)} src={image.url} />
+              {image.kind === "file" ? <span className="composer-file-preview" title={image.name}>{image.name}</span> : <img alt={`Open preview of ${image.name}`} onError={() => refreshImageSource(image)} src={image.url} />}
               <button
                 aria-label={`Remove ${image.name}`}
                 className="composer-image-remove"
@@ -299,7 +304,7 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
                   removeImage(image);
                 }}
                 onClick={(event) => event.stopPropagation()}
-                title="Remove image"
+                title="Remove attachment"
                 type="button"
               >
                 <RemoveImageIcon />
@@ -388,7 +393,7 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
           {imageTagPositions.map((position) => {
             const image = overlayTags(images, clips).find((candidate) => candidate.id === position.id);
             return image ? (
-              <span className={image.tag.startsWith("[terminal-") ? "composer-image-tag composer-terminal-tag" : "composer-image-tag"} key={image.id} style={{ left: position.left, top: position.top, width: position.width }}>
+              <span className={image.tag.startsWith("[terminal-") ? "composer-image-tag composer-terminal-tag" : "composer-image-tag"} key={`${image.id}:${position.top}:${position.left}`} style={{ left: position.left, top: position.top, width: position.width }}>
                 {position.text}
               </span>
             ) : null;
@@ -416,24 +421,24 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
       {selectedImage ? createPortal(
         <ImageLightbox key={selectedImage.id}
           color={selectedToolColor} eraserTool={selectedEraserTool}
-          image={selectedImage} images={images} isColorPaletteOpen={isColorPaletteOpen}
+          image={selectedImage} images={previewImages} isColorPaletteOpen={isColorPaletteOpen}
           onClose={() => setSelectedImageID(null)} onImagesChange={onImagesChange}
           onRefresh={refreshImageSource} onSelectIndex={moveSelectedImage}
           selectedIndex={selectedImageIndex} selectionTool={selectedSelectionTool}
           sketchTool={selectedSketchTool} textSize={textSize} tool={selectedTool}
         >
-          <Toolbar {...lightboxTools} imageCount={images.length} selectedImageIndex={selectedImageIndex} />
+          <Toolbar {...lightboxTools} imageCount={previewImages.length} selectedImageIndex={selectedImageIndex} />
         </ImageLightbox>,
         document.body,
       ) : null}
     </div>
     {onImagesChange ? <>
-      <input accept="image/*" aria-label="Choose images" hidden multiple onChange={(event) => {
+      <input aria-label="Choose files" hidden multiple onChange={(event) => {
         attachImages(Array.from(event.currentTarget.files ?? []));
         event.currentTarget.value = "";
       }} ref={imagePickerRef} type="file" />
-      <button aria-label="Attach images" className="composer-image-upload" onClick={() => imagePickerRef.current?.click()} type="button">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+      <button aria-label="Attach files" title="Attach files" className="composer-image-upload" onClick={() => imagePickerRef.current?.click()} type="button">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m8 13 7-7a3 3 0 0 1 4 4L9 20a5 5 0 0 1-7-7L12 3m-7 13 10-10" /></svg>
       </button>
     </> : null}
     </>

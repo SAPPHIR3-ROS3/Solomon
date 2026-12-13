@@ -22,7 +22,7 @@ export function rehypeImageTags() {
 export function decorateText(node: Text): Array<Text | Element> {
   const result: Array<Text | Element> = [];
   let offset = 0;
-  const pattern = /\[(?:img-\d+|terminal-L\d+-L\d+)\]/g;
+  const pattern = /\[(?:img-\d+(?:: [^\]\r\n]+)?|file-\d+(?:-\d+)?: [^\]\r\n]+|terminal-L\d+-L\d+)\]/g;
   for (const match of node.value.matchAll(pattern)) {
     if (match.index > offset) {
       result.push({ type: "text", value: node.value.slice(offset, match.index) });

@@ -39,6 +39,8 @@ func waitBackend(ch <-chan backendMsg) tea.Cmd {
 }
 
 func (m model) sendBackend(prompt string) (tea.Model, tea.Cmd) {
+	images := m.promptImages(prompt)
+	m.images = nil
 	m.backend.generation++
 	generation := m.backend.generation
 	ctx, cancel := context.WithCancel(context.Background())
@@ -84,7 +86,7 @@ func (m model) sendBackend(prompt string) (tea.Model, tea.Cmd) {
 				return
 			}
 			attempted = true
-			err = client.Send(ctx, project, chat, prompt, func(event daemon.Event) error {
+			err = client.SendImages(ctx, project, chat, prompt, images, func(event daemon.Event) error {
 				if !emit(backendMsg{event: &event}) {
 					return ctx.Err()
 				}

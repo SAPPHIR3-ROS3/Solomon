@@ -99,19 +99,19 @@ test('dropped images share pasted previews, editing and sent attachments', async
   document.querySelector('.welcome-toolbar').dispatchEvent(drop);
   return drop.defaultPrevented;
  }),true);
- await page.waitForFunction(()=>document.querySelectorAll('.welcome-composer .composer-image-preview').length===3);
+ await page.waitForFunction(()=>document.querySelectorAll('.welcome-composer .composer-image-preview').length===4);
  await page.waitForFunction(()=>!document.querySelector('.is-image-drop-target'));
  assert.deepEqual(await page.evaluate(()=>Array.from(document.querySelectorAll('.welcome-composer .composer-image-preview img'),img=>img.alt)),['Open preview of pasted.png','Open preview of dropped one.png','Open preview of dropped two.png']);
- assert.equal(await page.evaluate(()=>document.querySelector('textarea').value),'Explain these [img-0] [img-1] [img-2] ');
+ assert.equal(await page.evaluate(()=>document.querySelector('textarea').value),'Explain these [img-0: pasted.png] [img-1: dropped one.png] [img-2: dropped two.png] [file-3: notes.txt] ');
  await page.evaluate(()=>document.querySelectorAll('.welcome-composer .composer-image-preview')[1].click());
  await page.waitForFunction(()=>!!document.querySelector('[role="dialog"][aria-label="Image preview: dropped one.png"]'));
  assert.equal(await page.evaluate(()=>!!document.querySelector('[aria-label="Image editing tools"]')),true);
  await page.evaluate(()=>document.querySelector('[role="dialog"][aria-label="Image preview: dropped one.png"]').click());
  await page.waitForFunction(()=>!document.querySelector('.composer-image-lightbox'));
  await page.evaluate(()=>window.submitComposer());
- await page.waitForFunction(()=>window.lastSentMessage?.images?.length===3);
+ await page.waitForFunction(()=>window.lastSentMessage?.images?.length===4);
  assert.deepEqual(await page.evaluate(()=>window.lastSentMessage.images.map(image=>({name:image.name,hasBytes:image.url.startsWith('data:image/png;base64,')}))),[
-  {name:'pasted.png',hasBytes:true},{name:'dropped one.png',hasBytes:true},{name:'dropped two.png',hasBytes:true},
+  {name:'pasted.png',hasBytes:true},{name:'dropped one.png',hasBytes:true},{name:'dropped two.png',hasBytes:true},{name:'notes.txt',hasBytes:false},
  ]);
  await page.waitForFunction(()=>document.querySelectorAll('.chat-message-images .composer-image-preview').length===3);
  await page.waitForFunction(()=>document.querySelectorAll('.welcome-composer .composer-image-preview').length===0);
@@ -131,7 +131,7 @@ test('hidden kept-alive composers never retain another chat’s dropped images',
   hiddenImages:document.querySelectorAll('#inactive-composer .composer-image-preview').length,
   hiddenText:document.querySelector('#inactive-composer textarea').value,
   activeText:document.querySelector('#active-composer textarea').value.trim(),
- })),{hiddenImages:0,hiddenText:'',activeText:'[img-0]'});
+ })),{hiddenImages:0,hiddenText:'',activeText:'[img-0: active.png]'});
  // Returning to the kept-alive new-chat screen must reveal an empty composer.
  await page.evaluate(()=>{
   const hidden=document.querySelector('#inactive-composer');
@@ -201,7 +201,7 @@ test('native file-manager drops attach all three images instead of inserting pat
   assert.equal(prevented,true);
   await page.waitForFunction(()=>document.querySelectorAll('.welcome-composer .composer-image-preview').length===3);
   assert.deepEqual(await page.evaluate(()=>window.nativeDroppedPaths),['/home/user/Pictures/Screen one.png','/home/user/Pictures/Screen two.png','/home/user/Pictures/Screen three.png']);
-  assert.equal(await page.evaluate(()=>document.querySelector('textarea').value),'Compare [img-0] [img-1] [img-2] ');
+  assert.equal(await page.evaluate(()=>document.querySelector('textarea').value),'Compare [img-0: Screen one.png] [img-1: Screen two.png] [img-2: Screen three.png] ');
   await page.waitForFunction(()=>[...document.querySelectorAll('.welcome-composer .composer-image-preview img')].every(image=>image.complete&&image.naturalWidth>0));
   await page.evaluate(()=>window.submitComposer());
   await page.waitForFunction(()=>window.lastSentMessage?.images?.length===3);
@@ -225,7 +225,7 @@ test('dropping images outside the composer preserves Solomon and attaches thumbn
  assert.equal(prevented,true);
  await page.waitForFunction(()=>document.querySelectorAll('.welcome-composer .composer-image-preview').length===3);
  assert.equal(await page.evaluate(()=>location.href),before);
- assert.equal(await page.evaluate(()=>document.querySelector('textarea').value),'Compare [img-0] [img-1] [img-2] ');
+ assert.equal(await page.evaluate(()=>document.querySelector('textarea').value),'Compare [img-0: one.png] [img-1: two.png] [img-2: three.png] ');
  assert.equal(await page.evaluate(()=>document.querySelectorAll('.composer-image-lightbox').length),0);
 });
 
@@ -247,7 +247,7 @@ test('native Wails events attach images once and allow its path resolver to run'
  assert.equal(await page.evaluate(()=>document.querySelectorAll('.welcome-composer .composer-image-preview').length),0);
  await page.evaluate(()=>window.nativeFileDrop(10,10,['/tmp/one.png','/tmp/two.png','/tmp/three.png']));
  await page.waitForFunction(()=>document.querySelectorAll('.welcome-composer .composer-image-preview').length===3);
- assert.equal(await page.evaluate(()=>document.querySelector('textarea').value),'Native [img-0] [img-1] [img-2] ');
+ assert.equal(await page.evaluate(()=>document.querySelector('textarea').value),'Native [img-0: one.png] [img-1: two.png] [img-2: three.png] ');
 });
 
 test('file drops cannot navigate the window even without an active composer', async()=>{
@@ -288,7 +288,7 @@ test('real GTK file drag outside the composer keeps the app open and attaches th
  assert.equal(state.previews,3,JSON.stringify(state));
  await page.waitForFunction(()=>document.querySelectorAll('.welcome-composer .composer-image-preview').length===3);
  assert.equal(await page.evaluate(()=>location.href),before);
- assert.equal(await page.evaluate(()=>document.querySelector('textarea').value),'GTK [img-0] [img-1] [img-2] ');
+ assert.equal(await page.evaluate(()=>document.querySelector('textarea').value.replace(/\[img-(\d+): [^\]]+\]/g,'[img-$1]')),'GTK [img-0] [img-1] [img-2] ');
  assert.equal(await page.evaluate(()=>document.querySelectorAll('.composer-image-lightbox').length),0);
 });
 

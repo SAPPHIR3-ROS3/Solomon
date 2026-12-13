@@ -27,7 +27,8 @@ export function InterruptedGenerationMarker() {
   );
 }
 
-export function ChatImageAttachments({ images }: { images: ChatImage[] }) {
+export function ChatImageAttachments({ images: attachments }: { images: ChatImage[] }) {
+ const images = attachments.filter(image => image.kind !== "file");
   const [selectedImageIndex, setSelectedImageIndex] = useState<number | null>(null);
   const selectedImage = selectedImageIndex === null ? undefined : images[selectedImageIndex];
 

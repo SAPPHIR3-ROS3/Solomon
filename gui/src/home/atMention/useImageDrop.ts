@@ -1,6 +1,6 @@
 import { useEffect, type RefObject } from "react";
 import type { ComposerImageAttachment } from "../../chat/composerTypes";
-import { clipboardImageFiles, isImageFileDrag, nativeImageDropPaths, readNativeDroppedImages, supportsNativeImageDrop } from "../clipboardImages";
+import { attachmentFiles, attachmentPaths, readNativeAttachments, supportsNativeAttachments } from "../attachments";
 import { NATIVE_IMAGE_DROP_EVENT, usesNativeFileDrops } from "../imageDrops";
 import { notifyError } from "../../notifications/store";
 
@@ -21,18 +21,17 @@ export function useImageDrop({ canAttachImages, shellRef, latestComposerRef, pas
     let active = true;
     const visible = () => target.isConnected && target.getClientRects().length > 0 &&
       getComputedStyle(target).visibility === "visible" && !target.closest('[aria-hidden="true"], [inert]');
-    const imageDrag = (data: DataTransfer) => isImageFileDrag(data) ||
-      (supportsNativeImageDrop() && Array.from(data.types ?? []).includes("text/uri-list"));
+    const imageDrag = (data: DataTransfer) => Array.from(data.types ?? []).includes("Files") || Array.from(data.items ?? []).some(item => item.kind === "file") ||
+      (supportsNativeAttachments() && Array.from(data.types ?? []).includes("text/uri-list"));
     const reset = () => { depth = 0; setIsDraggingImages(false); };
     const attachPaths = (paths: string[]) => {
-      paths = paths.filter(path => /\.(png|jpe?g|webp|gif)$/i.test(path));
       if (!paths.length || !visible()) return;
       const composer = latestComposerRef.current;
-      void readNativeDroppedImages(paths).then((images) => {
+      void readNativeAttachments(paths).then((images) => {
         if (active && visible() && composer.value === latestComposerRef.current.value &&
             composer.images === latestComposerRef.current.images) latestComposerRef.current.attach(images);
       }).catch((error: unknown) => {
-        if (active) notifyError(`Unable to attach dropped images: ${String(error)}`);
+        if (active) notifyError(`Unable to attach dropped files: ${String(error)}`);
       });
     };
     const nativeDrop = (event: Event) => {
@@ -63,15 +62,15 @@ export function useImageDrop({ canAttachImages, shellRef, latestComposerRef, pas
       if (!visible()) return;
       const data = event.dataTransfer;
       if (!data) return;
-      const paths = supportsNativeImageDrop() ? nativeImageDropPaths(data) : [];
+      const paths = supportsNativeAttachments() ? attachmentPaths(data) : [];
       const hasFiles = Array.from(data.types ?? []).includes("Files") ||
         Array.from(data.items ?? []).some((item) => item.kind === "file") || data.files.length > 0;
       if (!hasFiles && !paths.length) return;
       event.preventDefault();
-      if (usesNativeFileDrops() && supportsNativeImageDrop()) return;
+      if (usesNativeFileDrops() && supportsNativeAttachments()) return;
       event.stopPropagation();
       pasteRequestRef.current += 1;
-      const files = clipboardImageFiles(data);
+      const files = attachmentFiles(data);
       if (files.length) latestComposerRef.current.attach(files);
       else if (paths.length) attachPaths(paths);
     };

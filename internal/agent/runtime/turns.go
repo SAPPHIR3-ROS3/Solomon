@@ -80,6 +80,7 @@ func (r *Runtime) onUserMessageWithAPIContent(ctx context.Context, line string, 
 			apiContent = images.CanonicalizeUserLineForStorage(apiContent, s.ImageFiles)
 		}
 		apiContent = atmention.ExpandTerminalClips(line, apiContent, s.TerminalClips)
+		apiContent = atmention.ExpandAttachments(line, apiContent, s.FileAttachments)
 		if !r.EphemeralSession {
 			r.markSessionFileCreated()
 			if s.ID == "" && len(s.Messages) == 0 {

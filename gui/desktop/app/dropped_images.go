@@ -7,3 +7,7 @@ import "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/clipboard"
 func (b ServerBridge) ReadDroppedImages(paths []string) ([]clipboard.DroppedImage, error) {
 	return clipboard.ReadDroppedImages(paths)
 }
+
+func (b ServerBridge) ReadDroppedFiles(paths []string) ([]clipboard.DroppedImage, error) {
+	return clipboard.ReadDroppedFiles(paths)
+}

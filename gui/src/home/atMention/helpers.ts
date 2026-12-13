@@ -73,34 +73,29 @@ export function positionImageTags(input: HTMLTextAreaElement | null, value: stri
   copyTextareaStyles(computed, mirror);
   const inputRect = input.getBoundingClientRect();
   mirror.style.cssText += `;height:auto;left:${inputRect.left}px;overflow:hidden;position:fixed;top:${inputRect.top}px;visibility:hidden;width:${input.clientWidth}px;`;
-  const bounds = imageTagBounds(value, images).sort((left, right) => left.start - right.start);
-  const markers: Array<{ id: number; label: HTMLSpanElement; marker: HTMLSpanElement }> = [];
-  let cursor = 0;
-  for (const bound of bounds) {
-    mirror.append(document.createTextNode(value.slice(cursor, bound.start)));
-    const marker = document.createElement("span");
-    marker.style.whiteSpace = "nowrap";
-    if (value[bound.start] === " ") marker.append(document.createTextNode("\u00a0"));
-    const label = document.createElement("span");
-    label.textContent = bound.image.tag;
-    marker.append(label);
-    if (value[bound.end - 1] === " ") marker.append(document.createTextNode("\u00a0"));
-    mirror.append(marker);
-    markers.push({ id: bound.image.id, label, marker });
-    cursor = Math.max(cursor, bound.end);
-  }
-  mirror.append(document.createTextNode(value.slice(cursor) || "\u200b"));
+  mirror.textContent = value || "\u200b";
   document.body.append(mirror);
-  const positions = markers.map(({ id, label }) => {
-    const rect = label.getBoundingClientRect();
-    return {
-      id,
-      left: rect.left - inputRect.left - input.scrollLeft,
-      top: rect.top - inputRect.top - input.scrollTop,
-      text: label.textContent ?? "",
-      width: rect.width,
-    };
-  });
+  const positions: ImageTagPosition[] = [];
+  const node = mirror.firstChild;
+  if (node) for (const image of images) {
+    const start = value.indexOf(image.tag);
+    if (start < 0) continue;
+    let segment: ImageTagPosition | undefined;
+    const range = document.createRange();
+    for (let offset = start; offset < start + image.tag.length; offset++) {
+      range.setStart(node, offset);
+      range.setEnd(node, offset + 1);
+      const rect = range.getBoundingClientRect();
+      const left = rect.left - inputRect.left - input.scrollLeft;
+      const top = rect.top - inputRect.top - input.scrollTop;
+      if (!segment || Math.abs(segment.top - top) > 1) {
+        segment = {id: image.id, left, top, text: "", width: 0};
+        positions.push(segment);
+      }
+      segment.text += value[offset];
+      segment.width = left + rect.width - segment.left;
+    }
+  }
   mirror.remove();
   return positions;
 }
