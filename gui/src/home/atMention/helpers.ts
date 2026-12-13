@@ -66,8 +66,10 @@ export function snapSelectionOutsideImageTag(input: HTMLTextAreaElement, value: 
   }
 }
 
+const emptyImageTagPositions: ImageTagPosition[] = [];
+
 export function positionImageTags(input: HTMLTextAreaElement | null, value: string, images: ComposerImageAttachment[]): ImageTagPosition[] {
-  if (!input || !images.length) return [];
+  if (!input || !images.length) return emptyImageTagPositions;
   const computed = getComputedStyle(input);
   const mirror = document.createElement("div");
   copyTextareaStyles(computed, mirror);

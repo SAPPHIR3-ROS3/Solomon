@@ -1,8 +1,11 @@
-import { useSyncExternalStore, type SetStateAction } from "react";
+import { useMemo, useSyncExternalStore, type SetStateAction } from "react";
 import type { ComposerImageAttachment, ComposerTerminalClip } from "./composerTypes";
+import { isSlashCommand } from "./slashCommands";
 
 type Draft = { text: string; images: ComposerImageAttachment[]; clips: ComposerTerminalClip[] };
 const drafts = new Map<string, Draft>();
+const pendingSaves = new Map<string, number>();
+const saveDelayMs = 250;
 const listeners = new Set<() => void>();
 const empty = (): Draft => ({ text: "", images: [], clips: [] });
 const serverDraft = empty();
@@ -13,7 +16,7 @@ export function composerDraftKey(projectID?: string, chatID?: string) {
   return JSON.stringify([projectID ?? "home", chatID ?? "new-chat"]);
 }
 
-function readDraft(key: string): Draft {
+export function readComposerDraft(key: string): Draft {
   const cached = drafts.get(key);
   if (cached) return cached;
   let draft = empty();
@@ -28,17 +31,37 @@ function readDraft(key: string): Draft {
   return draft;
 }
 
-function writeDraft(key: string, draft: Draft) {
-  const previous = readDraft(key);
-  drafts.set(key, draft);
-  // Image URLs belong to a draft, not the currently mounted input.
-  for (const image of previous.images) {
-    if (!draft.images.some(next => next.url === image.url)) URL.revokeObjectURL(image.url);
-  }
+function saveDraft(key: string) {
+  window.clearTimeout(pendingSaves.get(key));
+  pendingSaves.delete(key);
+  const draft = readComposerDraft(key);
   try {
     if (draft.text || draft.clips.length) window.localStorage.setItem(storageKey(key), JSON.stringify({ text: draft.text, clips: draft.clips }));
     else window.localStorage.removeItem(storageKey(key));
   } catch { /* Keep the in-memory draft when storage is full. */ }
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", () => {
+    for (const key of pendingSaves.keys()) saveDraft(key);
+  });
+}
+
+function writeDraft(key: string, draft: Draft, deferSave = false) {
+  const previous = readComposerDraft(key);
+  drafts.set(key, draft);
+  // Image URLs belong to a draft, not the currently mounted input.
+  if (previous.images !== draft.images) {
+    for (const image of previous.images) {
+      if (!draft.images.some(next => next.url === image.url)) URL.revokeObjectURL(image.url);
+    }
+  }
+  if (deferSave) {
+    window.clearTimeout(pendingSaves.get(key));
+    pendingSaves.set(key, window.setTimeout(() => saveDraft(key), saveDelayMs));
+  } else {
+    saveDraft(key);
+  }
   listeners.forEach(listener => listener());
 }
 
@@ -47,18 +70,32 @@ export function clearComposerDraft(key: string) {
 }
 
 export function useComposerDraft(key: string) {
-  const draft = useSyncExternalStore(subscribe, () => readDraft(key), () => serverDraft);
-  const set = <K extends keyof Draft>(field: K, value: SetStateAction<Draft[K]>) => {
-    const current = readDraft(key);
-    writeDraft(key, { ...current, [field]: typeof value === "function" ? (value as (previous: Draft[K]) => Draft[K])(current[field]) : value });
-  };
-  // An async send may finish after navigation. Clear only the snapshot sent,
-  // and never the next chat's draft or text typed while the request was pending.
-  const clearSentDraft = () => {
-    if (readDraft(key) === draft) clearComposerDraft(key);
-  };
-  return { draft: draft.text, images: draft.images, clips: draft.clips,
-    setDraft: (value: SetStateAction<string>) => set("text", value),
-    setImages: (value: SetStateAction<ComposerImageAttachment[]>) => set("images", value),
-    setClips: (value: SetStateAction<ComposerTerminalClip[]>) => set("clips", value), clearSentDraft };
+  return useSyncExternalStore(subscribe, () => readComposerDraft(key), () => serverDraft);
+}
+
+export function useComposerDraftActions(key: string) {
+  return useMemo(() => {
+    const set = <K extends keyof Draft>(field: K, value: SetStateAction<Draft[K]>) => {
+      const current = readComposerDraft(key);
+      const next = typeof value === "function" ? (value as (previous: Draft[K]) => Draft[K])(current[field]) : value;
+      if (next !== current[field]) writeDraft(key, { ...current, [field]: next }, field === "text");
+    };
+    return {
+      setDraft: (value: SetStateAction<string>) => set("text", value),
+      setImages: (value: SetStateAction<ComposerImageAttachment[]>) => set("images", value),
+      setClips: (value: SetStateAction<ComposerTerminalClip[]>) => set("clips", value),
+    };
+  }, [key]);
+}
+
+export function useComposerCanSend(key: string, acceptsMessages: boolean) {
+  return useSyncExternalStore(subscribe, () => {
+    const { text, images } = readComposerDraft(key);
+    return acceptsMessages ? Boolean(images.length || text.trim()) : isSlashCommand(text);
+  }, () => false);
+}
+
+export function clearSentComposerDraft(key: string, sent: Draft) {
+  // An async send may finish after navigation or a newer edit in the same chat.
+  if (readComposerDraft(key) === sent) clearComposerDraft(key);
 }

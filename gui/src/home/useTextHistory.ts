@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from "react";
+import { useEffectEvent, useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from "react";
 import type { ComposerImageAttachment, ComposerTerminalClip } from "../chat/composerTypes";
 
 type Snapshot = { value: string; start: number; end: number; images: ComposerImageAttachment[]; clips: ComposerTerminalClip[] };
@@ -17,6 +17,12 @@ export function useTextHistory(options: Options) {
   const history = useRef<{ past: Snapshot[]; future: Snapshot[]; expected: string; time: number; kind: string; cursor: number }>({ past: [], future: [], expected: value, time: 0, kind: "", cursor: -1 });
   const pending = useRef<Snapshot | null>(null);
   const selection = useRef<{ start: number; end: number } | null>(null);
+  const handleBeforeInput = useEffectEvent((event: InputEvent) => {
+    if (event.inputType === "historyUndo" || event.inputType === "historyRedo") {
+      event.preventDefault();
+      restore(event.inputType === "historyRedo");
+    } else capture();
+  });
 
   useLayoutEffect(() => {
     const state = history.current;
@@ -35,15 +41,10 @@ export function useTextHistory(options: Options) {
   useLayoutEffect(() => {
     const input = inputRef.current;
     if (!input) return;
-    const beforeInput = (event: InputEvent) => {
-      if (event.inputType === "historyUndo" || event.inputType === "historyRedo") {
-        event.preventDefault();
-        restore(event.inputType === "historyRedo");
-      } else capture();
-    };
+    const beforeInput = (event: InputEvent) => handleBeforeInput(event);
     input.addEventListener("beforeinput", beforeInput);
     return () => input.removeEventListener("beforeinput", beforeInput);
-  });
+  }, [inputRef]);
 
   function capture() {
     const input = inputRef.current;
