@@ -5,13 +5,13 @@ import (
 	"fmt"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 )
 
@@ -19,6 +19,27 @@ type Backend struct {
 	Name      string `json:"name"`
 	Available bool   `json:"available"`
 	Reason    string `json:"reason,omitempty"`
+}
+
+type shellPathsKey struct{}
+
+func CheckShellHostAccess(ctx context.Context) error {
+	return nil
+}
+
+// PrepareShell gives Windows AppContainer commands a workspace and any
+// additional paths declared for this command instead of opening broad roots.
+func PrepareShell(ctx context.Context, cmd *exec.Cmd, host bool, paths []string) (func(), error) {
+	if runtime.GOOS == "windows" {
+		if len(paths) > 0 {
+			policy, managed := usage.FromContext(ctx)
+			if host || !managed || (policy.Backend != "" && policy.Backend != "internal") {
+				return nil, fmt.Errorf("Windows shell filePaths require the managed Internal sandbox")
+			}
+		}
+		ctx = context.WithValue(ctx, shellPathsKey{}, paths)
+	}
+	return Prepare(ctx, cmd, host)
 }
 
 func Available(ctx context.Context) []Backend {
@@ -44,14 +65,18 @@ func Prepare(ctx context.Context, cmd *exec.Cmd, host bool, environment ...map[s
 	if len(environment) > 0 {
 		policy.Environment = environment[0]
 	}
-	if policy.Level == "full" || host {
-		if runtime.GOOS == "windows" && webaccess.Managed(ctx) && !webaccess.Open(ctx) {
-			return nil, fmt.Errorf("Windows host execution cannot enforce the selected Web policy; use the Internal sandbox")
-		}
-		return webbridge.Isolate(ctx, cmd)
-	}
 	if policy.Level == "read-only" {
 		return nil, fmt.Errorf("Usage read only blocks command execution")
+	}
+	if host && policy.Level == "ask" {
+		return nil, fmt.Errorf("Usage Ask first permits execution only inside the sandbox")
+	}
+	requested, _ := ctx.Value(shellPathsKey{}).([]string)
+	if host || (policy.Level == "full" && len(requested) == 0) {
+		if err := CheckShellHostAccess(ctx); err != nil {
+			return nil, err
+		}
+		return webbridge.Isolate(ctx, cmd)
 	}
 	socket, close, err := webbridge.Gateway(ctx)
 	if err != nil {
@@ -59,6 +84,24 @@ func Prepare(ctx context.Context, cmd *exec.Cmd, host bool, environment ...map[s
 	}
 	if socket != "" {
 		cmd.Env = append(cmd.Environ(), "SOLOMON_WEB_SOCKET="+socket)
+	}
+	if socket != "" && (runtime.GOOS == "linux" || (runtime.GOOS == "darwin" && (policy.Backend == "" || policy.Backend == "internal"))) {
+		proxyEnv := &exec.Cmd{Env: []string{}}
+		for key, value := range policy.Environment {
+			proxyEnv.Env = append(proxyEnv.Env, key+"="+value)
+		}
+		closeProxy, err := webbridge.ConfigureSandboxProxy(ctx, proxyEnv, socket, nil)
+		if err != nil {
+			close()
+			return nil, err
+		}
+		closeGateway := close
+		close = func() { closeProxy(); closeGateway() }
+		policy.Environment = make(map[string]string, len(proxyEnv.Env))
+		for _, entry := range proxyEnv.Env {
+			key, value, _ := strings.Cut(entry, "=")
+			policy.Environment[key] = value
+		}
 	}
 	var closeInternal func()
 	switch policy.Backend {

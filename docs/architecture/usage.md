@@ -7,7 +7,7 @@ The daemon applies Usage before executing a tool, including deferred SDK calls i
 | Read only | Blocked | Blocked | Blocked |
 | Ask first | Approval for each action | Approval, sandbox only | Blocked |
 | Ask for execution | Allowed within Files | Allowed in the sandbox | Approval for the exact command |
-| Full access | Allowed within Files | Native host execution | No additional Usage approval |
+| Full access | Allowed within Files | Uses the execution target permitted by Web | No additional Usage approval |
 
 Unknown external tools are treated as potentially mutating. Read-only inspection tools remain available. Skill installation is a host operation and requires host authorization outside Full access. User-issued slash commands are distinct from agent tool execution.
 
@@ -17,7 +17,9 @@ The shell JSON schema accepts an optional boolean `trueshell`, defaulting to fal
 
 Approvals contain the exact tool name, arguments, execution target and parent `orchestrate` call ID. Approval of one command does not approve later commands from the script. Decisions are single use, bound to the chat, canceled with the originating request and checked against the current protected maximum before execution.
 
-Native file tools continue checking Files boundaries. On Windows, host execution is refused when managed Web permissions are restrictive because a proxy alone cannot enforce the boundary. Explicit host execution leaves the filesystem sandbox and uses the host account's permissions. Protected-configuration argument checks and managed Web handling remain active. This host escape is not a guarantee of filesystem confinement against arbitrary dynamic host code.
+Native file tools continue checking Files boundaries. On Windows, restrictive managed Web permissions keep ordinary shell commands in the selected sandbox even with Full access. Explicit host execution is refused under those Web permissions because an unrestricted process can ignore proxy settings. When allowed, explicit host execution leaves the filesystem sandbox and uses the host account's permissions. Protected-configuration argument checks and managed Web handling remain active.
+
+Use `sdk.HTTPRequest` for local and remote HTTP APIs. It applies the same Web approvals as browser tools and returns the endpoint's status and body even for HTTP errors. Windows AppContainer also makes `solomon web-request` available for shell scripts. Local privileged services such as the Docker engine pipe remain outside the AppContainer boundary.
 
 ## Backends
 
@@ -29,6 +31,14 @@ Native file tools continue checking Files boundaries. On Windows, host execution
 Linux sandboxes expose the selected Files roots and individually approved attachments. Solomon's private state is masked; attachments are mounted individually without revealing neighboring private files. Runtime files under standard system directories are readable, and temporary files use isolated storage. Direct IP networking is disabled; `solomon web-request` uses the daemon gateway and its existing Web approvals.
 
 Windows AppContainer preparation grants its unique SID scoped filesystem access, denies private state, launches suspended, assigns the child to its Job Object and resumes it. Token creation uses the system-exported `CreateAppContainerToken` API to initialize the AppContainer object namespace; this export is undocumented and backend availability is checked before use. SSH service desktops receive temporary permissions for the unique sandbox SID, without changing the active interactive window station. Cleanup terminates the job and revokes temporary SID entries. The Windows native path was exercised on Beast, including a medium-integrity token with administrator membership disabled. PowerShell `-Command` starts in a `Solomon:` filesystem drive rooted at the allowed working directory, avoiding enumeration of denied ancestor directories. Exact attachment reads are supported; commands such as `cmd.exe type` that enumerate a private parent directory can still fail. The native macOS implementation was exercised in a Sonoma recovery VM on an AMD host, both as root and under UID 501, then verified again under UID 501 on the fully installed Sonoma 14.8.9 desktop (23J631).
+
+The native Linux, macOS and Windows backends expose the daemon's authenticated SOCKS5 proxy on a per-command Unix socket. Linux-hosted Docker and Podman use the same proxy. HTTP and HTTPS clients with Unix socket proxy support, including compatible builds of curl and Git, use it through the command environment. The daemon checks each HTTP request against the chat's Web policy and uses a temporary CA for client-side TLS. Requests needing approval appear in the same Web access card as requests made by Solomon's Web tools. Other clients can use `solomon web-request` for HTTP requests. On Windows, the proxy socket is on the command's starting drive because Windows resolves its URL path relative to the client's current drive.
+
+When a Windows Files scope includes Solomon's own state directory, AppContainer setup protects that directory from inherited ACL changes. Solomon initializes a persistent deny entry for its AppContainers there. Routine commands reuse the exclusion and continue to use a unique SID for temporary filesystem grants. The remaining authorized directories still use NTFS ACL inheritance. Shell diagnostics report slow preparation and cleanup separately from the child process runtime.
+
+Windows AppContainer shell calls start with workspace access when permitted by Files. For additional access, declare existing files or directories with `filePaths` or `sdk.ShellWithPaths(command, intent, paths)`. Solomon resolves each path, checks the Files policy and grants approved paths for the command without a separate approval. For a new file, declare its existing parent directory. Protected paths remain excluded. Declaring a large directory can still incur ACL propagation. Usage and Web approvals remain separate.
+
+An `orchestrate` invocation prepares one Windows AppContainer and one workspace grant for its shell calls. Each call still has its own process job, timeout, temporary directory, Web gateway and additional file grants. Solomon releases the workspace grant when the orchestration ends.
 
 ## Surfaces and persistence
 

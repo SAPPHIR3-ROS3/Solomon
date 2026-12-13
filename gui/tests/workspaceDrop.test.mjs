@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { stripTypeScriptTypes } from "node:module";
 import { test } from "node:test";
 import { chromium } from "playwright-core";
 
+const executablePath = process.env.SOLOMON_TEST_BROWSER || ["/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome"].find(existsSync);
+
 test("workspace drops reach a covered composer without triggering panel actions", async () => {
   const sources = await Promise.all(["fileReferences", "workspaceDrop"].map(name => readFile(new URL(`../src/chat/${name}.ts`, import.meta.url), "utf8")));
-  const code = stripTypeScriptTypes(sources.join("\n").replace(/^import .*;\n/gm, "").replace(/export /g, ""));
-  const browser = await chromium.launch({ executablePath: "/usr/bin/chromium", headless: true, args: ["--no-sandbox"] });
+  const code = stripTypeScriptTypes(sources.join("\n").replace(/^import .*;\r?\n/gm, "").replace(/export /g, ""));
+  const browser = await chromium.launch({ executablePath, headless: true, args: ["--no-sandbox"] });
   try {
     const page = await browser.newPage();
     await page.setContent('<form style="position:fixed;left:100px;top:100px;width:300px;height:100px"><textarea></textarea></form><aside style="position:fixed;left:250px;top:0;width:250px;height:400px;z-index:5;background:white">Files</aside>');

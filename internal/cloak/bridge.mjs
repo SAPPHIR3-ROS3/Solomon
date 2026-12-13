@@ -97,12 +97,14 @@ async function ensureContext() {
         timeout: 5000,
       });
       context = await web.newContext(browser);
+      await web.verifyInterception(context);
       usingObscura = true;
       return;
     } catch (error) {
       obscuraFailure = errorMessage(error);
       if (browser) await browser.close().catch(() => undefined);
       browser = undefined;
+      context = undefined;
       stopObscura();
     }
   }

@@ -2,17 +2,19 @@ package isolation
 
 import (
 	"context"
-	"crypto/rand"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
 	"unsafe"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 	"golang.org/x/sys/windows"
 )
 
@@ -30,48 +32,75 @@ type securityCapabilities struct {
 
 func windowsAvailable() bool { return createProfile.Find() == nil && containerToken.Find() == nil }
 
-func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket string) (func(), error) {
+func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket string) (func(), error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if !windowsAvailable() {
 		return nil, fmt.Errorf("Windows AppContainer APIs are unavailable")
 	}
 	preferSandboxPowerShell(cmd)
-	roots, err := allowedRoots(policy)
+	var roots []string
+	var err error
+	if requested, scoped := ctx.Value(shellPathsKey{}).([]string); scoped {
+		roots, err = windowsShellRoots(policy, requested)
+	} else {
+		roots, err = allowedRoots(policy)
+	}
 	if err != nil {
 		return nil, err
 	}
-	name, err := windows.UTF16PtrFromString("Solomon.Sandbox." + rand.Text())
-	if err != nil {
-		return nil, err
-	}
-	var sid *windows.SID
-	result, _, _ := createProfile.Call(uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(name)), 0, 0, uintptr(unsafe.Pointer(&sid)))
-	if int32(result) < 0 {
-		return nil, fmt.Errorf("create AppContainer profile: HRESULT 0x%x", result)
+	var profile *windowsSandboxProfile
+	var commandSID *windows.SID
+	var release func()
+	batch, _ := ctx.Value(windowsBatchKey{}).(*windowsShellBatch)
+	_, scoped := ctx.Value(shellPathsKey{}).([]string)
+	if batch != nil && scoped {
+		var workspace []string
+		profile, workspace, err = batch.acquire(ctx, policy)
+		if err != nil {
+			return nil, err
+		}
+		release = batch.mu.Unlock
+		if len(roots) < len(workspace) || !slices.Equal(roots[:len(workspace)], workspace) {
+			release()
+			return nil, fmt.Errorf("shell batch workspace changed during preparation")
+		}
+		roots = roots[len(workspace):]
+		commandSID, err = newWindowsCommandCapability()
+		if err != nil {
+			release()
+			return nil, err
+		}
+	} else {
+		profile, err = newWindowsSandboxProfile()
+		if err != nil {
+			return nil, err
+		}
+		commandSID = profile.sid
+		release = profile.close
 	}
 	var token windows.Token
 	var job windows.Handle
 	var changed []aclGrant
-	var closeDesktop func()
+	var closeProxy func()
 	scratch, err := os.MkdirTemp("", "solomon-sandbox-*")
 	cleanup := func() {
 		activations.Delete(cmd)
-		if closeDesktop != nil {
-			closeDesktop()
-		}
 		if job != 0 {
 			_ = windows.CloseHandle(job)
 		}
 		if token != 0 {
 			_ = token.Close()
 		}
-		for i := len(changed) - 1; i >= 0; i-- {
-			_ = containerACL(changed[i].path, sid, windows.REVOKE_ACCESS, 0, changed[i].inherit)
+		revokeWindowsGrants(commandSID, changed)
+		if closeProxy != nil {
+			closeProxy()
 		}
 		if scratch != "" {
 			_ = os.RemoveAll(scratch)
 		}
-		_, _, _ = deleteProfile.Call(uintptr(unsafe.Pointer(name)))
-		_ = windows.FreeSid(sid)
+		release()
 	}
 	fail := func(err error) (func(), error) { cleanup(); return nil, err }
 	if err != nil {
@@ -81,11 +110,7 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 		cmd.Dir = scratch
 	}
 	grant := func(path string, mode windows.ACCESS_MODE, access windows.ACCESS_MASK) error {
-		if err := containerACL(path, sid, mode, access, true); err != nil {
-			return err
-		}
-		changed = append(changed, aclGrant{path: path, inherit: true})
-		return nil
+		return addWindowsGrant(ctx, commandSID, &changed, path, mode, access)
 	}
 	attachments, err := attachmentPaths(policy.Allowed)
 	if err != nil {
@@ -96,32 +121,16 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 	if socket != "" {
 		roots = append(roots, filepath.Dir(socket))
 	}
-	for _, root := range roots {
-		if err := grant(root, windows.GRANT_ACCESS, windows.FILE_GENERIC_READ|windows.FILE_GENERIC_WRITE|windows.FILE_GENERIC_EXECUTE|windows.DELETE); err != nil {
-			return fail(fmt.Errorf("authorize AppContainer filesystem: %w", err))
-		}
+	privateSID, err := grantWindowsPaths(ctx, roots, commandSID, &changed)
+	if err != nil {
+		return fail(err)
 	}
-	shared := false
-	for _, key := range []string{"SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432"} {
-		base := os.Getenv(key)
-		if base != "" && strings.HasPrefix(strings.ToLower(filepath.Clean(cmd.Path)), strings.ToLower(filepath.Clean(base))+string(filepath.Separator)) {
-			shared = true
-		}
-	}
-	if !shared {
+	if !windowsSharedExecutable(cmd.Path) {
 		if err := grant(cmd.Path, windows.GRANT_ACCESS, windows.FILE_GENERIC_READ|windows.FILE_GENERIC_EXECUTE); err != nil {
 			return fail(err)
 		}
 	}
-	for _, root := range hiddenRoots() {
-		if _, err := os.Stat(root); err == nil {
-			if err := grant(root, windows.DENY_ACCESS, 0x1f01ff&^windows.FILE_TRAVERSE); err != nil {
-				return fail(err)
-			}
-		}
-	}
-	closeDesktop, err = allowServiceDesktop(sid)
-	if err != nil {
+	if err := ctx.Err(); err != nil {
 		return fail(err)
 	}
 	var source windows.Token
@@ -129,7 +138,21 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 		return fail(err)
 	}
 	defer source.Close()
-	capabilities := securityCapabilities{SID: sid}
+	capabilities := securityCapabilities{SID: profile.sid}
+	var tokenCapabilities []windows.SIDAndAttributes
+	if commandSID != profile.sid {
+		tokenCapabilities = append(tokenCapabilities, windows.SIDAndAttributes{Sid: commandSID, Attributes: windows.SE_GROUP_ENABLED})
+	}
+	if privateSID == nil {
+		privateSID = profile.privateSID
+	}
+	if privateSID != nil {
+		tokenCapabilities = append(tokenCapabilities, windows.SIDAndAttributes{Sid: privateSID, Attributes: windows.SE_GROUP_ENABLED})
+	}
+	if len(tokenCapabilities) != 0 {
+		capabilities.Capabilities = &tokenCapabilities[0]
+		capabilities.Count = uint32(len(tokenCapabilities))
+	}
 	ok, _, tokenErr := containerToken.Call(uintptr(source), uintptr(unsafe.Pointer(&capabilities)), uintptr(unsafe.Pointer(&token)))
 	if ok == 0 {
 		return fail(fmt.Errorf("create AppContainer token: %w", tokenErr))
@@ -185,14 +208,267 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 	}
 	setCommandLine(cmd)
 	setPowerShellDirectory(cmd, directory)
-	cmd.Env = []string{"SystemRoot=" + os.Getenv("SystemRoot"), "PATH=" + os.Getenv("SystemRoot") + `\System32`, "TEMP=" + scratch, "TMP=" + scratch, "USERPROFILE=" + scratch}
+	commandPath := windowsSandboxPath()
+	if socket != "" && scoped {
+		bin, err := windowsWebRequestShim(scratch, grant)
+		if err != nil {
+			return fail(fmt.Errorf("prepare Windows web-request command: %w", err))
+		}
+		commandPath = bin + string(filepath.ListSeparator) + commandPath
+	}
+	cmd.Env = []string{"SystemRoot=" + os.Getenv("SystemRoot"), "PATH=" + commandPath, "PATHEXT=.COM;.EXE;.BAT;.CMD", "TEMP=" + scratch, "TMP=" + scratch, "USERPROFILE=" + scratch}
 	if socket != "" {
 		cmd.Env = append(cmd.Env, "SOLOMON_WEB_SOCKET="+socket)
 	}
 	for key, value := range policy.Environment {
 		cmd.Env = append(cmd.Env, key+"="+value)
 	}
+	if socket != "" {
+		closeProxy, err = webbridge.ConfigureSandboxProxy(ctx, cmd, socket, func(path string) error {
+			return grant(path, windows.GRANT_ACCESS, windows.FILE_GENERIC_READ|windows.FILE_GENERIC_WRITE|windows.FILE_GENERIC_EXECUTE)
+		})
+		if err != nil {
+			return fail(err)
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return fail(err)
+	}
 	return cleanup, nil
+}
+
+func windowsSharedExecutable(path string) bool {
+	for _, key := range []string{"SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432"} {
+		if base := os.Getenv(key); base != "" && windowsPathWithin(base, path) {
+			return true
+		}
+	}
+	return false
+}
+
+func windowsWebRequestShim(scratch string, grant func(string, windows.ACCESS_MODE, windows.ACCESS_MASK) error) (string, error) {
+	executable, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	if !windowsSharedExecutable(executable) {
+		if err := grant(executable, windows.GRANT_ACCESS, windows.FILE_GENERIC_READ|windows.FILE_GENERIC_EXECUTE); err != nil {
+			return "", err
+		}
+	}
+	bin := filepath.Join(scratch, "solomon-web")
+	if err := os.Mkdir(bin, 0700); err != nil {
+		return "", err
+	}
+	script := "@echo off\r\n" +
+		"if /I not \"%~1\"==\"web-request\" exit /b 64\r\n" +
+		"\"" + strings.ReplaceAll(executable, "%", "%%") + "\" %*\r\n"
+	if err := os.WriteFile(filepath.Join(bin, "solomon.cmd"), []byte(script), 0600); err != nil {
+		return "", err
+	}
+	return bin, nil
+}
+
+func addWindowsGrant(ctx context.Context, sid *windows.SID, grants *[]aclGrant, path string, mode windows.ACCESS_MODE, access windows.ACCESS_MASK) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := containerACL(path, sid, mode, access, true); err != nil {
+		return err
+	}
+	*grants = append(*grants, aclGrant{path: path, inherit: true})
+	return nil
+}
+
+func revokeWindowsGrants(sid *windows.SID, grants []aclGrant) {
+	for i := len(grants) - 1; i >= 0; i-- {
+		_ = containerACL(grants[i].path, sid, windows.REVOKE_ACCESS, 0, grants[i].inherit)
+	}
+}
+
+func grantWindowsPaths(ctx context.Context, roots []string, sid *windows.SID, grants *[]aclGrant) (*windows.SID, error) {
+	privateHome, err := paths.SolomonHome()
+	if err != nil {
+		return nil, err
+	}
+	privateHome, err = filepath.EvalSymlinks(privateHome)
+	if err != nil && !os.IsNotExist(err) {
+		return nil, err
+	}
+	var privateSID *windows.SID
+	if err == nil && windowsGrantsOverlap(privateHome, roots) {
+		privateSID, err = protectWindowsSolomonHome(ctx, privateHome)
+		if err != nil {
+			return nil, fmt.Errorf("protect private Solomon state: %w", err)
+		}
+	}
+	const access = windows.FILE_GENERIC_READ | windows.FILE_GENERIC_WRITE | windows.FILE_GENERIC_EXECUTE | windows.DELETE
+	_ = addWindowsGrant(ctx, sid, grants, `\\.\NUL`, windows.GRANT_ACCESS, windows.FILE_GENERIC_READ|windows.FILE_GENERIC_WRITE)
+	for _, root := range roots {
+		if err := addWindowsGrant(ctx, sid, grants, root, windows.GRANT_ACCESS, access); err != nil {
+			return nil, fmt.Errorf("authorize AppContainer filesystem: %w", err)
+		}
+	}
+	for _, path := range hiddenRoots() {
+		real, err := filepath.EvalSymlinks(path)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("resolve private AppContainer path: %w", err)
+		}
+		if privateSID != nil && strings.EqualFold(real, privateHome) {
+			continue
+		}
+		if windowsGrantsOverlap(real, roots) {
+			if err := addWindowsGrant(ctx, sid, grants, real, windows.DENY_ACCESS, privateFilesDeny); err != nil {
+				return nil, fmt.Errorf("protect private AppContainer path: %w", err)
+			}
+		}
+	}
+	return privateSID, nil
+}
+
+func windowsGrantsOverlap(private string, roots []string) bool {
+	for _, root := range roots {
+		if windowsPathWithin(root, private) {
+			return true
+		}
+		// Exact file attachments are individually authorized and do not
+		// expose any neighboring entries in a private directory.
+		if windowsPathWithin(private, root) {
+			info, err := os.Stat(root)
+			if err != nil || info.IsDir() {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func windowsPathWithin(root, path string) bool {
+	rel, err := filepath.Rel(root, path)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return false
+	}
+	ancestor := path
+	if rel != "." {
+		for range strings.Split(rel, string(filepath.Separator)) {
+			ancestor = filepath.Dir(ancestor)
+		}
+	}
+	if root == ancestor {
+		return true
+	}
+	// Windows paths can include case-sensitive directories. A case-insensitive
+	// lexical match alone cannot establish that the roots are the same object.
+	rootInfo, rootErr := os.Stat(root)
+	ancestorInfo, ancestorErr := os.Stat(ancestor)
+	return rootErr == nil && ancestorErr == nil && os.SameFile(rootInfo, ancestorInfo)
+}
+
+func windowsShellRoots(policy usage.Policy, requested []string) ([]string, error) {
+	switch policy.Files {
+	case "", "none", "workspace", "user", "system":
+	default:
+		return nil, fmt.Errorf("invalid Files policy %q", policy.Files)
+	}
+	workspacePolicy := policy
+	if policy.Files != "none" {
+		workspacePolicy.Files = "workspace"
+	}
+	roots, err := allowedRoots(workspacePolicy)
+	if err != nil || len(requested) == 0 {
+		return roots, err
+	}
+	boundaries := append([]string(nil), roots...)
+	if policy.Files == "user" {
+		boundaries, err = allowedRoots(policy)
+		if err != nil {
+			return nil, err
+		}
+	}
+	attachments, err := attachmentPaths(policy.Allowed)
+	if err != nil {
+		return nil, err
+	}
+	for _, path := range requested {
+		if !filepath.IsAbs(path) {
+			if filepath.VolumeName(path) != "" || strings.HasPrefix(path, `\`) || strings.HasPrefix(path, "/") {
+				return nil, fmt.Errorf("invalid shell path %q", path)
+			}
+			path = filepath.Join(policy.Root, path)
+		}
+		if strings.Contains(path[len(filepath.VolumeName(path)):], ":") {
+			return nil, fmt.Errorf("invalid shell path %q", path)
+		}
+		real, err := filepath.EvalSymlinks(path)
+		if err != nil {
+			return nil, fmt.Errorf("resolve shell path %q: %w", path, err)
+		}
+		matches := false
+		for _, attached := range attachments {
+			if strings.EqualFold(real, attached) {
+				matches = true
+				break
+			}
+		}
+		if matches {
+			continue
+		}
+		allowed := policy.Files == "system"
+		for _, boundary := range boundaries {
+			allowed = allowed || windowsPathWithin(boundary, real)
+		}
+		if !allowed {
+			return nil, fmt.Errorf("shell path %q is outside the Files policy", path)
+		}
+		for _, hidden := range hiddenRoots() {
+			protected, err := filepath.EvalSymlinks(hidden)
+			if err != nil && !os.IsNotExist(err) {
+				return nil, err
+			}
+			if err == nil && windowsPathWithin(protected, real) {
+				return nil, fmt.Errorf("shell path %q is in a protected directory", path)
+			}
+		}
+		info, err := os.Stat(real)
+		if err != nil {
+			return nil, err
+		}
+		if !info.IsDir() && !info.Mode().IsRegular() {
+			return nil, fmt.Errorf("shell path %q must be a regular file or directory", path)
+		}
+		duplicate := false
+		for _, root := range roots {
+			if windowsPathWithin(root, real) && windowsPathWithin(real, root) {
+				duplicate = true
+				break
+			}
+		}
+		// NTFS inheritance can be disabled on an existing child. An explicit
+		// request must get an explicit grant even when it is in the workspace.
+		if !duplicate {
+			roots = append(roots, real)
+		}
+	}
+	return roots, nil
+}
+
+func windowsSandboxPath() string {
+	system := filepath.Join(os.Getenv("SystemRoot"), "System32")
+	// Keep the host PATH out of the sandbox. Git for Windows exposes its CLI in cmd.
+	for _, key := range []string{"ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"} {
+		root := os.Getenv(key)
+		if !filepath.IsAbs(root) || strings.ContainsRune(root, filepath.ListSeparator) {
+			continue
+		}
+		bin := filepath.Join(root, "Git", "cmd")
+		if info, err := os.Stat(filepath.Join(bin, "git.exe")); err == nil && info.Mode().IsRegular() {
+			return system + string(filepath.ListSeparator) + bin
+		}
+	}
+	return system
 }
 
 func setPowerShellDirectory(cmd *exec.Cmd, directory string) {

@@ -24,7 +24,7 @@ The initial session response includes modes and configuration selectors. The ada
 
 ## Tools and MCP
 
-Code mode uses Solomon's agent tool set. Command execution is available only through `sdk.Shell` inside `orchestrate`; its results stay in the orchestration result. Tool permission requests are deferred and are not implemented. Chat mode selects Solomon's chat tool set. Mode changes require client requests.
+Code mode uses Solomon's agent tool set. Command execution is available through `sdk.Shell` inside `orchestrate`, with results in the orchestration result. When Web or Usage requires a decision, ACP sends `session/request_permission` to the client. A declined or unanswered request does not authorize the action. Chat mode selects Solomon's chat tool set. Mode changes require client requests.
 
 Client-supplied MCP servers support stdio, streamable HTTP, and SSE. Their environment variables and headers are forwarded. Client definitions replace local definitions with the same name. Invalid definitions or client servers that fail to connect fail session creation instead of being silently ignored.
 

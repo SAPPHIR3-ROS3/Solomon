@@ -7,6 +7,6 @@ import (
 
 func (b *Broker) UsageApprover(chat string) usage.Approver {
 	return func(ctx context.Context, req usage.Request) error {
-		return b.approve(ctx, chat, Request{Kind: "usage", Tool: req.Tool, Arguments: req.Arguments, ToolCallID: req.ToolCallID, ParentTool: req.ParentTool, Host: req.Host}, "usage")
+		return b.approve(ctx, chat, Request{Kind: "usage", Tool: req.Tool, Arguments: req.Arguments, ToolCallID: req.ToolCallID, ParentTool: req.ParentTool, Host: req.Host}, "usage", nil)
 	}
 }

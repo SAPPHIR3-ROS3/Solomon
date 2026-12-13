@@ -65,7 +65,12 @@ func Isolate(ctx context.Context, cmd *exec.Cmd) (func(), error) {
 		return nil, err
 	}
 	cmd.Env = append(cmd.Environ(), socketEnv+"="+socket)
-	return close, nil
+	closeProxy, err := ConfigureSandboxProxy(ctx, cmd, socket, nil)
+	if err != nil {
+		close()
+		return nil, err
+	}
+	return func() { closeProxy(); close() }, nil
 }
 
 func startIsolated(cmd *exec.Cmd, policy func() context.Context, browser bool) (string, func(), error) {
@@ -85,6 +90,12 @@ func startUnix(policy func() context.Context) (string, func(), error) {
 	if err != nil {
 		return "", nil, err
 	}
+	resolved, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		_ = os.RemoveAll(dir)
+		return "", nil, err
+	}
+	dir = resolved
 	socket := filepath.Join(dir, "request.sock")
 	listener, err := net.Listen("unix", socket)
 	if err != nil {

@@ -12,7 +12,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -23,6 +22,7 @@ type Snapshot struct {
 	root, dir string
 	files     map[string]bool
 	locations map[string]string
+	digests   map[string][sha256.Size]byte
 }
 
 func (s *Snapshot) Close()                          { _ = os.RemoveAll(s.dir) }
@@ -44,7 +44,7 @@ func capturePaths(root string, targets []string, previous map[string]bool) (*Sna
 	if err != nil {
 		return nil, err
 	}
-	s := &Snapshot{root: root, dir: dir, files: map[string]bool{}, locations: map[string]string{}}
+	s := &Snapshot{root: root, dir: dir, files: map[string]bool{}, locations: map[string]string{}, digests: map[string][sha256.Size]byte{}}
 	paths := map[string]bool{}
 	if len(targets) == 0 {
 		names, err := projectChangePaths(root)
@@ -111,7 +111,8 @@ func capturePaths(root string, targets []string, previous map[string]bool) (*Sna
 		}
 		digest := sha256.Sum256([]byte(abs))
 		target := filepath.Join(dir, hex.EncodeToString(digest[:]))
-		if err := copyChangeFile(source, target); err != nil {
+		content, err := copyChangeFile(source, target)
+		if err != nil {
 			if errors.Is(err, os.ErrPermission) || os.IsNotExist(err) {
 				continue
 			}
@@ -120,25 +121,29 @@ func capturePaths(root string, targets []string, previous map[string]bool) (*Sna
 		}
 		s.files[name] = true
 		s.locations[name] = target
+		s.digests[name] = content
 	}
 	return s, nil
 }
-func copyChangeFile(source, target string) error {
+func copyChangeFile(source, target string) ([sha256.Size]byte, error) {
+	var digest [sha256.Size]byte
 	in, err := os.Open(source)
 	if err != nil {
-		return err
+		return digest, err
 	}
 	defer in.Close()
 	out, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY, 0600)
 	if err != nil {
-		return err
+		return digest, err
 	}
-	_, err = io.Copy(out, in)
+	hash := sha256.New()
+	_, err = io.Copy(io.MultiWriter(out, hash), in)
 	closeErr := out.Close()
 	if err != nil {
-		return err
+		return digest, err
 	}
-	return closeErr
+	hash.Sum(digest[:0])
+	return digest, closeErr
 }
 func projectChangePaths(root string) ([]string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -195,64 +200,6 @@ type Change struct {
 	Binary                    bool
 	Lines                     map[string]int
 	BeforeExists, AfterExists bool
-}
-
-func Compare(before, after *Snapshot) ([]Change, error) {
-	names := map[string]bool{}
-	for name := range before.files {
-		names[name] = true
-	}
-	for name := range after.files {
-		names[name] = true
-	}
-	var changes []Change
-	for name := range names {
-		oldPath, newPath := before.locations[name], after.locations[name]
-		old, _ := os.ReadFile(oldPath)
-		next, _ := os.ReadFile(newPath)
-		if before.files[name] == after.files[name] && bytes.Equal(old, next) {
-			continue
-		}
-		if !before.files[name] {
-			oldPath = os.DevNull
-		}
-		if !after.files[name] {
-			newPath = os.DevNull
-		}
-		// Sparse logs can contain zero-filled holes after truncation while a
-		// writer retains its offset. Compare private text copies, never sources.
-		if oldText, oldOK := sparseLogText(old); oldOK {
-			if nextText, nextOK := sparseLogText(next); nextOK && (!bytes.Equal(old, oldText) || !bytes.Equal(next, nextText)) {
-				oldPath = filepath.Join(before.dir, "text-before")
-				newPath = filepath.Join(after.dir, "text-after")
-				if err := os.WriteFile(oldPath, oldText, 0600); err != nil {
-					return nil, err
-				}
-				if err := os.WriteFile(newPath, nextText, 0600); err != nil {
-					return nil, err
-				}
-			}
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		cmd := exec.CommandContext(ctx, "git", "diff", "--no-index", "--no-ext-diff", "--no-textconv", "--unified=0", "--", oldPath, newPath)
-		started := time.Now()
-		output, err := cmd.Output()
-		if exit, ok := err.(*exec.ExitError); !ok || exit.ExitCode() != 1 {
-			logging.ProcessFinished(ctx, cmd, "filechanges.diff", started, err)
-		}
-		cancel()
-		if err != nil {
-			if exit, ok := err.(*exec.ExitError); !ok || exit.ExitCode() != 1 {
-				return nil, err
-			}
-		}
-		c := ParsePatch(filepath.ToSlash(name), output)
-		c.BeforeExists = before.files[name]
-		c.AfterExists = after.files[name]
-		changes = append(changes, c)
-	}
-	sort.Slice(changes, func(i, j int) bool { return changes[i].Name < changes[j].Name })
-	return changes, nil
 }
 
 // Commit describes the paths committed by the current chat's own tool.

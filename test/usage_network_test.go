@@ -39,6 +39,13 @@ func TestUsageIsolationWebPolicy(t *testing.T) {
 	defer target.Close()
 	for _, backend := range []string{"internal", "docker"} {
 		t.Run(backend, func(t *testing.T) {
+			if backend == "docker" {
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				if err := exec.CommandContext(ctx, "docker", "info").Run(); err != nil {
+					t.Skipf("Docker engine unavailable: %v", err)
+				}
+			}
 			root := t.TempDir()
 			var approvals atomic.Int32
 			run := func(mode, script string) (string, error) {

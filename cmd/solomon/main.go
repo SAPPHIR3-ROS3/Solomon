@@ -159,6 +159,33 @@ func main() {
 		}
 		return
 	}
+	// Sandbox entry points must run without touching the desktop installation
+	// or requesting access to the user's Solomon home.
+	if len(os.Args) >= 2 {
+		switch os.Args[1] {
+		case "web-request":
+			if err := webbridge.RunRequest(context.Background(), os.Args[2:], os.Stdout); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			return
+		case "web-connect":
+			if err := webbridge.RunWebConnect(os.Args[2:]); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			return
+		case "web-browser-child":
+			if err := webbridge.RunBrowserChild(os.Args[2:]); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			return
+		case "sandbox-worker":
+			sandboxworker.Main()
+			return
+		}
+	}
 	if !daemonTUIChild && desktopSetupRequired(os.Args) {
 		if _, err := prepareDesktop(); err != nil {
 			fmt.Fprintf(os.Stderr, "Unable to complete Solomon desktop setup: %v\nRetry this command when the release download is available.\n", err)
@@ -185,24 +212,6 @@ func main() {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
-		return
-	}
-	if len(os.Args) >= 2 && os.Args[1] == "web-request" {
-		if err := webbridge.RunRequest(context.Background(), os.Args[2:], os.Stdout); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
-		}
-		return
-	}
-	if len(os.Args) >= 2 && os.Args[1] == "web-browser-child" {
-		if err := webbridge.RunBrowserChild(os.Args[2:]); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
-		}
-		return
-	}
-	if len(os.Args) >= 2 && os.Args[1] == "sandbox-worker" {
-		sandboxworker.Main()
 		return
 	}
 	if len(os.Args) >= 3 && os.Args[1] == "templates" && os.Args[2] == "install" {

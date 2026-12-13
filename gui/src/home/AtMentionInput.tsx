@@ -4,7 +4,7 @@ import { useTextHistory } from "./useTextHistory";
 import { overlayTags, insertImageTags, removeImageTag, jumpAcrossImageTag, imageAtCursor, snapSelectionOutsideImageTag, positionImageTags, pickerPositionFor, resizeInput, type ImageTagPosition } from "./atMention/helpers";
 import { Toolbar, useLightboxTools } from "./atMention/Toolbar";
 import { useImageDrop } from "./atMention/useImageDrop";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { ImageLightbox } from "./ImageLightbox";
 import { clipboardImageFiles, readNativeClipboardImage } from "./clipboardImages";
@@ -32,6 +32,9 @@ type AtMentionInputProps = {
 };
 
 type InputSuggestion = ProjectAtMentionSuggestion & { description?: string };
+const emptySuggestions: InputSuggestion[] = [];
+const nativeFieldSizing = typeof CSS !== "undefined" && CSS.supports("field-sizing", "content");
+
 export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips = [], images = [], onChange, onClipsChange, onImagesChange, onKeyDown, placeholder, projectID, value }: AtMentionInputProps) {
   const pickerID = useId();
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -44,7 +47,7 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
   const pasteRequestRef = useRef(0);
   const latestComposerRef = useRef({ attach: (files: File[]) => attachImages(files), value, images });
   latestComposerRef.current = { attach: (files) => attachImages(files), value, images };
-  const [suggestions, setSuggestions] = useState<InputSuggestion[]>([]);
+  const [suggestions, setSuggestions] = useState<InputSuggestion[]>(emptySuggestions);
   const [selected, setSelected] = useState(0);
   const [pickerPosition, setPickerPosition] = useState<{ left: number; top: number } | null>(null);
   const [imageTagPositions, setImageTagPositions] = useState<ImageTagPosition[]>([]);
@@ -57,6 +60,11 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
   const selectedImage = images.find((image) => image.id === selectedImageID);
   const previewImages = images.filter(image => image.kind !== "file");
   const selectedImageIndex = previewImages.findIndex((image) => image.id === selectedImageID);
+  const hasTags = images.length > 0 || clips.length > 0;
+  const reposition = useEffectEvent(() => {
+    if (!nativeFieldSizing) resizeInput(inputRef.current);
+    setImageTagPositions(positionImageTags(inputRef.current, value, overlayTags(images, clips)));
+  });
 
   useImageDrop({ canAttachImages, shellRef, latestComposerRef, pasteRequestRef, setIsDraggingImages });
 
@@ -81,17 +89,21 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
   }, [selected]);
 
   useLayoutEffect(() => {
+    const context = contextRef.current;
+    if (suggestions.length && context) {
+      setPickerPosition(pickerPositionFor(inputRef.current, shellRef.current, context.start));
+    }
+  }, [suggestions, value]);
+
+  useLayoutEffect(() => {
     const input = inputRef.current;
     if ((images.length || clips.length) && input && document.activeElement !== input) input.focus();
-    resizeInput(inputRef.current);
-    setImageTagPositions(positionImageTags(inputRef.current, value, overlayTags(images, clips)));
+    if (!nativeFieldSizing) resizeInput(input);
+    setImageTagPositions(positionImageTags(input, value, overlayTags(images, clips)));
   }, [clips, images, value]);
 
   useEffect(() => {
-    const reposition = () => {
-      resizeInput(inputRef.current);
-      setImageTagPositions(positionImageTags(inputRef.current, value, overlayTags(images, clips)));
-    };
+    if (nativeFieldSizing && !hasTags) return;
     let width = inputRef.current?.clientWidth;
     let frame = 0;
     const sizing = new ResizeObserver(() => {
@@ -99,16 +111,17 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
       if (nextWidth === width) return;
       width = nextWidth;
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(reposition);
+      frame = requestAnimationFrame(() => reposition());
     });
+    const onFontsLoaded = () => reposition();
     if (shellRef.current) sizing.observe(shellRef.current);
-    document.fonts.addEventListener("loadingdone", reposition);
+    document.fonts.addEventListener("loadingdone", onFontsLoaded);
     return () => {
       sizing.disconnect();
       cancelAnimationFrame(frame);
-      document.fonts.removeEventListener("loadingdone", reposition);
+      document.fonts.removeEventListener("loadingdone", onFontsLoaded);
     };
-  }, [clips, images, value]);
+  }, [hasTags]);
 
   useEffect(() => {
     if (selectedImageID !== null && !selectedImage) setSelectedImageID(null);
@@ -148,12 +161,11 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
     contextRef.current = context;
     const request = ++requestRef.current;
     if (!context || (context.kind === "file" && !projectID)) {
-      setSuggestions([]);
+      setSuggestions(emptySuggestions);
       setSelected(0);
       setPickerPosition(null);
       return;
     }
-    setPickerPosition(pickerPositionFor(inputRef.current, shellRef.current, context.start));
     if (previousContext?.kind !== context.kind || previousContext.query !== context.query) {
       setSuggestions([]);
       setSelected(0);

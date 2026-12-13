@@ -201,7 +201,11 @@ func TestProgrammingLanguageInstalledDartSDK(t *testing.T) {
 	if err != nil {
 		t.Skip("Dart SDK is not installed")
 	}
-	bundled := filepath.Join(filepath.Dir(dart), "cache", "dart-sdk", "bin", "dart")
+	dartName := "dart"
+	if runtime.GOOS == "windows" {
+		dartName = "dart.exe"
+	}
+	bundled := filepath.Join(filepath.Dir(dart), "cache", "dart-sdk", "bin", dartName)
 	if info, err := os.Stat(bundled); err == nil && !info.IsDir() {
 		dart = bundled
 	}

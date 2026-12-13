@@ -36,6 +36,31 @@ export async function newContext(browser) {
   }
 }
 
+export async function verifyInterception(context) {
+  if (!managed) return;
+  const url = 'http://solomon-browser-check.invalid/';
+  const page = await context.newPage();
+  try {
+    const session = await context.newCDPSession(page);
+    let intercepted = false;
+    session.once('Fetch.requestPaused', async ({ requestId }) => {
+      intercepted = true;
+      try {
+        await session.send('Fetch.fulfillRequest', { requestId, responseCode: 200 });
+      } catch {
+        // Navigation will fail if the backend cannot fulfill the request.
+      }
+    });
+    await session.send('Fetch.enable', { patterns: [{ urlPattern: url }] });
+    const response = await page.goto(url, { waitUntil: 'commit', timeout: 1000 });
+    if (!intercepted || response?.status() !== 200) {
+      throw new Error('The browser did not intercept the managed Web check');
+    }
+  } finally {
+    await page.close();
+  }
+}
+
 export async function attach(page) {
   if (!managed) return;
   const session = await page.context().newCDPSession(page);

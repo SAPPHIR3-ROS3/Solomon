@@ -394,8 +394,9 @@ it on demand with an authenticated loopback CDP endpoint. It prefers Obscura
 for browser tools and the native web fallback, including chats that enforce
 the web policy. Those chats start the executable inside the browser network
 namespace. A separate `SOLOMON_OBSCURA_CDP_URL` is ignored there, because that
-server is outside the namespace. If Obscura is absent or fails to initialize,
-Solomon uses CloakBrowser. Existing pages stay on the backend that created them.
+server is outside the namespace. If Obscura is absent, fails to initialize,
+or cannot intercept requests under the Web policy, Solomon uses CloakBrowser.
+Existing pages stay on the backend that created them.
 
 To use a separately managed Obscura instance, set
 `SOLOMON_OBSCURA_CDP_URL=ws://127.0.0.1:9222/devtools/browser` in the Solomon

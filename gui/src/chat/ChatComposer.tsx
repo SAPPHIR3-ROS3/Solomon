@@ -5,11 +5,11 @@ import { fetchProjectAtMentionSuggestions } from "../projects/projects";
 import { ReasoningControl } from "./ReasoningControl";
 import { PermissionsControl } from "./PermissionsControl";
 import { type ReasoningCapability } from "../projects/reasoning";
-import { composerDraftKey, useComposerDraft } from "./composerDrafts";
+import { clearSentComposerDraft, composerDraftKey, readComposerDraft, useComposerCanSend, useComposerDraft, useComposerDraftActions } from "./composerDrafts";
 import { isSlashCommand } from "./slashCommands";
 import { sendProjectCommand } from "./chatClient";
 import { notifyError } from "../notifications/store";
-import { useEffect, useRef, useState, type Ref } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type Ref } from "react";
 import { fetchProjectSidebarData, normalizeReasoningEffort, saveFastMode, saveReasoningEffort, type ReasoningEffort } from "../projects/projects";
 import { AtMentionInput } from "../home/AtMentionInput";
 import { onTerminalClip } from "../terminal-panel/clips";
@@ -45,6 +45,22 @@ export type ChatComposerProps = {
 
 export type ChatComposerMenu = "model" | "reasoning" | "permissions" | "notifications" | "quota" | null;
 
+function ComposerDraftInput({ draftKey, ...props }: Pick<ComponentProps<typeof AtMentionInput>, "aria-label" | "onKeyDown" | "projectID"> & { draftKey: string }) {
+  const { text, images, clips } = useComposerDraft(draftKey);
+  const { setDraft, setImages, setClips } = useComposerDraftActions(draftKey);
+  return <AtMentionInput
+    {...props}
+    className="welcome-input"
+    clips={clips}
+    images={images}
+    onChange={setDraft}
+    onClipsChange={setClips}
+    onImagesChange={setImages}
+    placeholder="Ask Solomon anything..."
+    value={text}
+  />;
+}
+
 export function ChatComposer({
   "aria-label": ariaLabel,
   className = "welcome-composer",
@@ -74,7 +90,8 @@ export function ChatComposer({
   const key = draftKey ?? composerDraftKey(projectID);
   const activeDraftKey = useRef(key);
   activeDraftKey.current = key;
-  const { draft, images, clips, setDraft, setImages, setClips, clearSentDraft } = useComposerDraft(key);
+  const { setDraft, setClips } = useComposerDraftActions(key);
+  const canSend = useComposerCanSend(key, Boolean(onSend));
   const [draftPermissions, setDraftPermissions] = useState<ChatPermissions>({});
   const { fileAccess, webAccess, usageAccess } = permissions ?? draftPermissions;
   const [savingPermissions, setSavingPermissions] = useState(false);
@@ -225,7 +242,9 @@ export function ChatComposer({
   }
 
   async function submit() {
-    const content = draft.trim();
+    const sent = readComposerDraft(key);
+    const { text, images, clips } = sent;
+    const content = text.trim();
     const isCommand = isSlashCommand(content);
     if (isSending || permissionsRequest.current || modeSwitchPending || (!content && images.length === 0) || (!onSend && !isCommand)) return;
     if ((content === "/agent" || content === "/chat") && !images.length && !clips.length) {
@@ -242,7 +261,7 @@ export function ChatComposer({
       return;
     }
     if (!isCommand && !onPermissionsChange) setDraftPermissions({});
-    clearSentDraft();
+    clearSentComposerDraft(key, sent);
   }
 
   return (
@@ -261,24 +280,17 @@ export function ChatComposer({
         if (formRef) formRef.current = node;
       }}
     >
-      <AtMentionInput
+      <ComposerDraftInput
         key={key}
+        draftKey={key}
         aria-label={ariaLabel}
-        className="welcome-input"
-        clips={clips}
-        images={images}
-        onChange={setDraft}
-        onClipsChange={setClips}
-        onImagesChange={setImages}
         onKeyDown={(event) => {
           if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
           if (window.matchMedia("(max-width: 720px), (pointer: coarse) and (max-width: 1024px)").matches) return;
           event.preventDefault();
           void submit();
         }}
-        placeholder="Ask Solomon anything..."
         projectID={projectID}
-        value={draft}
       />
       <div className="welcome-toolbar">
         <div className="welcome-toolbar-left">
@@ -343,7 +355,7 @@ export function ChatComposer({
             <ComposerStopIcon />
           </button>
         ) : (
-          <button aria-label="Send" className="welcome-send" disabled={isSending || savingPermissions || modeSwitchPending || (!draft.trim() && images.length === 0) || (!onSend && !isSlashCommand(draft))} type="submit">
+          <button aria-label="Send" className="welcome-send" disabled={isSending || savingPermissions || modeSwitchPending || !canSend} type="submit">
             <ComposerSendIcon />
           </button>
         )}

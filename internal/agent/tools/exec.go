@@ -29,6 +29,9 @@ func Exec(ctx context.Context, env *Env, mode string, inv tooling.Invocation) (r
 			if okValue, exists := resultMap["ok"]; exists {
 				params["ok"] = okValue
 			}
+			if failures, exists := resultMap["failed_sdk_calls"]; exists {
+				params["failed_sdk_calls"] = failures
+			}
 		}
 		if err != nil {
 			params["error"] = err.Error()
@@ -40,7 +43,9 @@ func Exec(ctx context.Context, env *Env, mode string, inv tooling.Invocation) (r
 	if err := tooling.ValidateToolIntent(inv.Args); err != nil {
 		return nil, fmt.Errorf("%s: %w", inv.Name, err)
 	}
-	if err := checkUsage(ctx, env, inv); err != nil { return nil, err }
+	if err := checkUsage(ctx, env, inv); err != nil {
+		return nil, err
+	}
 	return resolveToolInvocation(ctx, env, mode, inv)
 }
 

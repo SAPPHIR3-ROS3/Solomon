@@ -16,6 +16,14 @@
   z-index: 1;
 }
 
+@supports (field-sizing: content) {
+  .at-mention-input-shell .welcome-input {
+    field-sizing: content;
+    max-height: calc(var(--composer-max-lines, 10) * 1lh);
+    overflow-y: auto;
+  }
+}
+
 .composer-image-tag-layer {
   inset: 0;
   overflow: hidden;

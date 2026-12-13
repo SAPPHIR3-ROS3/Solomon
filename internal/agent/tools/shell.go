@@ -14,6 +14,7 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/prompt"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
@@ -21,7 +22,7 @@ import (
 	"github.com/openai/openai-go/v2"
 )
 
-const shellDescription = "Run a shell command in the harness working directory. In daemon sessions, use solomon web-request URL for HTTP(S) access subject to Web permissions."
+const shellDescription = "Run a shell command in the harness working directory. Use sdk.HTTPRequest for HTTP(S) APIs, including localhost. It applies the Web policy and reports HTTP status and body independently of the shell's network support."
 
 func signatureShell(command string, trueshell ...bool) {}
 
@@ -34,6 +35,11 @@ func shellOpenAI() openai.ChatCompletionToolUnionParam {
 			"type":        "integer",
 			"description": "Optional timeout in seconds for this command",
 		},
+		"filePaths": map[string]any{
+			"type":        "array",
+			"items":       map[string]any{"type": "string"},
+			"description": "Existing files or directories needed outside the workspace by this Windows AppContainer command. They must be allowed by the Files policy. For new files, declare the containing directory.",
+		},
 	}, []string{"command", "intent"})
 }
 
@@ -42,7 +48,7 @@ func appendShellDump(b *dumpBuilder) error {
 	if err != nil {
 		return err
 	}
-	b.addBlock("shell", shellDescription+" Requires intent (brief purpose). Optional JSON fields may tweak behavior.", sig)
+	b.addBlock("shell", shellDescription+" Requires intent (brief purpose). On Windows AppContainer, use filePaths for existing paths needed outside the workspace.", sig)
 	return nil
 }
 
@@ -70,16 +76,36 @@ func execShell(ctx context.Context, env *Env, raw json.RawMessage) (any, error) 
 	if strings.TrimSpace(intent) == "" {
 		return nil, fmt.Errorf("intent must be a non-empty brief phrase")
 	}
+	var requested []string
+	if value, ok := rawMap["filePaths"]; ok {
+		if err := json.Unmarshal(value, &requested); err != nil {
+			return nil, err
+		}
+		for i, path := range requested {
+			path = strings.TrimSpace(path)
+			if path == "" {
+				return nil, fmt.Errorf("filePaths must contain non-empty paths")
+			}
+			absolute, err := absoluteProjectPath(env.ProjRoot, path)
+			if err != nil {
+				return nil, err
+			}
+			if err := currentProtectedConfig().check(absolute, false); err != nil {
+				return nil, err
+			}
+			requested[i] = path
+		}
+	}
 	paths := ShellFileChangePaths(env.ProjRoot, command)
 	if err := checkProtectedCommand(env.ProjRoot, command, paths); err != nil {
 		return nil, err
 	}
 	return WithFileChangeTrackingPaths(ctx, env, paths, func() (any, error) {
-		return runShell(ctx, env, rawMap, command, intent)
+		return runShell(ctx, env, rawMap, command, intent, requested)
 	})
 }
 
-func runShell(ctx context.Context, env *Env, rawMap map[string]json.RawMessage, command, intent string) (any, error) {
+func runShell(ctx context.Context, env *Env, rawMap map[string]json.RawMessage, command, intent string, requested []string) (any, error) {
 	if env.ActivateInstructionsFromShellCommand != nil {
 		env.ActivateInstructionsFromShellCommand(command)
 	}
@@ -101,11 +127,30 @@ func runShell(ctx context.Context, env *Env, rawMap map[string]json.RawMessage, 
 			return nil, err
 		}
 	}
-	closeWeb, err := isolation.Prepare(cctx, c, trueShell)
+	if directApproved, err := webbridge.CheckDirectProtocols(cctx, command); err != nil {
+		return nil, err
+	} else if directApproved {
+		cctx = webbridge.WithDirectApproved(cctx)
+	}
+	preparedAt := time.Now()
+	closeWeb, err := isolation.PrepareShell(cctx, c, trueShell, requested)
+	if elapsed := time.Since(preparedAt); elapsed >= time.Second || err != nil {
+		params := map[string]any{"duration_ms": elapsed.Milliseconds()}
+		if err != nil {
+			params["error"] = err.Error()
+		}
+		logging.Diagnostic("shell sandbox preparation finished", params)
+	}
 	if err != nil {
 		return nil, err
 	}
-	defer closeWeb()
+	defer func() {
+		started := time.Now()
+		closeWeb()
+		if elapsed := time.Since(started); elapsed >= time.Second {
+			logging.Diagnostic("shell sandbox cleanup finished", map[string]any{"duration_ms": elapsed.Milliseconds()})
+		}
+	}()
 	started := time.Now()
 	out, err := isolation.CombinedOutput(c)
 	logging.ProcessFinished(cctx, c, "tool.shell", started, err)

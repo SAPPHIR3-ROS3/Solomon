@@ -13,11 +13,12 @@ import (
 )
 
 type acpClient struct {
-	input    *io.PipeWriter
-	output   *io.PipeReader
-	messages chan map[string]any
-	done     chan error
-	id       int
+	input          *io.PipeWriter
+	output         *io.PipeReader
+	messages       chan map[string]any
+	done           chan error
+	id             int
+	receiveTimeout time.Duration
 }
 
 func startACP(t *testing.T, storage string, factory acp.Factory) *acpClient {
@@ -77,13 +78,17 @@ func (c *acpClient) request(t *testing.T, method string, p any) int {
 }
 func (c *acpClient) next(t *testing.T) map[string]any {
 	t.Helper()
+	timeout := c.receiveTimeout
+	if timeout == 0 {
+		timeout = 5 * time.Second
+	}
 	select {
 	case m, ok := <-c.messages:
 		if !ok {
 			t.Fatal("ACP transport closed")
 		}
 		return m
-	case <-time.After(5 * time.Second):
+	case <-time.After(timeout):
 		t.Fatal("ACP response timed out")
 	}
 	return nil

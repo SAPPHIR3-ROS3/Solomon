@@ -28,11 +28,17 @@ var ErrDenied = errors.New("web request denied")
 
 func (b *Broker) Approver(chat string) Approver {
 	return func(ctx context.Context, req Request, mode string) error {
-		return b.approve(ctx, chat, req, mode)
+		return b.approve(ctx, chat, req, mode, nil)
 	}
 }
 
-func (b *Broker) approve(ctx context.Context, chat string, req Request, mode string) error {
+func (b *Broker) ApproverWithPrompt(chat string, prompt func(context.Context, Pending) (string, error)) Approver {
+	return func(ctx context.Context, req Request, mode string) error {
+		return b.approve(ctx, chat, req, mode, prompt)
+	}
+}
+
+func (b *Broker) approve(ctx context.Context, chat string, req Request, mode string, prompt func(context.Context, Pending) (string, error)) error {
 	b.mu.Lock()
 	if mode == "ask-new-links" && req.Reusable {
 		grants, err := readGrants()
@@ -62,6 +68,15 @@ func (b *Broker) approve(ctx context.Context, chat string, req Request, mode str
 			delete(b.pending, chat)
 		}
 	}()
+	if prompt != nil {
+		action, err := prompt(ctx, pending)
+		if err != nil {
+			return err
+		}
+		if err := b.Decide(chat, pending.ID, action, ""); err != nil {
+			return err
+		}
+	}
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
@@ -117,14 +132,13 @@ func (b *Broker) Decide(chat, id, action, section string) error {
 		if action == "chat-section" {
 			grant.Chat = chat
 		}
-		grants, err := readGrants()
-		if err != nil {
-			return err
-		}
-		if !slices.Contains(grants, grant) {
-			if err := saveGrants(append(grants, grant)); err != nil {
-				return err
+		if err := updateGrants(pending.ctx, func(grants []Grant) ([]Grant, bool) {
+			if slices.Contains(grants, grant) {
+				return grants, false
 			}
+			return append(grants, grant), true
+		}); err != nil {
+			return err
 		}
 	default:
 		return fmt.Errorf("unknown web approval action")
@@ -169,13 +183,8 @@ func (b *Broker) ForgetChat(chat string) error {
 }
 
 func revokeGrants(match func(Grant) bool) error {
-	grants, err := readGrants()
-	if err != nil {
-		return err
-	}
-	remaining := slices.DeleteFunc(grants, match)
-	if len(remaining) == len(grants) {
-		return nil
-	}
-	return saveGrants(remaining)
+	return updateGrants(context.Background(), func(grants []Grant) ([]Grant, bool) {
+		remaining := slices.DeleteFunc(grants, match)
+		return remaining, len(remaining) != len(grants)
+	})
 }

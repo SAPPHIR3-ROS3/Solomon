@@ -182,6 +182,13 @@ func TestUsageIsolationFilesScope(t *testing.T) {
 	}
 	for _, backend := range []string{"internal", "docker"} {
 		t.Run(backend, func(t *testing.T) {
+			if backend == "docker" {
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				if err := exec.CommandContext(ctx, "docker", "info").Run(); err != nil {
+					t.Skipf("Docker engine unavailable: %v", err)
+				}
+			}
 			root := t.TempDir()
 			home := t.TempDir()
 			setSolomonHome(t, home)

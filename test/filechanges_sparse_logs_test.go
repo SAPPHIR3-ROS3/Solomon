@@ -71,3 +71,53 @@ func TestCompareSparseLogsAndBinaryFiles(t *testing.T) {
 		})
 	}
 }
+
+func TestCompareMultipleSparseLogs(t *testing.T) {
+	root := t.TempDir()
+	var paths []string
+	for _, name := range []string{"first.log", "second.log"} {
+		path := filepath.Join(root, name)
+		paths = append(paths, path)
+		if err := os.WriteFile(path, []byte("before\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before, err := filechanges.CapturePaths(root, paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer before.Close()
+	for _, path := range paths {
+		content := append(make([]byte, 4096), []byte(filepath.Base(path)+"\n")...)
+		if err := os.WriteFile(path, content, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	after, err := before.CaptureAfter(paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer after.Close()
+	trace := filepath.Join(t.TempDir(), "git-trace.log")
+	t.Setenv("GIT_TRACE", trace)
+	changes, err := filechanges.Compare(before, after)
+	if err != nil {
+		t.Fatal(err)
+	}
+	commands, err := os.ReadFile(trace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count := bytes.Count(commands, []byte("built-in: git diff ")); count != 1 {
+		t.Fatalf("want one Git diff for both logs, got %d: %s", count, commands)
+	}
+	if len(changes) != len(paths) {
+		t.Fatalf("want two changes, got %+v", changes)
+	}
+	for i, change := range changes {
+		name := filepath.Base(paths[i])
+		if change.Name != name || change.AddedLines[name] != 1 || change.RemovedLines["before"] != 1 {
+			t.Fatalf("wrong lines for %s: %+v", name, change)
+		}
+	}
+}

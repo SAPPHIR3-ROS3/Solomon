@@ -23,11 +23,14 @@ import (
 	solomonmcp "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/project"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 )
 
 type acpRunner struct {
-	runtime *agentruntime.Runtime
-	models  []string
+	runtime   *agentruntime.Runtime
+	models    []string
+	webBroker webaccess.Broker
 }
 
 func newACPRunner(ctx context.Context, cwd string, servers []json.RawMessage) (acp.Runner, error) {
@@ -139,6 +142,33 @@ func (r *acpRunner) Prompt(ctx context.Context, text string, emit func(acp.Updat
 		return nil
 	}
 	r.runtime.EventSink = &acpSink{emit: emit}
+	r.runtime.ApproveWeb = r.webBroker.ApproverWithPrompt(r.runtime.Session.ID, func(ctx context.Context, pending webaccess.Pending) (string, error) {
+		allow := acp.PermissionOption{ID: "once", Name: "Allow once", Kind: "allow_once"}
+		if pending.Mode == "ask-new-links" && pending.Reusable {
+			allow = acp.PermissionOption{ID: "link", Name: "Allow this URL", Kind: "allow_always"}
+		}
+		return acp.RequestPermission(ctx, acp.Update{
+			"toolCallId": "web-" + pending.ID, "title": pending.Method + " " + pending.URL,
+			"kind": "other", "status": "pending", "rawInput": pending.Request,
+		}, []acp.PermissionOption{allow, {ID: "deny", Name: "Deny", Kind: "reject_once"}})
+	})
+	r.runtime.ApproveUsage = func(ctx context.Context, req usage.Request) error {
+		title := "Allow sandbox action: " + req.Tool
+		if req.Host {
+			title = "Allow host execution: " + req.Tool
+		}
+		action, err := acp.RequestPermission(ctx, acp.Update{
+			"toolCallId": req.ToolCallID, "title": title, "kind": "other",
+			"status": "pending", "rawInput": req.Arguments,
+		}, []acp.PermissionOption{{ID: "once", Name: "Allow once", Kind: "allow_once"}, {ID: "deny", Name: "Deny", Kind: "reject_once"}})
+		if err != nil {
+			return err
+		}
+		if action != "once" {
+			return fmt.Errorf("Usage action denied")
+		}
+		return nil
+	}
 	err := r.runtime.RunPromptOnce(ctx, text)
 	if err == nil && strings.TrimSpace(text) == "/compact" {
 		emit(acp.Update{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": "Conversation compacted."}})

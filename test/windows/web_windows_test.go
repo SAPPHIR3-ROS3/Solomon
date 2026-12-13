@@ -1,0 +1,134 @@
+package windows_test
+
+import (
+	"context"
+	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
+)
+
+func TestWindowsSandboxWebGateway(t *testing.T) {
+	if target := os.Getenv("SOLOMON_TEST_WEB_TARGET"); target != "" {
+		if conn, err := net.DialTimeout("tcp", strings.TrimPrefix(target, "http://"), time.Second); err == nil {
+			_ = conn.Close()
+			t.Fatal("sandbox reached the target directly")
+		}
+		if err := webbridge.RunRequest(context.Background(), []string{target}, os.Stdout); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, "broker response")
+	}))
+	defer target.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	root := t.TempDir()
+	t.Setenv("SOLOMON_HOME", t.TempDir())
+	ctx = usage.WithPolicy(ctx, usage.Policy{
+		Level: "ask-execution", Backend: "internal", Root: root, Files: "workspace",
+	})
+	ctx = webaccess.WithPolicy(ctx, "ask", func(_ context.Context, req webaccess.Request, _ string) error {
+		if req.URL != target.URL+"/" || req.Method != http.MethodGet {
+			return fmt.Errorf("unexpected request %s %s", req.Method, req.URL)
+		}
+		return nil
+	})
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.CommandContext(ctx, exe, "-test.run=^TestWindowsSandboxWebGateway$")
+	cmd.Dir = root
+	close, err := isolation.Prepare(ctx, cmd, false, map[string]string{"SOLOMON_TEST_WEB_TARGET": target.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer close()
+	out, err := isolation.CombinedOutput(cmd)
+	if err != nil || !strings.Contains(string(out), "broker response") {
+		t.Fatalf("managed Web request: %v: %s", err, out)
+	}
+}
+
+func TestWindowsSandboxNativeWebProxy(t *testing.T) {
+	curl, err := exec.LookPath("curl.exe")
+	if err != nil {
+		t.Skip("requires curl")
+	}
+	var hits atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		fmt.Fprint(w, "broker response")
+	}))
+	defer target.Close()
+	root, err := os.MkdirTemp(".", "sandbox-web-workspace-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(root) })
+	root, err = filepath.Abs(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SOLOMON_HOME", t.TempDir())
+	for _, allow := range []bool{false, true} {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		ctx = usage.WithPolicy(ctx, usage.Policy{
+			Level: "ask-execution", Backend: "internal", Root: root, Files: "workspace",
+		})
+		var approvals atomic.Int32
+		ctx = webaccess.WithPolicy(ctx, "ask", func(_ context.Context, req webaccess.Request, _ string) error {
+			approvals.Add(1)
+			if req.URL != target.URL+"/resource" || req.Method != http.MethodGet {
+				t.Errorf("unexpected request %s %s", req.Method, req.URL)
+				return webaccess.ErrDenied
+			}
+			if !allow {
+				return webaccess.ErrDenied
+			}
+			return nil
+		})
+		runCurl := func(args ...string) ([]byte, error) {
+			cmd := exec.CommandContext(ctx, curl, args...)
+			cmd.Dir = root
+			close, err := isolation.Prepare(ctx, cmd, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer close()
+			return isolation.CombinedOutput(cmd)
+		}
+		if !allow {
+			if out, err := runCurl("--noproxy", "*", "--max-time", "2", target.URL+"/resource"); err == nil || hits.Load() != 0 {
+				t.Fatalf("direct Web request reached the target: %v: %s (%d hits)", err, out, hits.Load())
+			}
+		}
+		out, err := runCurl("--fail-with-body", "--silent", "--show-error", target.URL+"/resource")
+		if got := approvals.Load(); got != 1 {
+			t.Fatalf("approval calls = %d, want 1 (allow=%v, err=%v, out=%s)", got, allow, err, out)
+		}
+		if allow {
+			if err != nil || !strings.Contains(string(out), "broker response") || hits.Load() != 1 {
+				t.Fatalf("approved Web request: %v: %s (%d hits)", err, out, hits.Load())
+			}
+		} else if err == nil || hits.Load() != 0 {
+			t.Fatalf("denied Web request: %v: %s (%d hits)", err, out, hits.Load())
+		}
+	}
+}
