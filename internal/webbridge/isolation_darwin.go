@@ -1,16 +1,11 @@
 package webbridge
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 )
-
-func isolateProxy(context.Context, *exec.Cmd) (func(), error) {
-	return nil, fmt.Errorf("proxy isolation is not used on darwin")
-}
 
 func isolateNetwork(cmd *exec.Cmd, socket string, browser bool) error {
 	const seatbelt = "/usr/bin/sandbox-exec"
@@ -31,7 +26,10 @@ func isolateNetwork(cmd *exec.Cmd, socket string, browser bool) error {
  (allow network-inbound (local ip "localhost:*"))
  (allow network-outbound (remote ip "localhost:*"))`
 	}
-	cmd.Args = append([]string{seatbelt, "-D", "WEB_SOCKET=" + realSocket, "-p", profile, cmd.Path}, cmd.Args[1:]...)
+	if !browser {
+		profile += "(allow network-outbound (remote unix-socket (path-literal (param \"PROXY_SOCKET\"))))"
+	}
+	cmd.Args = append([]string{seatbelt, "-D", "WEB_SOCKET=" + realSocket, "-D", "PROXY_SOCKET=" + ProxySocketPath(realSocket), "-p", profile, cmd.Path}, cmd.Args[1:]...)
 	cmd.Path = seatbelt
 	return nil
 }

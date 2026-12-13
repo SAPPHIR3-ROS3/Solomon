@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mediaartifact"
@@ -69,6 +70,8 @@ func execOrchestrate(ctx context.Context, env *Env, raw json.RawMessage) (any, e
 	var callsMu sync.Mutex
 	var attachments []images.Attachment
 	var attachmentsMu sync.Mutex
+	ctx, closeShellBatch := isolation.BeginShellBatch(ctx)
+	defer closeShellBatch()
 	done, err := parent.RunGlobal(ctx, wasm, deferredExecMode(env), func(ctx context.Context, name string, args json.RawMessage) (json.RawMessage, error) {
 		callsMu.Lock()
 		index := len(calls)
@@ -114,8 +117,11 @@ func execOrchestrate(ctx context.Context, env *Env, raw json.RawMessage) (any, e
 	}
 	for _, call := range calls {
 		if call.failure != "" {
-			out["sdk_error"] = call.failure
-			break
+			count, _ := out["failed_sdk_calls"].(int)
+			out["failed_sdk_calls"] = count + 1
+			if count == 0 {
+				out["sdk_error"] = call.failure
+			}
 		}
 	}
 	if len(attachments) > 0 {

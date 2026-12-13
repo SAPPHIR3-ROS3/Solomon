@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -22,16 +23,58 @@ import (
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/cloak"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 	"github.com/gorilla/websocket"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
+func TestProxyCAIsScopedToCommand(t *testing.T) {
+	start := func() (string, func()) {
+		t.Helper()
+		ctx := webaccess.WithPolicy(context.Background(), "ask", nil)
+		cmd := exec.CommandContext(ctx, os.Args[0])
+		closeProxy, err := webbridge.Isolate(ctx, cmd)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(closeProxy)
+		var path string
+		for _, entry := range cmd.Env {
+			key, value, _ := strings.Cut(entry, "=")
+			if strings.EqualFold(key, "GIT_SSL_CAINFO") {
+				path = value
+				break
+			}
+		}
+		if _, err := os.Stat(path); err != nil {
+			t.Fatal(err)
+		}
+		return path, closeProxy
+	}
+	first, closeFirst := start()
+	second, _ := start()
+	if first == second {
+		t.Fatal("proxy commands share a CA bundle")
+	}
+	closeFirst()
+	if _, err := os.Stat(first); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("closed proxy CA bundle: %v", err)
+	}
+	if _, err := os.Stat(second); err != nil {
+		t.Fatalf("second proxy CA bundle: %v", err)
+	}
+}
+
 func TestManagedShellNetwork(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("Linux network namespace integration")
+	}
+	if _, err := exec.LookPath("curl"); err != nil {
+		t.Skip("requires curl")
 	}
 	if addr := os.Getenv("SOLOMON_TEST_ISOLATED_TARGET"); addr != "" {
 		if conn, err := net.DialTimeout("tcp", addr, 300*time.Millisecond); err == nil {
@@ -40,6 +83,11 @@ func TestManagedShellNetwork(t *testing.T) {
 		}
 		if err := webbridge.RunRequest(context.Background(), []string{"http://" + addr + "/docs"}, os.Stdout); err != nil {
 			t.Fatal(err)
+		}
+		cmd := exec.Command("curl", "--fail", "--silent", "--show-error", "http://"+addr+"/curl")
+		output, err := cmd.CombinedOutput()
+		if err != nil || !strings.Contains(string(output), "broker response") {
+			t.Fatalf("curl through managed proxy: %v: %s", err, output)
 		}
 		return
 	}
@@ -54,7 +102,7 @@ func TestManagedShellNetwork(t *testing.T) {
 	var approvals atomic.Int32
 	ctx = webaccess.WithPolicy(ctx, "ask", func(_ context.Context, request webaccess.Request, mode string) error {
 		approvals.Add(1)
-		if request.URL != target.URL+"/docs" || mode != "ask" {
+		if (request.URL != target.URL+"/docs" && request.URL != target.URL+"/curl") || mode != "ask" {
 			return fmt.Errorf("unexpected approval %s", request.URL)
 		}
 		return nil
@@ -74,7 +122,7 @@ func TestManagedShellNetwork(t *testing.T) {
 	if pathErr, ok := err.(*os.PathError); ok && pathErr.Err == syscall.EPERM {
 		t.Skip("kernel disallows unprivileged user namespaces")
 	}
-	if err != nil || !strings.Contains(string(output), "broker response") || requests.Load() != 1 || approvals.Load() != 1 {
+	if err != nil || !strings.Contains(string(output), "broker response") || requests.Load() != 2 || approvals.Load() != 2 {
 		t.Fatalf("managed command returned %v, %q, with %d requests and %d approvals", err, output, requests.Load(), approvals.Load())
 	}
 }
@@ -169,7 +217,9 @@ func TestManagedBrowserNetwork(t *testing.T) {
 	}
 	result, err := client.Navigate(ctx, tab, target.URL+"/start", "test redirect")
 	if err != nil {
-		t.Fatal(err)
+		mu.Lock()
+		defer mu.Unlock()
+		t.Fatalf("navigate with %d page visits and %d iframe visits: %v; approvals: %+v", pageVisits.Load(), iframeVisits.Load(), err, requests)
 	}
 	if result.URL != target.URL+"/document" || pageVisits.Load() != 1 || iframeVisits.Load() != 0 {
 		t.Fatalf("navigation = %+v, page visits = %d, iframe visits = %d", result, pageVisits.Load(), iframeVisits.Load())
@@ -308,9 +358,24 @@ func TestManagedRemoteMCPRedirectDenied(t *testing.T) {
 	}
 }
 
-func TestManagedWindowsProxyGitPush(t *testing.T) {
-	if runtime.GOOS != "windows" {
-		t.Skip("Windows managed proxy integration")
+func TestManagedProxyGit(t *testing.T) {
+	t.Run("shell", func(t *testing.T) { testManagedProxyGit(t, false) })
+	t.Run("internal", func(t *testing.T) { testManagedProxyGit(t, true) })
+}
+
+type streamingGitResponse struct{ http.ResponseWriter }
+
+func (w streamingGitResponse) WriteHeader(status int) {
+	w.Header().Del("Content-Length")
+	w.ResponseWriter.WriteHeader(status)
+	_ = http.NewResponseController(w.ResponseWriter).Flush()
+}
+
+func testManagedProxyGit(t *testing.T, sandbox bool) {
+	if runtime.GOOS == "linux" && sandbox {
+		if _, err := exec.LookPath("bwrap"); err != nil {
+			t.Skip("requires Bubblewrap")
+		}
 	}
 	gitPath, err := exec.LookPath("git")
 	if err != nil {
@@ -340,10 +405,15 @@ func TestManagedWindowsProxyGitPush(t *testing.T) {
 	cgiHandler := &cgi.Handler{Path: gitPath, Args: []string{"http-backend"}, Env: []string{
 		"GIT_PROJECT_ROOT=" + remotes, "GIT_HTTP_EXPORT_ALL=1",
 	}}
-	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		serverHits.Add(1)
-		cgiHandler.ServeHTTP(w, r)
+		if r.ProtoMajor != 2 {
+			t.Errorf("upstream request used %s, want HTTP/2", r.Proto)
+		}
+		cgiHandler.ServeHTTP(streamingGitResponse{w}, r)
 	}))
+	server.EnableHTTP2 = true
+	server.StartTLS()
 	defer server.Close()
 	prevTransport := http.DefaultTransport
 	http.DefaultTransport = server.Client().Transport
@@ -351,19 +421,38 @@ func TestManagedWindowsProxyGitPush(t *testing.T) {
 
 	remoteURL := server.URL + "/repo.git"
 	gitRun(workspace, "remote", "add", "origin", remoteURL)
+	if runtime.GOOS == "windows" {
+		gitRun(workspace, "config", "http.sslBackend", "schannel")
+	}
+	gitRun(workspace, "config", "http.sslVerify", "true")
 
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
 	runIsolatedGit := func(policyCtx context.Context, args ...string) ([]byte, error) {
+		if sandbox {
+			level := "ask-execution"
+			if runtime.GOOS == "windows" {
+				level = "full"
+			}
+			policyCtx = usage.WithPolicy(policyCtx, usage.Policy{
+				Level: level, Backend: "internal", Root: workspace, Files: "workspace",
+			})
+		}
 		cmd := exec.CommandContext(policyCtx, gitPath, args...)
 		cmd.Dir = workspace
-		closeWeb, err := webbridge.Isolate(policyCtx, cmd)
+		prepare := webbridge.Isolate
+		if sandbox {
+			prepare = func(ctx context.Context, cmd *exec.Cmd) (func(), error) {
+				return isolation.Prepare(ctx, cmd, false)
+			}
+		}
+		closeWeb, err := prepare(policyCtx, cmd)
 		if err != nil {
 			return nil, err
 		}
 		defer closeWeb()
-		return cmd.CombinedOutput()
+		return isolation.CombinedOutput(cmd)
 	}
 
 	noneCtx := webaccess.WithPolicy(ctx, "none", nil)
@@ -382,7 +471,15 @@ func TestManagedWindowsProxyGitPush(t *testing.T) {
 	}
 
 	var broker webaccess.Broker
-	askCtx := webaccess.WithPolicy(ctx, "ask-new-links", broker.Approver("chat-git"))
+	requestStarted := make(chan struct{}, 1)
+	approve := broker.Approver("chat-git")
+	askCtx := webaccess.WithPolicy(ctx, "ask-new-links", func(ctx context.Context, req webaccess.Request, mode string) error {
+		select {
+		case requestStarted <- struct{}{}:
+		default:
+		}
+		return approve(ctx, req, mode)
+	})
 	done := make(chan error, 1)
 	go func() {
 		out, err := runIsolatedGit(askCtx, "push", "origin", branch)
@@ -392,6 +489,13 @@ func TestManagedWindowsProxyGitPush(t *testing.T) {
 		}
 		done <- nil
 	}()
+	select {
+	case <-requestStarted:
+	case err := <-done:
+		t.Fatalf("git push returned before requesting approval: %v", err)
+	case <-ctx.Done():
+		t.Fatal("git push timed out before requesting approval")
+	}
 	pending := waitForWebApproval(t, &broker, "chat-git")
 	if pending.URL != remoteURL+"/info/refs?service=git-receive-pack" || !pending.Reusable {
 		t.Fatalf("unexpected pending approval: %+v", pending.Request)
@@ -413,6 +517,18 @@ func TestManagedWindowsProxyGitPush(t *testing.T) {
 	}
 	if got := gitRun(remotePath, "rev-parse", "refs/heads/"+branch); got != secondCommit {
 		t.Fatalf("remote commit after second push = %s, want %s", got, secondCommit)
+	}
+	fetchCtx := webaccess.WithPolicy(ctx, "ask", func(_ context.Context, req webaccess.Request, _ string) error {
+		if !strings.HasPrefix(req.URL, remoteURL+"/") {
+			return webaccess.ErrDenied
+		}
+		return nil
+	})
+	if out, err := runIsolatedGit(fetchCtx, "fetch", "origin", "HEAD"); err != nil {
+		t.Fatalf("approved git fetch failed: %v: %s", err, out)
+	}
+	if got := gitRun(workspace, "rev-parse", "FETCH_HEAD"); got != secondCommit {
+		t.Fatalf("fetched commit = %s, want %s", got, secondCommit)
 	}
 }
 

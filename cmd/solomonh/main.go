@@ -5,10 +5,13 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
+	"runtime"
 	"strconv"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agentpermissions"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 	"golang.org/x/term"
 )
 
@@ -24,6 +27,25 @@ func main() {
 func run(args []string) error {
 	if !agentpermissions.IsAdministrator() {
 		return fmt.Errorf("solomonh requires an elevated administrator session")
+	}
+	if len(args) == 1 && args[0] == "wfp-service" {
+		return webbridge.RunWFPService(context.Background())
+	}
+	if len(args) == 1 && args[0] == "wfp-install" {
+		if runtime.GOOS != "windows" {
+			return fmt.Errorf("wfp-install is only supported on Windows")
+		}
+		exe, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		_ = exec.Command("sc.exe", "stop", "SolomonWFP").Run()
+		_ = exec.Command("sc.exe", "delete", "SolomonWFP").Run()
+		if out, err := exec.Command("sc.exe", "create", "SolomonWFP", "binPath=", fmt.Sprintf(`"%s" wfp-service`, exe), "start=", "auto").CombinedOutput(); err != nil {
+			return fmt.Errorf("create SolomonWFP service: %v: %s", err, out)
+		}
+		_ = exec.Command("sc.exe", "start", "SolomonWFP").Run()
+		return nil
 	}
 	if len(args) < 3 || len(args) > 5 || args[0] != "permission" || (args[1] != "files" && args[1] != "web" && args[1] != "usage" && args[1] != "backend") {
 		return fmt.Errorf("usage: solomonh permission <files|web|usage|backend> <level> [default|maximum]")

@@ -12,8 +12,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -31,6 +33,31 @@ func TestACPBinaryProviderAndRestore(t *testing.T) {
 	}
 	var mu sync.Mutex
 	var requests []map[string]any
+	var httpHits atomic.Int32
+	endpoint := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		httpHits.Add(1)
+		if r.Method == http.MethodGet && r.URL.Path == "/health" {
+			fmt.Fprint(w, "health fixture")
+			return
+		}
+		if r.Method != http.MethodPost || r.URL.Path != "/speech" {
+			t.Errorf("unexpected API request: %s %s", r.Method, r.URL.Path)
+		}
+		http.Error(w, "speech fixture unavailable", http.StatusNotImplemented)
+	}))
+	defer endpoint.Close()
+	home, cwd := t.TempDir(), t.TempDir()
+	privateFile := filepath.Join(home, "private-check.txt")
+	if err := os.WriteFile(privateFile, []byte("private fixture"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cwd, "permitted.txt"), []byte("workspace fixture"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	sandboxCommand := "if ((Get-Content -LiteralPath 'permitted.txt') -ne 'workspace fixture') { exit 24 }; $null = Get-Content -LiteralPath '" + strings.ReplaceAll(privateFile, "'", "''") +
+		"' -ErrorAction SilentlyContinue -ErrorVariable readError; if (!$readError) { exit 23 }; Write-Output 'ACP_SANDBOX_OK'"
+	sandboxSource := "package main\nimport (\"fmt\"; \"sdk\")\nfunc main(){ for i := 0; i < 4; i++ { out, err := sdk.ShellWithPaths(" +
+		strconv.Quote(sandboxCommand) + ", \"Verify the Windows sandbox\", []string{\"permitted.txt\"}, 10); if err != nil { fmt.Println(err); return }; fmt.Print(out); fmt.Printf(\"ACP_BATCH_DONE %d\\n\", i) } }"
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/models") {
 			io.WriteString(w, `{"object":"list","data":[{"id":"test-model","object":"model"},{"id":"second-model","object":"model"},{"id":"limited-model","supported_reasoning_levels":["low","high"]}]}`)
@@ -48,18 +75,60 @@ func TestACPBinaryProviderAndRestore(t *testing.T) {
 		messages, _ := req["messages"].([]any)
 		toolResult := false
 		needTool := false
+		sandboxCheck := false
+		sandboxResult := false
+		httpProbe := ""
+		httpResult := map[string]string{}
 		for _, raw := range messages {
 			m := raw.(map[string]any)
 			if m["role"] == "tool" {
 				toolResult = true
+				id, _ := m["tool_call_id"].(string)
+				if strings.HasPrefix(id, "check-http-") {
+					httpResult[id] = fmt.Sprint(m["content"])
+				}
+				if m["tool_call_id"] == "sandbox-tool" {
+					sandboxResult = true
+					if !strings.Contains(fmt.Sprint(m["content"]), "ACP_SANDBOX_OK") {
+						t.Errorf("sandbox shell did not succeed: %v", m["content"])
+					}
+				}
 			}
-			if m["role"] == "user" && strings.Contains(fmt.Sprint(m["content"]), "USE_TOOL") {
-				needTool = true
+			if m["role"] == "user" {
+				text := fmt.Sprint(m["content"])
+				needTool = strings.Contains(text, "USE_TOOL")
+				sandboxCheck = strings.Contains(text, "SANDBOX_CHECK")
+				httpProbe = ""
+				if strings.HasPrefix(text, "ACP_HTTP_") {
+					httpProbe = strings.TrimPrefix(text, "ACP_HTTP_")
+				}
 			}
 		}
 		delta := map[string]any{"role": "assistant", "content": "ACP_OK"}
 		finish := "stop"
-		if needTool && !toolResult {
+		if httpProbe != "" {
+			callID := "check-http-" + httpProbe
+			if _, processed := httpResult[callID]; !processed {
+				target := endpoint.URL + "/speech?case=" + httpProbe
+				if httpProbe == "repeat" {
+					target = endpoint.URL + "/speech?case=allow"
+				}
+				source := "package main\nimport(\"fmt\";\"sdk\")\nfunc main(){ r,err:=sdk.HTTPRequest(sdk.HTTPRequestOptions{URL:" +
+					strconv.Quote(target) + ",Method:\"POST\",Body:\"{}\"},\"Test Speech API permission\");fmt.Println(r.Status,string(r.Body),err) }"
+				if httpProbe == "shell" {
+					command := "solomon web-request '" + endpoint.URL + "/health?case=shell'"
+					source = "package main\nimport(\"fmt\";\"sdk\")\nfunc main(){ out,err:=sdk.ShellWithTimeout(" +
+						strconv.Quote(command) + ",\"Test sandbox web-request\",10);fmt.Println(out,err) }"
+				}
+				args, _ := json.Marshal(map[string]string{"source": source, "intent": "Test Speech API permission"})
+				delta = map[string]any{"role": "assistant", "tool_calls": []any{map[string]any{"index": 0, "id": callID, "type": "function", "function": map[string]any{"name": "orchestrate", "arguments": string(args)}}}}
+				finish = "tool_calls"
+			}
+		} else if sandboxCheck && !sandboxResult {
+			args, _ := json.Marshal(map[string]string{"source": sandboxSource, "intent": "Verify the Windows sandbox"})
+			delta = map[string]any{"role": "assistant", "tool_calls": []any{map[string]any{"index": 0, "id": "sandbox-tool", "type": "function", "function": map[string]any{"name": "orchestrate", "arguments": string(args)}}}}
+			finish = "tool_calls"
+		} else if needTool && !toolResult {
 			delta = map[string]any{"role": "assistant", "tool_calls": []any{map[string]any{"index": 0, "id": "tool-1", "type": "function", "function": map[string]any{"name": "searchTools", "arguments": `{"query":"readFile","intent":"Find the file reading tool"}`}}}}
 			finish = "tool_calls"
 		}
@@ -71,13 +140,12 @@ func TestACPBinaryProviderAndRestore(t *testing.T) {
 		io.WriteString(w, "data: [DONE]\n\n")
 	}))
 	defer provider.Close()
-	home, cwd := t.TempDir(), t.TempDir()
 	if err := os.WriteFile(filepath.Join(home, "mcp.json"), []byte(`{"mcpServers":{}}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 
 	launch := func() *acpClient {
-		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 		cmd := exec.CommandContext(ctx, binary, "acp")
 		cmd.Env = append(os.Environ(), "SOLOMON_HOME="+home, "SOLOMON_MCP_CONFIG="+filepath.Join(home, "mcp.json"), "OPENAI_BASE_URL="+provider.URL+"/v1", "OPENAI_API_KEY=test-key", "MODEL_ID=test-model")
 		in, err := cmd.StdinPipe()
@@ -95,7 +163,7 @@ func TestACPBinaryProviderAndRestore(t *testing.T) {
 		}
 		pin, pw := io.Pipe()
 		pr, pout := io.Pipe()
-		c := &acpClient{input: pw, output: pr, messages: make(chan map[string]any, 100), done: make(chan error, 1)}
+		c := &acpClient{input: pw, output: pr, messages: make(chan map[string]any, 100), done: make(chan error, 1), receiveTimeout: 20 * time.Second}
 		go func() { io.Copy(in, pin); in.Close() }()
 		go func() {
 			defer close(c.messages)
@@ -184,6 +252,96 @@ func TestACPBinaryProviderAndRestore(t *testing.T) {
 	}
 	if !seenTool || !seenText {
 		t.Fatalf("incomplete tool conversation: tool=%v text=%v toolUpdates=%v", seenTool, seenText, toolUpdates)
+	}
+	if runtime.GOOS == "windows" {
+		c.call(t, "session/prompt", promptParams(id, "SANDBOX_CHECK"))
+		mu.Lock()
+		result := fmt.Sprint(requests[len(requests)-1]["messages"])
+		mu.Unlock()
+		if !strings.Contains(result, "ACP_BATCH_DONE 3") {
+			t.Fatal("ACP prompt did not receive all four sandbox shell results")
+		}
+	}
+	actions := []string{"allow", "repeat", "deny", "invalid", "cancel"}
+	expectedHits := int32(2)
+	if runtime.GOOS == "windows" {
+		actions = append(actions, "shell")
+		expectedHits++
+	}
+	var savedLink bool
+	for _, action := range actions {
+		promptID := c.request(t, "session/prompt", promptParams(id, "ACP_HTTP_"+action))
+		seenPermission := false
+		for {
+			message := c.next(t)
+			if message["method"] == "session/request_permission" {
+				if seenPermission {
+					t.Fatal("duplicate HTTP permission request")
+				}
+				if action == "repeat" && savedLink {
+					t.Fatal("ACP asked again for a saved Web link")
+				}
+				p := message["params"].(map[string]any)
+				target := endpoint.URL + "/speech?case=" + action
+				if action == "shell" {
+					target = endpoint.URL + "/health?case=shell"
+				} else if action == "repeat" {
+					target = endpoint.URL + "/speech?case=allow"
+				}
+				if p["sessionId"] != id || !strings.Contains(fmt.Sprint(p["toolCall"]), target) {
+					t.Fatalf("wrong ACP permission request: %v", p)
+				}
+				option := "deny"
+				if action == "allow" || action == "repeat" || action == "shell" {
+					option = p["options"].([]any)[0].(map[string]any)["optionId"].(string)
+					if action == "allow" {
+						savedLink = option == "link"
+					}
+				} else if action == "invalid" {
+					option = "unrecognized-option"
+				}
+				outcome := map[string]any{"outcome": "selected", "optionId": option}
+				if action == "cancel" {
+					c.send(t, map[string]any{"jsonrpc": "2.0", "method": "session/cancel", "params": map[string]any{"sessionId": id}})
+					outcome = map[string]any{"outcome": "cancelled"}
+				}
+				c.send(t, map[string]any{"jsonrpc": "2.0", "id": message["id"], "result": map[string]any{"outcome": outcome}})
+				seenPermission = true
+			}
+			if message["id"] == float64(promptID) {
+				if message["error"] != nil || (!seenPermission && !(action == "repeat" && savedLink)) {
+					mu.Lock()
+					conversation := fmt.Sprint(requests[len(requests)-1]["messages"])
+					mu.Unlock()
+					t.Fatalf("HTTP %s permission flow did not finish: %v; last provider input: %s", action, message, conversation[max(0, len(conversation)-1000):])
+				}
+				if action == "cancel" && message["result"].(map[string]any)["stopReason"] != "cancelled" {
+					t.Fatalf("ACP permission cancellation was ignored: %v", message)
+				}
+				break
+			}
+		}
+		if action == "cancel" {
+			continue
+		}
+		mu.Lock()
+		result := fmt.Sprint(requests[len(requests)-1]["messages"])
+		mu.Unlock()
+		expected := "501 speech fixture unavailable"
+		switch action {
+		case "deny":
+			expected = "web request denied"
+		case "invalid":
+			expected = "unknown permission option"
+		case "shell":
+			expected = "health fixture"
+		}
+		if !strings.Contains(result, expected) {
+			t.Fatalf("ACP HTTP %s should report %q", action, expected)
+		}
+	}
+	if hits := httpHits.Load(); hits != expectedHits {
+		t.Fatalf("want %d approved HTTP requests, got %d", expectedHits, hits)
 	}
 	c.call(t, "session/set_config_option", map[string]any{"sessionId": id, "configId": "reasoning", "value": "low"})
 	c.call(t, "session/set_model", map[string]any{"sessionId": id, "modelId": "ci-env/second-model"})

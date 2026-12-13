@@ -139,8 +139,8 @@ func Redirects(req *http.Request) []Redirect {
 
 func canonical(raw string) (string, error) {
 	u, err := url.Parse(raw)
-	if err != nil || u.Hostname() == "" || u.User != nil || (u.Scheme != "https" && u.Scheme != "http" && u.Scheme != "ws" && u.Scheme != "wss") {
-		return "", fmt.Errorf("web access requires a valid HTTP or WebSocket URL without credentials")
+	if err != nil || u.Hostname() == "" || u.User != nil || (u.Scheme != "https" && u.Scheme != "http" && u.Scheme != "ws" && u.Scheme != "wss" && u.Scheme != "tcp" && u.Scheme != "direct") {
+		return "", fmt.Errorf("web access requires a valid HTTP, WebSocket, TCP, or direct URL without credentials")
 	}
 	endpoint := path.Clean(u.Path)
 	if endpoint == "/__solomon" || strings.HasPrefix(endpoint, "/__solomon/") {

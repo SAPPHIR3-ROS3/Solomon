@@ -2,6 +2,7 @@ package tools
 
 import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 
 	"context"
@@ -76,7 +77,7 @@ func execHTTPRequest(ctx context.Context, env *Env, raw json.RawMessage) (any, e
 	if err := webaccess.Check(ctx, webaccess.Request{URL: a.URL, Method: a.Method}); err != nil {
 		return nil, err
 	}
-	client := &http.Client{CheckRedirect: func(next *http.Request, via []*http.Request) error {
+	client := &http.Client{Transport: networkhttp.DefaultClient.Transport, CheckRedirect: func(next *http.Request, via []*http.Request) error {
 		if !webaccess.Managed(ctx) {
 			return http.ErrUseLastResponse
 		}

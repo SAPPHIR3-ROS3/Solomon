@@ -29,6 +29,8 @@ type request struct {
 	ID      json.RawMessage `json:"id"`
 	Method  string          `json:"method"`
 	Params  json.RawMessage `json:"params"`
+	Result  json.RawMessage `json:"result"`
+	Error   json.RawMessage `json:"error"`
 }
 type session struct {
 	servers        []json.RawMessage
@@ -43,19 +45,21 @@ type session struct {
 	lock           *flock.Flock
 }
 type Server struct {
-	out         io.Writer
-	factory     Factory
-	writeMu     sync.Mutex
-	mu          sync.Mutex
-	sessions    map[string]*session
-	initialized bool
-	workers     sync.WaitGroup
-	storage     string
-	storageDB   *sql.DB
-	storageHome string
-	stop        context.CancelFunc
-	outputErr   error
-	version     string
+	out          io.Writer
+	factory      Factory
+	writeMu      sync.Mutex
+	mu           sync.Mutex
+	sessions     map[string]*session
+	initialized  bool
+	workers      sync.WaitGroup
+	storage      string
+	storageDB    *sql.DB
+	storageHome  string
+	stop         context.CancelFunc
+	outputErr    error
+	version      string
+	permissionMu sync.Mutex
+	permissions  map[string]chan request
 }
 
 func New(out io.Writer, factory Factory) *Server {
@@ -124,6 +128,10 @@ func (s *Server) Serve(ctx context.Context, in io.Reader) error {
 		}
 		if json.Unmarshal(scan.Bytes(), &r) != nil {
 			s.reply(json.RawMessage("null"), nil, -32600, "Invalid request")
+			continue
+		}
+		if r.JSONRPC == "2.0" && r.Method == "" && (len(r.Result) != 0 || len(r.Error) != 0) {
+			s.receivePermission(r)
 			continue
 		}
 		if r.JSONRPC != "2.0" || r.Method == "" {
@@ -266,6 +274,7 @@ func (s *Server) handle(ctx context.Context, r request) {
 		}
 
 		turn, cancel := context.WithCancel(ctx)
+		turn = s.withPermissionRequester(turn, p.SessionID)
 		v.cancel = cancel
 		v.operationID = r.ID
 		v.done = make(chan struct{})

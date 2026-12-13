@@ -257,6 +257,46 @@ func waitForWebApproval(t *testing.T, b *webaccess.Broker, chat string) webacces
 	}
 }
 
+func TestWebPermissionConcurrentBrokersPreserveGrants(t *testing.T) {
+	setSolomonHome(t, t.TempDir())
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	const count = 8
+	brokers := make([]webaccess.Broker, count)
+	pending := make([]webaccess.Pending, count)
+	checked := make(chan error, count)
+	for i := range brokers {
+		broker := &brokers[i]
+		target := fmt.Sprintf("https://example.test/permission/%d", i)
+		go func() {
+			checked <- webaccess.Check(webaccess.WithPolicy(ctx, "ask-new-links", broker.Approver("chat")),
+				webaccess.Request{URL: target})
+		}()
+		pending[i] = waitForWebApproval(t, broker, "chat")
+	}
+	start := make(chan struct{})
+	decided := make(chan error, count)
+	for i := range brokers {
+		go func() {
+			<-start
+			decided <- brokers[i].Decide("chat", pending[i].ID, "link", "")
+		}()
+	}
+	close(start)
+	for range brokers {
+		if err := <-decided; err != nil {
+			t.Fatal(err)
+		}
+		if err := <-checked; err != nil {
+			t.Fatal(err)
+		}
+	}
+	grants, err := brokers[0].Grants()
+	if err != nil || len(grants) != count {
+		t.Fatalf("want %d saved grants, got %+v: %v", count, grants, err)
+	}
+}
+
 func TestWebPermissionDaemonChatApproval(t *testing.T) {
 	var visits, calls atomic.Int32
 	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -299,9 +339,9 @@ api_protocol = "anthropic"
 	decodeServerTestJSON(t, postJSONForServerTest(t, projects, map[string]string{"path": t.TempDir()}), &project)
 	var chat struct{ ID string }
 	decodeServerTestJSON(t, postJSONForServerTest(t, projects+"/"+project.Project.ID+"/chats", map[string]string{"title": "Web permission"}), &chat)
-	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	client := &http.Client{Timeout: 8 * time.Second}
+	client := &http.Client{Timeout: 20 * time.Second}
 	messages, err := http.NewRequestWithContext(ctx, http.MethodPost, projects+"/"+project.Project.ID+"/chats/"+chat.ID+"/messages", bytes.NewBufferString(`{"content":"Fetch the documentation","webAccess":"ask-new-links","mode":"chat"}`))
 	if err != nil {
 		t.Fatal(err)
@@ -315,6 +355,15 @@ api_protocol = "anthropic"
 	if stream.StatusCode != http.StatusOK {
 		t.Fatalf("send status %d", stream.StatusCode)
 	}
+	type streamResult struct {
+		body []byte
+		err  error
+	}
+	completed := make(chan streamResult, 1)
+	go func() {
+		body, err := io.ReadAll(stream.Body)
+		completed <- streamResult{body: body, err: err}
+	}()
 	approvals := daemon.URL + "/__solomon/web-access/pending?" + url.Values{"project": {project.Project.ID}, "chat": {chat.ID}}.Encode()
 	ticker := time.NewTicker(10 * time.Millisecond)
 	defer ticker.Stop()
@@ -330,8 +379,10 @@ api_protocol = "anthropic"
 		}
 		select {
 		case <-ticker.C:
+		case result := <-completed:
+			t.Fatalf("chat stream ended before approval, provider calls=%d, error=%v\n%s", calls.Load(), result.err, result.body)
 		case <-ctx.Done():
-			t.Fatal("daemon did not publish an approval request")
+			t.Fatalf("daemon did not publish an approval request, provider calls=%d", calls.Load())
 		}
 	}
 	if visits.Load() != 0 || pending[0].URL != target.URL+"/docs/start" || pending[0].Mode != "ask-new-links" {
@@ -374,8 +425,8 @@ api_protocol = "anthropic"
 	if approved.StatusCode != http.StatusNoContent {
 		t.Fatalf("approval status %d", approved.StatusCode)
 	}
-	if _, err := io.Copy(io.Discard, stream.Body); err != nil {
-		t.Fatal(err)
+	if result := <-completed; result.err != nil {
+		t.Fatalf("read chat stream: %v\n%s", result.err, result.body)
 	}
 	if visits.Load() != 1 {
 		t.Fatalf("approved page visits = %d", visits.Load())

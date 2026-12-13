@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -71,6 +72,8 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 		}
 		cmd.Env = append(cmd.Env, "SOLOMON_WEB_SOCKET="+socket)
 		profile += fmt.Sprintf("(allow network-outbound (remote unix-socket (path-literal %s)))", strconv.Quote(socket))
+		profile += fmt.Sprintf("(allow network-outbound (remote unix-socket (path-literal %s)))(allow file-read* (subpath %s))",
+			strconv.Quote(webbridge.ProxySocketPath(socket)), strconv.Quote(filepath.Dir(socket)))
 	}
 	args := []string{"-p", profile, cmd.Path}
 	args = append(args, cmd.Args[1:]...)

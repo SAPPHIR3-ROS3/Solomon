@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -43,7 +44,8 @@ test('renders diagrams and recovers from invalid streaming source', async () => 
   let browser;
   try {
     await server.listen();
-    browser = process.env.SOLOMON_TEST_ENGINE === 'webkitgtk' ? await launchDesktopWebKit() : await chromium.launch({ executablePath: process.env.SOLOMON_TEST_BROWSER || '/usr/bin/chromium', headless: true, args: ['--no-sandbox'] });
+    const executablePath = process.env.SOLOMON_TEST_BROWSER || ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome'].find(existsSync);
+    browser = process.env.SOLOMON_TEST_ENGINE === 'webkitgtk' ? await launchDesktopWebKit() : await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });
     const page = await browser.newPage();
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/fixture`);
     await page.waitForFunction(() => typeof window.show === 'function' || window.errors?.length);

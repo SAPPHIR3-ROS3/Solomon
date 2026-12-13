@@ -131,6 +131,9 @@ func (s *Service) Apply(v any, meta Meta) any {
 	}
 	out := truncatedResult(spillPath, err)
 	if m, ok := v.(map[string]any); ok && meta.ToolName == "orchestrate" {
+		if failed, ok := m["failed_sdk_calls"].(int); ok {
+			out["failed_sdk_calls"] = failed
+		}
 		if sdkError, ok := m["sdk_error"].(string); ok {
 			out["sdk_error"] = strings.ToValidUTF8(sdkError[:min(len(sdkError), 512)], "�")
 		}

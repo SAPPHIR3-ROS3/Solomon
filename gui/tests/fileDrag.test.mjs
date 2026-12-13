@@ -1,14 +1,17 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { stripTypeScriptTypes } from "node:module";
 import { chromium } from "playwright-core";
 
+const executablePath = process.env.SOLOMON_TEST_BROWSER || ["/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome"].find(existsSync);
+
 test("explorer drag previews entries, moves into folders and rejects descendants", async () => {
   const source = await readFile(new URL("../src/editor/fileDrag.ts", import.meta.url), "utf8");
   const imports = await readFile(new URL("../src/editor/importFiles.ts", import.meta.url), "utf8");
-  const code = stripTypeScriptTypes((imports + "\n" + source).replace(/^import .*;\n/gm, "").replace(/export /g, ""));
-  const browser = await chromium.launch({ executablePath: "/usr/bin/chromium", headless: true, args: ["--no-sandbox"] });
+  const code = stripTypeScriptTypes((imports + "\n" + source).replace(/^import .*;\r?\n/gm, "").replace(/export /g, ""));
+  const browser = await chromium.launch({ executablePath, headless: true, args: ["--no-sandbox"] });
   try {
     const page = await browser.newPage();
     await page.setContent(`<section class="editor-page"><main class="editor-code">Editor</main><aside><header class="editor-root">Root</header><nav class="editor-file-list">

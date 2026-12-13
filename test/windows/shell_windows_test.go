@@ -9,9 +9,40 @@ import (
 	"testing"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 )
+
+func TestWindowsSandboxGitOnPath(t *testing.T) {
+	var installed bool
+	for _, key := range []string{"ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"} {
+		if root := os.Getenv(key); root != "" {
+			if _, err := os.Stat(filepath.Join(root, "Git", "cmd", "git.exe")); err == nil {
+				installed = true
+				break
+			}
+		}
+	}
+	if !installed {
+		t.Skip("requires Git for Windows installed under Program Files")
+	}
+	root := t.TempDir()
+	t.Setenv("SOLOMON_HOME", t.TempDir())
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	ctx = usage.WithPolicy(ctx, usage.Policy{Level: "ask-execution", Backend: "internal", Root: root, Files: "workspace"})
+	cmd := tools.NewShellCommand(ctx, root, "git --version")
+	close, err := isolation.Prepare(ctx, cmd, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer close()
+	out, err := isolation.CombinedOutput(cmd)
+	if err != nil || !strings.Contains(string(out), "git version ") {
+		t.Fatalf("Git from sandbox PATH: %v: %s", err, out)
+	}
+}
 
 func TestWindowsPowerShell(t *testing.T) {
 	shells := []string{filepath.Join(os.Getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")}

@@ -13,6 +13,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 )
 
 func TestUsageOrchestrateShell(t *testing.T) {
@@ -57,5 +58,26 @@ func main(){ output,err:=sdk.Shell("printf orchestrated","verify shell isolation
 				t.Fatalf("host approvals %d", approvals)
 			}
 		})
+	}
+}
+
+func TestWindowsHostWebConflictFailsBeforeApproval(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows host policy")
+	}
+	root := t.TempDir()
+	ctx := webaccess.WithPolicy(context.Background(), "ask-new-links", nil)
+	ctx = usage.WithPolicy(ctx, usage.Policy{
+		Level: "ask-execution", Backend: "internal", Root: root, Files: "workspace",
+		Approve: func(context.Context, usage.Request) error {
+			t.Error("asked for approval of host execution that Web cannot enforce")
+			return nil
+		},
+	})
+	env := &agenttools.Env{ProjRoot: root, FileAccess: "workspace", Cfg: config.EmptyRoot(), AllowDeferredTools: true, ParentToolName: "orchestrate"}
+	args := json.RawMessage(`{"command":"echo not-launched","intent":"Verify the host boundary","trueshell":true}`)
+	_, err := agenttools.Exec(ctx, env, "agent", tooling.Invocation{Name: "shell", Args: args})
+	if err == nil || !strings.Contains(err.Error(), "current Web policy") {
+		t.Fatalf("want actionable Web rejection, got %v", err)
 	}
 }

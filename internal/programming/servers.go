@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
@@ -26,7 +27,11 @@ func resolveCommand(candidate []string, source string) (Server, bool) {
 		return Server{}, false
 	}
 	if source == "detected" && candidate[0] == "dart" {
-		sdk := filepath.Join(filepath.Dir(path), "cache", "dart-sdk", "bin", "dart")
+		name := "dart"
+		if runtime.GOOS == "windows" {
+			name = "dart.exe"
+		}
+		sdk := filepath.Join(filepath.Dir(path), "cache", "dart-sdk", "bin", name)
 		if info, err := os.Stat(sdk); err == nil && !info.IsDir() {
 			path = sdk
 		} else if _, err := os.Stat(filepath.Join(filepath.Dir(path), "flutter")); err == nil {

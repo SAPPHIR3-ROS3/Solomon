@@ -247,6 +247,9 @@ endif
 install-deploy:
 	$(call INSTALL_STEP,7/9 Install prompt templates,"$(INSTALL_BIN)" templates install)
 	$(CURSOR_BUNDLER) deploy-install "$(CURSOR_STAGE)" --progress
+ifeq ($(GOOS),windows)
+	$(call INSTALL_STEP,8/9 Install solomonh WFP helper,go build $(BUILD_FLAGS) -o "$(BIN_DIR)/solomonh.exe" ./cmd/solomonh && powershell -NoProfile -Command "if (-not (Test-Path '\\.\pipe\solomon-wfp')) { try { Start-Process -FilePath '$(BIN_DIR)/solomonh.exe' -ArgumentList 'wfp-install' -Verb RunAs -WindowStyle Hidden -Wait } catch {} }")
+endif
 	@$(FIX_TTY)
 	@$(PRINT_BLANK)
 	@$(call PRINT_LINE,solomon -> $(INSTALL_BIN))

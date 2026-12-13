@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 )
@@ -33,6 +34,11 @@ func checkUsage(ctx context.Context, env *Env, inv tooling.Invocation) error {
 	}
 	if args.TrueShell && inv.Name != "shell" {
 		return fmt.Errorf("trueshell is supported only by shell")
+	}
+	if args.TrueShell {
+		if err := isolation.CheckShellHostAccess(ctx); err != nil {
+			return err
+		}
 	}
 	req := usage.Request{Tool: inv.Name, Arguments: append(json.RawMessage(nil), inv.Args...), ToolCallID: inv.ToolCallID, Host: args.TrueShell || inv.Name == "installSkill"}
 	if env != nil && env.ParentToolName == "orchestrate" {
