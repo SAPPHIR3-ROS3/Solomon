@@ -207,22 +207,14 @@
   }
   .welcome-composer:has(.composer-image-upload) {
     display: grid;
-    grid-template-columns: 36px minmax(0, 1fr);
-    grid-template-areas: "field field" "attach tools";
+    grid-template-columns: minmax(0, 1fr) var(--composer-control, 36px) 36px var(--composer-control, 36px);
+    grid-template-areas: "field field field field" "cluster mode attach send";
+    column-gap: 6px;
     align-items: center;
     row-gap: 2px;
   }
   .welcome-composer:has(.composer-image-upload) .at-mention-input-shell { grid-area: field; }
-  .welcome-composer:has(.composer-image-upload) .welcome-toolbar {
-    display: grid;
-    grid-area: tools;
-    grid-template-columns: minmax(0, 1fr) var(--composer-control, 36px) var(--composer-control, 36px);
-    grid-template-areas: "cluster mode send";
-    align-items: center;
-    column-gap: 6px;
-    min-width: 0;
-    overflow: visible;
-  }
+  .welcome-composer:has(.composer-image-upload) .welcome-toolbar { display: contents; }
   .welcome-composer:has(.composer-image-upload) .welcome-toolbar-left { grid-area: cluster; }
   .welcome-composer:has(.composer-image-upload) .welcome-mode { grid-area: mode; }
   .welcome-composer:has(.composer-image-upload) .welcome-send { grid-area: send; margin-left: 0; align-self: center; }

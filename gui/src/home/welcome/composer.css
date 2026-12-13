@@ -80,18 +80,21 @@
 }
 
 
-.welcome-composer:has(.composer-image-upload) { grid-template-columns: 36px minmax(0, 1fr); grid-template-areas: "field field" "attach tools"; column-gap: 8px; }
+.welcome-composer:has(.composer-image-upload) { grid-template-columns: minmax(0, max-content) max-content minmax(0, 1fr) 36px 36px; grid-template-areas: "field field field field field" "cluster mode . attach send"; column-gap: 10px; align-items: center; }
 .welcome-composer:has(.composer-image-upload) .at-mention-input-shell { grid-area: field; }
-.welcome-composer:has(.composer-image-upload) .welcome-toolbar { grid-area: tools; }
+.welcome-composer:has(.composer-image-upload) .welcome-toolbar { display: contents; }
+.welcome-composer:has(.composer-image-upload) .welcome-toolbar-left { grid-area: cluster; }
+.welcome-composer:has(.composer-image-upload) .welcome-mode { grid-area: mode; }
+.welcome-composer:has(.composer-image-upload) .welcome-send { grid-area: send; margin-left: 0; justify-self: end; }
 .composer-image-upload {
   grid-area: attach;
   display: inline-flex; align-items: center; justify-content: center;
-  width: 36px; height: 36px; flex: none; border-radius: 50%;
+  width: 36px; height: 36px; flex: none; border-radius: 50%; padding: 0; appearance: none; box-sizing: border-box;
   border: 1px solid var(--color-border); background: var(--color-surface);
-  color: var(--color-text); cursor: pointer; align-self: flex-end;
+  color: var(--color-text); cursor: pointer; align-self: center;
 }
 .composer-file-preview { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; padding: 8px; overflow-wrap: anywhere; font-size: 12px; }
-.composer-image-upload svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.composer-image-upload svg { display: block; flex: none; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .composer-image-upload:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 
 .composer-image-preview:has(.composer-file-preview) { cursor: default; }
