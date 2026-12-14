@@ -21,10 +21,10 @@ Task ordinate con questa **priorità**: (1) **indipendenza** — prima le voci c
 - **Cosa manca:** rendere le informazioni LSP disponibili al **contesto dell'agente** anche senza editor GUI aperto; aggiungere simboli, "go to definition", riferimenti e refactoring; condividere e mantenere le sessioni per workspace con caching e validazione multipiattaforma.
 - **Nota:** la voce resta aperta: il supporto iniziale GUI è implementato, ma non copre ancora l'obiettivo di assistenza e navigazione nel contesto dell'agente. Vedi [Programming Languages](docs/user-guide/programming-languages.md).
 
-## 4 — Memoria (MemPalace) e Obsidian
+## 4 — Memoria (MemPalace + Cortex) e Obsidian
 
 - **Stato:** non integrato; sessioni e contesto restano chat + file progetto come oggi.
-- **Cosa manca:** layer di **memoria esterna** basato su MemPalace (o equivalente scelto), con regole di lettura/scrittura; **integrazione Obsidian** (vault path, note come artefatti, sync convenzioni link/path) e confini tra memoria di progetto vs memoria personale.
+- **Cosa manca:** layer di **memoria esterna** con **MemPalace** come struttura mnemonica e **Cortex** ([LifeOS](https://github.com/danielmiessler/LifeOS) di Daniel Miessler) come gestione in tandem (memoria tipizzata, cattura, richiamo e digestione degli apprendimenti), con regole di lettura/scrittura; **integrazione Obsidian** (vault path, note come artefatti, sync convenzioni link/path) e confini tra memoria di progetto vs memoria personale.
 
 ---
 
