@@ -122,12 +122,18 @@ func Isolate(ctx context.Context, cmd *exec.Cmd) (func(), error) {
 		cmd.Env = setEnvVar(cmd.Env, "GIT_SSL_NO_VERIFY", "true")
 		return func() { closeProxy(); closeIsolation() }, nil
 	}
-	socket, close, err := startIsolated(cmd, func() context.Context { return ctx }, false)
+	executable, err := os.Executable()
+	if err != nil {
+		return nil, err
+	}
+	cmd.Args = append([]string{executable, "web-proxy-child", cmd.Path}, cmd.Args[1:]...)
+	cmd.Path = executable
+	socket, close, err := startIsolated(cmd, func() context.Context { return ctx }, true)
 	if err != nil {
 		return nil, err
 	}
 	cmd.Env = append(cmd.Environ(), socketEnv+"="+socket)
-	closeProxy, err := ConfigureSandboxProxy(ctx, cmd, socket, nil)
+	closeProxy, err := ConfigureSandboxProxy(ctx, cmd, socket)
 	if err != nil {
 		close()
 		return nil, err

@@ -119,7 +119,11 @@ func container(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket s
 	for key := range policy.Environment {
 		args = append(args, "--env", key)
 	}
-	args = append(args, "--entrypoint", cmd.Path, containerImage)
+	if socket != "" && runtime.GOOS == "linux" {
+		args = append(args, "--entrypoint", "/tmp/solomon-tools/solomon", containerImage, "web-proxy-child", cmd.Path)
+	} else {
+		args = append(args, "--entrypoint", cmd.Path, containerImage)
+	}
 	args = append(args, cmd.Args[1:]...)
 	cmd.Env = os.Environ()
 	for key, value := range policy.Environment {

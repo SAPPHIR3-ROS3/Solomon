@@ -3,9 +3,11 @@ package windows_test
 import (
 	"context"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,6 +21,13 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 )
+
+func TestMain(m *testing.M) {
+	if len(os.Args) >= 2 && os.Args[1] == "web-proxy-child" {
+		os.Exit(webbridge.RunProxyChild(os.Args[2:]))
+	}
+	os.Exit(m.Run())
+}
 
 func TestWindowsSandboxWebGateway(t *testing.T) {
 	if target := os.Getenv("SOLOMON_TEST_WEB_TARGET"); target != "" {
@@ -130,5 +139,72 @@ func TestWindowsSandboxNativeWebProxy(t *testing.T) {
 		} else if err == nil || hits.Load() != 0 {
 			t.Fatalf("denied Web request: %v: %s (%d hits)", err, out, hits.Load())
 		}
+	}
+}
+
+func TestWindowsSandboxHTTPSProxy(t *testing.T) {
+	if target := os.Getenv("SOLOMON_TEST_HTTPS_TARGET"); target != "" {
+		proxy, err := url.Parse(os.Getenv("HTTPS_PROXY"))
+		if err != nil || proxy.Scheme != "http" {
+			t.Fatalf("invalid proxy endpoint: %v", err)
+		}
+		client := &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxy)}, Timeout: 5 * time.Second}
+		req, err := http.NewRequest(http.MethodPost, target, strings.NewReader("original request"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		body, err := io.ReadAll(resp.Body)
+		if err != nil || resp.StatusCode != http.StatusCreated || resp.Header.Get("X-Solomon-Test") != "original header" || string(body) != "original response" {
+			t.Fatalf("unexpected response: %s %q %q %v", resp.Status, resp.Header.Get("X-Solomon-Test"), body, err)
+		}
+		return
+	}
+	var hits atomic.Int32
+	upstream := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		body, err := io.ReadAll(r.Body)
+		if err != nil || r.Method != http.MethodPost || r.URL.RequestURI() != "/resource?a=b" || string(body) != "original request" {
+			t.Errorf("unexpected upstream request: %s %s %q %v", r.Method, r.URL, body, err)
+		}
+		w.Header().Set("X-Solomon-Test", "original header")
+		w.WriteHeader(http.StatusCreated)
+		fmt.Fprint(w, "original response")
+	}))
+	defer upstream.Close()
+	transport := http.DefaultTransport
+	http.DefaultTransport = upstream.Client().Transport
+	t.Cleanup(func() { http.DefaultTransport = transport })
+	target := upstream.URL + "/resource?a=b"
+	root := t.TempDir()
+	t.Setenv("SOLOMON_HOME", t.TempDir())
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	var approvals atomic.Int32
+	ctx = webaccess.WithPolicy(ctx, "ask", func(_ context.Context, req webaccess.Request, _ string) error {
+		approvals.Add(1)
+		if req.URL != target || req.Method != http.MethodPost {
+			return fmt.Errorf("unexpected approval %s %s", req.Method, req.URL)
+		}
+		return nil
+	})
+	ctx = usage.WithPolicy(ctx, usage.Policy{Level: "ask-execution", Backend: "internal", Root: root, Files: "workspace"})
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.CommandContext(ctx, executable, "-test.run=^TestWindowsSandboxHTTPSProxy$")
+	cmd.Dir = root
+	closeProxy, err := isolation.Prepare(ctx, cmd, false, map[string]string{"SOLOMON_TEST_HTTPS_TARGET": target})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeProxy()
+	if out, err := isolation.CombinedOutput(cmd); err != nil || approvals.Load() != 1 || hits.Load() != 1 {
+		t.Fatalf("proxied HTTPS request: %v approvals=%d hits=%d output=%s", err, approvals.Load(), hits.Load(), out)
 	}
 }

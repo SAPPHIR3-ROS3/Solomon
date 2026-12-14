@@ -25,6 +25,9 @@ func setSolomonHome(t *testing.T, home string) {
 }
 
 func TestMain(m *testing.M) {
+	if len(os.Args) >= 2 && os.Args[1] == "web-proxy-child" {
+		os.Exit(webbridge.RunProxyChild(os.Args[2:]))
+	}
 	if len(os.Args) >= 2 && os.Args[1] == "web-browser-child" {
 		if err := webbridge.RunBrowserChild(os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, err)

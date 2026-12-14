@@ -175,6 +175,8 @@ func main() {
 				os.Exit(1)
 			}
 			return
+		case "web-proxy-child":
+			os.Exit(webbridge.RunProxyChild(os.Args[2:]))
 		case "web-browser-child":
 			if err := webbridge.RunBrowserChild(os.Args[2:]); err != nil {
 				fmt.Fprintln(os.Stderr, err)

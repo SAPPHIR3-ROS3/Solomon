@@ -90,7 +90,7 @@ func Prepare(ctx context.Context, cmd *exec.Cmd, host bool, environment ...map[s
 		for key, value := range policy.Environment {
 			proxyEnv.Env = append(proxyEnv.Env, key+"="+value)
 		}
-		closeProxy, err := webbridge.ConfigureSandboxProxy(ctx, proxyEnv, socket, nil)
+		closeProxy, err := webbridge.ConfigureSandboxProxy(ctx, proxyEnv, socket)
 		if err != nil {
 			close()
 			return nil, err

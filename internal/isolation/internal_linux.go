@@ -67,7 +67,11 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 	for key, value := range policy.Environment {
 		args = append(args, "--setenv", key, value)
 	}
-	args = append(args, "--chdir", cmd.Dir, "--", cmd.Path)
+	args = append(args, "--chdir", cmd.Dir, "--")
+	if socket != "" {
+		args = append(args, "/tmp/solomon-tools/solomon", "web-proxy-child")
+	}
+	args = append(args, cmd.Path)
 	args = append(args, cmd.Args[1:]...)
 	cmd.Env = []string{"PATH=/usr/bin:/bin"}
 	return nil, replace(cmd, "bwrap", args)

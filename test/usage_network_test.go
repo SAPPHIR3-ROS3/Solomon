@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"runtime"
@@ -27,6 +29,28 @@ func TestUsageWebChild(t *testing.T) {
 				os.Exit(2)
 			}
 			os.Exit(0)
+		}
+	}
+}
+
+func TestUsageHTTPProxyChild(t *testing.T) {
+	for i, arg := range os.Args {
+		if arg != "--usage-http-proxy-child" {
+			continue
+		}
+		proxy, err := url.Parse(os.Getenv("HTTP_PROXY"))
+		if err != nil || proxy.Scheme != "http" {
+			t.Fatalf("invalid HTTP proxy endpoint: %v", err)
+		}
+		client := &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxy)}, Timeout: 3 * time.Second}
+		response, err := client.Get(os.Args[i+1])
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		body, err := io.ReadAll(response.Body)
+		if err != nil || response.StatusCode != http.StatusOK || string(body) != "approved-body" {
+			t.Fatalf("unexpected proxy response: %s %q %v", response.Status, body, err)
 		}
 	}
 }
@@ -109,6 +133,14 @@ func TestUsageIsolationWebPolicy(t *testing.T) {
 			}
 			if approvals.Load() != 1 {
 				t.Fatalf("approvals %d", approvals.Load())
+			}
+			proxy := `/tmp/solomon-tools/solomon -test.run='^TestUsageHTTPProxyChild$' -- --usage-http-proxy-child ` + target.URL
+			before = hits.Load()
+			if out, err := run("none", proxy); err == nil || hits.Load() != before {
+				t.Fatalf("denied proxy request reached upstream: %q %v", out, err)
+			}
+			if out, err := run("ask", proxy); err != nil || hits.Load() != before+1 || approvals.Load() != 2 {
+				t.Fatalf("HTTP client through proxy: %q %v", out, err)
 			}
 			if _, err := exec.LookPath("curl"); err == nil {
 				before = hits.Load()
