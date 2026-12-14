@@ -643,16 +643,34 @@ function Find-MakeExecutable {
     $command = Get-Command make -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($command) { return $command.Source }
 
-    if (-not $env:LOCALAPPDATA) { return }
-    $wingetRoot = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet'
-    $link = Join-Path $wingetRoot 'Links\make.exe'
-    if (Test-Path -LiteralPath $link -PathType Leaf) { return $link }
+    $roots = @(
+        if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet' }
+        if ($env:ProgramFiles) { Join-Path $env:ProgramFiles 'WinGet' }
+        if (${env:ProgramFiles(x86)}) { Join-Path ${env:ProgramFiles(x86)} 'WinGet' }
+    )
+    foreach ($wingetRoot in $roots) {
+        $link = Join-Path $wingetRoot 'Links\make.exe'
+        if (Test-Path -LiteralPath $link -PathType Leaf) { return $link }
 
-    $packages = Join-Path $wingetRoot 'Packages'
-    if (-not (Test-Path -LiteralPath $packages -PathType Container)) { return }
-    foreach ($package in (Get-ChildItem -LiteralPath $packages -Directory -Filter 'ezwinports.make_*')) {
-        $binary = Get-ChildItem -LiteralPath $package.FullName -Recurse -File -Filter 'make.exe' | Select-Object -First 1
-        if ($binary) { return $binary.FullName }
+        $packages = Join-Path $wingetRoot 'Packages'
+        if (-not (Test-Path -LiteralPath $packages -PathType Container)) { continue }
+        foreach ($package in (Get-ChildItem -LiteralPath $packages -Directory -Filter 'ezwinports.make_*')) {
+            $binary = Get-ChildItem -LiteralPath $package.FullName -Recurse -File -Filter 'make.exe' | Select-Object -First 1
+            if ($binary) { return $binary.FullName }
+        }
+    }
+}
+
+function Get-WinGetMakeScope {
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    try {
+        $principal = [Security.Principal.WindowsPrincipal]::new($identity)
+        if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+            return 'machine'
+        }
+        return 'user'
+    } finally {
+        $identity.Dispose()
     }
 }
 
@@ -666,8 +684,9 @@ function Ensure-Make {
             throw 'winget not found; install GNU Make manually or install App Installer from the Microsoft Store'
         }
 
-        $script:InstallOperation = 'Install GNU Make using winget package ezwinports.make'
-        & winget install --id ezwinports.make -e --scope user --accept-source-agreements --accept-package-agreements
+        $scope = Get-WinGetMakeScope
+        $script:InstallOperation = "Install GNU Make using winget package ezwinports.make (scope: $scope)"
+        & winget install --id ezwinports.make -e --scope $scope --accept-source-agreements --accept-package-agreements
         $wingetExit = $LASTEXITCODE
 
         Update-InstallerProcessPath

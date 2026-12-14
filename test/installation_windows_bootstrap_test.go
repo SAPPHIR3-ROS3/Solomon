@@ -48,12 +48,13 @@ foreach ($name in @('Ensure-Make', 'Find-MakeExecutable', 'Update-InstallerProce
 `
 
 func TestWindowsInstallerMakeAvailableInCurrentProcess(t *testing.T) {
-	for _, scenario := range []string{"existing", "stale user PATH", "stale machine PATH", "installed user PATH", "installed machine PATH", "winget links", "winget package", "missing winget", "winget failure", "missing make after install", "broken existing make", "broken installed make"} {
+	for _, scenario := range []string{"existing", "stale user PATH", "stale machine PATH", "installed user PATH", "installed machine PATH", "winget links", "winget package", "elevated machine package", "missing winget", "winget failure", "missing make after install", "broken existing make", "broken installed make"} {
 		t.Run(scenario, func(t *testing.T) {
 			runWindowsInstallerFixture(t, `param($Installer, $Fixture, $Scenario)
 `+windowsInstallerFixtureFunctions+`
 $script:fixtureUserPath = ''; $script:fixtureMachinePath = ''
 $env:LOCALAPPDATA = Join-Path $Fixture 'local app data'
+$env:ProgramFiles = Join-Path $Fixture 'Program Files'
 $sessionDir = Join-Path $Fixture 'session-only Go'
 $makeDir = Join-Path $Fixture 'GNU Make with spaces'
 $links = Join-Path $env:LOCALAPPDATA 'Microsoft/WinGet/Links'
@@ -78,18 +79,29 @@ function Get-Command {
 }
 function Invoke-FixtureMake {
  param($Executable)
- if ($Executable -ne (Join-Path $script:availableDir 'make.exe')) { throw "Unexpected executable: $Executable" }
+ $expected = [IO.Path]::GetFullPath((Join-Path $script:availableDir 'make.exe'))
+ if ([IO.Path]::GetFullPath($Executable) -ne $expected) { throw "Expected $expected, got $Executable" }
  if (($args -join ' ') -ne '--version') { throw 'Expected make --version' }
  $script:makeCalls++
  $global:LASTEXITCODE = if ($Scenario -like 'broken *') { 1 } else { 0 }
  'GNU Make 4.4.1'
 }
+function Get-WinGetMakeScope {
+ if ($Scenario -eq 'elevated machine package') { return 'machine' }
+ return 'user'
+}
 function winget {
  $script:wingetCalls++
- if (($args -join ' ') -ne 'install --id ezwinports.make -e --scope user --accept-source-agreements --accept-package-agreements') { throw "Unexpected winget arguments: $args" }
+ $scope = if ($Scenario -eq 'elevated machine package') { 'machine' } else { 'user' }
+ if (($args -join ' ') -ne "install --id ezwinports.make -e --scope $scope --accept-source-agreements --accept-package-agreements") { throw "Unexpected winget arguments: $args" }
  $global:LASTEXITCODE = 0
  switch ($Scenario) {
   'winget failure' { $global:LASTEXITCODE = 23 }
+  'elevated machine package' {
+   $script:availableDir = Join-Path $env:ProgramFiles 'WinGet/Packages/ezwinports.make_fixture/bin'
+   New-Item -ItemType Directory -Force -Path $script:availableDir | Out-Null
+   New-Item -ItemType File -Path (Join-Path $script:availableDir 'make.exe') | Out-Null
+  }
   'installed user PATH' { $script:fixtureUserPath = $makeDir }
   'installed machine PATH' { $script:fixtureMachinePath = $makeDir }
   'winget links' {
@@ -271,6 +283,7 @@ $env:LOCALAPPDATA = Join-Path $Fixture 'local app data'
 $env:Path = Join-Path $Fixture 'session Go'
 $links = Join-Path $env:LOCALAPPDATA 'Microsoft/WinGet/Links'
 function Add-UserPathEntry { param($Entry) }
+function Get-WinGetMakeScope { 'user' }
 function winget {
  New-Item -ItemType Directory -Force -Path $links | Out-Null
  [IO.File]::WriteAllText((Join-Path $links 'make.cmd'), ('@echo off' + [Environment]::NewLine + 'if "%1"=="--version" (echo GNU Make 4.4.1 & exit /b 0)' + [Environment]::NewLine + 'exit /b 9' + [Environment]::NewLine))
