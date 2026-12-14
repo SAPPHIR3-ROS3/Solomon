@@ -5,10 +5,48 @@ import (
 	"golang.org/x/sys/unix"
 	"os"
 	"os/exec"
+	"sync"
 	"syscall"
 )
 
+var namespaceLoopback = sync.OnceValue(probeNamespaceLoopback)
+
 func isolateNetwork(cmd *exec.Cmd, _ string, browser bool) error {
+	if browser && !namespaceLoopback() {
+		return isolateWithBubblewrap(cmd)
+	}
+	return isolateWithNamespaces(cmd, browser)
+}
+
+func isolateWithBubblewrap(cmd *exec.Cmd) error {
+	path, err := exec.LookPath("bwrap")
+	if err != nil {
+		return fmt.Errorf("network isolation requires Bubblewrap because this system blocks loopback setup in unprivileged user namespaces: %w", err)
+	}
+	cmd.Args = append([]string{path, "--die-with-parent", "--unshare-net", "--dev-bind", "/", "/", "--", cmd.Path}, cmd.Args[1:]...)
+	cmd.Path = path
+	return nil
+}
+
+func probeNamespaceLoopback() bool {
+	target, err := exec.LookPath("true")
+	if err != nil {
+		return true
+	}
+	probe := exec.Command(target)
+	if err := isolateWithNamespaces(probe, true); err != nil {
+		return false
+	}
+	return probe.Run() == nil
+}
+
+func SetNamespaceLoopbackForTest(allowed bool) func() {
+	previous := namespaceLoopback
+	namespaceLoopback = func() bool { return allowed }
+	return func() { namespaceLoopback = previous }
+}
+
+func isolateWithNamespaces(cmd *exec.Cmd, browser bool) error {
 	if cmd.SysProcAttr == nil {
 		cmd.SysProcAttr = &syscall.SysProcAttr{}
 	}
