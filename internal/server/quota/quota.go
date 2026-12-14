@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	anthropicclaude "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/anthropic/claude"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	claudeint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/claude"
@@ -406,6 +407,9 @@ func parseQuotaTime(m map[string]any, names ...string) time.Time {
 }
 
 func quotaUserAgent(kind string) string {
+	if kind == "claude" {
+		return "claude-code/" + anthropicclaude.Version()
+	}
 	if kind == "chatgpt" || kind == "chatgpt-resets" {
 		return "codex_cli_rs/" + codex.ClientVersion + " (Ubuntu 22.04.0; x86_64) WindowsTerminal"
 	}

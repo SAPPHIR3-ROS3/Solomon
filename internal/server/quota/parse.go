@@ -75,7 +75,9 @@ func quotaBarsFromClaudePayload(payload any) []apiQuotaBar {
 		}
 		if bar, ok := quotaBarFromWindow(value, window.label); ok {
 			bar.Label = window.label
-			bar.Percent = normalizeClaudePercent(bar.Percent)
+			if precise, ok := numberField(asMap(value), "utilization_precise"); ok {
+				bar.Percent = clampPercent(precise)
+			}
 			bars = append(bars, bar)
 		}
 	}
@@ -349,13 +351,6 @@ func quotaStringField(m map[string]any, names ...string) string {
 		}
 	}
 	return ""
-}
-
-func normalizeClaudePercent(value float64) float64 {
-	if value >= 0 && value <= 1 {
-		return clampPercent(value * 100)
-	}
-	return clampPercent(value)
 }
 
 func uniqueQuotaBars(bars []apiQuotaBar) []apiQuotaBar {
