@@ -38,7 +38,7 @@ $ErrorActionPreference = 'Stop'
 $tokens = $null; $errors = $null
 $ast = [System.Management.Automation.Language.Parser]::ParseFile($Installer, [ref]$tokens, [ref]$errors)
 if ($errors.Count) { throw ($errors | Out-String) }
-foreach ($name in @('Ensure-Make', 'Update-InstallerProcessPath')) {
+foreach ($name in @('Ensure-Make', 'Find-MakeExecutable', 'Update-InstallerProcessPath')) {
  $definition = $ast.Find({param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name}, $true)
  if (-not $definition) { throw "Missing function $name" }
  # Stub only the registry boundary; never modify the host user/machine PATH.
@@ -48,7 +48,7 @@ foreach ($name in @('Ensure-Make', 'Update-InstallerProcessPath')) {
 `
 
 func TestWindowsInstallerMakeAvailableInCurrentProcess(t *testing.T) {
-	for _, scenario := range []string{"existing", "stale user PATH", "stale machine PATH", "installed user PATH", "installed machine PATH", "winget links", "missing winget", "winget failure", "missing make after install", "broken existing make", "broken installed make"} {
+	for _, scenario := range []string{"existing", "stale user PATH", "stale machine PATH", "installed user PATH", "installed machine PATH", "winget links", "winget package", "missing winget", "winget failure", "missing make after install", "broken existing make", "broken installed make"} {
 		t.Run(scenario, func(t *testing.T) {
 			runWindowsInstallerFixture(t, `param($Installer, $Fixture, $Scenario)
 `+windowsInstallerFixtureFunctions+`
@@ -60,11 +60,14 @@ $links = Join-Path $env:LOCALAPPDATA 'Microsoft/WinGet/Links'
 $env:Path = $sessionDir
 $script:wingetCalls = 0; $script:makeCalls = 0; $script:persisted = @()
 $script:availableDir = $makeDir
+$packageBin = Join-Path $env:LOCALAPPDATA 'Microsoft/WinGet/Packages/ezwinports.make_fixture/make/bin'
+$definition = $ast.Find({param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Ensure-Make'}, $true)
+Invoke-Expression ($definition.Extent.Text.Replace('& $makePath --version', 'Invoke-FixtureMake $makePath --version'))
 if ($Scenario -eq 'existing' -or $Scenario -eq 'broken existing make') { $env:Path += ";$makeDir" }
 if ($Scenario -eq 'stale user PATH') { $script:fixtureUserPath = $makeDir }
 if ($Scenario -eq 'stale machine PATH') { $script:fixtureMachinePath = $makeDir }
 function Get-Command {
- param($Name, $ErrorAction)
+ param($Name, $CommandType, $ErrorAction)
  if ($Name -eq 'winget') {
   if ($Scenario -ne 'missing winget') { return [pscustomobject]@{Source='winget.exe'} }
   return $null
@@ -73,7 +76,9 @@ function Get-Command {
  if (($env:Path -split ';') -contains $script:availableDir) { return [pscustomobject]@{Source=(Join-Path $script:availableDir 'make.exe')} }
  return $null
 }
-function make {
+function Invoke-FixtureMake {
+ param($Executable)
+ if ($Executable -ne (Join-Path $script:availableDir 'make.exe')) { throw "Unexpected executable: $Executable" }
  if (($args -join ' ') -ne '--version') { throw 'Expected make --version' }
  $script:makeCalls++
  $global:LASTEXITCODE = if ($Scenario -like 'broken *') { 1 } else { 0 }
@@ -90,6 +95,11 @@ function winget {
   'winget links' {
    New-Item -ItemType Directory -Force -Path $links | Out-Null
    $script:availableDir = $links
+  }
+  'winget package' {
+   New-Item -ItemType Directory -Force -Path $packageBin | Out-Null
+   New-Item -ItemType File -Path (Join-Path $packageBin 'make.exe') | Out-Null
+   $script:availableDir = $packageBin
   }
   'broken installed make' { $script:fixtureUserPath = $makeDir }
  }

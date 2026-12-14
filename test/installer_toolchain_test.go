@@ -65,3 +65,49 @@ foreach ($value in @($null, 'auto', 'go1.27.3')) {
 }
 `)
 }
+
+func TestUnixInstallerReusesVerifiedGoArchive(t *testing.T) {
+	for _, scenario := range []string{"cached", "corrupt", "missing"} {
+		t.Run(scenario, func(t *testing.T) {
+			command := exec.Command(installerBash(t), "-c", `
+source "$1"
+export HOME="$(cd "$2" && pwd)"
+export TMPDIR="$HOME/tmp"
+GO_INSTALL_ROOT="$HOME/tools/go"
+mkdir -p "$HOME/Downloads" "$TMPDIR" "$HOME/build/go/bin"
+cd "$HOME"
+printf '#!/bin/sh\necho "go version go1.27.3 linux/amd64"\n' > build/go/bin/go
+chmod +x build/go/bin/go
+tar -czf fixture.tar.gz -C build go
+archive="$HOME/Downloads/go1.27.3.linux-amd64.tar.gz"
+case "$3" in
+  cached) cp fixture.tar.gz "$archive" ;;
+  corrupt) printf 'invalid archive' > "$archive" ;;
+esac
+detect_platform() { echo linux-amd64; }
+xdg-user-dir() { echo "$HOME/Downloads"; }
+file_sha256() {
+  if cmp -s "$1" fixture.tar.gz; then
+    echo 65efbc80fdc1fa2cd2631cad5b481777a68e8725f34e89f50fc6ac714e379b40
+  else
+    echo mismatch
+  fi
+}
+curl() {
+  printf '%s\n' "$2" > "$HOME/downloaded"
+  cp fixture.tar.gz "$4"
+}
+install_go
+[[ "$("$GO_INSTALL_ROOT/bin/go" version)" == 'go version go1.27.3 linux/amd64' ]]
+case "$3" in
+  cached) [[ ! -e downloaded ]] && cmp -s "$archive" fixture.tar.gz ;;
+  corrupt) [[ -s downloaded && "$(cat "$archive")" == 'invalid archive' ]] ;;
+  missing) [[ -s downloaded ]] ;;
+esac
+`, "installer-test", filepath.ToSlash(installerScriptFixture(t)), filepath.ToSlash(t.TempDir()), scenario)
+			if output, err := command.CombinedOutput(); err != nil {
+				t.Fatalf("Go archive reuse: %v\n%s", err, output)
+			}
+		})
+	}
+}

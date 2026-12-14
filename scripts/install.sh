@@ -174,8 +174,9 @@ file_sha256() {
 }
 
 go_semver() {
-  local raw
-  raw="$(GOTOOLCHAIN=local go version | awk '{print $3}')"
+  local raw output
+  output="$(GOTOOLCHAIN=local "${1:-go}" version)" || return
+  raw="$(awk '{print $3}' <<< "$output")"
   raw="${raw#go}"
   raw="${raw%%-*}"
   echo "$raw"
@@ -289,21 +290,50 @@ install_release_asset() (
 )
 
 install_go() (
-  local platform tarball url parent tmp
+  local platform tarball url parent tmp expected directory archive downloads
   platform="$(detect_platform)"
   tarball="go${GO_REQUIRED}.${platform}.tar.gz"
+  case "$tarball" in
+    go1.27.3.linux-amd64.tar.gz) expected=65efbc80fdc1fa2cd2631cad5b481777a68e8725f34e89f50fc6ac714e379b40 ;;
+    go1.27.3.linux-arm64.tar.gz) expected=a06e99309dbcbdca1a8ccd2282c3ee146e55930886e26b4f1193269587165f49 ;;
+    go1.27.3.darwin-amd64.tar.gz) expected=b6f8e931e4ab497fcde6da8ae4499a58f9d258e55c8a80824a516eae5950a750 ;;
+    go1.27.3.darwin-arm64.tar.gz) expected=dd3908cf20959d798c1e06ebe5b72213f0505ce01373b40ce3110975a6cd99c2 ;;
+    *) echo "Missing SHA-256 checksum for $tarball" >&2; exit 1 ;;
+  esac
   url="https://go.dev/dl/${tarball}"
   parent="$(dirname "$GO_INSTALL_ROOT")"
   mkdir -p "$parent"
-  echo "Downloading Go ${GO_REQUIRED} (${platform})..."
   tmp="$(mktemp -d "$parent/.solomon-go.XXXXXX")"
   trap 'rm -rf "$tmp"' EXIT
-  INSTALL_OPERATION="Download Go from $url into $tmp"
-  curl -fsSL "$url" -o "${tmp}/${tarball}"
-  INSTALL_OPERATION="Extract Go archive ${tmp}/${tarball}"
-  tar -C "$tmp" -xzf "${tmp}/${tarball}"
+  archive="$tmp/$tarball"
+  downloads=""
+  if command -v xdg-user-dir >/dev/null 2>&1; then
+    downloads="$(xdg-user-dir DOWNLOAD)" || downloads=""
+  fi
+  INSTALL_OPERATION="Find a verified copy of $tarball"
+  for directory in "$downloads" "$HOME/Downloads" "$PWD" "${TMPDIR:-/tmp}"; do
+    [[ -n "$directory" && -f "$directory/$tarball" ]] || continue
+    if cp "$directory/$tarball" "$archive" && [[ "$(file_sha256 "$archive")" == "$expected" ]]; then
+      echo "Reusing verified Go archive $directory/$tarball"
+      break
+    fi
+    echo "Unable to reuse $directory/$tarball (copy or SHA-256 check failed)" >&2
+    rm -f "$archive"
+  done
+  if [[ ! -f "$archive" ]]; then
+    echo "Downloading Go ${GO_REQUIRED} (${platform})..."
+    INSTALL_OPERATION="Download Go from $url into $tmp"
+    curl -fsSL "$url" -o "$archive"
+    INSTALL_OPERATION="Verify SHA-256 of $archive"
+    if [[ "$(file_sha256 "$archive")" != "$expected" ]]; then
+      echo "SHA-256 mismatch for $tarball" >&2
+      exit 1
+    fi
+  fi
+  INSTALL_OPERATION="Extract Go archive $archive"
+  tar -C "$tmp" -xzf "$archive"
   INSTALL_OPERATION="Validate extracted Go toolchain ${tmp}/go/bin/go"
-  "${tmp}/go/bin/go" version >/dev/null
+  GOTOOLCHAIN=local "${tmp}/go/bin/go" version >/dev/null
   INSTALL_OPERATION="Replace Go toolchain at $GO_INSTALL_ROOT (backup and rollback enabled)"
   if [[ -e "$GO_INSTALL_ROOT" ]]; then
     mv "$GO_INSTALL_ROOT" "$tmp/previous-go"
@@ -320,9 +350,8 @@ install_go() (
 )
 
 ensure_go() {
-  local ver
-  if command -v go >/dev/null 2>&1; then
-    ver="$(go_semver)"
+  local ver dir
+  if command -v go >/dev/null 2>&1 && ver="$(go_semver)" && [[ -n "$ver" ]]; then
     if version_ge "$ver" "$GO_REQUIRED"; then
       echo "Go ${ver} OK (>= ${GO_REQUIRED})"
       ensure_go_bin_in_path
@@ -330,7 +359,15 @@ ensure_go() {
     fi
     echo "Go ${ver} is older than ${GO_REQUIRED}; upgrading..."
   else
-    echo "Go not found; installing ${GO_REQUIRED}..."
+    echo "Go not found on PATH"
+  fi
+  dir="$GO_INSTALL_ROOT/bin"
+  if [[ -x "$dir/go" ]] && ver="$(go_semver "$dir/go")" && [[ -n "$ver" ]] && version_ge "$ver" "$GO_REQUIRED"; then
+    export PATH="$dir:$PATH"
+    INSTALLED_LOCAL_GO=1
+    echo "Go ${ver} OK ($dir/go)"
+    ensure_go_bin_in_path
+    return 0
   fi
   install_go
   export PATH="${GO_INSTALL_ROOT}/bin:${PATH}"

@@ -46,11 +46,12 @@ function Invoke-InstallerStep {
 }
 
 function Get-GoSemVer {
+    param([string]$Executable = 'go')
     $script:InstallOperation = 'Validate Go toolchain using go version'
     $previousToolchain = $env:GOTOOLCHAIN
     try {
         $env:GOTOOLCHAIN = 'local'
-        $output = go version
+        $output = & $Executable version
         if ($LASTEXITCODE -ne 0) { throw "go version failed (exit code $LASTEXITCODE). Check the command output above and repair the Go installation." }
     } finally {
         $env:GOTOOLCHAIN = $previousToolchain
@@ -85,24 +86,61 @@ function Get-GoArch {
     }
 }
 
+function Get-GoWindowsArchive {
+    param([string]$Arch, [string]$Destination)
+    $checksums = @{
+        'go1.27.3.windows-amd64.zip' = 'f26081f438319757f8a1b46d7d0b2c5ec7583d4038e485e0aa725cfde7885fff'
+        'go1.27.3.windows-arm64.zip' = 'c507872ff21f8a7cd3c1c217b059c6f7271a4a9d8e692810ef9dd3e1f601197c'
+    }
+    $zip = "go$GoRequired.windows-$Arch.zip"
+    $expected = $checksums[$zip]
+    if (-not $expected) { throw "Missing SHA-256 checksum for $zip" }
+    $folders = Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -ErrorAction SilentlyContinue
+    $downloads = $folders.'{374DE290-123F-4565-9164-39C4925E467B}'
+    if ($downloads) { $downloads = [Environment]::ExpandEnvironmentVariables($downloads) }
+    $script:InstallOperation = "Find a verified copy of $zip"
+    foreach ($directory in (@($downloads, (Join-Path $env:USERPROFILE 'Downloads'), (Get-Location).Path, (Get-SolomonTempDir)) | Where-Object { $_ } | Select-Object -Unique)) {
+        $candidate = Join-Path $directory $zip
+        if (-not (Test-Path -LiteralPath $candidate -PathType Leaf)) { continue }
+        try {
+            Copy-Item -LiteralPath $candidate -Destination $Destination -Force
+            if ((Get-FileHash -LiteralPath $Destination -Algorithm SHA256).Hash -eq $expected) {
+                Write-Host "Reusing verified Go archive $candidate"
+                return
+            }
+        } catch {
+            Write-Host "Unable to reuse $candidate ($($_.Exception.Message))"
+            continue
+        }
+        Write-Host "Ignoring $candidate (SHA-256 mismatch)"
+    }
+
+    $url = "https://go.dev/dl/$zip"
+    Write-Host "Downloading Go $GoRequired (windows-$Arch)..."
+    $script:InstallOperation = "Download Go $GoRequired from $url to $Destination"
+    $ProgressPreference = 'SilentlyContinue'
+    Invoke-WebRequest -Uri $url -OutFile $Destination -UseBasicParsing
+    $script:InstallOperation = "Verify SHA-256 of $Destination"
+    if ((Get-FileHash -LiteralPath $Destination -Algorithm SHA256).Hash -ne $expected) {
+        throw "SHA-256 mismatch for $zip"
+    }
+}
+
 function Install-GoWindows {
     $arch = Get-GoArch
     $zip = "go$GoRequired.windows-$arch.zip"
-    $url = "https://go.dev/dl/$zip"
     $parent = Split-Path $GoRoot -Parent
     New-Item -ItemType Directory -Force -Path $parent | Out-Null
-    $tmp = Join-Path (Get-SolomonTempDir) "solomon-go-$([guid]::NewGuid().ToString('n'))"
+    $tmp = Join-Path $parent ".solomon-go-$([guid]::NewGuid().ToString('n'))"
     New-Item -ItemType Directory -Force -Path $tmp | Out-Null
     try {
-        Write-Host "Downloading Go $GoRequired (windows-$arch)..."
         $zipPath = Join-Path $tmp $zip
-        $script:InstallOperation = "Download Go $GoRequired from $url to $zipPath"
-        Invoke-WebRequest -Uri $url -OutFile $zipPath -UseBasicParsing
+        Get-GoWindowsArchive -Arch $arch -Destination $zipPath
         $script:InstallOperation = "Extract Go archive $zipPath into $tmp"
-        Expand-Archive -Path $zipPath -DestinationPath $tmp -Force
-        $script:InstallOperation = "Validate extracted Go toolchain in $tmp"
-        & (Join-Path $tmp 'go\bin\go.exe') version | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw "Downloaded Go toolchain is invalid (go version exit code $LASTEXITCODE). Check antivirus restrictions and the command output above." }
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $tmp)
+        $ver = Get-GoSemVer (Join-Path $tmp 'go\bin\go.exe')
+        if ($ver -ne $GoRequired) { throw "Expected Go $GoRequired, extracted Go $ver" }
         $script:InstallOperation = "Replace Go toolchain at $GoRoot (backup and rollback enabled)"
         $goBackup = Join-Path $parent ('.go-backup-' + [guid]::NewGuid().ToString('n'))
         if (Test-Path -LiteralPath $GoRoot) { Move-Item -LiteralPath $GoRoot -Destination $goBackup }
@@ -210,18 +248,26 @@ function Install-ReleaseAsset {
 }
 
 function Ensure-Go {
-    $goCmd = Get-Command go -ErrorAction SilentlyContinue
-    if ($goCmd) {
-        $ver = Get-GoSemVer
+    Update-InstallerProcessPath
+    $goCmd = Get-Command go -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    $localGo = Join-Path $GoRoot 'bin\go.exe'
+    $programFilesGo = if ($env:ProgramFiles) { Join-Path $env:ProgramFiles 'Go\bin\go.exe' }
+    $candidates = @($goCmd.Source, $localGo, $programFilesGo) | Where-Object { $_ } | Select-Object -Unique
+    foreach ($candidate in $candidates) {
+        if (-not (Test-Path -LiteralPath $candidate -PathType Leaf)) { continue }
+        try { $ver = Get-GoSemVer $candidate }
+        catch {
+            Write-Host "Unable to use $candidate ($($_.Exception.Message))"
+            continue
+        }
         if (Test-VersionGe -Have $ver -Want $GoRequired) {
-            Write-Host "Go $ver OK (>= $GoRequired)"
+            $env:Path = "$(Split-Path $candidate -Parent);$env:Path"
+            $script:InstalledLocalGo = $candidate -ieq $localGo
+            Write-Host "Go $ver OK ($candidate)"
             Ensure-GoBinInPath
             return
         }
-        Write-Host "Go $ver is older than $GoRequired; upgrading..."
-    }
-    else {
-        Write-Host "Go not found; installing $GoRequired..."
+        Write-Host "Go $ver at $candidate is older than $GoRequired"
     }
     Install-GoWindows
     $ver = Get-GoSemVer
@@ -593,47 +639,57 @@ function Update-InstallerProcessPath {
     $env:Path = $parts -join ';'
 }
 
+function Find-MakeExecutable {
+    $command = Get-Command make -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($command) { return $command.Source }
+
+    if (-not $env:LOCALAPPDATA) { return }
+    $wingetRoot = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet'
+    $link = Join-Path $wingetRoot 'Links\make.exe'
+    if (Test-Path -LiteralPath $link -PathType Leaf) { return $link }
+
+    $packages = Join-Path $wingetRoot 'Packages'
+    if (-not (Test-Path -LiteralPath $packages -PathType Container)) { return }
+    foreach ($package in (Get-ChildItem -LiteralPath $packages -Directory -Filter 'ezwinports.make_*')) {
+        $binary = Get-ChildItem -LiteralPath $package.FullName -Recurse -File -Filter 'make.exe' | Select-Object -First 1
+        if ($binary) { return $binary.FullName }
+    }
+}
+
 function Ensure-Make {
     Update-InstallerProcessPath
-    $makeCmd = Get-Command make -ErrorAction SilentlyContinue
-    if ($makeCmd) {
-        $script:InstallOperation = 'Validate GNU Make using make --version'
-        & make --version | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw "GNU Make is on PATH but cannot run (make --version failed; exit code $LASTEXITCODE; executable: $($makeCmd.Source)). Check the command output above." }
-        Write-Host "make OK ($($makeCmd.Source))"
-        return
+    $makePath = Find-MakeExecutable
+    if (-not $makePath) {
+        Write-Host 'make not found; installing ezwinports.make via winget...'
+        $winget = Get-Command winget -ErrorAction SilentlyContinue
+        if (-not $winget) {
+            throw 'winget not found; install GNU Make manually or install App Installer from the Microsoft Store'
+        }
+
+        $script:InstallOperation = 'Install GNU Make using winget package ezwinports.make'
+        & winget install --id ezwinports.make -e --scope user --accept-source-agreements --accept-package-agreements
+        $wingetExit = $LASTEXITCODE
+
+        Update-InstallerProcessPath
+        $wingetLinks = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links'
+        if (Test-Path -LiteralPath $wingetLinks -PathType Container) {
+            $env:Path = "$wingetLinks;$env:Path"
+        }
+        $makePath = Find-MakeExecutable
+        if (-not $makePath) {
+            if ($wingetExit -ne 0) { throw "GNU Make installation via winget failed (exit code $wingetExit)" }
+            throw 'winget completed but make.exe is unavailable in PATH, WinGet Links and WinGet Packages'
+        }
+        if ((Split-Path $makePath -Parent) -ieq $wingetLinks) {
+            Add-UserPathEntry $wingetLinks
+        }
     }
 
-    Write-Host 'make not found; installing ezwinports.make via winget...'
-    $winget = Get-Command winget -ErrorAction SilentlyContinue
-    if (-not $winget) {
-        throw 'winget not found; install GNU Make manually or install App Installer from the Microsoft Store'
-    }
-
-    $script:InstallOperation = 'Install GNU Make using winget package ezwinports.make'
-    & winget install --id ezwinports.make -e --scope user --accept-source-agreements --accept-package-agreements
-    if ($LASTEXITCODE -ne 0) { throw "GNU Make installation via winget failed (exit code $LASTEXITCODE)" }
-
-    Update-InstallerProcessPath
-
-    $wingetLinks = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links'
-    if (Test-Path $wingetLinks) {
-        Add-UserPathEntry $wingetLinks
-    }
-
-    if (-not (Get-Command make -ErrorAction SilentlyContinue) -and (Test-Path $wingetLinks)) {
-        $env:Path = "$wingetLinks;$env:Path"
-    }
-
-    $makeCmd = Get-Command make -ErrorAction SilentlyContinue
-    if (-not $makeCmd) {
-        throw 'winget completed but make.exe is unavailable in the updated PATH and WinGet Links directory'
-    }
-
-    $script:InstallOperation = 'Validate GNU Make using make --version'
-    & make --version | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "GNU Make was installed but cannot run (make --version failed; exit code $LASTEXITCODE; executable: $($makeCmd.Source)). Check the command output above." }
-    Write-Host "make ready ($($makeCmd.Source))"
+    $script:InstallOperation = "Validate GNU Make at $makePath"
+    & $makePath --version | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "GNU Make cannot run (make --version failed; exit code $LASTEXITCODE; executable: $makePath). Check the command output above." }
+    $env:Path = "$(Split-Path $makePath -Parent);$env:Path"
+    Write-Host "make ready ($makePath)"
 }
 
 function Get-GoInstallBinProfileBlock {
