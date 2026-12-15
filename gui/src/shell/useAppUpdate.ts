@@ -13,24 +13,24 @@ type UpdateStatus = {
 
 // Bound both the response and its body: a connection left open during restart
 // must not stop all subsequent status checks.
-async function updateRequest(init: RequestInit = {}, signal?: AbortSignal) {
+export async function updateRequest<T extends { error?: string } = UpdateStatus>(init: RequestInit = {}, signal?: AbortSignal, path = "/__solomon/update") {
   const controller = new AbortController();
   const abort = () => controller.abort();
   signal?.addEventListener("abort", abort, { once: true });
   if (signal?.aborted) controller.abort();
   const timeout = window.setTimeout(abort, 10_000);
   try {
-    return await new Promise<UpdateStatus>((resolve, reject) => {
+    return await new Promise<T>((resolve, reject) => {
       const onAbort = () => reject(new Error("Update request aborted."));
       controller.signal.addEventListener("abort", onAbort, { once: true });
       if (controller.signal.aborted) onAbort();
       const request = async () => {
-        const endpoint = await serverEndpoint("/__solomon/update");
+        const endpoint = await serverEndpoint(path);
         if (controller.signal.aborted) throw new Error("Update request aborted.");
         const response = await fetch(endpoint, {
           ...init, cache: "no-store", signal: controller.signal,
         });
-        const next: UpdateStatus = await response.json();
+        const next: T = await response.json();
         if (!response.ok) throw new Error(next.error || "Unable to update Solomon. Try again.");
         return next;
       };

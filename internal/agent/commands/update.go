@@ -33,6 +33,9 @@ func AutoUpdate(d Deps, parts []string) error {
 	if d.Cfg == nil {
 		return fmt.Errorf("config not loaded")
 	}
+	if len(parts) >= 2 && strings.EqualFold(parts[1], "helper") {
+		return helperAutoUpdate(d, parts[2:])
+	}
 	next := !d.Cfg.AutoUpdateEnabled()
 	if len(parts) >= 2 {
 		switch strings.ToLower(parts[1]) {
@@ -41,7 +44,7 @@ func AutoUpdate(d Deps, parts []string) error {
 		case "off", "no", "false", "0":
 			next = false
 		default:
-			return fmt.Errorf("usage: /autoupdate | /autoupdate on|off")
+			return fmt.Errorf("usage: /autoupdate [helper] [on|off]")
 		}
 	}
 	d.Cfg.AutoUpdate = &next
@@ -71,6 +74,15 @@ func Upgrade(d Deps) error {
 		notice, err = d.CheckForUpgrade()
 	} else {
 		notice, err = d.CheckForUpdate(true)
+	}
+	if notice == nil && err == nil && d.CheckHelperUpdate != nil && d.InstallHelperUpdate != nil {
+		label, helperErr := d.CheckHelperUpdate()
+		if helperErr != nil {
+			PrintSystemErr(d.Out, helperErr)
+		} else if label != "" {
+			PrintSystemf(d.Out, "Solomon is up to date (%s). Installing solomonh helper %s...", VersionString(), label)
+			return d.InstallHelperUpdate()
+		}
 	}
 	if printUpToDateIfCurrent(d, notice, err) {
 		return nil
@@ -116,4 +128,32 @@ func printUpdateHints(d Deps, notice *updater.Notice) {
 		return
 	}
 	PrintSystem(d.Out, updater.InstallFallbackMessage(notice.Latest))
+}
+
+func helperAutoUpdate(d Deps, parts []string) error {
+	next := !d.Cfg.HelperAutoUpdate()
+	if len(parts) >= 1 {
+		switch strings.ToLower(parts[0]) {
+		case "on", "yes", "true", "1", "automatic":
+			next = true
+		case "off", "no", "false", "0", "manual":
+			next = false
+		default:
+			return fmt.Errorf("usage: /autoupdate helper [on|off]")
+		}
+	}
+	d.Cfg.HelperUpdate = "manual"
+	if next {
+		d.Cfg.HelperUpdate = "automatic"
+	}
+	if err := d.SaveCfg(); err != nil {
+		return err
+	}
+	PrintSystemf(d.Out, "helper_update: %s (saved to config.toml)", d.Cfg.HelperUpdate)
+	if next {
+		PrintSystem(d.Out, "New signed solomonh revisions are installed at startup; administrator authorization is still required.")
+	} else {
+		PrintSystem(d.Out, "Use /upgrade to install a solomonh helper update when one is available.")
+	}
+	return nil
 }

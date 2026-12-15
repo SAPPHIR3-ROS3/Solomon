@@ -44,6 +44,7 @@ type rootLegacyFile struct {
 	Roles                     Roles                           `toml:"roles,omitempty"`
 	AutoUpdate                *bool                           `toml:"autoupdate,omitempty"`
 	InstallLayout             string                          `toml:"install_layout,omitempty"`
+	HelperUpdate              string                          `toml:"helper_update,omitempty"`
 }
 
 type rootFile struct {
@@ -88,6 +89,7 @@ type rootFile struct {
 	Roles                     Roles                           `toml:"roles,omitempty"`
 	AutoUpdate                *bool                           `toml:"autoupdate,omitempty"`
 	InstallLayout             string                          `toml:"install_layout,omitempty"`
+	HelperUpdate              string                          `toml:"helper_update,omitempty"`
 	PromptTemplates           map[string]string               `toml:"prompt_templates,omitempty"`
 	PromptTemplateModTime     map[string]int64                `toml:"prompt_template_mtime,omitempty"`
 }
@@ -148,6 +150,7 @@ func rootFromFile(f *rootFile) *Root {
 		Roles:                        f.Roles,
 		AutoUpdate:                   f.AutoUpdate,
 		InstallLayout:                f.InstallLayout,
+		HelperUpdate:                 f.HelperUpdate,
 		PromptTemplates:              f.PromptTemplates,
 		PromptTemplateModTime:        f.PromptTemplateModTime,
 	}
@@ -208,6 +211,7 @@ func rootToFile(r *Root) *rootFile {
 		Roles:                     r.Roles,
 		AutoUpdate:                r.AutoUpdate,
 		InstallLayout:             r.InstallLayout,
+		HelperUpdate:              r.HelperUpdate,
 		PromptTemplates:           r.PromptTemplates,
 		PromptTemplateModTime:     r.PromptTemplateModTime,
 	}
@@ -283,6 +287,7 @@ func rootFromLegacy(f *rootLegacyFile) *Root {
 		Roles:                        f.Roles,
 		AutoUpdate:                   f.AutoUpdate,
 		InstallLayout:                f.InstallLayout,
+		HelperUpdate:                 f.HelperUpdate,
 	}
 	for _, p := range f.Providers {
 		name := strings.TrimSpace(p.Name)

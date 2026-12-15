@@ -35,6 +35,7 @@ Solomon espone alcune funzioni nella GUI e altre nel terminale. Questa pagina in
 | Esportare una chat in Markdown | Prevista | Terminale | `/export` |
 | Configurare retry e timeout API | Prevista | Terminale | `config.toml`, sezione `[api_resilience]` |
 | Aggiornare Solomon | GUI | Condivisa | Pulsante Update nel footer del pannello delle chat; `/update`, `/upgrade`, `/autoupdate` |
+| Aggiornare l'helper `solomonh` | GUI | Condivisa | Pulsante di download con scudo nel footer del pannello delle chat; `/upgrade`, `/autoupdate helper` |
 
 ## GUI
 

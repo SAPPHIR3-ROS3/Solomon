@@ -7,6 +7,7 @@ import (
 	"os"
 	"runtime"
 
+	helperinstall "github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
@@ -14,6 +15,15 @@ import (
 )
 
 const upgradeSmokeMarker = "solomon-cli-upgrade-v1"
+
+func upgradeHelper(ctx context.Context) error {
+	status, err := helperinstall.Check(ctx)
+	if err != nil || !status.UpdateAvailable {
+		return err
+	}
+	fmt.Fprintf(os.Stdout, "Installing solomonh helper %s...\n", status.Release.Label())
+	return helperinstall.Update(ctx, status.Release, helperinstall.TerminalElevation, os.Stdout)
+}
 
 func runUpgradeCLI() {
 	ctx := context.Background()
@@ -45,6 +55,10 @@ func runUpgradeCLI() {
 	}
 	if !res.Newer {
 		fmt.Fprintf(os.Stdout, "Solomon is up to date (%s)\n", current)
+		if err := upgradeHelper(ctx); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 		os.Exit(0)
 	}
 	notice := res.Notice()

@@ -8,6 +8,6 @@ import (
 	"io"
 )
 
-func installProtected(context.Context, string, string, bool, io.Writer) error {
+func installProtected(context.Context, string, string, bool, Elevation, io.Writer) error {
 	return fmt.Errorf("protected helper installation is unavailable on this system")
 }

@@ -278,10 +278,7 @@ func Run(ctx context.Context, options Options) error {
 	projectAPI := newProjectAPI()
 	customizationAPI := customization.New()
 	modelAPI := newModelAPI()
-	updateAPI := newUpdateAPI(serviceCtx, state)
-	defer updateAPI.close()
-	mux.HandleFunc("/__solomon/update", updateAPI.handle)
-	mux.HandleFunc("/__solomon/rebuild", handleSourceRebuild)
+	defer registerUpdateRoutes(mux, serviceCtx, state)()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		current := frontend.snapshot()
 		currentGUI := guiStatus

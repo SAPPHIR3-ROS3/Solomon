@@ -39,3 +39,6 @@
 .solomon-update-progress-track { height: 6px; margin-top: 6px; border: 1px solid var(--color-border); border-radius: 4px; background: var(--color-surface); overflow: hidden; }
 .solomon-update-progress-track > span { display: block; height: 100%; background: var(--color-accent); transition: width 200ms ease; }
 @media (prefers-reduced-motion: reduce) { .solomon-update-progress-track > span { transition: none; } }
+
+.solomon-update-shield { position: absolute; right: -5px; bottom: -5px; display: grid; place-items: center; width: 11px; height: 11px; color: var(--color-text); }
+.solomon-update-button .solomon-update-shield svg { width: 11px; height: 11px; fill: currentColor; stroke: var(--color-surface-raised); stroke-width: 4; paint-order: stroke; }

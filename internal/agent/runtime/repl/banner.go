@@ -232,27 +232,28 @@ func printWelcomeBanner(out io.Writer, termW int, cfg *config.Root, model, projH
 		ppad = 0
 	}
 	fmt.Fprintf(out, "%s%s%s%s\n", borderPaint("│"), pathLine, strings.Repeat(" ", ppad), borderPaint("│"))
-	if updateNotice != nil {
-		line1 := ellipsizeVisible(termcolor.WrapAssistant("Update available: ")+termcolor.WrapBoldGold(updateNotice.Latest), innerW)
-		l1pad := innerW - visibleCells(line1)
-		if l1pad < 0 {
-			l1pad = 0
-		}
-		fmt.Fprintf(out, "%s%s%s%s\n", borderPaint("│"), line1, strings.Repeat(" ", l1pad), borderPaint("│"))
-		cur := strings.TrimSpace(updateNotice.Current)
+	if updateNotice != nil && updateNotice.Latest != "" {
 		hint := "Run /upgrade to install · /autoupdate on|off"
 		if cfg != nil && cfg.AutoUpdateEnabled() {
 			hint = "autoupdate=true — installing in background · /autoupdate off to disable"
 		}
-		if cur != "" {
+		if cur := strings.TrimSpace(updateNotice.Current); cur != "" {
 			hint = fmt.Sprintf("%s (current %s)", hint, cur)
 		}
-		line2 := ellipsizeVisible(termcolor.WrapThinking(hint), innerW)
-		l2pad := innerW - visibleCells(line2)
-		if l2pad < 0 {
-			l2pad = 0
-		}
-		fmt.Fprintf(out, "%s%s%s%s\n", borderPaint("│"), line2, strings.Repeat(" ", l2pad), borderPaint("│"))
+		printNoticeLines(out, innerW, "Update available: ", updateNotice.Latest, hint)
+	}
+	if updateNotice != nil && updateNotice.Helper != "" {
+		printNoticeLines(out, innerW, "Helper update available: ", updateNotice.Helper, "Run /upgrade to install solomonh · /autoupdate helper on|off")
 	}
 	fmt.Fprintln(out, borderPaint("└"+strings.Repeat("─", innerW)+"┘"))
+}
+
+func printNoticeLines(out io.Writer, innerW int, label, value, hint string) {
+	for _, line := range []string{
+		termcolor.WrapAssistant(label) + termcolor.WrapBoldGold(value),
+		termcolor.WrapThinking(hint),
+	} {
+		line = ellipsizeVisible(line, innerW)
+		fmt.Fprintf(out, "%s%s%s%s\n", borderPaint("│"), line, strings.Repeat(" ", max(innerW-visibleCells(line), 0)), borderPaint("│"))
+	}
 }

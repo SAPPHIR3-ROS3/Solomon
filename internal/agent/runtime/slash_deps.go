@@ -107,7 +107,7 @@ func (r *Runtime) slashDeps(ctx context.Context) commands.Deps {
 		AtIncludeNotifier:        r.atIncludeNotifier,
 
 		PrintWelcomeBanner: func() {
-			repl.PrintWelcomeBanner(r.Out, r.Cfg, r.Model, r.ProjHex, r.ProjRoot, r.ReplShellFirst, r.cachedUpdateNotice())
+			repl.PrintWelcomeBanner(r.Out, r.Cfg, r.Model, r.ProjHex, r.ProjRoot, r.ReplShellFirst, r.bannerNotice(r.cachedUpdateNotice()))
 		},
 		CheckForUpdate: func(force bool) (*updater.Notice, error) {
 			return r.refreshUpdateCheck(ctx, force)
@@ -120,6 +120,8 @@ func (r *Runtime) slashDeps(ctx context.Context) commands.Deps {
 			r.setPendingUpdateTag(tag)
 			return updater.RunSystemInstall(ctx, tag, nil)
 		},
+		CheckHelperUpdate:   func() (string, error) { return r.checkHelperUpdate(ctx) },
+		InstallHelperUpdate: func() error { return r.installHelperUpdate(ctx) },
 
 		PersistSession: r.persistSession,
 

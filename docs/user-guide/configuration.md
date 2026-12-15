@@ -41,6 +41,8 @@ From an interactive elevated terminal, run the installed helper with `permission
 
 All helper code lives under `cmd/solomonh/`: the entry point, the policy and its protected storage (`agentpermissions/`, which Solomon also reads), the protected installation and release verification (`install/`), and the Windows filtering service (`wfp/`). `make hot-install` installs the signed helper of the current release. To test changes under `cmd/solomonh/`, run `make unsigned-hot-install` on Linux or Windows: it performs the same installation, but builds the helper from the current checkout and installs it with administrator authorization (it sets `SOLOMON_TEST_UNSIGNED_HELPER=1`, which also works directly). Only that installed build can use the protected, digest-bound test marker to skip online release verification. Installing a signed helper removes the marker, so the next plain `make hot-install` replaces the local helper with the release's; use `make unsigned-hot-install` for every installation while working on the helper. Both work from a Solomon terminal, and the test mode is not passed on to the restarted daemon. Rebuilds started from Settings, `/rebuild` or `solomon server rebuild` have no terminal for the password prompt and never install a local helper.
 
+A full release is not needed for a helper change: new signed revisions of the helper are published inside the current release (see [Helper revisions](../development/building-and-releases.md#helper-revisions)). Solomon accepts every signed revision of the current release and offers the newest one when the installed helper differs. `helper_update` chooses how: `manual` (default) shows a download button with a small shield in the GUI and the update in the terminal welcome banner, installed with `/upgrade` or `solomon upgrade`. `automatic` downloads it in the background and immediately requests administrator authorization, with the system dialog in the GUI and with `sudo` at the next terminal startup. A dismissed automatic request is not repeated until the daemon restarts; the button remains available. Set it in **Settings → Advanced → solomonh updates** or with `/autoupdate helper on|off`. When the GitHub API rate limit is reached, every Solomon process (daemon, terminals, CLI) skips release checks until the reset time GitHub reports, stored in `~/.solomon/run/github-rate-limit`; set `GH_TOKEN` for a higher limit.
+
 Solomon Desktop uses the same helper from **Settings → Access → Permissions**, with a native confirmation followed by system elevation. Linux desktop elevation requires a system polkit agent and `pkexec`. The browser settings view can display the policy; use the installed helper from an elevated administrator terminal if desktop elevation is unavailable. The approval assumes the system requires real user authorization for elevation and does not grant passwordless elevation to agent processes.
 
 
@@ -68,6 +70,7 @@ Solomon Desktop uses the same helper from **Settings → Access → Permissions*
 | `[server].dev_mode`, `[server].dev_directory` | Default server development mode and GUI source directory; editable in Advanced, applied at the next server start/restart |
 | `server_port` | Stable TCP port for the local Solomon server (default `64000`; `SOLOMON_SERVER_PORT` overrides and is persisted) |
 | `fast_mode` | Cursor fast mode when the active provider supports it (default on; toggle with `/fast`) |
+| `helper_update` | `manual` (default) or `automatic`: how new signed `solomonh` revisions are installed. Automatic still requires administrator authorization (toggle with `/autoupdate helper`). |
 | `autoupdate` | At REPL startup, auto-install a newer release when the GitHub check finds one, then restart in the same terminal (toggle with `/autoupdate`). A development build whose commit is ahead of the latest release is neither replaced nor reported as needing an update. |
 | `doc_search_min_normalized_score` | BM25 minimum for `/docs` and `docsRetrieval` (default `0.05`) |
 | `doc_search_full_article_score` | Normalized score threshold for returning a full article on short queries (default `0.9`) |
@@ -354,6 +357,7 @@ Many slash commands write back to `config.toml` on save:
 | `/cursortools` | Deprecated Cursor native tools flag — always off; `/cursortools off` confirms (Cursor API configured) |
 | `/fast` | `fast_mode` | Only when active provider supports Cursor fast mode |
 | `/autoupdate` | `autoupdate` | Auto-install at REPL startup when a newer release is available |
+| `/autoupdate helper` | `helper_update` | Install new `solomonh` revisions automatically (`automatic`) or on request (`manual`) |
 
 Commands such as `/configbackup`, `/update`, `/upgrade`, and `/version` do not add new config keys; `/onboard` overwrites wizard-managed provider fields.
 

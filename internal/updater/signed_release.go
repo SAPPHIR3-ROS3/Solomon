@@ -73,6 +73,9 @@ func currentSignedManifest(ctx context.Context, version string) (string, []byte,
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 
+	if err := githubAPIGate(); err != nil {
+		return "", nil, err
+	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, latestReleaseAPI, nil)
 	if err != nil {
 		return "", nil, err
@@ -84,6 +87,9 @@ func currentSignedManifest(ctx context.Context, version string) (string, []byte,
 		return "", nil, fmt.Errorf("check current release online: %w", err)
 	}
 	defer resp.Body.Close()
+	if err := observeRateLimit(resp); err != nil {
+		return "", nil, err
+	}
 	var latest releaseJSON
 	if resp.StatusCode != http.StatusOK {
 		return "", nil, fmt.Errorf("check current release online: HTTP %d", resp.StatusCode)

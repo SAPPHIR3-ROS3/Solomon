@@ -38,7 +38,7 @@ func LocalTestHelper(ctx context.Context, output io.Writer) error {
 		return err
 	}
 	fmt.Fprintln(output, "Installing an unsigned local test helper requires administrator authorization.")
-	if err := installProtected(ctx, path, digest, true, output); err != nil {
+	if err := installProtected(ctx, path, digest, true, TerminalElevation, output); err != nil {
 		return err
 	}
 	installed, err := agentpermissions.InstalledHelper()

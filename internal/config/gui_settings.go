@@ -186,6 +186,10 @@ func UpdateGUIPreferences(patch GUISettingsPatch) (GUISettings, error) {
 					}
 				}
 				value = directory
+			} else if key == "helper_update" {
+				var mode string
+				_ = json.Unmarshal(raw, &mode)
+				value = mode
 			} else if key == "install_layout" {
 				var layout string
 				_ = json.Unmarshal(raw, &layout)

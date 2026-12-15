@@ -1,0 +1,147 @@
+name: Helper release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - cmd/solomonh/**
+  workflow_dispatch:
+    inputs:
+      withdraw:
+        description: Withdraw the newest solomonh revision of the current release
+        type: boolean
+        default: false
+
+concurrency:
+  group: helper-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  withdraw:
+    if: github.event_name == 'workflow_dispatch' && inputs.withdraw
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Withdraw the newest helper revision
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+          SOLOMON_RELEASE_SIGNING_KEY: ${{ secrets.SOLOMON_RELEASE_SIGNING_KEY }}
+        run: bash scripts/release/helper/withdraw.sh
+
+  plan:
+    if: github.event_name == 'push' || !inputs.withdraw
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      revision: ${{ steps.plan.outputs.revision }}
+      skip: ${{ steps.plan.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: bash scripts/release/helper/plan.sh
+
+  test:
+    needs: plan
+    if: needs.plan.outputs.skip != 'true'
+    strategy:
+      fail-fast: true
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: go vet ./cmd/solomonh/... ./scripts/release/helper/...
+      - run: go test ./test -count=1 -run 'Solomonh|AgentPermission|AgentFilePermissions|GitHubRateLimit|GitHubForbidden'
+      - name: Check release scripts
+        shell: bash
+        run: for script in scripts/release/helper/*.sh scripts/release/sign.sh; do bash -n "$script"; done
+
+  publish:
+    needs: [plan, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Build and sign helper revision
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+          SOLOMON_RELEASE_SIGNING_KEY: ${{ secrets.SOLOMON_RELEASE_SIGNING_KEY }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          REVISION: ${{ needs.plan.outputs.revision }}
+        run: bash scripts/release/helper/prepare.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: helper-manifest-backup
+          path: backup/
+          retention-days: 30
+      - name: Publish helper revision
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          REVISION: ${{ needs.plan.outputs.revision }}
+        run: bash scripts/release/helper/upload.sh
+
+  smoke:
+    needs: [plan, publish]
+    strategy:
+      fail-fast: true
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Install and verify the published revision
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: go run ./scripts/release/helper/smoke "${{ needs.plan.outputs.tag }}" "${{ needs.plan.outputs.revision }}"
+
+  rollback:
+    needs: [plan, publish, smoke]
+    if: ${{ always() && needs.plan.outputs.skip == 'false' && needs.publish.result != 'skipped' && (needs.publish.result != 'success' || needs.smoke.result != 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: helper-manifest-backup
+          path: backup
+      - name: Restore the previous helper manifest
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          REVISION: ${{ needs.plan.outputs.revision }}
+        run: bash scripts/release/helper/rollback.sh

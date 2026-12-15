@@ -187,7 +187,7 @@ Highlights:
 | `/cleansessioncache` | Drop broken pasted PNG paths; strip orphaned `[img-*]` from transcript |
 | `/terminal` | Shell-first input: plain lines = shell; `!…` = AI message |
 | `/rebuild [directory] [--now]`, `/rebuild status`, `/rebuild history` | Development builds: compile and install Solomon from a source checkout, then restart it once running chats finish ([details](../development/building-and-releases.md#rebuild-from-inside-solomon)) |
-| `/version`, `/update`, `/upgrade`, `/autoupdate` | Version; check releases and refresh banner; install update; toggle startup auto-install (`autoupdate=true` installs before the prompt and restarts in the same terminal) |
+| `/version`, `/update`, `/upgrade`, `/autoupdate` | Version; check releases and refresh banner; install update, or the newest `solomonh` revision when Solomon is current; toggle startup auto-install (`autoupdate=true` installs before the prompt and restarts in the same terminal; `/autoupdate helper on|off` sets `helper_update`) |
 | `/configbackup` | Copy `config.toml` to `~/.solomon/backup/config.toml.<isodate>.bak` |
 | `/clear`, `/exit`, `/quit` | Clear terminal; exit REPL with resume hint |
 
@@ -197,7 +197,7 @@ Full behaviour (rules vs `AGENTS.md`, subdirectory activation, truncation): [Pro
 
 After the welcome banner, Solomon runs a short HTTPS reachability check in the background (skipped when onboarding is required). If the network looks offline, a single system notice lists affected remote features (web search, remote MCP servers, remote providers) instead of separate catalog errors. The notice appears when the prompt is ready; typing can interrupt the wait. After an offline startup, the first `/models` refetches provider catalogs once connectivity returns.
 
-Slash commands persist many settings to `config.toml` (for example `/name` → `user_name`, `/language` → `response_language`, `/stats` → `show_usage_stats`, `/fast` → `fast_mode`, `/cursortools` → forces `cursor_internal_tools = false`, `/autoupdate` → `autoupdate`). Field mapping: [Configuration](configuration.md#repl-slash-commands-and-config-fields). `/export` reads `[export].path` but does not write config.
+Slash commands persist many settings to `config.toml` (for example `/name` → `user_name`, `/language` → `response_language`, `/stats` → `show_usage_stats`, `/fast` → `fast_mode`, `/cursortools` → forces `cursor_internal_tools = false`, `/autoupdate` → `autoupdate`, `/autoupdate helper` → `helper_update`). Field mapping: [Configuration](configuration.md#repl-slash-commands-and-config-fields). `/export` reads `[export].path` but does not write config.
 
 ### `/agents` — global active-agent tree
 

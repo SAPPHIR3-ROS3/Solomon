@@ -2,18 +2,21 @@ package install
 
 import (
 	"context"
-
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"os"
+	"runtime"
 )
 
-const releaseAsset = "solomonh"
-
-// VerifyRunning checks that the running helper is the current signed release.
 func VerifyRunning(ctx context.Context, version string) error {
-	return updater.VerifyRunningExecutable(ctx, version, releaseAsset)
+	path, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	if runtime.GOOS == "linux" {
+		path = "/proc/self/exe"
+	}
+	return verifyFile(ctx, path, version)
 }
 
-// VerifyInstalled checks that the helper at path is the current signed release.
 func VerifyInstalled(ctx context.Context, path string) error {
-	return updater.VerifySignedFile(ctx, path, releaseAsset)
+	return verifyFile(ctx, path, "")
 }

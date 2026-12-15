@@ -177,6 +177,14 @@ that release tag.
 Windows upgrade checks start the CLI through WMI with the runner user's environment,
 because the Actions job forbids the process breakaway requested by older updaters.
 
+### Helper revisions
+
+A push to `main` that changes `cmd/solomonh/` runs [helper-release.yml](../../.github/workflows/helper-release.yml) instead of a full release. It builds every platform's helper as revision `rN` of the current release (`solomonh-<tag>-rN-<os>-<arch>`), with the same `main.version` and a `main.revision` that `solomonh version` prints. The original assets stay in place, and the release's `checksums.txt` keeps every earlier line, so helpers installed from earlier revisions of that release still verify. Only the new lines are appended and the manifest is signed again. A push whose helper sources match the release tag publishes nothing while no revision exists.
+
+The workflow tests the helper on Linux, Windows and macOS, saves the previous signed manifest as an artifact and publishes the assets before the manifest. Smoke checks on each platform wait for the new revision, verify its download and `version`, install it through the client code path and check it is reported as current. If publishing or any smoke check fails, the rollback job restores the saved manifest and deletes that revision's assets. Clients stop accepting the revision as soon as the manifest is restored. The rollback then downloads the manifest again and fails loudly if it is unsigned or still lists the revision.
+
+To withdraw a revision that already passed, run **Actions → Helper release** with `withdraw` checked. It removes the newest revision's lines from the signed manifest and deletes its assets. Clients that installed it then see the previous revision as an available helper update, and permission changes require it again. The job runs only while no full release is in progress, and a full release starts again from revision 1.
+
 ## See also
 
 - [Installation and PATH](../user-guide/installation.md)

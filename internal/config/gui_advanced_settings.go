@@ -70,6 +70,16 @@ func validateGUIAdvancedSettings(patch map[string]json.RawMessage) error {
 			}
 			continue
 		}
+		if key == "helper_update" {
+			var mode string
+			if err := json.Unmarshal(raw, &mode); err != nil {
+				return fmt.Errorf("helper_update requires a string")
+			}
+			if mode != "manual" && mode != "automatic" {
+				return fmt.Errorf("helper_update must be manual or automatic")
+			}
+			continue
+		}
 		if key == "log_level" {
 			var level string
 			if err := json.Unmarshal(raw, &level); err != nil {
@@ -110,6 +120,7 @@ func guiAdvancedValues(root *Root) map[string]any {
 		"subagent_max_depth":          SubagentDepthLimit(root),
 		"log_level":                   level,
 		"install_layout":              root.EffectiveInstallLayout(),
+		"helper_update":               root.EffectiveHelperUpdate(),
 		"server_port":                 root.EffectiveServerPort(),
 		"server.dev_mode":             root.Server.DevMode != nil && *root.Server.DevMode,
 		"server.dev_directory":        root.Server.DevDirectory,

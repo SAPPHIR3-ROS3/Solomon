@@ -70,6 +70,9 @@ type Deps struct {
 	CheckForUpgrade func() (*updater.Notice, error)
 	InstallUpdate   func(tag string) error
 
+	CheckHelperUpdate   func() (string, error)
+	InstallHelperUpdate func() error
+
 	CheckpointGoto   func(*checkpoint.FullCheckpointID) error
 	CheckpointRewind func(*checkpoint.RewindPlan) error
 

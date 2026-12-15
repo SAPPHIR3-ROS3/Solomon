@@ -14,7 +14,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func installProtected(ctx context.Context, source, digest string, localTest bool, output io.Writer) error {
+func installProtected(ctx context.Context, source, digest string, localTest bool, _ Elevation, output io.Writer) error {
 	system, err := windows.GetSystemDirectory()
 	if err != nil {
 		return err
@@ -74,7 +74,14 @@ try {
     $public.SetSecurityDescriptorSddlForm('O:BAD:P(A;;FA;;;BA)(A;;FA;;;SY)(A;;FRFX;;;BU)')
     $destination = Join-Path $directory 'solomonh.exe'
     $marker = "$destination.test-sha256"
-    Publish-ProtectedFile $stage $destination $public
+    $service = Get-Service -Name SolomonWFP -ErrorAction SilentlyContinue
+    $restart = $service -and $service.Status -eq 'Running'
+    if ($restart) { Stop-Service -Name SolomonWFP -Force }
+    try {
+        Publish-ProtectedFile $stage $destination $public
+    } finally {
+        if ($restart) { Start-Service -Name SolomonWFP }
+    }
     if ($localTest) {
         $stagedMarker = Join-Path $stageDirectory 'test-sha256'
         [IO.File]::WriteAllText($stagedMarker, $digest, [Text.Encoding]::ASCII)

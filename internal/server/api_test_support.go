@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/customization"
@@ -148,4 +149,30 @@ func SetSourceRebuildLauncherForTest(launch func(sourcebuild.Options) (sourcebui
 	previous := launchSourceRebuild
 	launchSourceRebuild = launch
 	return func() { launchSourceRebuild = previous }
+}
+
+type HelperUpdateAPIForTest struct{ api *helperUpdateAPI }
+
+func NewHelperUpdateAPIForTest(ctx context.Context, check func(context.Context) (install.Status, error), download func(context.Context, install.Release, func(int64, int64)) (string, error), installStaged func(context.Context, string, install.Release) error, automatic func() bool) *HelperUpdateAPIForTest {
+	api := newHelperUpdateAPI(ctx)
+	api.check, api.download, api.install, api.automatic = check, download, installStaged, automatic
+	return &HelperUpdateAPIForTest{api: api}
+}
+
+func (a *HelperUpdateAPIForTest) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	a.api.handle(w, r)
+}
+
+func (a *HelperUpdateAPIForTest) Phase() string {
+	a.api.mu.Lock()
+	defer a.api.mu.Unlock()
+	return a.api.status.Phase
+}
+
+func (a *HelperUpdateAPIForTest) Close() { a.api.close() }
+
+func (a *HelperUpdateAPIForTest) ExpireCheckForTest() {
+	a.api.mu.Lock()
+	defer a.api.mu.Unlock()
+	a.api.checked = time.Time{}
 }

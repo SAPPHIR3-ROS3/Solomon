@@ -54,6 +54,7 @@ type CheckResult struct {
 type Notice struct {
 	Current string
 	Latest  string
+	Helper  string
 }
 
 func (r CheckResult) Notice() *Notice {
@@ -165,6 +166,10 @@ func checkWithSourceTree(ctx context.Context, currentVersion, localCommit string
 	cctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 
+	if err := githubAPIGate(); err != nil {
+		res.Err = err
+		return res
+	}
 	resp, err := httpGetLatest(cctx, latestReleaseAPI)
 	if err != nil {
 		logging.Log(logging.WARNING_LOG_LEVEL, "updater check failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
@@ -172,6 +177,10 @@ func checkWithSourceTree(ctx context.Context, currentVersion, localCommit string
 		return res
 	}
 	defer resp.Body.Close()
+	if err := observeRateLimit(resp); err != nil {
+		res.Err = err
+		return res
+	}
 	if resp.StatusCode != http.StatusOK {
 		res.Err = fmt.Errorf("github releases API: %s", resp.Status)
 		logging.Log(logging.WARNING_LOG_LEVEL, "updater check github API failed", logging.LogOptions{Params: map[string]any{"status": resp.Status}})
@@ -252,6 +261,9 @@ func compareLocalCommit(ctx context.Context, tag, localCommit string) (compareJS
 		return compareJSON{}, err
 	}
 	defer resp.Body.Close()
+	if err := observeRateLimit(resp); err != nil {
+		return compareJSON{}, err
+	}
 	if resp.StatusCode != http.StatusOK {
 		return compareJSON{}, fmt.Errorf("github compare API: %s", resp.Status)
 	}
@@ -278,6 +290,9 @@ func fetchReleaseCommitTime(ctx context.Context, tag string) (time.Time, error) 
 		return time.Time{}, err
 	}
 	defer resp.Body.Close()
+	if err := observeRateLimit(resp); err != nil {
+		return time.Time{}, err
+	}
 	if resp.StatusCode != http.StatusOK {
 		return time.Time{}, fmt.Errorf("github commit API: %s", resp.Status)
 	}

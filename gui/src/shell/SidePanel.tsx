@@ -14,6 +14,8 @@ import { SidePanelResizeHandle } from "./SidePanelResizeHandle";
 import { fetchActiveAgentChatIDs } from "./ActiveAgentsPage";
 import type { AppUpdate } from "./useAppUpdate";
 import { UpdateButton } from "./UpdateButton";
+import { HelperUpdateButton } from "./HelperUpdateButton";
+import { useHelperUpdate } from "./useHelperUpdate";
 
 const INITIAL_CHAT_LIMIT = 5;
 const PROJECT_CONTEXT_MENU_HEIGHT = 158;
@@ -72,6 +74,7 @@ export function SidePanel({
   temporaryWorkspace,
   width,
 }: SidePanelProps) {
+  const helperUpdate = useHelperUpdate();
   const [projects, setProjects] = useState<Project[]>(() => applyProjectChatActivity(getCachedProjectSidebarData()?.projects ?? []));
   const [activeAgentChatIDs, setActiveAgentChatIDs] = useState<ReadonlySet<string>>(() => new Set());
   const [projectContextMenu, setProjectContextMenu] = useState<ProjectContextMenu | null>(null);
@@ -453,6 +456,7 @@ export function SidePanel({
               {userName || "Unnamed user"}
             </button>
             <UpdateButton update={appUpdate} />
+            <HelperUpdateButton update={helperUpdate} />
             <button aria-label="User settings" className="side-panel-user-settings" onClick={onOpenSettings} title="User settings" type="button">
               <SettingsIcon />
             </button>

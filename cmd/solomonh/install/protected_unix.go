@@ -9,9 +9,11 @@ import (
 	"os/exec"
 	"runtime"
 	"strconv"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
 )
 
-func installProtected(ctx context.Context, source, digest string, localTest bool, output io.Writer) error {
+func installProtected(ctx context.Context, source, digest string, localTest bool, elevation Elevation, output io.Writer) error {
 	directory, name := "/usr/local/libexec/solomon", "solomonh"
 	if runtime.GOOS == "darwin" {
 		directory, name = "/Library/PrivilegedHelperTools", "org.solomon.solomonh"
@@ -64,6 +66,9 @@ else
 fi
 `
 	args := []string{"-c", script, "install-solomonh", source, digest, directory, name, runtime.GOOS, strconv.FormatBool(localTest)}
+	if os.Geteuid() != 0 && elevation == GraphicalElevation {
+		return agentpermissions.Elevate(ctx, "/bin/sh", args)
+	}
 	command := exec.CommandContext(ctx, "/bin/sh", args...)
 	if os.Geteuid() != 0 {
 		command = exec.CommandContext(ctx, "/usr/bin/sudo", append([]string{"/bin/sh"}, args...)...)

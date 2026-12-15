@@ -27,6 +27,7 @@ type updateAPI struct {
 	ctx            context.Context
 	status         updateStatus
 	checked        time.Time
+	retryAt        time.Time
 	closed         bool
 	staged, target string
 	check          func(context.Context) updater.CheckResult
@@ -47,6 +48,17 @@ func newUpdateAPI(ctx context.Context, build State) *updateAPI {
 			return updater.CheckForNewerRelease(ctx, build.Version)
 		},
 		prepare: updater.PrepareInstall, launch: updater.LaunchPreparedUpdate,
+	}
+}
+
+func registerUpdateRoutes(mux *http.ServeMux, ctx context.Context, build State) func() {
+	update, helper := newUpdateAPI(ctx, build), newHelperUpdateAPI(ctx)
+	mux.HandleFunc("/__solomon/update", update.handle)
+	mux.HandleFunc("/__solomon/helper-update", helper.handle)
+	mux.HandleFunc("/__solomon/rebuild", handleSourceRebuild)
+	return func() {
+		update.close()
+		helper.close()
 	}
 }
 
@@ -83,7 +95,7 @@ func (a *updateAPI) handle(w http.ResponseWriter, r *http.Request) {
 				a.checked = time.Now()
 			}
 		}
-		if (a.status.Phase == "idle" || a.status.Phase == "available") && time.Since(a.checked) >= 5*time.Minute {
+		if (a.status.Phase == "idle" || a.status.Phase == "available") && time.Since(a.checked) >= 5*time.Minute && time.Now().After(a.retryAt) {
 			a.status.Phase = "checking"
 			go a.refresh()
 		}
@@ -131,6 +143,7 @@ func (a *updateAPI) refresh() {
 	a.checked = time.Now()
 	a.status.Phase = "idle"
 	if result.Err != nil {
+		a.retryAt, _ = updater.RateLimitedUntil(result.Err)
 		return
 	}
 	a.status.Latest = result.LatestTag

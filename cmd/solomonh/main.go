@@ -15,7 +15,10 @@ import (
 	"golang.org/x/term"
 )
 
-var version = "dev"
+var (
+	version  = "dev"
+	revision = "1"
+)
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -25,6 +28,10 @@ func main() {
 }
 
 func run(args []string) error {
+	if len(args) == 1 && args[0] == "version" {
+		fmt.Printf("solomonh %s r%s\n", version, revision)
+		return nil
+	}
 	if !agentpermissions.IsAdministrator() {
 		return fmt.Errorf("solomonh requires an elevated administrator session")
 	}

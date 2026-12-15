@@ -45,16 +45,23 @@ func (r *Runtime) Run(ctx context.Context) error {
 	if err := r.ensureReplSessionFileLock(); err != nil {
 		return err
 	}
+	helperChecked := make(chan struct{})
+	go func() {
+		defer close(helperChecked)
+		_, _ = r.refreshHelperCheck(ctx)
+	}()
 	notice, _ := r.refreshUpdateCheck(ctx, false)
+	<-helperChecked
 	bannerNotice := notice
 	if notice != nil && r.Cfg != nil && r.Cfg.AutoUpdateEnabled() {
 		bannerNotice = nil
 	}
-	repl.PrintWelcomeBanner(r.Out, r.Cfg, r.Model, r.ProjHex, r.ProjRoot, r.ReplShellFirst, bannerNotice)
+	repl.PrintWelcomeBanner(r.Out, r.Cfg, r.Model, r.ProjHex, r.ProjRoot, r.ReplShellFirst, r.bannerNotice(bannerNotice))
 	if tag, ok := r.tryAutoUpdateInstall(ctx); ok {
 		r.exitForUpdateRestart(fmt.Sprintf("autoupdate: installing %s...", tag), tag)
 		return nil
 	}
+	r.tryAutoHelperUpdate(ctx)
 	go func() { r.InitMCP(ctx) }()
 	if !config.NeedsOnboard(r.Cfg) {
 		commands.PrefetchSlashModelCatalog(ctx, r.Cfg, nil)
