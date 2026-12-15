@@ -56,6 +56,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/llm/images/` | Image part encoding for multimodal calls | [LLM layer](llm-layer.md) |
 | `internal/llm/images/token/` | Image token encoding and `[img-N]` placeholder expansion | [LLM layer](llm-layer.md) |
 | `internal/llm/promptparts/` | Prompt token split helpers for usage display | [LLM layer](llm-layer.md) |
+| `internal/llm/ratelimit/` | Shared parsing of Claude rate-limit reset notices | [LLM layer](llm-layer.md) |
 | `internal/llm/stream/` | OpenAI completion streaming (`StreamText`, `StreamAssistantTurn`) | [LLM layer](llm-layer.md) |
 | `internal/llm/streamio/` | Stream read/write utilities | [LLM layer](llm-layer.md) |
 | `internal/llm/transport/` | HTTP transport, retries, stream integrity | [LLM layer](llm-layer.md) |
@@ -233,6 +234,7 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/llm/images/` | Core |
 | `internal/llm/images/token/` | Core |
 | `internal/llm/promptparts/` | Core |
+| `internal/llm/ratelimit/` | Core |
 | `internal/llm/stream/` | Core |
 | `internal/llm/streamio/` | Core |
 | `internal/llm/transport/` | Core |
