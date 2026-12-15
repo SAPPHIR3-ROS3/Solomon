@@ -18,7 +18,8 @@ func FinishSessionLoad(s *Session) (repaired bool) {
 	MigrateLegacyCheckpointsToBase0(s)
 	ReconcileCheckpointLast(s)
 	broken, userAdj, empty, neutralized := RepairSessionMalformedImages(s)
-	return repaired || SessionRepairChanged(broken, userAdj, empty, neutralized)
+	rateLimitRecovered := recoverClaudeRateLimit(s)
+	return repaired || rateLimitRecovered || SessionRepairChanged(broken, userAdj, empty, neutralized)
 }
 
 func MigrateLegacyCheckpointsToBase0(s *Session) {

@@ -169,7 +169,7 @@ func SummaryMessages(messages []Message) []Message {
 	}
 	var out []Message
 	for _, m := range messages {
-		if m.Role == "system" || m.Role == "developer" || m.ContextKind == "capabilities" {
+		if m.Role == "system" || m.Role == "developer" || m.ContextKind == "capabilities" || m.ContextKind == RateLimitContextKind {
 			continue
 		}
 		if m.Role == "tool" && IsCapabilityTool(calls[m.ToolCallID]) {

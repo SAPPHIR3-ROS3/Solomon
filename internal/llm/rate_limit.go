@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/ratelimit"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/transport"
 )
 
@@ -37,6 +38,9 @@ func RateLimitDetails(err error, observed time.Time) (string, time.Time, bool) {
 		}
 		if body.ResetsInSeconds > 0 {
 			return notice, observed.Add(time.Duration(body.ResetsInSeconds) * time.Second), true
+		}
+		if reset := ratelimit.ClaudeClockResetTime(body.Message, observed); !reset.IsZero() {
+			return notice, reset, true
 		}
 	}
 	reset := RateLimitResetTime(notice)

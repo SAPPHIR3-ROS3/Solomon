@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { createSdkMcpServer, query, tool } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
 import { nextAction, type Action, type ChatMessage, type ToolCall } from "./history.ts";
+import { ClaudeRateLimitError, isClaudeLimitNotice } from "./rateLimit.ts";
 import type { Completion, ToolDefinition } from "./server.ts";
 
 type Query = AsyncIterable<Record<string, any>> & { supportedModels(): Promise<Array<{ value: string; resolvedModel?: string; supportsEffort?: boolean; supportedEffortLevels?: string[] }>>; return(value?: unknown): Promise<unknown> };
@@ -175,6 +176,8 @@ class LiveSession implements PoolSession {
   }
   private async read(onDelta: (text: string) => void, signal: AbortSignal): Promise<Completion> {
     let content = "";
+    let limitNotice: string | undefined;
+    let resetsAt: number | undefined;
     const calls: ToolCall[] = [];
     while (true) {
       if (signal.aborted) throw new Error("Claude sidecar request cancelled");
@@ -189,12 +192,26 @@ class LiveSession implements PoolSession {
         return { content, toolCalls: calls, finishReason: "tool_calls", usage: { promptTokens: 0, completionTokens: 0 } };
       }
       const message = event.value.message;
+      if (message.type === "rate_limit_event") {
+        const info = message.rate_limit_info;
+        resetsAt = info?.status === "rejected" && Number.isSafeInteger(info.resetsAt) && info.resetsAt > 0 ? info.resetsAt : undefined;
+      }
       if (message.type === "assistant") {
-        for (const block of message.message?.content || []) if (block.type === "text" && block.text) { content += block.text; onDelta(block.text); }
+        const blocks = message.message?.content || [];
+        const assistantText = blocks.filter((block: { type: string }) => block.type === "text").map((block: { text: string }) => block.text).join("");
+        if (message.error === "rate_limit" || isClaudeLimitNotice(assistantText)) {
+          limitNotice = assistantText;
+          continue;
+        }
+        for (const block of blocks) if (block.type === "text" && block.text) { content += block.text; onDelta(block.text); }
       }
       if (message.type === "result") {
+        const result = String(message.result || "");
+        if (limitNotice !== undefined || ((message.is_error || resetsAt !== undefined) && isClaudeLimitNotice(result))) {
+          throw new ClaudeRateLimitError(limitNotice || result, resetsAt);
+        }
         if (message.is_error || (message.subtype && message.subtype !== "success")) {
-          const reason = String(message.result || "Claude sidecar request failed");
+          const reason = result || "Claude sidecar request failed";
           throw new Error(/not logged in/i.test(reason) ? "Claude Sub is not logged in: run /connect and choose Claude Sub to sign in with the Claude CLI" : reason);
         }
         return { content, toolCalls: [], finishReason: message.subtype === "success" && message.stop_reason === "max_tokens" ? "length" : "stop", usage: { promptTokens: Number(message.usage?.input_tokens || 0), completionTokens: Number(message.usage?.output_tokens || 0) } };

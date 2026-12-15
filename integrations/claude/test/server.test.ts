@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import test from "node:test";
 import { createSidecar, type Runner } from "../src/server.ts";
+import { ClaudeRateLimitError, isClaudeLimitNotice } from "../src/rateLimit.ts";
 
 function runner(): Runner {
   const seen: string[][] = [];
@@ -22,6 +23,36 @@ async function request(port: number, token: string, path: string, body?: unknown
   const response = await fetch("http://127.0.0.1:" + port + path, { method: body ? "POST" : "GET", headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
   return { status: response.status, text: await response.text() };
 }
+
+test("Claude limits use HTTP 429 or an SSE error after the first delta", async () => {
+  const notice = "You've hit your 5-hour limit · resets 9:20pm (Europe/Rome)";
+  const reset = 1797366000;
+  assert.equal(isClaudeLimitNotice(notice), true);
+  assert.equal(isClaudeLimitNotice("You've hit your 5-hour limit for this exercise."), false);
+  const server = createSidecar("secret", {
+    async models() { return []; },
+    async complete(input, onDelta) {
+      if (input.model === "partial") onDelta("first delta");
+      throw new ClaudeRateLimitError(notice, reset);
+    },
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  try {
+    const address = server.address();
+    assert.ok(address && typeof address !== "string");
+    const payload = JSON.stringify({ error: { type: "rate_limit_error", message: notice, resets_at: reset } });
+    const failed = await request(address.port, "secret", "/v1/chat/completions", { stream: true });
+    assert.deepEqual(failed, { status: 429, text: payload });
+    const partial = await request(address.port, "secret", "/v1/chat/completions", { model: "partial", stream: true });
+    assert.equal(partial.status, 200);
+    assert.match(partial.text, /first delta/);
+    assert.ok(partial.text.endsWith("data: " + payload + "\n\n"));
+  } finally {
+    server.close();
+    await once(server, "close");
+  }
+});
 
 test("sidecar authenticates health, models and streaming completions", async () => {
   const server = createSidecar("secret", runner());

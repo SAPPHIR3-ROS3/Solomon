@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import { normalizeMessages, type ChatMessage } from "./history.ts";
+import { ClaudeRateLimitError } from "./rateLimit.ts";
 
 export type ToolDefinition = { type?: string; function?: { name?: string; description?: string; parameters?: unknown } };
 export type Completion = { content: string; toolCalls: Array<{ id: string; name: string; arguments: string }>; finishReason: string; usage: { promptTokens: number; completionTokens: number } };
@@ -82,6 +83,12 @@ async function handle(req: IncomingMessage, res: ServerResponse, token: string, 
     res.end("data: [DONE]\n\n");
   } catch (error) {
     if (res.destroyed) return;
+    if (error instanceof ClaudeRateLimitError) {
+      const payload = { error: error.payload() };
+      if (!res.headersSent) send(res, 429, payload);
+      else res.end("data: " + JSON.stringify(payload) + "\n\n");
+      return;
+    }
     const message = error instanceof Error ? error.message : "Claude sidecar request failed";
     const status = message.includes("diverged") || message.includes("cannot import") || message.includes("unsupported content") ? 409 : message.includes("at capacity") ? 503 : 502;
     if (!res.headersSent) send(res, status, { error: { message } });

@@ -2,6 +2,7 @@ package test
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -147,5 +148,52 @@ func TestRateLimitDetailsUsesProviderTimestamp(t *testing.T) {
 		if !ok || !reset.Equal(tt.want) {
 			t.Fatalf("provider reset=%s, want %s", reset, tt.want)
 		}
+	}
+}
+
+func TestClaudeRateLimitDetails(t *testing.T) {
+	observed := time.Date(2026, 12, 15, 19, 27, 0, 0, time.UTC)
+	for _, tt := range []struct {
+		raw  string
+		want time.Time
+	}{
+		{`received error while streaming: {"type":"rate_limit_error","message":"Claude rate limit reached","resets_at":1797366000}`, time.Unix(1797366000, 0)},
+		{`POST "http://localhost/v1/chat/completions": 429 Too Many Requests {"type":"rate_limit_error","message":"You've hit your 5-hour limit · resets 9:20pm (Europe/Rome)"}`, time.Date(2026, 12, 15, 20, 20, 0, 0, time.UTC)},
+		{`received error while streaming: {"type":"rate_limit_error","message":"You've hit your limit · resets 12:15am (Europe/Rome)"}`, time.Date(2026, 12, 15, 23, 15, 0, 0, time.UTC)},
+		{`received error while streaming: {"type":"rate_limit_error","message":"Claude rate limit reached"}`, time.Time{}},
+	} {
+		notice, reset, ok := llm.RateLimitDetails(errors.New(tt.raw), observed)
+		if !ok || !reset.Equal(tt.want) {
+			t.Errorf("%s: limit=%t, reset=%s, want %s", notice, ok, reset, tt.want)
+		}
+	}
+}
+
+func TestClaudeLegacyRateLimitOnSessionLoad(t *testing.T) {
+	stamp := time.Date(2026, 12, 15, 19, 27, 0, 0, time.UTC)
+	user := chatstore.Message{Role: "user", Content: "Continue"}
+	limit := chatstore.Message{
+		Role: "assistant", Provider: "Claude Sub", Model: "claude-opus-5-5", ReasoningEffort: "high",
+		Content: "You've hit your 5-hour limit · resets 9:20pm (Europe/Rome)", CreatedAt: stamp,
+		CheckpointSeq: 4, CpSeqSet: true,
+	}
+	s := &chatstore.Session{CheckpointCP0: true, FileAccess: "user", Messages: []chatstore.Message{user, limit}}
+	if !chatstore.FinishSessionLoad(s) {
+		t.Fatal("legacy limit was not repaired")
+	}
+	want := time.Date(2026, 12, 15, 20, 20, 0, 0, time.UTC)
+	if resume := s.RateLimitResume; resume == nil || !resume.ResetAt.Equal(want) ||
+		!resume.ResumeParent || resume.Provider != limit.Provider || resume.Model != limit.Model ||
+		resume.ReasoningEffort != limit.ReasoningEffort || resume.FileAccess != s.FileAccess {
+		t.Fatalf("unexpected resume target: %+v", resume)
+	}
+	if s.RateLimitNotice == "" || !s.Messages[1].GUIHidden || s.CheckpointLast != 4 ||
+		len(llm.MessagesForAPI(s.Messages)) != 1 || chatstore.FinishSessionLoad(s) {
+		t.Fatalf("unexpected recovered session: %+v", s)
+	}
+	continued := &chatstore.Session{CheckpointCP0: true, Messages: []chatstore.Message{user, limit, user}}
+	chatstore.FinishSessionLoad(continued)
+	if continued.RateLimitResume != nil || continued.Messages[1].GUIHidden {
+		t.Fatal("a historical limit was applied to a newer turn")
 	}
 }

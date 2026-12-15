@@ -22,9 +22,11 @@ func MessageForAPI(m chatstore.Message, includeReasoning bool) chatstore.Message
 }
 
 func MessagesForAPI(msgs []chatstore.Message) []chatstore.Message {
-	out := make([]chatstore.Message, len(msgs))
-	for i, m := range msgs {
-		out[i] = MessageForAPI(m, true)
+	out := make([]chatstore.Message, 0, len(msgs))
+	for _, m := range msgs {
+		if m.ContextKind != chatstore.RateLimitContextKind {
+			out = append(out, MessageForAPI(m, true))
+		}
 	}
 	return out
 }

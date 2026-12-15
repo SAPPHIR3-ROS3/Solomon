@@ -151,6 +151,9 @@ func agentHistory(messages []chatstore.Message, imageFiles map[int]string) ([][]
 		return nil
 	}
 	for _, msg := range messages[:lastUser] {
+		if msg.ContextKind == chatstore.RateLimitContextKind {
+			continue
+		}
 		if msg.Role != "tool" {
 			if err := flushImages(); err != nil {
 				return nil, err
