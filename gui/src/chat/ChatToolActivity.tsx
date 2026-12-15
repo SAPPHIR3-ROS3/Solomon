@@ -53,13 +53,14 @@ export function ToolCallCard({ tool }: { tool: ChatToolCall }) {
   const isDeletePlan = tool.name === "deletePlan";
   const isFetchWeb = tool.name === "fetchWeb";
   const isWebSearch = tool.name === "webSearch";
+  const isHTTPRequest = tool.name === "httpRequest";
   const isSearchSkill = tool.name === "searchSkill";
   const isSearchTools = tool.name === "searchTools";
   const isListSubAgents = tool.name === "listSubAgents";
   const isResearchStatus = tool.name === "researchStatus";
   const isRename = tool.name === "editFile" && Boolean(tool.renameTo);
   const isDelete = tool.name === "editFile" && Boolean(tool.delete);
-  const isInlineTool = tool.name === "shell" || tool.name === "readFile" || isFind || tool.name === "listDir" || tool.name === "tree" || tool.name === "editFile" || tool.name === "loadSkill" || isSearchSkill || isSearchTools || isListSubAgents || isResearchStatus || tool.name === "deepResearch" || tool.name === "docsRetrieval" || isCreatePlan || isEditPlan || isBuildPlan || isAddTodo || isTodoList || isCheckTodo || isRemoveTodo || isCheckPlan || isDeletePlan || isFetchWeb || isWebSearch;
+  const isInlineTool = tool.name === "shell" || tool.name === "readFile" || isFind || tool.name === "listDir" || tool.name === "tree" || tool.name === "editFile" || tool.name === "loadSkill" || isSearchSkill || isSearchTools || isListSubAgents || isResearchStatus || tool.name === "deepResearch" || tool.name === "docsRetrieval" || isCreatePlan || isEditPlan || isBuildPlan || isAddTodo || isTodoList || isCheckTodo || isRemoveTodo || isCheckPlan || isDeletePlan || isFetchWeb || isWebSearch || isHTTPRequest;
   const isDangerousArgument = isDelete || isRemoveTodo || isDeletePlan;
   const inlineCommand = isListSubAgents
     ? ""
@@ -83,7 +84,8 @@ export function ToolCallCard({ tool }: { tool: ChatToolCall }) {
     (isRemoveTodo && status === "success") ||
     (isCheckPlan && status === "success") ||
     (isDeletePlan && status === "success") ||
-    (isFetchWeb && status === "success")
+    (isFetchWeb && status === "success") ||
+    (isHTTPRequest && status === "success")
   );
   return (
     <div className={`chat-tool-card is-${status}`} data-checkpoint={checkpoint?.label}>

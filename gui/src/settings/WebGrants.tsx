@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { serverEndpoint } from "../platform";
 
-type Grant = { url: string; section: boolean };
+type Grant = { url: string; section: boolean; command?: string };
 type SearchResult = { domains: number; matches: Grant[] };
 
 export function WebGrants() {
@@ -37,7 +37,7 @@ export function WebGrants() {
       });
       if (!response.ok) throw new Error("Could not revoke approval.");
       setResult((current) => current && ({ ...current, matches: current.matches.filter(
-        (entry) => entry.url !== grant.url || entry.section !== grant.section,
+        (entry) => entry.url !== grant.url || entry.section !== grant.section || entry.command !== grant.command,
       ) }));
       setVersion((current) => current + 1);
     } catch {
@@ -60,8 +60,8 @@ export function WebGrants() {
             setResult((current) => current && ({ ...current, matches: [] }));
           }} />
         {result?.matches.map((grant) => (
-          <div className="settings-web-grant" key={`${grant.section}:${grant.url}`}>
-            <div><small>{grant.section ? "Section" : "Link"}</small><div title={grant.url}>{grant.url}</div></div>
+          <div className="settings-web-grant" key={`${grant.section}:${grant.url}:${grant.command ?? ""}`}>
+            <div><small>{grant.section ? "Section" : "Link"}{grant.command ? " · command" : ""}</small><div title={grant.url}>{grant.url}</div>{grant.command && <code title={grant.command}>{grant.command}</code>}</div>
             <button type="button" disabled={updating} onClick={() => void revoke(grant)}>Revoke</button>
           </div>
         ))}
