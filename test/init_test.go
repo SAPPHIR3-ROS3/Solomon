@@ -1,15 +1,17 @@
 package test
 
 import (
+	"context"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge/tunnel"
 	"os"
 	"testing"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/database"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	sandboxworker "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/worker"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge/tunnel"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/test/wfptest"
 )
 
 func setSolomonHome(t *testing.T, home string) {
@@ -51,5 +53,14 @@ func TestMain(m *testing.M) {
 		return
 	}
 	logging.LogInit(logging.INFO_LOG_LEVEL)
-	os.Exit(m.Run())
+	ctx, cancel := context.WithCancel(context.Background())
+	if wfptest.Available() {
+		if err := wfptest.Start(ctx); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+	}
+	code := m.Run()
+	cancel()
+	os.Exit(code)
 }

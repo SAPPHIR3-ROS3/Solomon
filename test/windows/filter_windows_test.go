@@ -7,18 +7,15 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/wfp"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge/tunnel"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/test/sockstest"
-	"golang.org/x/sys/windows"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/test/wfptest"
 )
 
 const (
@@ -136,33 +133,13 @@ func TestWindowsHostFilter(t *testing.T) {
 
 func startFilterService(t *testing.T) {
 	t.Helper()
-	if !agentpermissions.IsAdministrator() {
+	if !wfptest.Available() {
 		t.Skip("requires an elevated administrator session for the WFP service")
 	}
-	pipe := `\\.\pipe\solomon-wfp-test-` + strconv.Itoa(os.Getpid()) + "-" + strconv.FormatInt(time.Now().UnixNano(), 36)
-	t.Setenv("SOLOMON_WFP_PIPE", pipe)
+	t.Setenv(wfptest.PipeEnv, "")
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	service := make(chan error, 1)
-	go func() { service <- wfp.RunService(ctx) }()
-	waitForFilterService(t, service, pipe)
-}
-
-func waitForFilterService(t *testing.T, service chan error, pipe string) {
-	t.Helper()
-	name, _ := windows.UTF16PtrFromString(pipe)
-	deadline := time.Now().Add(10 * time.Second)
-	for time.Now().Before(deadline) {
-		select {
-		case err := <-service:
-			t.Fatalf("WFP service stopped: %v", err)
-		default:
-		}
-		if handle, err := windows.CreateFile(name, windows.GENERIC_READ, 0, nil, windows.OPEN_EXISTING, 0, 0); err == nil {
-			_ = windows.CloseHandle(handle)
-			return
-		}
-		time.Sleep(100 * time.Millisecond)
+	if err := wfptest.Start(ctx); err != nil {
+		t.Fatal(err)
 	}
-	t.Fatal("WFP service did not start")
 }
