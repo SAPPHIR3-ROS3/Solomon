@@ -33,6 +33,7 @@ func Run(args []string) error {
 	if err != nil {
 		return err
 	}
+	logging.LogInit(logging.INFO_LOG_LEVEL)
 	if err := logging.Configure(logging.Config{DatabaseHome: home, Dir: filepath.Join(home, "logs"), WriteFile: true}); err != nil {
 		return err
 	}
@@ -56,7 +57,11 @@ func Run(args []string) error {
 		if err != nil {
 			return err
 		}
-		return start(mode, devDir, len(args) > 1)
+		if err := start(mode, devDir, len(args) > 1); err != nil {
+			logging.Diagnostic("daemon start failed", map[string]any{"mode": mode, "error": err.Error()})
+			return err
+		}
+		return nil
 	case "run":
 		mode, devDir, err := parseRun(args[1:])
 		if err != nil {
@@ -269,6 +274,7 @@ func runProcess(mode, devDir string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := serverruntime.Run(ctx, serverruntime.Options{Mode: mode, DevDir: devDir}); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		logging.Diagnostic("daemon exited with error", map[string]any{"mode": mode, "error": err.Error()})
 		return err
 	}
 	return nil

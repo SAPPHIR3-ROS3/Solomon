@@ -1,8 +1,8 @@
 import { CheckIcon, CopyIcon } from "../chat/ChatIcons";
 import { copyTextFallback } from "../chat/chatClipboard";
-import { serverEndpoint } from "../platform";
+import { nativeBindings, serverEndpoint } from "../platform";
 import { useEffect, useRef, useState } from "react";
-import { dismissToast, groupNotifications, useNotifications, type Notification, type NotificationGroup, type Toast } from "./store";
+import { dismissToast, groupNotifications, recentClientErrors, useNotifications, type Notification, type NotificationGroup, type Toast } from "./store";
 import "./notifications.css";
 
 function BellIcon() {
@@ -72,17 +72,23 @@ export function ReportButton({ placement }: { placement: "menu" | "settings" }) 
     setSending(true);
     setError("");
     try {
-      const response = await fetch(await serverEndpoint("/__solomon/report"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ note }),
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || "Unable to send report");
+      const bridge = nativeBindings()?.ServerBridge;
+      const clientErrors = recentClientErrors();
+      if (bridge?.SendReport) {
+        await bridge.SendReport(note, clientErrors);
+      } else {
+        const response = await fetch(await serverEndpoint("/__solomon/report"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ note, clientErrors }),
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || "Unable to send report");
+      }
       setNote("");
       setOpen(false);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to send report");
+      setError(reason instanceof Error ? reason.message : String(reason || "Unable to send report"));
     } finally {
       setSending(false);
     }
@@ -90,7 +96,7 @@ export function ReportButton({ placement }: { placement: "menu" | "settings" }) 
   const button = <button className={placement === "menu" ? "notification-report" : "settings-dev-apply"} disabled={sending} onClick={() => { setError(""); setOpen(true); }} type="button">Send report</button>;
   return <>
     {placement === "settings" ? <div className="settings-model-row settings-dev-header"><div className="settings-model-row-copy"><strong>Send report</strong><small>Send the latest error, warning, and info logs. A note is optional.</small>{error && !open ? <small className="settings-dev-error" role="alert">{error}</small> : null}</div>{button}</div> : button}
-    {open ? <div className="report-backdrop" role="presentation"><section aria-labelledby="report-title" className="report-dialog" role="dialog"><h2 id="report-title">Send report</h2><p>Recent error, warning, and info logs are anonymized and sent. The note is optional.</p><textarea aria-label="Optional note" maxLength={500} onChange={event => setNote(event.target.value)} placeholder="Optional note" rows={4} value={note} /><div className="report-actions">{error ? <span role="alert">{error}</span> : <span />}<button disabled={sending} onClick={() => { if (!sending) setOpen(false); }} type="button">Cancel</button><button disabled={sending} onClick={() => void sendReport()} type="button">{sending ? "Sending…" : "Send"}</button></div></section></div> : null}
+    {open ? <div className="report-backdrop" role="presentation"><section aria-labelledby="report-title" className="report-dialog" role="dialog"><h2 id="report-title">Send report</h2><p>Recent logs, errors shown in this window and daemon status are anonymized and sent. The note is optional.</p><textarea aria-label="Optional note" maxLength={500} onChange={event => setNote(event.target.value)} placeholder="Optional note" rows={4} value={note} /><div className="report-actions">{error ? <span role="alert">{error}</span> : <span />}<button disabled={sending} onClick={() => { if (!sending) setOpen(false); }} type="button">Cancel</button><button disabled={sending} onClick={() => void sendReport()} type="button">{sending ? "Sending…" : "Send"}</button></div></section></div> : null}
   </>;
 }
 export function NotificationToasts() {

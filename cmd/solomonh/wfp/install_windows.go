@@ -121,3 +121,29 @@ func waitReady(exe string) error {
 		time.Sleep(200 * time.Millisecond)
 	}
 }
+
+func Restart(exe string) error {
+	manager, err := mgr.Connect()
+	if err != nil {
+		return err
+	}
+	defer manager.Disconnect()
+	service, err := manager.OpenService(serviceName)
+	if errors.Is(err, windows.ERROR_SERVICE_DOES_NOT_EXIST) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer service.Close()
+	if err := stop(service); err != nil {
+		return err
+	}
+	if err := stopStaleServer(); err != nil {
+		return err
+	}
+	if err := service.Start(); err != nil {
+		return fmt.Errorf("start %s: %w", serviceName, err)
+	}
+	return waitReady(exe)
+}

@@ -128,6 +128,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/lifecycle/` | Linux, Windows and macOS daemon/client update coordination and recovery | [Building and releases](../development/building-and-releases.md) |
 | `internal/sourcebuild/` | Detached `make hot-install` coordinator for rebuilding a running Solomon from a source checkout | [Building and releases](../development/building-and-releases.md#rebuild-from-inside-solomon) |
 | `internal/logging/` | File logs under `~/.solomon/logs` | [Supporting packages](supporting-packages.md) |
+| `internal/support/` | Daemon-independent anonymous diagnostic report for `solomon support`; `launcher/` runs it as a separate process | [Local server](server.md#lifecycle) |
 | `internal/memoryprofile/` | Bounded anonymous memory metrics for the daemon and verified Solomon desktop processes | [Memory diagnostics](../development/memory-diagnostics.md) |
 | `internal/termcolor/` | Lipgloss palette, usage line, `NO_COLOR` | [Supporting packages](supporting-packages.md) |
 | `internal/clipboard/` | Cross-platform image paste in REPL | [Supporting packages](supporting-packages.md) |
@@ -239,6 +240,8 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/logo/` | Support |
 | `internal/mcp/` | Feature |
 | `internal/memoryprofile/` | Support |
+| `internal/support/` | Support |
+| `internal/support/launcher/` | Support |
 | `internal/modelcatalogcache/` | Support |
 | `internal/modelsapi/` | Support |
 | `internal/modelsdev/` | Support |

@@ -2,6 +2,8 @@ package logging
 
 import (
 	"bufio"
+	"context"
+	"fmt"
 	"os"
 	"os/user"
 	"path/filepath"
@@ -9,6 +11,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/database"
 )
 
 const ReportByteLimit = 48 * 1024
@@ -20,6 +24,7 @@ var reportIPv4 = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}\b`)
 var reportBearer = regexp.MustCompile(`(?i)\bBearer\s+\S+`)
 var reportPrefixedSecret = regexp.MustCompile(`\b(?:sk|pk|api|key|token)[-_][A-Za-z0-9_\-]{8,}\b`)
 var reportLongSecret = regexp.MustCompile(`\b[A-Za-z0-9+/_-]{40,}={0,2}\b`)
+var reportQuery = regexp.MustCompile(`\?[^\s"'?#]*=[^\s"']*`)
 var reportPath = regexp.MustCompile(`(?:[A-Za-z]:\\|/|~/)(?:[\w.+@~-]+[/\\])+[\w.+@~-]*`)
 
 func RedactReport(text string) string {
@@ -35,6 +40,7 @@ func RedactReport(text string) string {
 	text = reportEmail.ReplaceAllString(text, "<email>")
 	text = reportBearer.ReplaceAllString(text, "Bearer <secret>")
 	text = reportPrefixedSecret.ReplaceAllString(text, "<secret>")
+	text = reportQuery.ReplaceAllString(text, "?<query>")
 	text = reportPath.ReplaceAllString(text, "<path>")
 	text = reportLongSecret.ReplaceAllString(text, "<secret>")
 	text = reportIPv4.ReplaceAllString(text, "<ip>")
@@ -53,6 +59,80 @@ func ReportLogs() (string, error) {
 	logMu.Lock()
 	dir := globalLogDir
 	logMu.Unlock()
+	return ReportLogsFrom(dir)
+}
+
+const reportImportantLimit = ReportLogByteLimit * 5 / 8
+const reportDatabaseRows = 500
+
+type reportEntry struct {
+	order     int64
+	text      string
+	important bool
+}
+
+func ReportLogsForHome(ctx context.Context, home string) (string, error) {
+	path, err := database.Path(home, database.Logs)
+	if err != nil {
+		return "", err
+	}
+	note := ""
+	if _, err := os.Stat(path); err == nil {
+		entries, err := reportDatabaseEntries(ctx, path)
+		if err == nil && len(entries) > 0 {
+			return selectReportEntries(entries), nil
+		}
+		if err != nil {
+			note = "[support] log database unreadable: " + RedactReport(err.Error())
+		}
+	}
+	logs, err := ReportLogsFrom(filepath.Join(home, "logs"))
+	if note == "" || err != nil {
+		return logs, err
+	}
+	if logs == "" {
+		return note, nil
+	}
+	return logs + "\n" + note, nil
+}
+
+func reportDatabaseEntries(ctx context.Context, path string) ([]reportEntry, error) {
+	db, err := database.OpenReadOnly(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	var entries []reportEntry
+	for _, important := range []bool{true, false} {
+		levels := []any{"INFO"}
+		query := `SELECT epoch_ns, message FROM log_event WHERE source = 'application' AND level = ? ORDER BY day DESC, epoch_ns DESC LIMIT ?`
+		if important {
+			levels = []any{"ERROR", "WARNING"}
+			query = `SELECT epoch_ns, message FROM log_event WHERE source = 'application' AND level IN (?, ?) ORDER BY day DESC, epoch_ns DESC LIMIT ?`
+		}
+		rows, err := db.QueryContext(ctx, query, append(levels, reportDatabaseRows)...)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var entry reportEntry
+			if err := rows.Scan(&entry.order, &entry.text); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			entry.important = important
+			entries = append(entries, entry)
+		}
+		err = rows.Err()
+		rows.Close()
+		if err != nil {
+			return nil, err
+		}
+	}
+	return entries, nil
+}
+
+func ReportLogsFrom(dir string) (string, error) {
 	if dir == "" {
 		return "", nil
 	}
@@ -71,53 +151,102 @@ func ReportLogs() (string, error) {
 		files = append(files, filepath.Join(dir, entry.Name()))
 	}
 	sort.Sort(sort.Reverse(sort.StringSlice(files)))
-	var newestFirst []string
+	var selected []reportEntry
 	raw := 0
+	order := int64(0)
 	for _, path := range files {
 		lines, err := reportLines(path)
 		if err != nil {
 			return "", err
 		}
-		for i := len(lines) - 1; i >= 0; i-- {
+		for i := len(lines) - 1; i >= 0 && raw < ReportLogByteLimit*8; i-- {
 			line := lines[i]
 			if !reportWanted(line) {
 				continue
 			}
-			newestFirst = append(newestFirst, line)
+			order--
+			selected = append(selected, reportEntry{order: order, text: line, important: !strings.Contains(line, "][INFO][")})
 			raw += len(line) + 1
-			if raw >= ReportLogByteLimit*8 {
-				break
-			}
 		}
 		if raw >= ReportLogByteLimit*8 {
 			break
 		}
 	}
-	for left, right := 0, len(newestFirst)-1; left < right; left, right = left+1, right-1 {
-		newestFirst[left], newestFirst[right] = newestFirst[right], newestFirst[left]
-	}
-	redacted := make([]string, len(newestFirst))
-	for i, line := range newestFirst {
-		redacted[i] = RedactReport(line)
-	}
-	for len(redacted) > 0 && reportSize(redacted) > ReportLogByteLimit {
-		redacted = redacted[1:]
-	}
-	if len(redacted) == 1 && len(redacted[0]) > ReportLogByteLimit {
-		redacted[0] = redacted[0][len(redacted[0])-ReportLogByteLimit:]
-	}
-	return strings.Join(redacted, "\n"), nil
+	return selectReportEntries(selected), nil
 }
 
-func reportSize(lines []string) int {
-	size := 0
-	for _, line := range lines {
-		size += len(line) + 1
+func selectReportEntries(entries []reportEntry) string {
+	for i := range entries {
+		entries[i].text = RedactReport(entries[i].text)
 	}
-	if size > 0 {
-		size--
+	sort.SliceStable(entries, func(i, j int) bool { return entries[i].order > entries[j].order })
+	entries = collapseRepeatedEntries(entries)
+	chosen := make([]bool, len(entries))
+	used := 0
+	take := func(limit int, important bool) {
+		for i, entry := range entries {
+			if chosen[i] || (important && !entry.important) {
+				continue
+			}
+			size := len(entry.text) + 1
+			if used+size > limit {
+				continue
+			}
+			chosen[i] = true
+			used += size
+		}
 	}
-	return size
+	take(reportImportantLimit, true)
+	take(ReportLogByteLimit+1, false)
+	var picked []reportEntry
+	for i, entry := range entries {
+		if chosen[i] {
+			picked = append(picked, entry)
+		}
+	}
+	if len(picked) == 0 && len(entries) > 0 {
+		text := entries[0].text
+		return text[len(text)-ReportLogByteLimit:]
+	}
+	sort.SliceStable(picked, func(i, j int) bool { return picked[i].order < picked[j].order })
+	lines := make([]string, len(picked))
+	for i, entry := range picked {
+		lines[i] = entry.text
+	}
+	return strings.Join(lines, "\n")
+}
+
+var reportStamp = regexp.MustCompile(`^\[([^\]]+)\]`)
+var reportNumber = regexp.MustCompile(`\b[0-9a-fA-F]*\d[0-9a-fA-F-]*\b|\d+`)
+
+func collapseRepeatedEntries(newestFirst []reportEntry) []reportEntry {
+	type group struct {
+		index  int
+		count  int
+		oldest string
+	}
+	groups := map[string]*group{}
+	var kept []reportEntry
+	for _, entry := range newestFirst {
+		key := reportNumber.ReplaceAllString(reportStamp.ReplaceAllString(entry.text, ""), "#")
+		stamp := ""
+		if match := reportStamp.FindStringSubmatch(entry.text); match != nil {
+			stamp = match[1]
+		}
+		if existing, ok := groups[key]; ok {
+			existing.count++
+			existing.oldest = stamp
+			continue
+		}
+		groups[key] = &group{index: len(kept), count: 1, oldest: stamp}
+		kept = append(kept, entry)
+	}
+	for _, current := range groups {
+		if current.count > 1 {
+			kept[current.index].text += fmt.Sprintf(" [repeated %d times since %s]", current.count, current.oldest)
+		}
+	}
+	return kept
 }
 
 func reportWanted(line string) bool {

@@ -8,7 +8,7 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memoryprofile"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/support"
 )
 
 func TestReportBudgetKeepsNewestSamplesAndPeak(t *testing.T) {
@@ -43,7 +43,7 @@ func TestReportBudgetKeepsNewestSamplesAndPeak(t *testing.T) {
 		strings.Repeat("\x00\"\\😀\n", 4000),
 	} {
 		logs += "newest log entry"
-		payload, err := server.BuildReportPayloadForTest(strings.Repeat("😀", 500), logs, report)
+		payload, err := support.BuildPayload(strings.Repeat("😀", 500), logs, report)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -61,6 +61,7 @@ func (t *Transport) RoundTrip(req *http.Request) (response *http.Response, err e
 			}
 			if err != nil {
 				params["error_type"] = fmt.Sprintf("%T", err)
+				params["error"] = err.Error()
 				var networkError net.Error
 				if errors.As(err, &networkError) {
 					params["timeout"] = networkError.Timeout()

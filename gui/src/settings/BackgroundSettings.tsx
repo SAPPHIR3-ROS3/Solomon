@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { initialClient, nativeBindings, serverEndpoint } from "../platform";
+import { initialClient, nativeBindings, reloadPage, serverEndpoint } from "../platform";
 
 export const backgroundSearchText = "General Enable daemon background start keep awake sleep laptop lid";
 
@@ -44,7 +44,7 @@ export function BackgroundSettings() {
     try {
       const online = await bridge.SetDaemonEnabled(!running);
       setRunning(online);
-      if (online) window.location.reload();
+      if (online) reloadPage();
       else setAwake(false);
     } catch (reason) {
       setError(String(reason instanceof Error ? reason.message : reason));

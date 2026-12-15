@@ -8,7 +8,10 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"time"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 
 	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
 )
@@ -41,13 +44,38 @@ func desktopCLI() (string, error) {
 	return cli, nil
 }
 
+const desktopStartTimeout = 45 * time.Second
+
+var daemonDisabled atomic.Bool
+
 func ensureDesktopServer() error {
+	ctx, cancel := context.WithTimeout(context.Background(), desktopStartTimeout)
+	defer cancel()
+	return ensureDesktopServerContext(ctx)
+}
+
+func ensureDesktopServerContext(ctx context.Context) error {
 	cli, err := desktopCLI()
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
 	_, err = serverruntime.EnsureRunning(ctx, cli)
+	return err
+}
+
+func recoverDesktopServer(ctx context.Context) error {
+	if daemonDisabled.Load() {
+		return fmt.Errorf("the daemon was stopped from Settings")
+	}
+	started := time.Now()
+	err := ensureDesktopServerContext(ctx)
+	params := map[string]any{"duration_ms": time.Since(started).Milliseconds()}
+	if err != nil {
+		params["error"] = err.Error()
+		params["timed_out"] = ctx.Err() != nil
+		logging.Diagnostic("desktop daemon recovery failed", params)
+	} else {
+		logging.Diagnostic("desktop daemon available", params)
+	}
 	return err
 }

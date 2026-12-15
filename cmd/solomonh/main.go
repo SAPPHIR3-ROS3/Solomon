@@ -47,6 +47,13 @@ func run(args []string) error {
 		}
 		return wfp.Install(installed)
 	}
+	if len(args) == 2 && args[0] == "services" && args[1] == "restart" {
+		installed, err := installedCopy()
+		if err != nil {
+			return err
+		}
+		return wfp.Restart(installed)
+	}
 	if len(args) < 3 || len(args) > 5 || args[0] != "permission" || (args[1] != "files" && args[1] != "web" && args[1] != "usage" && args[1] != "backend") {
 		return fmt.Errorf("usage: solomonh permission <files|web|usage|backend> <level> [default|maximum]")
 	}

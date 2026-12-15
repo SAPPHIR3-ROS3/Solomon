@@ -116,7 +116,7 @@ func ReadHealth(ctx context.Context, state State) (Health, error) {
 	if err != nil {
 		return Health{}, err
 	}
-	response, err := (&http.Client{Transport: networkhttp.NewDefaultTransport(), Timeout: time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}).Do(request)
+	response, err := (&http.Client{Transport: networkhttp.NewDefaultTransport(), Timeout: 3 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}).Do(request)
 	if err != nil {
 		return Health{}, err
 	}

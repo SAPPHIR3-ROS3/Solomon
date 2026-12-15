@@ -8,6 +8,7 @@ import (
 	"syscall"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/lifecycle"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
 
 	"github.com/wailsapp/wails/v2"
@@ -27,7 +28,9 @@ func Run() {
 	}
 	if err := ensureDesktopServer(); err != nil {
 		log.Printf("daemon startup: %v", err)
+		logging.Diagnostic("desktop daemon startup failed", map[string]any{"error": err.Error()})
 	}
+	serverruntime.SetDesktopRecovery(recoverDesktopServer)
 	bridge, closeProxy, err := startDesktopProxy()
 	if err != nil {
 		log.Fatal(err)

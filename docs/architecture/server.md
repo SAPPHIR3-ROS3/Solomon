@@ -58,6 +58,11 @@ the ownership boundary for a server-backed client; the Wails bridge exposes a pr
 SSE streams and WebSockets to the current daemon. The gateway follows daemon
 state after a restart and adapts native `wails://wails` origins for older daemons.
 Closing the desktop window closes this gateway, while daemon-owned work continues.
+When the daemon is unreachable the gateway runs the same start as desktop launch
+(45 seconds, longer than the CLI's 30-second readiness wait), shares one attempt
+between concurrent requests and retries body-less requests once. Its own error
+responses keep the CORS headers, so the WebView shows the cause instead of a
+generic network failure. Turning the daemon off in Settings disables this restart.
 
 ## Lifecycle
 
@@ -73,8 +78,11 @@ Closing the desktop window closes this gateway, while daemon-owned work continue
 | `solomon server rebuild [directory] [--now] [--follow]` | Ask the daemon to run `make hot-install` from a source checkout in a detached coordinator, so it can be started from a Solomon terminal. `status`, `logs [interactive]` and `history [count]` report progress and past rebuilds. See [Rebuild from inside Solomon](../development/building-and-releases.md#rebuild-from-inside-solomon). |
 | `solomon server logs` | Print the recent server log. |
 | `solomon server logs interactive` | Continue streaming the server log until interrupted. |
+| `solomon support [--note <text> \| --request-stdin] [--print]` | Send an anonymous diagnostic report without the daemon: redacted logs from the log database (errors and warnings first, repeats collapsed), recent GUI error notifications, daemon state, health probes of the recorded and configured ports, and the `server.log` tail. `--request-stdin` reads `{"note", "clientErrors"}` JSON. `--print` shows the payload without sending it. The GUI "Send report" button runs this process through the desktop bridge, or through the daemon in a browser. |
 
 `make install`, `make hot-install` and `make desktop-install` prepare the CLI, frontend and native client in the caller's terminal before the coordinated runtime handoff, which runs detached and streams its output back so it survives being started from a Solomon terminal. Deployment stops the daemon and clients, replaces the installation, then restarts the prior mode and reopens clients; preparation failures leave the existing runtime running.
+
+Settings > Advanced > Restart services asks for system authorization like Agent Permissions changes. On Windows it runs the installed `solomonh services restart`, which restarts the `SolomonWFP` service when present; elsewhere the helper runs no persistent service. The desktop then stops the daemon, force-stops it when it still holds its lock (a hung daemon fails health checks, so `server stop` alone sees it as stopped), and starts it again.
 
 `GET /__solomon/helper-update` reports the installed and newest signed `solomonh` revision (`phase`, `tag`, `current_revision`, `latest_revision`, `downloaded`, `total`, `automatic`, `auto_install`, `error`) and checks again every 30 minutes. `POST` with `{"action": "download"}` or `{"action": "install"}` downloads and verifies the revision, then installs it through system elevation (pkexec, the macOS authorization dialog or UAC). With `helper_update = "automatic"` the download starts by itself and the GUI requests the install once per revision (`"automatic": true`).
 

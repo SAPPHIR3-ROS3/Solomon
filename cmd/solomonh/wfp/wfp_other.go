@@ -22,3 +22,7 @@ func Install(string) error {
 func Ready(string) error {
 	return fmt.Errorf("WFP service is only supported on Windows")
 }
+
+func Restart(string) error {
+	return nil
+}

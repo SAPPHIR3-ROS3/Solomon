@@ -1,7 +1,8 @@
 # Diagnostic logging
 
-Solomon writes operational diagnostics to the existing daily files under
-`~/.solomon/logs/`. Entries use `[DIAGNOSTIC]` and include their severity in
+Solomon writes operational diagnostics to the log database `~/.solomon/logs.db`
+(table `log_event`); the daily files under `~/.solomon/logs/` are only a
+fallback when the database cannot be opened. Entries use `[DIAGNOSTIC]` and include their severity in
 `severity`, a precise timestamp, and the emitting `source_pid`. They respect the configured log level and do not create GUI
 notifications. The existing seven-day retention remains in effect.
 
@@ -31,11 +32,27 @@ notifications. The existing seven-day retention remains in effect.
   sample and the observed RSS peak. These are sampled values, not a heap dump
   captured at the instant of failure.
 - Outbound HTTP diagnostics include method, host, status, duration, error type,
-  cancellation, and route-change context. URLs, credentials, headers, bodies,
-  and error messages that could embed a URL are excluded.
+  the error message, cancellation, and route-change context. Messages pass
+  through report redaction, which replaces paths, query strings, IP addresses,
+  e-mail addresses and credentials; headers and bodies are excluded.
 - Chat lifecycle, stream write failures, rejected chat cache entries,
   configuration persistence stages, ACP protocol/output failures, sidecar
   exits, and desktop proxy fallback have explicit diagnostic events.
+- Desktop daemon handling records the error text and duration of startup,
+  automatic recovery, proxy failures (canceled client requests stay at info),
+  the Settings daemon toggle, each "Restart services" stage (authorization,
+  stop, forced stop, start) and report delivery. `server start` failures and a
+  daemon exiting with an error are recorded by the CLI.
+
+## Diagnostic reports
+
+`solomon support` reads the log database read-only. Errors and warnings get
+most of the 32 KiB log budget and info lines fill the rest, so a burst of info
+cannot push out the cause of a failure. Lines that differ only in numbers or
+identifiers are collapsed into the newest one with
+`[repeated N times since <time>]`. The GUI adds up to 30 recent error and
+warning notifications that it raised itself (they otherwise live only in the
+WebView storage) as `[gui]` lines, followed by the daemon diagnostics.
 
 ## GUI and protocol coverage
 

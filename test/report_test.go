@@ -1,6 +1,8 @@
 package test
 
 import (
+	"context"
+	"fmt"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -9,9 +11,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/database"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/support"
 )
 
 func TestReportRedactsAndKeepsNewestLogs(t *testing.T) {
@@ -47,7 +52,7 @@ func TestReportRedactsAndKeepsNewestLogs(t *testing.T) {
 	}
 }
 
-func TestReportAPIPostsAnonymizedBody(t *testing.T) {
+func TestSupportReportPostsAnonymizedBodyWithoutDaemon(t *testing.T) {
 	var got map[string]string
 	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if err := json.NewDecoder(r.Body).Decode(&got); err != nil {
@@ -56,25 +61,28 @@ func TestReportAPIPostsAnonymizedBody(t *testing.T) {
 		w.WriteHeader(http.StatusCreated)
 	}))
 	defer remote.Close()
-	restore := server.SetReportDestinationForTest(remote.URL)
+	restore := support.SetDestinationForTest(remote.URL)
 	defer restore()
-	dir := t.TempDir()
-	logging.LogInit(logging.INFO_LOG_LEVEL)
-	undo := logging.IsolateNotificationsForTest(dir)
-	defer undo()
-	if err := logging.Configure(logging.Config{Dir: dir, WriteFile: true}); err != nil {
+	home := t.TempDir()
+	setSolomonHome(t, home)
+	logs := filepath.Join(home, "logs")
+	if err := os.MkdirAll(filepath.Join(logs, "server"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	line := "[2026-10-20T00:00:00Z][ERROR][a.go:1][main] failed at /tmp/secret-path token sk-abcdefghijklmnopqrstuvwxyz\n"
-	if err := os.WriteFile(filepath.Join(dir, "2026-10-20.log"), []byte(line), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(logs, "2026-10-20.log"), []byte(line), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	request := httptest.NewRequest(http.MethodPost, "/__solomon/report", strings.NewReader(`{"note":"see a@b.co"}`))
-	response := httptest.NewRecorder()
-	server.ReportHandlerForTest()(response, request)
-	if response.Code != http.StatusOK {
-		body, _ := io.ReadAll(response.Body)
-		t.Fatalf("status %d %s", response.Code, body)
+	if err := os.WriteFile(filepath.Join(logs, "server", "server.log"), []byte("daemon exited during startup\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	payload, err := support.Build(ctx, "see a@b.co", []string{"2026-12-15T13:28:30Z error Unable to load chat [http://127.0.0.1:64518/__solomon/projects/x/chats/y?token=abc]: connection failed"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := support.Send(ctx, payload); err != nil {
+		t.Fatal(err)
 	}
 	var memory map[string]any
 	if err := json.Unmarshal([]byte(got["memory"]), &memory); err != nil {
@@ -82,5 +90,70 @@ func TestReportAPIPostsAnonymizedBody(t *testing.T) {
 	}
 	if got["note"] != "see <email>" || strings.Contains(got["logs"], "sk-abcdefghijklmnopqrstuvwxyz") || strings.Contains(got["logs"], "/tmp/secret-path") {
 		t.Fatalf("payload %#v", got)
+	}
+	for _, want := range []string{"failed at", "[gui] ", "Unable to load chat", "daemon state: missing", "daemon exited during startup"} {
+		if !strings.Contains(got["logs"], want) {
+			t.Fatalf("report misses %q: %s", want, got["logs"])
+		}
+	}
+	if strings.Contains(got["logs"], "token=abc") {
+		t.Fatalf("query string leaked: %s", got["logs"])
+	}
+	if _, err := support.Build(ctx, strings.Repeat("x", logging.ReportNoteLimit+1), nil); err == nil {
+		t.Fatal("long note accepted")
+	}
+}
+
+func TestReportAPIRejectsLongNoteBeforeLaunchingSupport(t *testing.T) {
+	restore := server.SetSupportExecutableForTest(filepath.Join(t.TempDir(), "missing-solomon"))
+	defer restore()
+	request := httptest.NewRequest(http.MethodPost, "/__solomon/report", strings.NewReader(`{"note":"`+strings.Repeat("x", logging.ReportNoteLimit+1)+`"}`))
+	response := httptest.NewRecorder()
+	server.ReportHandlerForTest()(response, request)
+	if response.Code != http.StatusBadRequest {
+		body, _ := io.ReadAll(response.Body)
+		t.Fatalf("status %d %s", response.Code, body)
+	}
+}
+
+func TestReportLogsPreferDatabaseErrorsAndCollapseRepeats(t *testing.T) {
+	home := t.TempDir()
+	setSolomonHome(t, home)
+	ctx := context.Background()
+	db, err := database.Open(ctx, home, database.Logs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)
+	add := func(offset int, level, message string) {
+		at := base.Add(time.Duration(offset) * time.Millisecond)
+		line := "[" + at.Format(time.RFC3339Nano) + "][DIAGNOSTIC][a.go:1][main] " + message
+		if _, err := database.AppendLog(ctx, db, database.LogEvent{Time: at, Source: "application", Level: level, Message: line}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add(0, "ERROR", "desktop API proxy failed | map[error:dial tcp refused]")
+	for i := 1; i <= 50; i++ {
+		add(i, "WARNING", fmt.Sprintf("outbound HTTP request finished | map[duration_ms:%d]", i))
+	}
+	for i := 100; i < 2100; i++ {
+		add(i, "INFO", "chat stream event "+strings.Repeat("i", 200))
+	}
+	db.Close()
+	logs, err := logging.ReportLogsForHome(ctx, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(logs) > logging.ReportLogByteLimit {
+		t.Fatalf("logs exceed budget: %d", len(logs))
+	}
+	if !strings.Contains(logs, "desktop API proxy failed") {
+		t.Fatal("old error was pushed out by info lines")
+	}
+	if strings.Count(logs, "outbound HTTP request finished") != 1 || !strings.Contains(logs, "repeated 50 times") {
+		t.Fatalf("repeated warnings were not collapsed: %s", logs[:min(len(logs), 2000)])
+	}
+	if !strings.Contains(logs, "chat stream event") {
+		t.Fatal("info context missing")
 	}
 }

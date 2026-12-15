@@ -25,6 +25,8 @@ type WailsServerBridge = {
   ChangeAgentFilePermission?: (access: string, target: string) => Promise<void>;
   DaemonRunning?: () => Promise<boolean>;
   SetDaemonEnabled?: (enabled: boolean) => Promise<boolean>;
+  SendReport?: (note: string, clientErrors: string[]) => Promise<void>;
+  RestartServices?: () => Promise<void>;
   ClipboardImage?: () => Promise<string>;
   ReadDroppedFiles?: (paths: string[]) => Promise<Array<{ name: string; data: string }>>;
   ReadDroppedImages?: (paths: string[]) => Promise<Array<{ name: string; data: string }>>;
@@ -124,6 +126,12 @@ export async function detectClient(): Promise<ClientInfo> {
   } catch {
     return client;
   }
+}
+
+export function reloadPage(): void {
+  const { pathname, search, hash } = window.location;
+  if (isWailsDesktop() && !pathname.endsWith("/")) window.location.replace(`${pathname}/${search}${hash}`);
+  else window.location.reload();
 }
 
 export async function serverEndpoint(path: string): Promise<string> {

@@ -1,4 +1,4 @@
-package server
+package support
 
 import (
 	"encoding/json"
@@ -9,14 +9,14 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memoryprofile"
 )
 
-func buildReportPayload(note, logs string, memory memoryprofile.Report) ([]byte, error) {
+func BuildPayload(note, logs string, memory memoryprofile.Report) ([]byte, error) {
 	metrics, err := memory.BoundedJSON(memoryprofile.ReportByteLimit)
 	if err != nil {
 		return nil, err
 	}
 	payload := map[string]string{
 		"sentAt":  logging.ReportStamp(),
-		"version": reportVersion(),
+		"version": Version(),
 		"os":      runtime.GOOS + "/" + runtime.GOARCH,
 		"note":    logging.RedactReport(note),
 		"logs":    logs,
@@ -51,8 +51,4 @@ func buildReportPayload(note, logs string, memory memoryprofile.Report) ([]byte,
 	}
 	payload["logs"] = string(runes[low:])
 	return json.Marshal(payload)
-}
-
-func BuildReportPayloadForTest(note, logs string, memory memoryprofile.Report) ([]byte, error) {
-	return buildReportPayload(note, logs, memory)
 }

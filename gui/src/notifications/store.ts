@@ -61,6 +61,12 @@ export function notifyNotification(message: string, level = "system") {
   toast(entry);
   publish();
 }
+export function recentClientErrors(limit = 30): string[] {
+  return local
+    .filter((entry) => entry.level === "error" || entry.level === "warning")
+    .slice(0, limit)
+    .map((entry) => `${entry.createdAt} ${entry.level} ${entry.message}`.slice(0, 500));
+}
 export function dismissToast(id: string) {
   toasts = toasts.filter((entry) => entry.id !== id);
   publish();

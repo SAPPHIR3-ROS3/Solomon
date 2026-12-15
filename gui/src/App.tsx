@@ -9,7 +9,7 @@ import { useLayout } from "./shell/useLayout";
 import { NotificationToasts } from "./notifications/Notifications";
 import { notifyError, watchNotifications } from "./notifications/store";
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
-import { detectClient, initialClient } from "./platform";
+import { detectClient, initialClient, reloadPage } from "./platform";
 import { ActiveAgentsPage, prefetchActiveAgents, type ActiveAgentNode } from "./shell/ActiveAgentsPage";
 import { useAppUpdate } from "./shell/useAppUpdate";
 import { useChatContextMenu } from "./shell/useChatContextMenu";
@@ -44,7 +44,7 @@ export function App() {
   const { armedTerminalProjectIds, runningTerminalProjectIds, handleProjectTerminalArmedChange, handleProjectTerminalRunningChange } = useTerminalActivity();
   useEffect(watchExternalLinks, []);
   useEffect(watchImageDrops, []);
-  useEffect(() => watchDaemonLifecycle(() => window.location.reload()), []);
+  useEffect(() => watchDaemonLifecycle(reloadPage), []);
   const [client, setClient] = useState(initialClient);
   const [isSidePanelOpen, setIsSidePanelOpen] = useState(false);
   const [isRightSidePanelOpen, setIsRightSidePanelOpen] = useState(false);

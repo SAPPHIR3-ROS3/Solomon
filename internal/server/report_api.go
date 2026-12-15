@@ -1,34 +1,26 @@
 package server
 
 import (
-	"bytes"
 	"encoding/json"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memoryprofile"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	"io"
 	"net/http"
-	"runtime/debug"
+	"os"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/support/launcher"
 )
 
-const reportEndpoint = "https://solomon-reports.sapphir3ros3.workers.dev/reports"
-
-var reportDestination = reportEndpoint
-var reportClient = &http.Client{Transport: networkhttp.NewDefaultTransport(), Timeout: 20 * time.Second}
+var supportExecutable = os.Executable
 
 func handleReport(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
 		return
 	}
-	var body struct {
-		Note string `json:"note"`
-	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 8192)).Decode(&body); err != nil {
+	var body launcher.Request
+	if err := json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(&body); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid report"})
 		return
 	}
@@ -37,40 +29,22 @@ func handleReport(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "note is too long"})
 		return
 	}
-	logs, err := logging.ReportLogs()
+	cli, err := supportExecutable()
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "unable to read logs"})
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "unable to locate the solomon executable: " + err.Error()})
 		return
 	}
-	payload, err := buildReportPayload(note, logs, memoryprofile.Default.Report())
-	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "unable to build report"})
+	if err := launcher.Run(r.Context(), cli, launcher.Request{Note: note, ClientErrors: body.ClientErrors}); err != nil {
+		logging.Diagnostic("support report failed", map[string]any{"surface": "web", "error": err.Error()})
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
 		return
 	}
-	response, err := reportClient.Post(reportDestination, "application/json", bytes.NewReader(payload))
-	if err != nil {
-		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "unable to send report"})
-		return
-	}
-	defer response.Body.Close()
-	io.Copy(io.Discard, io.LimitReader(response.Body, 4096))
-	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "report was rejected"})
-		return
-	}
+	logging.Diagnostic("support report sent", map[string]any{"surface": "web", "client_errors": len(body.ClientErrors)})
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
-func reportVersion() string {
-	info, ok := debug.ReadBuildInfo()
-	if !ok || strings.TrimSpace(info.Main.Version) == "" || info.Main.Version == "(devel)" {
-		return "dev"
-	}
-	return info.Main.Version
-}
-
-func SetReportDestinationForTest(destination string) func() {
-	previous := reportDestination
-	reportDestination = destination
-	return func() { reportDestination = previous }
+func SetSupportExecutableForTest(path string) func() {
+	previous := supportExecutable
+	supportExecutable = func() (string, error) { return path, nil }
+	return func() { supportExecutable = previous }
 }
