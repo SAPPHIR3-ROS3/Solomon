@@ -68,6 +68,20 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          check-latest: true
+          cache: npm
+          cache-dependency-path: gui/package-lock.json
+      - name: Build embedded test assets
+        shell: bash
+        run: |
+          go run scripts/cursor_bundler.go build
+          go run scripts/cursor_bundler.go bundle
+          go run ./scripts/npm_deps gui
+          npm --prefix gui run build
+          go run scripts/gui_bundle.go
       - run: go vet ./cmd/solomonh/... ./scripts/release/helper/...
       - run: go test ./test -count=1 -run 'Solomonh|AgentPermission|AgentFilePermissions|GitHubRateLimit|GitHubForbidden'
       - name: Check release scripts
