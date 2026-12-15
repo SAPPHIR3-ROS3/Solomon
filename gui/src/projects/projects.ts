@@ -159,7 +159,7 @@ export function sameProjectDirectoryEntries(left: ProjectDirectoryEntry[] | unde
   }));
 }
 
-export { sameProjectGitStatus, sameProjectGitHistory } from "./git";
+export { GitMissingError, sameProjectGitStatus, sameProjectGitHistory } from "./git";
 
 export type ProjectWorktree = {
   bare: boolean;

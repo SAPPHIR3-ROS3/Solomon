@@ -24,8 +24,10 @@ func loadDesktopProjectGitStatus(projectID string) (desktopProjectGitStatus, err
 	if err != nil {
 		return desktopProjectGitStatus{}, err
 	}
-	if err := desktopgit.RequireGit(); err != nil {
-		return desktopProjectGitStatus{}, err
+	if repo, err := desktopgit.RequireGitInWorkTree(root); err != nil {
+		return desktopProjectGitStatus{Changes: map[string]string{}, Staged: map[string]string{}, IsRepo: false}, err
+	} else if !repo {
+		return desktopProjectGitStatus{Changes: map[string]string{}, Staged: map[string]string{}, IsRepo: false}, nil
 	}
 	if !desktopIsGitRepo(root) {
 		return desktopProjectGitStatus{

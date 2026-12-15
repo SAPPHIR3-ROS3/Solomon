@@ -1,23 +1,38 @@
-import { getJSON, postJSON, serverEndpoint } from "../platform";
+import { postJSON, readJSON, serverEndpoint } from "../platform";
 import { projectBranchesFromPayload, projectGitHistoryFromPayload, projectGitStatusFromPayload, projectWorktreesFromPayload } from "./projectPayloads";
 import { PROJECT_GIT_BRANCH_CHANGED_EVENT, PROJECT_GIT_STATUS_CHANGED_EVENT, PROJECT_FILES_CHANGED_EVENT, type ProjectBranches, type ProjectGitHistory, type ProjectGitStatus, type ProjectWorktrees } from "./projects";
 
 const projectPath = (projectID: string, suffix: string) => `/__solomon/projects/${encodeURIComponent(projectID)}/${suffix}`;
 
+export const GIT_MISSING_MESSAGE = "Git is not installed or not in PATH. Install Git to use repository features.";
+
+export class GitMissingError extends Error {
+  constructor() {
+    super(GIT_MISSING_MESSAGE);
+    this.name = "GitMissingError";
+  }
+}
+
+async function getGitJSON(path: string, errorLabel: string, signal?: AbortSignal): Promise<unknown> {
+  const response = await fetch(await serverEndpoint(path), { signal });
+  if (response.status === 424) throw new GitMissingError();
+  return readJSON(response, errorLabel);
+}
+
 export async function fetchProjectBranches(projectID: string, signal?: AbortSignal): Promise<ProjectBranches> {
-  return projectBranchesFromPayload(await getJSON(projectPath(projectID, "branches"), "Unable to read project branches", { signal }));
+  return projectBranchesFromPayload(await getGitJSON(projectPath(projectID, "branches"), "Unable to read project branches", signal));
 }
 
 export async function fetchHomeDirectoryBranches(directoryPath: string, signal?: AbortSignal): Promise<ProjectBranches> {
-  return projectBranchesFromPayload(await getJSON(`/__solomon/home-git-branches?path=${encodeURIComponent(directoryPath)}`, "Unable to read home directory branches", { signal }));
+  return projectBranchesFromPayload(await getGitJSON(`/__solomon/home-git-branches?path=${encodeURIComponent(directoryPath)}`, "Unable to read home directory branches", signal));
 }
 
 export async function fetchProjectGitHistory(projectID: string, signal?: AbortSignal): Promise<ProjectGitHistory> {
-  return projectGitHistoryFromPayload(await getJSON(projectPath(projectID, "history"), "Unable to read project Git history", { signal }));
+  return projectGitHistoryFromPayload(await getGitJSON(projectPath(projectID, "history"), "Unable to read project Git history", signal));
 }
 
 export async function fetchProjectGitStatus(projectID: string, signal?: AbortSignal): Promise<ProjectGitStatus> {
-  return projectGitStatusFromPayload(await getJSON(projectPath(projectID, "status"), "Unable to read project Git status", { signal }));
+  return projectGitStatusFromPayload(await getGitJSON(projectPath(projectID, "status"), "Unable to read project Git status", signal));
 }
 
 export async function commitProjectChanges(projectID: string, message: string): Promise<void> {
@@ -53,11 +68,11 @@ async function updateProjectGitIndex(projectID: string, action: "stage" | "unsta
 }
 
 export async function fetchProjectWorktrees(projectID: string, signal?: AbortSignal): Promise<ProjectWorktrees> {
-  return projectWorktreesFromPayload(await getJSON(projectPath(projectID, "worktrees"), "Unable to read project worktrees", { signal }));
+  return projectWorktreesFromPayload(await getGitJSON(projectPath(projectID, "worktrees"), "Unable to read project worktrees", signal));
 }
 
 export async function fetchHomeDirectoryWorktrees(directoryPath: string, signal?: AbortSignal): Promise<ProjectWorktrees> {
-  return projectWorktreesFromPayload(await getJSON(`/__solomon/home-git-worktrees?path=${encodeURIComponent(directoryPath)}`, "Unable to read home directory worktrees", { signal }));
+  return projectWorktreesFromPayload(await getGitJSON(`/__solomon/home-git-worktrees?path=${encodeURIComponent(directoryPath)}`, "Unable to read home directory worktrees", signal));
 }
 
 export async function checkoutProjectBranch(projectID: string, branch: string): Promise<ProjectBranches> {

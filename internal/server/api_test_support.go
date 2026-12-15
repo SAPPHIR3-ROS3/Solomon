@@ -176,3 +176,9 @@ func (a *HelperUpdateAPIForTest) ExpireCheckForTest() {
 	defer a.api.mu.Unlock()
 	a.api.checked = time.Time{}
 }
+
+func GitStatusForTest(root string) (apiProjectGitStatus, error)    { return gitStatus(root) }
+func GitBranchesForTest(root string) (apiProjectBranches, error)   { return gitBranches(root) }
+func GitHistoryForTest(root string) (apiProjectGitHistory, error)  { return gitHistory(root) }
+func GitWorktreesForTest(root string) (apiProjectWorktrees, error) { return gitWorktrees(root) }
+func WriteGitReadErrorForTest(w http.ResponseWriter, err error)    { writeGitReadError(w, err) }

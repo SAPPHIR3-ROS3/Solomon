@@ -9,7 +9,7 @@ export { FileEntries } from "./right-panel/Files";
 export { GitHistoryView } from "./right-panel/History";
 export { SearchIcon, NewDocumentIcon, GitHistoryIcon } from "./right-panel/icons";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { fetchHomeDirectoryEntries, fetchProjectDirectoryEntries, fetchProjectGitHistory, fetchProjectGitStatus, fetchProjectResearch, PROJECT_GIT_BRANCH_CHANGED_EVENT, PROJECT_GIT_STATUS_CHANGED_EVENT, sameProjectDirectoryEntries, sameProjectGitHistory, sameProjectGitStatus, type Project, type ProjectDirectoryEntry, type ProjectGitHistory, type ProjectGitStatus, type ProjectResearch, PROJECT_FILES_CHANGED_EVENT, type ProjectFilesChanged } from "../projects/projects";
+import { fetchHomeDirectoryEntries, fetchProjectDirectoryEntries, GitMissingError, fetchProjectGitHistory, fetchProjectGitStatus, fetchProjectResearch, PROJECT_GIT_BRANCH_CHANGED_EVENT, PROJECT_GIT_STATUS_CHANGED_EVENT, sameProjectDirectoryEntries, sameProjectGitHistory, sameProjectGitStatus, type Project, type ProjectDirectoryEntry, type ProjectGitHistory, type ProjectGitStatus, type ProjectResearch, PROJECT_FILES_CHANGED_EVENT, type ProjectFilesChanged } from "../projects/projects";
 import type { TemporaryWorkspace } from "../projects/temporaryWorkspace";
 import { SidePanelResizeHandle } from "./SidePanelResizeHandle";
 
@@ -125,8 +125,8 @@ export function RightSidePanel({ bottomInset, onOpenResearch, onOpenFile, onWidt
       .then((history) => {
         if (!cancelled) setGitHistory(history);
       })
-      .catch(() => {
-        if (!cancelled) setGitHistoryError("Could not load Git history for this folder.");
+      .catch((error) => {
+        if (!cancelled) setGitHistoryError(error instanceof GitMissingError ? error.message : "Could not load Git history for this folder.");
       })
       .finally(() => {
         if (!cancelled) setGitHistoryLoading(false);
@@ -135,8 +135,8 @@ export function RightSidePanel({ bottomInset, onOpenResearch, onOpenFile, onWidt
       .then((status) => {
         if (!cancelled) setGitStatus(status);
       })
-      .catch(() => {
-        if (!cancelled) setGitStatusError("Could not load Git changes for this folder.");
+      .catch((error) => {
+        if (!cancelled && !(error instanceof GitMissingError)) setGitStatusError("Could not load Git changes for this folder.");
       })
       .finally(() => {
         if (!cancelled) setGitStatusLoading(false);

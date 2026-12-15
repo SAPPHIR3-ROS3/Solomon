@@ -1,13 +1,15 @@
 package desktopgit
 
 import (
-	"fmt"
+	"errors"
 	"os/exec"
 )
 
+var ErrGitMissing = errors.New("Git executable not found in PATH")
+
 func RequireGit() error {
 	if _, err := exec.LookPath("git"); err != nil {
-		return fmt.Errorf("Git executable not found in PATH")
+		return ErrGitMissing
 	}
 	return nil
 }

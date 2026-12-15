@@ -126,8 +126,10 @@ func loadDesktopProjectBranches(projectID string) (desktopProjectBranches, error
 }
 
 func loadDesktopBranchesAtRoot(root string) (desktopProjectBranches, error) {
-	if err := desktopgit.RequireGit(); err != nil {
-		return desktopProjectBranches{}, err
+	if repo, err := desktopgit.RequireGitInWorkTree(root); err != nil {
+		return desktopProjectBranches{IsRepo: false}, err
+	} else if !repo {
+		return desktopProjectBranches{IsRepo: false}, nil
 	}
 	if !desktopIsGitRepo(root) {
 		return desktopProjectBranches{IsRepo: false}, nil
@@ -148,8 +150,10 @@ func loadDesktopProjectWorktrees(projectID string) (desktopProjectWorktrees, err
 }
 
 func loadDesktopWorktreesAtRoot(root string) (desktopProjectWorktrees, error) {
-	if err := desktopgit.RequireGit(); err != nil {
-		return desktopProjectWorktrees{}, err
+	if repo, err := desktopgit.RequireGitInRepository(root); err != nil {
+		return desktopProjectWorktrees{Worktrees: []desktopProjectWorktree{}}, err
+	} else if !repo {
+		return desktopProjectWorktrees{Worktrees: []desktopProjectWorktree{}}, nil
 	}
 	if !desktopCanListWorktrees(root) {
 		return desktopProjectWorktrees{Worktrees: []desktopProjectWorktree{}}, nil

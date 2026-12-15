@@ -23,10 +23,19 @@ func serveProjectJSON[T any](w http.ResponseWriter, projectID string, fn func(st
 	}
 	res, err := fn(root)
 	if err != nil {
-		writeAPIError(w, http.StatusInternalServerError, err)
+		writeGitReadError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, res)
+}
+
+func writeGitReadError(w http.ResponseWriter, err error) {
+	if errors.Is(err, desktopgit.ErrGitMissing) {
+		recordResponseError(w, err)
+		writeJSON(w, http.StatusFailedDependency, map[string]string{"error": err.Error(), "code": "git_missing"})
+		return
+	}
+	writeAPIError(w, http.StatusInternalServerError, err)
 }
 
 func serveProjectPathsMutation[T any](w http.ResponseWriter, r *http.Request, projectID string, fn func(string, []string) (T, error)) {
@@ -111,7 +120,7 @@ func (a *projectAPI) handleHomeBranches(w http.ResponseWriter, r *http.Request) 
 	}
 	branches, err := gitBranches(root)
 	if err != nil {
-		writeAPIError(w, http.StatusInternalServerError, err)
+		writeGitReadError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, branches)
@@ -125,7 +134,7 @@ func (a *projectAPI) handleHomeWorktrees(w http.ResponseWriter, r *http.Request)
 	}
 	worktrees, err := gitWorktrees(root)
 	if err != nil {
-		writeAPIError(w, http.StatusInternalServerError, err)
+		writeGitReadError(w, err)
 		return
 	}
 	home, _ := os.UserHomeDir()
@@ -171,8 +180,10 @@ func isGitRootOrBare(root string) bool {
 }
 
 func gitBranches(root string) (apiProjectBranches, error) {
-	if err := desktopgit.RequireGit(); err != nil {
-		return apiProjectBranches{}, err
+	if repo, err := desktopgit.RequireGitInWorkTree(root); err != nil {
+		return apiProjectBranches{Branches: []string{}, IsRepo: false}, err
+	} else if !repo {
+		return apiProjectBranches{Branches: []string{}, IsRepo: false}, nil
 	}
 	if !isGitWorkTree(root) {
 		return apiProjectBranches{Branches: []string{}, IsRepo: false}, nil
@@ -207,8 +218,10 @@ func gitBranches(root string) (apiProjectBranches, error) {
 }
 
 func gitHistory(root string) (apiProjectGitHistory, error) {
-	if err := desktopgit.RequireGit(); err != nil {
-		return apiProjectGitHistory{}, err
+	if repo, err := desktopgit.RequireGitInWorkTree(root); err != nil {
+		return apiProjectGitHistory{Commits: []desktopgit.Commit{}, IsRepo: false}, err
+	} else if !repo {
+		return apiProjectGitHistory{Commits: []desktopgit.Commit{}, IsRepo: false}, nil
 	}
 	if !isGitWorkTree(root) {
 		return apiProjectGitHistory{Commits: []desktopgit.Commit{}, IsRepo: false}, nil
@@ -225,8 +238,10 @@ func gitHistory(root string) (apiProjectGitHistory, error) {
 }
 
 func gitStatus(root string) (apiProjectGitStatus, error) {
-	if err := desktopgit.RequireGit(); err != nil {
-		return apiProjectGitStatus{}, err
+	if repo, err := desktopgit.RequireGitInWorkTree(root); err != nil {
+		return apiProjectGitStatus{Changes: map[string]string{}, Staged: map[string]string{}, IsRepo: false}, err
+	} else if !repo {
+		return apiProjectGitStatus{Changes: map[string]string{}, Staged: map[string]string{}, IsRepo: false}, nil
 	}
 	if !isGitWorkTree(root) {
 		return apiProjectGitStatus{Changes: map[string]string{}, Staged: map[string]string{}, IsRepo: false}, nil
@@ -337,8 +352,10 @@ func checkoutGitBranch(root, branch string) (apiProjectBranches, error) {
 }
 
 func gitWorktrees(root string) (apiProjectWorktrees, error) {
-	if err := desktopgit.RequireGit(); err != nil {
-		return apiProjectWorktrees{}, err
+	if repo, err := desktopgit.RequireGitInRepository(root); err != nil {
+		return apiProjectWorktrees{Worktrees: []apiProjectWorktree{}}, err
+	} else if !repo {
+		return apiProjectWorktrees{Worktrees: []apiProjectWorktree{}}, nil
 	}
 	if !isGitRootOrBare(root) {
 		return apiProjectWorktrees{Worktrees: []apiProjectWorktree{}}, nil

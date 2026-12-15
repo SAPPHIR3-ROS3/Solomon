@@ -20,7 +20,7 @@ import { AsciiBanner } from "../home/Welcome";
 import { FileEntries, GitHistoryIcon, GitHistoryView, NewDocumentIcon } from "../shell/RightSidePanel";
 import { SidePanelToggle } from "../shell/SidePanelToggle";
 import { useCreateEntryActions } from "./CreateEntryActions";
-import { checkoutProjectBranch, fetchProjectBranches, fetchProjectDirectoryEntries, fetchProjectFile, fetchProjectGitHistory, fetchProjectGitStatus, PROJECT_GIT_BRANCH_CHANGED_EVENT, PROJECT_GIT_STATUS_CHANGED_EVENT, sameProjectDirectoryEntries, sameProjectGitHistory, sameProjectGitStatus, type Project, type ProjectDirectoryEntry, type ProjectGitHistory, type ProjectGitStatus, PROJECT_FILES_CHANGED_EVENT, type ProjectFilesChanged } from "../projects/projects";
+import { checkoutProjectBranch, fetchProjectBranches, GitMissingError, fetchProjectDirectoryEntries, fetchProjectFile, fetchProjectGitHistory, fetchProjectGitStatus, PROJECT_GIT_BRANCH_CHANGED_EVENT, PROJECT_GIT_STATUS_CHANGED_EVENT, sameProjectDirectoryEntries, sameProjectGitHistory, sameProjectGitStatus, type Project, type ProjectDirectoryEntry, type ProjectGitHistory, type ProjectGitStatus, PROJECT_FILES_CHANGED_EVENT, type ProjectFilesChanged } from "../projects/projects";
 import { loadEditorSession, storeEditorSession, saveEditorFile, waitForEditorSaves, type OpenFile, type EditorSession } from "./editorSession";
 const EMPTY_GIT: ProjectGitStatus = { changes: {}, isRepo: false, staged: {} };
 const EMPTY_HISTORY: ProjectGitHistory = { commits: [], current: "", isRepo: false };
@@ -72,12 +72,13 @@ export function EditorPage({ bottomInset, onHome, project, initialFile, onInitia
   useEffect(() => {
     if (!project) return;
     let cancelled = false;
-    void Promise.all([fetchProjectDirectoryEntries(project.id), fetchProjectGitStatus(project.id), fetchProjectBranches(project.id), fetchProjectGitHistory(project.id)])
-      .then(([nextEntries, status, branches, nextHistory]) => {
+    void fetchProjectDirectoryEntries(project.id).then((nextEntries) => { if (!cancelled) setEntries(nextEntries); }).catch(() => { if (!cancelled) setMessage("Unable to read this folder."); });
+    void Promise.all([fetchProjectGitStatus(project.id), fetchProjectBranches(project.id), fetchProjectGitHistory(project.id)])
+      .then(([status, branches, nextHistory]) => {
         if (cancelled) return;
-        setEntries(nextEntries); setGit(status); setBranch(branches.current); setBranchOptions(branches.branches); setHistory(nextHistory);
+        setGit(status); setBranch(branches.current); setBranchOptions(branches.branches); setHistory(nextHistory);
       })
-      .catch(() => { if (!cancelled) setMessage("Unable to read this folder."); });
+      .catch((error) => { if (!cancelled && error instanceof GitMissingError) setMessage(error.message); });
     void loadFolderState(project.id, "editor", { expanded: restoredSession.expanded, rootCollapsed: restoredSession.rootCollapsed }).then(async (state) => {
       const loaded = await Promise.all(state.expanded.map(async (path) => {
         try { return [path, await fetchProjectDirectoryEntries(project.id, path)] as const; }
@@ -195,8 +196,8 @@ export function EditorPage({ bottomInset, onHome, project, initialFile, onInitia
       } else if ((change.action === "rename" || change.action === "move") && change.destination) {
         setFiles((current) => current.map((file) => affected(file.path) ? { ...file, path: change.destination + file.path.slice(change.path.length) } : file));
       }
-      void Promise.all([fetchProjectDirectoryEntries(project.id), fetchProjectGitStatus(project.id)]).then(([nextEntries, status]) => {
-        if (!cancelled) { setEntries(nextEntries); setGit(status); }
+      void Promise.all([fetchProjectDirectoryEntries(project.id), fetchProjectGitStatus(project.id).catch(() => null)]).then(([nextEntries, status]) => {
+        if (!cancelled) { setEntries(nextEntries); if (status) setGit(status); }
       }).catch(() => { if (!cancelled) setMessage("Unable to refresh files."); });
       void Promise.all(Object.keys(childrenRef.current).map(async (path) => {
         const nextPath = affected(path) && change.destination && change.action !== "copy" ? change.destination + path.slice(change.path.length) : path;
