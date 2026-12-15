@@ -59,3 +59,5 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.web-approval pre.web-approval-command { color: var(--color-text); font-size: 12px; }

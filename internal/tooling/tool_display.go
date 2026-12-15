@@ -55,6 +55,10 @@ func FormatToolDisplayLines(name string, rawArgs json.RawMessage) []string {
 		return formatFetchWebToolDisplayLines(m)
 	case "webSearch":
 		return formatWebSearchToolDisplayLines(m)
+	case "httpRequest":
+		return []string{termcolor.ToolHeaderLine("httpRequest", httpRequestDisplay(m))}
+	case "cloakBrowser":
+		return []string{termcolor.ToolHeaderLine("cloakBrowser", cloakBrowserDisplay(m))}
 	case "createPlan":
 		return formatCreatePlanToolDisplayLines(m)
 	case "editPlan":
@@ -259,6 +263,26 @@ func formatFetchWebToolDisplayLines(m map[string]json.RawMessage) []string {
 		body += fmt.Sprintf(" [• %d]", *t)
 	}
 	return []string{termcolor.ToolHeaderLine("fetchWeb", body)}
+}
+
+func httpRequestDisplay(m map[string]json.RawMessage) string {
+	method := strings.ToUpper(strings.TrimSpace(jsonDisplayString(m["method"])))
+	if method == "" {
+		method = "GET"
+	}
+	return strings.TrimSpace(method + " " + jsonDisplayString(m["url"]))
+}
+
+func cloakBrowserDisplay(m map[string]json.RawMessage) string {
+	parts := []string{jsonDisplayString(m["tool"])}
+	inner := parseToolDisplayArgs(m["args"])
+	for _, key := range []string{"url", "host", "address"} {
+		if v := jsonDisplayString(inner[key]); v != "" {
+			parts = append(parts, v)
+			break
+		}
+	}
+	return strings.TrimSpace(strings.Join(parts, " "))
 }
 
 func formatWebSearchToolDisplayLines(m map[string]json.RawMessage) []string {
