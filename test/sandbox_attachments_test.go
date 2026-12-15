@@ -26,6 +26,9 @@ func TestSandboxAllowedPathsIncludeChatFileAttachments(t *testing.T) {
 }
 
 func TestFileBoundaryErrorsExplainFilesLevel(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	root := t.TempDir()
 	outside := filepath.Join(t.TempDir(), "spec.pdf")
 	if err := os.WriteFile(outside, []byte("pdf"), 0600); err != nil {
