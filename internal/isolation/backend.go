@@ -203,3 +203,16 @@ func internalAvailable() bool {
 	_, err := exec.LookPath(binary)
 	return err == nil
 }
+
+// sandboxHome exposes the account's home directory, and therefore its user
+// configuration, only when the Files policy already grants that directory.
+func sandboxHome(policy usage.Policy) string {
+	if policy.Files != "user" && policy.Files != "system" {
+		return ""
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return home
+}

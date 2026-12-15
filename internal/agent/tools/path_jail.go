@@ -20,7 +20,7 @@ func jailedPath(env *Env, p string) (string, error) {
 
 func checkedPath(env *Env, p string, checkLinkTarget bool) (string, error) {
 	if env == nil {
-		return "", fmt.Errorf("path %q is outside the file access boundary", p)
+		return "", boundaryError(p, "")
 	}
 	abs, err := absoluteProjectPath(env.ProjRoot, p)
 	if err != nil {
@@ -50,15 +50,25 @@ func checkedPath(env *Env, p string, checkLinkTarget bool) (string, error) {
 		if pathMatchesAny(target, env.AllowedPaths) || pathAllowed(env, access, target) {
 			return location, nil
 		}
-		return "", fmt.Errorf("path %q is outside the file access boundary", p)
+		return "", boundaryError(p, access)
 	}
 	if pathAllowed(env, access, location) {
 		return location, nil
 	}
-	if access == FileAccessNone {
-		return "", fmt.Errorf("path %q is outside the attached files", p)
+	return "", boundaryError(p, access)
+}
+
+func boundaryError(p, access string) error {
+	switch access {
+	case FileAccessNone:
+		return fmt.Errorf("path %q is outside the attached files: Files is none, so only files attached to this chat are available. Ask the user to attach the file or raise Files to workspace, user or system", p)
+	case FileAccessWorkspace:
+		return fmt.Errorf("path %q is outside the file access boundary: Files is workspace, so only the project folder and files attached to this chat are available. Ask the user to attach the file or raise Files to user (home directory and user configuration) or system", p)
+	case FileAccessUser:
+		return fmt.Errorf("path %q is outside the file access boundary: Files is user, so only the project folder, the home directory and files attached to this chat are available. Ask the user to attach the file or raise Files to system", p)
+	default:
+		return fmt.Errorf("path %q is outside the file access boundary", p)
 	}
-	return "", fmt.Errorf("path %q is outside the file access boundary", p)
 }
 
 func pathAllowed(env *Env, access, path string) bool {

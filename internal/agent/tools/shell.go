@@ -14,15 +14,18 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/prompt"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/prompt/shellutils"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 
 	"github.com/openai/openai-go/v2"
 )
 
-const shellDescription = "Run a shell command in the harness working directory. Use sdk.HTTPRequest for HTTP(S) APIs, including localhost. It applies the Web policy and reports HTTP status and body independently of the shell's network support."
+const shellAuthDiagnostics = "For gh auth status, keep the complete output and exit status. Check the underlying API error before concluding that credentials are invalid or expired, since DNS, proxy and Web policy failures can produce the same summary."
+
+const shellDescription = "Run a shell command in the harness working directory. Use sdk.HTTPRequest for HTTP(S) APIs, including localhost. It applies the Web policy and reports HTTP status and body independently of the shell's network support. " + shellAuthDiagnostics
 
 func signatureShell(command string, trueshell ...bool) {}
 
@@ -120,7 +123,7 @@ func runShell(ctx context.Context, env *Env, rawMap map[string]json.RawMessage, 
 	}
 	cctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	c := NewShellCommand(cctx, wd, command)
+	c := newShellCommand(cctx, wd, command, shellutils.ModelShell())
 	var trueShell bool
 	if value, ok := rawMap["trueshell"]; ok {
 		if err := json.Unmarshal(value, &trueShell); err != nil {
@@ -164,7 +167,14 @@ func runShell(ctx context.Context, env *Env, rawMap map[string]json.RawMessage, 
 			exit = ee.ExitCode()
 		}
 	}
-	m := map[string]any{"exit": exit, "output": string(out), "intent": intent}
+	output := string(out)
+	if policy, managed := usage.FromContext(cctx); managed && !trueShell &&
+		(policy.Level != "full" || runtime.GOOS == "windows" && len(requested) > 0) {
+		if hint := gitHubCLIAuthHint(output, policy); hint != "" {
+			output = strings.TrimRight(output, "\n") + "\n\nSolomon: " + hint + "\n"
+		}
+	}
+	m := map[string]any{"exit": exit, "output": output, "intent": intent}
 	if err != nil && errors.Is(cctx.Err(), context.DeadlineExceeded) {
 		m["shell_error"] = fmt.Sprintf("Command timed out after %s.", timeout)
 	} else if err != nil && !errors.As(err, new(*exec.ExitError)) {
@@ -174,8 +184,39 @@ func runShell(ctx context.Context, env *Env, rawMap map[string]json.RawMessage, 
 	return m, nil
 }
 
+func gitHubCLIAuthHint(output string, policy usage.Policy) string {
+	output = strings.ToLower(output)
+	hint := "A GitHub CLI authentication error does not establish that the token expired. Check the full API error for DNS, proxy or Web permission failures."
+	switch {
+	case runtime.GOOS == "windows" && (strings.Contains(output, "'gh' is not recognized") ||
+		strings.Contains(output, "the term 'gh' is not recognized")):
+		hint = "The Windows sandbox uses a restricted PATH. If gh is installed on the host, use an approved host command so it can resolve gh and use the host credential store."
+	case strings.Contains(output, "you are not logged into any github hosts"),
+		strings.Contains(output, "to get started with github cli, please run:  gh auth login"):
+		if policy.Files != "user" && policy.Files != "system" {
+			hint += " Files: User (or System) makes the home configuration available."
+		}
+	case strings.Contains(output, "gh:") && strings.Contains(output, "(http 401)"),
+		strings.Contains(output, "the token in ") && strings.Contains(output, " is invalid."):
+	default:
+		return ""
+	}
+	hint += " If gh uses the system keyring, Files: User and attached config files do not give the sandbox access to the keyring."
+	if policy.Level == "ask" {
+		return hint + " Usage: Ask first allows sandbox execution only. To use the host keyring, select Usage: Ask for execution if permitted, then request trueshell=true."
+	}
+	hint += " To use the host credential store, request trueshell=true and obtain any required Usage and Web approvals."
+	if runtime.GOOS == "windows" {
+		hint += " Managed Web access on Windows requires the SolomonWFP service for host execution."
+	}
+	return hint
+}
+
 func NewShellCommand(ctx context.Context, dir, script string) *exec.Cmd {
-	shell := prompt.EffectiveShell()
+	return newShellCommand(ctx, dir, script, shellutils.Effective())
+}
+
+func newShellCommand(ctx context.Context, dir, script, shell string) *exec.Cmd {
 	if runtime.GOOS == "windows" {
 		if shell == "unknown" {
 			systemRoot := strings.TrimSpace(os.Getenv("SystemRoot"))

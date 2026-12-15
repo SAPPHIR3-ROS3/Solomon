@@ -10,6 +10,7 @@ import (
 	"text/template"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/atmention"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/prompt/shellutils"
 )
 
 //go:embed templates/agent.tmpl
@@ -176,7 +177,7 @@ func RenderBtw(d BtwData) (string, error) {
 func RenderBtwSystem(d Data) (string, error) {
 	applyRuntimeSystem(&d)
 	d.Surface = NormalizeSurface(d.Surface)
-	d.Shell = EffectiveShell()
+	d.Shell = shellutils.ModelShell()
 	d.ImagesWorkflow = ImagesWorkflowSection()
 	d.AtMentionWorkflow = AtMentionWorkflowSection()
 	if d.Anonymize {
@@ -196,7 +197,7 @@ func RenderBtwSystem(d Data) (string, error) {
 func render(name string, d Data) (string, error) {
 	applyRuntimeSystem(&d)
 	d.Surface = NormalizeSurface(d.Surface)
-	d.Shell = EffectiveShell()
+	d.Shell = shellutils.ModelShell()
 	d.ImagesWorkflow = ImagesWorkflowSection()
 	d.AtMentionWorkflow = AtMentionWorkflowSection()
 	if d.Anonymize {

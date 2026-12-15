@@ -17,7 +17,7 @@ func shim(dir, executable, tool string) (string, string, os.FileMode) {
 }
 
 func proxyCommand(executable string) string {
-	return "exec " + shellQuote(executable) + " web-connect %h %p"
+	return shellQuote(executable) + " web-connect %h %p"
 }
 
 func shellQuote(value string) string {

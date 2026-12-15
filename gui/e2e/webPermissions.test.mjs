@@ -143,7 +143,7 @@ test('approved domains expand into search and allow revoking a result', async ()
 
 test('Usage popup shows exact host action and accepts a single decision', async () => {
  const endpoint = '**/__solomon/web-access/pending?*';
- let pending = {id: 'host-command', mode: 'usage', kind: 'usage', tool: 'shell', parentTool: 'orchestrate', toolCallId: 'parent', host: true, arguments: {command: 'echo approved', trueshell: true, intent: 'test host command'}};
+ let pending = {id: 'host-command', mode: 'usage', kind: 'usage', tool: 'shell', parentTool: 'orchestrate', toolCallId: 'parent', host: true, arguments: {command: 'echo approved', trueshell: true, intent: 'test host command'}, command: 'echo approved', summary: 'echo approved', intent: 'test host command', reusable: true};
  let decision;
  await page.route(endpoint, async (route) => {
   if (route.request().method() === 'POST') {decision = route.request().postDataJSON();pending = undefined;await route.fulfill({status: 204});}
@@ -153,12 +153,54 @@ test('Usage popup shows exact host action and accepts a single decision', async 
   await load();
   const popup = page.getByRole('region', {name: 'Usage approval request'});
   await popup.waitFor();
-  assert.match(await popup.innerText(), /Host execution/);
-  assert.match(await popup.locator('pre').innerText(), /echo approved/);
-  assert.equal(await popup.getByRole('button').count(), 2);
+  assert.equal(await popup.locator('pre').innerText(), 'shell → echo approved');
+  assert.match(await popup.innerText(), /test host command/);
+  assert.doesNotMatch(await popup.innerText(), /[{}]|trueshell/);
+  assert.deepEqual(await popup.getByRole('button').allInnerTexts(), ['Allow once', 'Allow command', 'Deny']);
   await popup.getByRole('button', {name: 'Allow once'}).click();
   await popup.waitFor({state: 'detached'});
   assert.deepEqual(decision, {id: 'host-command', action: 'once', section: ''});
+ } finally {await page.unroute(endpoint);}
+});
+
+test('Usage popup for a network command shows command, link and command grant', async () => {
+ const endpoint = '**/__solomon/web-access/pending?*';
+ let pending = {id: 'ssh-beast', mode: 'usage', kind: 'usage', tool: 'shell', host: true, reusable: true, url: 'tcp://beast/', program: 'ssh', command: 'ssh beast "strata status"', intent: 'check strata status', arguments: {command: 'ssh beast "strata status"', trueshell: true}};
+ let decision;
+ await page.route(endpoint, async (route) => {
+  if (route.request().method() === 'POST') {decision = route.request().postDataJSON();pending = undefined;await route.fulfill({status: 204});}
+  else await route.fulfill({json: pending ? [pending] : []});
+ });
+ try {
+  await load();
+  const popup = page.getByRole('region', {name: 'Usage approval request'});
+  await popup.waitFor();
+  assert.equal(await popup.locator('pre').innerText(), 'shell → ssh → beast');
+  assert.match(await popup.innerText(), /check strata status/);
+  assert.doesNotMatch(await popup.innerText(), /[{}]|trueshell/);
+  assert.deepEqual(await popup.getByRole('button').allInnerTexts(), ['Allow once', 'Allow command for link', 'Deny']);
+  await popup.getByRole('button', {name: 'Allow command for link'}).click();
+  await popup.waitFor({state: 'detached'});
+  assert.deepEqual(decision, {id: 'ssh-beast', action: 'command-link', section: ''});
+ } finally {await page.unroute(endpoint);}
+});
+
+test('Usage popup falls back to arguments when display fields are missing', async () => {
+ const endpoint = '**/__solomon/web-access/pending?*';
+ let pending = {id: 'legacy', mode: 'usage', kind: 'usage', tool: 'shell', host: true, arguments: {command: 'ls -la ~/projects', trueshell: true, intent: 'list project folders'}};
+ await page.route(endpoint, async (route) => {
+  if (route.request().method() === 'POST') {pending = undefined;await route.fulfill({status: 204});}
+  else await route.fulfill({json: pending ? [pending] : []});
+ });
+ try {
+  await load();
+  const popup = page.getByRole('region', {name: 'Usage approval request'});
+  await popup.waitFor();
+  assert.equal(await popup.locator('pre').innerText(), 'shell → ls -la ~/projects');
+  assert.match(await popup.innerText(), /list project folders/);
+  assert.doesNotMatch(await popup.innerText(), /[{}]|trueshell/);
+  await popup.getByRole('button', {name: 'Deny'}).click();
+  await popup.waitFor({state: 'detached'});
  } finally {await page.unroute(endpoint);}
 });
 

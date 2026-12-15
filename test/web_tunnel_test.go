@@ -208,6 +208,15 @@ func runTunnelChild(t *testing.T, targets string) {
 		if err != nil || !strings.Contains(string(output), "web-connect") || strings.Contains(string(output), "Bad owner") {
 			t.Fatalf("ssh through shim: %v\n%s", err, output)
 		}
+		host, port, _ := net.SplitHostPort(tcpTarget)
+		sshCtx, cancelSSH := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancelSSH()
+		probe := exec.CommandContext(sshCtx, filepath.Join(shims, "ssh"), "-o", "BatchMode=yes", "-o", "ConnectTimeout=3", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-p", port, host, "true")
+		probe.Env = append(os.Environ(), "SHELL=/bin/sh")
+		output, _ = probe.CombinedOutput()
+		if !strings.Contains(string(output), "kex_") || strings.Contains(string(output), "not found") {
+			t.Fatalf("ssh proxy command did not reach the tunnel: %s", output)
+		}
 	}
 	fmt.Println("tunnel child passed")
 }

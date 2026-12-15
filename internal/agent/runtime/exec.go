@@ -9,6 +9,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -152,15 +153,21 @@ func (r *Runtime) runSubagentFromTool(ctx context.Context, req agenttools.Subage
 }
 
 func sessionAllowedPaths(sess *chatstore.Session) []string {
-	if sess == nil || len(sess.ImageFiles) == 0 {
+	if sess == nil {
 		return nil
 	}
-	paths := make([]string, 0, len(sess.ImageFiles))
+	paths := make([]string, 0, len(sess.ImageFiles)+len(sess.FileAttachments))
 	for _, path := range sess.ImageFiles {
-		if path != "" {
+		if path != "" && !slices.Contains(paths, path) {
 			paths = append(paths, path)
 		}
 	}
+	for _, path := range sess.FileAttachments {
+		if path != "" && !slices.Contains(paths, path) {
+			paths = append(paths, path)
+		}
+	}
+	slices.Sort(paths)
 	return paths
 }
 

@@ -94,7 +94,7 @@ func (a *chatAPI) handleWebGrants(w http.ResponseWriter, r *http.Request) {
 	domains := make(map[string]bool)
 	urls := make([]string, len(grants))
 	for i, grant := range grants {
-		urls[i] = grant.URL
+		urls[i] = strings.TrimSpace(grant.URL + " " + grant.Command)
 		if parsed, err := url.Parse(grant.URL); err == nil && parsed.Hostname() != "" {
 			domains[parsed.Hostname()] = true
 		}

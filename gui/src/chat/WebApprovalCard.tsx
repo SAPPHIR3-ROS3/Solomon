@@ -1,7 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { serverEndpoint } from "../platform";
 import "./webApproval.css";
-import { usageWebSummary } from "./usageWebSummary";
 
 type WebRequest = {
   kind?: string;
@@ -16,6 +15,10 @@ type WebRequest = {
   sections?: string[];
   reusable?: boolean;
   method?: string;
+  command?: string;
+  program?: string;
+  intent?: string;
+  summary?: string;
   redirects?: { from: string; to: string; status: number; kind?: string }[];
 };
 
@@ -58,6 +61,27 @@ export function WebApprovalCard({ projectID, chatID, running }: {
   ) : null;
 }
 
+function argumentText(request: WebRequest, keys: string[]) {
+  const args = request.arguments && typeof request.arguments === "object" ? request.arguments as Record<string, unknown> : {};
+  for (const key of keys) {
+    const value = args[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return "";
+}
+
+function usageIntent(request: WebRequest) {
+  return request.intent?.trim() || argumentText(request, ["intent"]);
+}
+
+function usageLine(request: WebRequest) {
+  const tool = request.tool ?? "shell";
+  const command = request.command || argumentText(request, ["command"]);
+  if (request.url) return [tool, request.program || command, linkLabel(request.url)].filter(Boolean).join(" → ");
+  const summary = request.summary || command || argumentText(request, ["path", "url", "name", "query", "destination", "target"]);
+  return [tool, summary].filter(Boolean).join(" → ");
+}
+
 function linkLabel(url: string) {
   return url.replace(/^tcp:\/\//, "").replace(/(:\/\/[^/]+|^[^/]+)\/$/, "$1");
 }
@@ -71,12 +95,14 @@ function ApprovalPrompt({ request, onDecision }: { request: WebRequest; onDecisi
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const redirects = request.redirects ?? [];
-  const webUsage = request.kind === "usage" ? usageWebSummary(request.arguments) : null;
+  const isUsage = request.kind === "usage";
   const sections = request.sections ?? [];
   const [section, setSection] = useState(sections[0] ?? "");
   const redirectLabel = (hop: NonNullable<WebRequest["redirects"]>[number]) =>
     hop.status || (hop.kind === "scriptInitiated" ? "JavaScript" : "Page refresh");
-  const actions = request.mode === "ask-new-links" && request.reusable
+  const actions = isUsage
+    ? [["once", "Allow once"], ...(request.command && request.reusable ? [request.url ? ["command-link", "Allow command for link"] : ["command", "Allow command"]] : [])]
+    : request.mode === "ask-new-links" && request.reusable
     ? [["link", "Allow link"], ...(section ? [["section", "Allow section"], ["chat-section", "Allow section for this chat"]] : [])]
     : [["once", "Allow once"]];
   async function decide(action: string) {
@@ -91,18 +117,18 @@ function ApprovalPrompt({ request, onDecision }: { request: WebRequest; onDecisi
         <summary>{redirects.length} {redirects.length === 1 ? "redirect" : "redirects"} · {redirectLabel(redirects[redirects.length - 1])}</summary>
         <ol>{redirects.map((hop, index) => <li key={index}>{redirectLabel(hop)} · {hop.from} → {hop.to}</li>)}</ol>
       </details>}
-      {webUsage ? <pre className="web-approval-section web-approval-command">{[request.tool ?? "shell", webUsage.command, request.url ? linkLabel(request.url) : webUsage.targets.join(", ")].join(" → ")}</pre> : <>
-        <div className="chat-rate-limit-resume-info web-approval-info">
-          <span className="chat-rate-limit-resume-text">{request.kind === "usage" ? `Usage · ${request.host ? "Host execution" : "Sandbox action"}` : "Web access"}</span>
-          {request.method && request.method !== "GET" && <span className="chat-rate-limit-resume-text">{request.method}</span>}
-          <div className="web-approval-target">
-            <span className="chat-rate-limit-resume-models" tabIndex={0} aria-describedby={urlID}>{request.kind === "usage" ? `${request.parentTool ?? request.tool} · ${request.tool}` : request.url}</span>
-            <span className="web-approval-tooltip" id={urlID} role="tooltip">{request.kind === "usage" ? `${request.parentTool ?? request.tool} · ${request.tool}` : request.url}</span>
-          </div>
+      {isUsage ? <>
+        <pre className="web-approval-section web-approval-command">{usageLine(request)}</pre>
+        {usageIntent(request) && <span className="web-approval-intent">{usageIntent(request)}</span>}
+      </> : <div className="chat-rate-limit-resume-info web-approval-info">
+        <span className="chat-rate-limit-resume-text">Web access</span>
+        {request.method && request.method !== "GET" && <span className="chat-rate-limit-resume-text">{request.method}</span>}
+        <div className="web-approval-target">
+          <span className="chat-rate-limit-resume-models" tabIndex={0} aria-describedby={urlID}>{request.url}</span>
+          <span className="web-approval-tooltip" id={urlID} role="tooltip">{request.url}</span>
         </div>
-        {request.kind === "usage" && <pre className="web-approval-section">{JSON.stringify(request.arguments, null, 2)}</pre>}
-      </>}
-      {request.mode === "ask-new-links" && section && <label className="web-approval-section">
+      </div>}
+      {!isUsage && request.mode === "ask-new-links" && section && <label className="web-approval-section">
         Section · {sections.length === 1 ? section : <select value={section} disabled={saving}
           onChange={(event) => setSection(event.target.value)}>
           {sections.map((scope) => <option key={scope}>{scope}</option>)}

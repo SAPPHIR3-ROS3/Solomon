@@ -14,7 +14,11 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 	if err != nil {
 		return nil, err
 	}
-	args := []string{"--die-with-parent", "--new-session", "--unshare-all", "--cap-drop", "ALL", "--clearenv", "--setenv", "PATH", "/tmp/solomon-tools:/usr/local/bin:/usr/bin:/bin", "--setenv", "HOME", "/tmp", "--tmpfs", "/"}
+	home := "/tmp"
+	if real := sandboxHome(policy); real != "" {
+		home = real
+	}
+	args := []string{"--die-with-parent", "--new-session", "--unshare-all", "--cap-drop", "ALL", "--clearenv", "--setenv", "PATH", "/tmp/solomon-tools:/usr/local/bin:/usr/bin:/bin", "--setenv", "HOME", home, "--tmpfs", "/"}
 	if webbridge.DirectApproved(ctx) {
 		args = append(args, "--share-net")
 	}

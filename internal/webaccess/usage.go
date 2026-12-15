@@ -3,62 +3,62 @@ package webaccess
 import (
 	"context"
 	"encoding/json"
-	"regexp"
-	"slices"
+	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 )
 
-var (
-	usageURLPattern = regexp.MustCompile(`(?i)\b(?:https?|wss?)://[^\s'"` + "`" + `<>|;)]+`)
-	usageIPPattern  = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?\b`)
-)
-
 func (b *Broker) UsageApprover(chat string) usage.Approver {
 	return func(ctx context.Context, req usage.Request) error {
 		base := Request{Kind: "usage", Tool: req.Tool, Arguments: req.Arguments, ToolCallID: req.ToolCallID, ParentTool: req.ParentTool, Host: req.Host}
-		level := policyLevel(ctx)
-		if level == "ask" || level == "ask-new-links" {
-			if command, links := usageWebLinks(req.Arguments); len(links) > 0 {
-				base.Command = command
-				for _, link := range links {
-					pending := base
-					pending.URL, pending.Sections, pending.Reusable = link, sections(link), true
-					if err := b.approve(ctx, chat, pending, level, nil); err != nil {
-						return err
-					}
-				}
-				return nil
+		base.Intent, base.Command, base.Summary = usageDisplay(req.Tool, req.Arguments)
+		network := parseShellNetwork(base.Command)
+		if len(network.Links) == 0 {
+			base.Reusable = base.Command != ""
+			return b.approve(ctx, chat, base, "usage", nil)
+		}
+		base.Program = network.Program
+		for _, link := range network.Links {
+			pending := base
+			pending.URL, pending.Reusable = link, true
+			if err := b.approve(ctx, chat, pending, "usage", nil); err != nil {
+				return err
 			}
 		}
-		return b.approve(ctx, chat, base, "usage", nil)
+		return nil
 	}
 }
 
-func policyLevel(ctx context.Context) string {
-	access, _ := ctx.Value(contextKey{}).(policy)
-	return access.level
-}
-
-func usageWebLinks(raw json.RawMessage) (string, []string) {
-	var args struct {
-		Command string `json:"command"`
+func usageDisplay(tool string, raw json.RawMessage) (intent, command, summary string) {
+	var args map[string]any
+	if json.Unmarshal(raw, &args) != nil {
+		return "", "", tool
 	}
-	if json.Unmarshal(raw, &args) != nil || strings.TrimSpace(args.Command) == "" {
-		return "", nil
+	intent, _ = args["intent"].(string)
+	command, _ = args["command"].(string)
+	if command != "" {
+		return intent, command, command
 	}
-	urls := usageURLPattern.FindAllString(args.Command, -1)
-	var links []string
-	for _, ip := range usageIPPattern.FindAllString(args.Command, -1) {
-		if !slices.ContainsFunc(urls, func(u string) bool { return strings.Contains(u, ip) }) {
-			urls = append(urls, "tcp://"+ip)
+	for _, key := range []string{"path", "url", "source", "name", "query", "destination", "target"} {
+		if value, ok := args[key].(string); ok && strings.TrimSpace(value) != "" {
+			return intent, "", value
 		}
 	}
-	for _, target := range urls {
-		if link, err := canonical(target); err == nil && !slices.Contains(links, link) {
-			links = append(links, link)
+	keys := make([]string, 0, len(args))
+	for key, value := range args {
+		switch value.(type) {
+		case string, float64, bool:
+			if key != "intent" {
+				keys = append(keys, key)
+			}
 		}
 	}
-	return args.Command, links
+	sort.Strings(keys)
+	parts := make([]string, 0, len(keys))
+	for _, key := range keys {
+		parts = append(parts, fmt.Sprintf("%s %v", key, args[key]))
+	}
+	return intent, "", strings.Join(parts, " · ")
 }

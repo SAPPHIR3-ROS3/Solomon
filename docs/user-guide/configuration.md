@@ -21,9 +21,13 @@ web = "ask-new-sites"
 usage = "ask-execution"
 ```
 
-- `files` accepts `none`, `workspace`, `user`, or `system`. The composer can request a level up to the daemon maximum for the next turn. The daemon rejects unknown levels and requests above the maximum.
+- `files` accepts `none`, `workspace`, `user`, or `system`. The composer can request a level up to the daemon maximum for the next turn. The daemon rejects unknown levels and requests above the maximum. Files attached to a chat are always available to its tools and sandboxed commands. Your home directory and its configuration (Git, GitHub CLI, SSH) are passed to sandboxed commands only at `user` or `system`.
 - `web` accepts `none`, `ask`, `ask-new-links`, or `open`. The stored value `ask-new-sites` is read as `ask-new-links`.
 - `usage` accepts `read-only`, `ask`, `ask-execution`, or `full`.
+
+On Linux, Files set to User or System lets GitHub CLI read its configuration. Credentials stored in the host keyring remain outside the sandbox, even if you attach the configuration file. If `gh` works in your terminal but gets HTTP 401 in Solomon, ask the agent to run the command on the host. Select **Usage → Ask for execution**, then approve the host command and any Web request to `api.github.com`. For proxy, DNS or Web errors, check the full `gh auth status` output before changing credentials.
+
+On Windows, AppContainer uses a restricted PATH, so an installed `gh.exe` may only be available to host commands. Files access exposes configuration files, while the host credential store requires host execution. The same Usage approval applies, and managed Web access requires the `SolomonWFP` service.
 
 Files, Web and Usage defaults and maximums live in the machine-wide policy. Without a trusted revision the daemon uses the compiled defaults and maximums (Files `workspace`, Web `ask` with maximum `ask-new-links`, Usage `ask-execution`). The composer can choose a level within that maximum for one turn. Shell and MCP calls retain their existing pre-execution checks on recognized paths to the protected configuration.
 

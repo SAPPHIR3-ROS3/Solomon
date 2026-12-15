@@ -3,6 +3,7 @@ package test
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -23,87 +24,136 @@ func waitUsagePending(t *testing.T, broker *webaccess.Broker) webaccess.Pending 
 	return webaccess.Pending{}
 }
 
-func TestUsageWebCommandUsesNewLinkApproval(t *testing.T) {
+func shellUsage(command string) usage.Request {
+	args, _ := json.Marshal(map[string]any{"command": command, "intent": "check strata CLI on beast", "trueshell": true})
+	return usage.Request{Tool: "shell", Arguments: args, Host: true}
+}
+
+func firstUsagePending(t *testing.T, command string) webaccess.Pending {
+	t.Helper()
 	t.Setenv("SOLOMON_HOME", t.TempDir())
 	var broker webaccess.Broker
-	ctx := webaccess.WithPolicy(context.Background(), "ask-new-links", nil)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() { _ = broker.UsageApprover("chat")(ctx, shellUsage(command)) }()
+	return waitUsagePending(t, &broker)
+}
+
+func TestUsageShellNetworkTargets(t *testing.T) {
+	cases := []struct{ command, program, url string }{
+		{`ssh -o ConnectTimeout=10 beast "where strata & strata --help" 2>&1 | head -50`, "ssh", "tcp://beast/"},
+		{`ssh -i ~/.ssh/id root@10.0.0.5 uptime`, "ssh", "tcp://10.0.0.5/"},
+		{`curl -s -H 'X: y' https://api.example.com/v1/items | jq .`, "curl", "https://api.example.com/v1/items"},
+		{`curl -s example.com/health`, "curl", "http://example.com/"},
+		{`cd /tmp && sudo /usr/bin/wget http://10.0.0.5:8080/file.tar`, "wget", "http://10.0.0.5:8080/file.tar"},
+		{`scp ./a.txt oni@beast:/tmp/`, "scp", "tcp://beast/"},
+		{`git clone git@github.com:foo/bar.git`, "git", "tcp://github.com/"},
+		{`ping -c 3 192.168.1.20`, "ping", "tcp://192.168.1.20/"},
+	}
+	for _, c := range cases {
+		pending := firstUsagePending(t, c.command)
+		if pending.Program != c.program || pending.URL != c.url || pending.Command != c.command || pending.Intent != "check strata CLI on beast" {
+			t.Errorf("%s: pending %+v", c.command, pending.Request)
+		}
+	}
+}
+
+func TestUsageNonNetworkCommandHasPlainSummary(t *testing.T) {
+	pending := firstUsagePending(t, "echo approved")
+	if pending.URL != "" || pending.Summary != "echo approved" || strings.Contains(pending.Summary, "{") {
+		t.Fatalf("pending %+v", pending.Request)
+	}
+}
+
+func TestUsageCommandForLinkIsBoundToExactCommand(t *testing.T) {
+	t.Setenv("SOLOMON_HOME", t.TempDir())
+	var broker webaccess.Broker
 	approve := broker.UsageApprover("chat")
-	req := usage.Request{Tool: "shell", Arguments: json.RawMessage(`{"command":"curl -s -H 'X: y' https://api.example.com/v1/items | jq ."}`), Host: true}
+	req := shellUsage(`ssh beast "strata status"`)
 	done := make(chan error, 1)
-	go func() { done <- approve(ctx, req) }()
+	go func() { done <- approve(context.Background(), req) }()
 	pending := waitUsagePending(t, &broker)
-	if pending.Mode != "ask-new-links" || !pending.Reusable || pending.URL != "https://api.example.com/v1/items" {
-		t.Fatalf("pending %+v", pending)
+	if err := broker.Decide("chat", pending.ID, "link", ""); err == nil {
+		t.Fatal("link scope accepted for a shell command")
 	}
-	if err := broker.Decide("chat", pending.ID, "once", ""); err == nil {
-		t.Fatal("once accepted for a new link")
-	}
-	if err := broker.Decide("chat", pending.ID, "link", ""); err != nil {
+	if err := broker.Decide("chat", pending.ID, "command-link", ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	if err := approve(ctx, req); err != nil {
-		t.Fatalf("granted link asked again: %v", err)
+	if err := approve(context.Background(), req); err != nil {
+		t.Fatalf("approved command asked again: %v", err)
 	}
-	other := req
-	other.Arguments = json.RawMessage(`{"command":"rm -rf ~; curl https://api.example.com/v1/items"}`)
-	otherCtx, cancel := context.WithCancel(ctx)
-	go func() { done <- approve(otherCtx, other) }()
-	if pending := waitUsagePending(t, &broker); pending.URL != "https://api.example.com/v1/items" {
-		t.Fatalf("pending %+v", pending)
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() { done <- approve(ctx, shellUsage(`ssh beast "strata runtime stop"`)) }()
+	if pending := waitUsagePending(t, &broker); pending.URL != "tcp://beast/" {
+		t.Fatalf("pending %+v", pending.Request)
 	}
 	cancel()
 	<-done
-	web := webaccess.Request{URL: "https://api.example.com/v1/items", Reusable: true}
 	grants, _ := broker.Grants()
 	for _, grant := range grants {
-		if grant.Matches(web) {
+		if grant.Matches(webaccess.Request{URL: "tcp://beast/", Reusable: true}) {
 			t.Fatal("command grant approves plain web requests")
 		}
 	}
 }
 
-func TestUsageWebCommandAsksOneLinkAtATime(t *testing.T) {
+func TestUsageAsksOneLinkAtATimeAndDenyStops(t *testing.T) {
 	t.Setenv("SOLOMON_HOME", t.TempDir())
 	var broker webaccess.Broker
-	ctx := webaccess.WithPolicy(context.Background(), "ask-new-links", nil)
 	done := make(chan error, 1)
 	go func() {
-		done <- broker.UsageApprover("chat")(ctx, usage.Request{Tool: "shell", Arguments: json.RawMessage(`{"command":"curl https://a.example/x && ssh root@10.0.0.5 && curl https://b.example/y"}`), Host: true})
+		done <- broker.UsageApprover("chat")(context.Background(), shellUsage("curl https://a.example/x && ssh beast uptime && curl https://b.example/y"))
 	}()
-	for _, want := range []string{"https://a.example/x", "https://b.example/y", "tcp://10.0.0.5/"} {
+	for _, want := range []string{"https://a.example/x", "https://b.example/y"} {
 		pending := waitUsagePending(t, &broker)
-		if pending.URL != want || pending.Mode != "ask-new-links" || len(broker.Pending("chat")) != 1 {
-			t.Fatalf("want %s, pending %+v", want, pending)
+		if pending.URL != want || len(broker.Pending("chat")) != 1 {
+			t.Fatalf("want %s, pending %+v", want, pending.Request)
 		}
-		if err := broker.Decide("chat", pending.ID, "link", ""); err != nil {
+		if err := broker.Decide("chat", pending.ID, "once", ""); err != nil {
 			t.Fatal(err)
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	if err := <-done; err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestUsageWebCommandDeniedLinkStopsCommand(t *testing.T) {
-	t.Setenv("SOLOMON_HOME", t.TempDir())
-	var broker webaccess.Broker
-	ctx := webaccess.WithPolicy(context.Background(), "ask", nil)
-	done := make(chan error, 1)
-	go func() {
-		done <- broker.UsageApprover("chat")(ctx, usage.Request{Tool: "shell", Arguments: json.RawMessage(`{"command":"curl https://a.example https://b.example"}`), Host: true})
-	}()
 	pending := waitUsagePending(t, &broker)
-	if pending.Mode != "ask" || pending.URL != "https://a.example/" {
-		t.Fatalf("pending %+v", pending)
+	if pending.URL != "tcp://beast/" {
+		t.Fatalf("pending %+v", pending.Request)
 	}
 	if err := broker.Decide("chat", pending.ID, "deny", ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := <-done; err == nil {
 		t.Fatal("denied link allowed the command")
+	}
+}
+
+func TestUsageAllowCommandIsBoundToExactCommandAndHost(t *testing.T) {
+	t.Setenv("SOLOMON_HOME", t.TempDir())
+	var broker webaccess.Broker
+	approve := broker.UsageApprover("chat")
+	req := shellUsage("echo approved")
+	done := make(chan error, 1)
+	go func() { done <- approve(context.Background(), req) }()
+	pending := waitUsagePending(t, &broker)
+	if err := broker.Decide("chat", pending.ID, "command-link", ""); err == nil {
+		t.Fatal("command-link accepted without a link")
+	}
+	if err := broker.Decide("chat", pending.ID, "command", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if err := approve(context.Background(), req); err != nil {
+		t.Fatalf("approved command asked again: %v", err)
+	}
+	for _, other := range []usage.Request{shellUsage("echo approved; rm -rf ~"), {Tool: "shell", Arguments: req.Arguments, Host: false}} {
+		ctx, cancel := context.WithCancel(context.Background())
+		go func() { done <- approve(ctx, other) }()
+		waitUsagePending(t, &broker)
+		cancel()
+		<-done
 	}
 }

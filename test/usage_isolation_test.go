@@ -207,6 +207,11 @@ func TestUsageIsolationFilesScope(t *testing.T) {
 			for _, files := range []string{"none", "workspace", "user", "system"} {
 				t.Run(files, func(t *testing.T) {
 					script := `test ! -e ` + secret + `; test "$(cat ` + attached + `)" = attachment; printf attachment > ` + attached + `; `
+					if files == "user" || files == "system" {
+						script += `test "$HOME" = "` + home + `"; `
+					} else {
+						script += `test "$HOME" != "` + home + `"; `
+					}
 					if files == "none" {
 						script += `test ! -e project`
 					} else {

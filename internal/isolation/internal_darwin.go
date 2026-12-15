@@ -40,7 +40,11 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 	}
 	profile := `(version 1)(deny default)(allow process-exec process-fork sysctl-read mach-lookup)(allow process-info* signal (target same-sandbox))(allow file-read-metadata)(allow file-read* (literal "/") (subpath "/usr") (subpath "/System") (subpath "/Library") (subpath "/bin") (subpath "/sbin") (subpath "/private/etc") (subpath "/usr/local") (subpath "/opt/homebrew") (subpath "/opt/local"))(allow file-read* file-write* (literal "/dev/null") (literal "/dev/zero"))`
 	profile += fmt.Sprintf("(allow file-read* file-write* (subpath %s))(allow file-read* (literal %s))", strconv.Quote(scratch), strconv.Quote(cmd.Path))
-	cmd.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "HOME=" + scratch, "TMPDIR=" + scratch}
+	home := scratch
+	if real := sandboxHome(policy); real != "" {
+		home = real
+	}
+	cmd.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "HOME=" + home, "TMPDIR=" + scratch}
 	for _, root := range roots {
 		profile += fmt.Sprintf("(allow file-read* file-write* (subpath %s))", strconv.Quote(root))
 	}

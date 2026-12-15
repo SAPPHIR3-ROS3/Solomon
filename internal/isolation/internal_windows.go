@@ -226,6 +226,14 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 		commandPath = bin + string(filepath.ListSeparator) + commandPath
 	}
 	cmd.Env = []string{"SystemRoot=" + os.Getenv("SystemRoot"), "PATH=" + commandPath, "PATHEXT=.COM;.EXE;.BAT;.CMD", "TEMP=" + scratch, "TMP=" + scratch, "USERPROFILE=" + scratch}
+	if home := sandboxHome(policy); home != "" {
+		cmd.Env = append(cmd.Env[:len(cmd.Env)-1], "USERPROFILE="+home)
+		for _, key := range []string{"APPDATA", "LOCALAPPDATA", "HOMEDRIVE", "HOMEPATH"} {
+			if value := os.Getenv(key); value != "" {
+				cmd.Env = append(cmd.Env, key+"="+value)
+			}
+		}
+	}
 	if socket != "" {
 		cmd.Env = append(cmd.Env, "SOLOMON_WEB_SOCKET="+socket)
 	}

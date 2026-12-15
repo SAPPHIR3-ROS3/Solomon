@@ -40,7 +40,7 @@ func (b *Broker) ApproverWithPrompt(chat string, prompt func(context.Context, Pe
 
 func (b *Broker) approve(ctx context.Context, chat string, req Request, mode string, prompt func(context.Context, Pending) (string, error)) error {
 	b.mu.Lock()
-	if mode == "ask-new-links" && req.Reusable {
+	if req.Reusable && (mode == "ask-new-links" || (mode == "usage" && req.Command != "")) {
 		grants, err := readGrants()
 		if err != nil {
 			b.mu.Unlock()
@@ -108,12 +108,22 @@ func (b *Broker) Decide(chat, id, action, section string) error {
 			return err
 		}
 	}
-	if pending.Mode == "usage" && action != "once" && action != "deny" {
+	if pending.Mode == "usage" && action != "once" && action != "deny" && !usageGrantAction(pending, action) {
 		return fmt.Errorf("Usage requires an exact single-action decision")
 	}
 	var grant Grant
 	switch action {
 	case "deny":
+	case "command-link", "command":
+		grant = Grant{URL: pending.URL, Command: pending.Command, Host: pending.Host}
+		if err := updateGrants(pending.ctx, func(grants []Grant) ([]Grant, bool) {
+			if slices.Contains(grants, grant) {
+				return grants, false
+			}
+			return append(grants, grant), true
+		}); err != nil {
+			return err
+		}
 	case "once":
 		if pending.Mode == "ask-new-links" && pending.Reusable {
 			return fmt.Errorf("choose a link or section approval")
@@ -151,7 +161,7 @@ func (b *Broker) Decide(chat, id, action, section string) error {
 				continue
 			}
 			b.pending[key] = slices.DeleteFunc(requests, func(request Pending) bool {
-				if request.Mode != "ask-new-links" || request.ctx.Err() != nil || !grant.Matches(request.Request) {
+				if (request.Mode != "ask-new-links" && request.Mode != "usage") || request.ctx.Err() != nil || !grant.Matches(request.Request) {
 					return false
 				}
 				request.reply <- true
@@ -187,4 +197,11 @@ func revokeGrants(match func(Grant) bool) error {
 		remaining := slices.DeleteFunc(grants, match)
 		return remaining, len(remaining) != len(grants)
 	})
+}
+
+func usageGrantAction(pending Pending, action string) bool {
+	if pending.Command == "" || !pending.Reusable {
+		return false
+	}
+	return (action == "command-link" && pending.URL != "") || (action == "command" && pending.URL == "")
 }

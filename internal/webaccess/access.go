@@ -21,6 +21,9 @@ type Request struct {
 	Host       bool            `json:"host,omitempty"`
 	URL        string          `json:"url,omitempty"`
 	Command    string          `json:"command,omitempty"`
+	Program    string          `json:"program,omitempty"`
+	Intent     string          `json:"intent,omitempty"`
+	Summary    string          `json:"summary,omitempty"`
 	Sections   []string        `json:"sections,omitempty"`
 	Reusable   bool            `json:"reusable,omitempty"`
 	Method     string          `json:"method,omitempty"`
@@ -187,10 +190,11 @@ type Grant struct {
 	URL     string `json:"url"`
 	Section bool   `json:"section"`
 	Command string `json:"command,omitempty"`
+	Host    bool   `json:"host,omitempty"`
 }
 
 func (grant Grant) Matches(req Request) bool {
-	if !req.Reusable || grant.Command != req.Command {
+	if !req.Reusable || grant.Command != req.Command || (grant.Command != "" && grant.Host != req.Host) {
 		return false
 	}
 	if !grant.Section {
