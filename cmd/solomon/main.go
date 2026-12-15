@@ -5,7 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	helperinstall "github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 	"os"
 	"path/filepath"
@@ -29,6 +29,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/providersetup"
 	sandboxworker "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/worker"
 	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sourcebuild"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
 )
 
@@ -73,14 +74,14 @@ func resolveREPLWorkingDir(args []string) (string, error) {
 
 func main() {
 	if len(os.Args) == 3 && os.Args[1] == "install-permission-helper" && os.Args[2] == "--local-test" {
-		if err := updater.InstallLocalTestPermissionHelper(context.Background(), os.Stdout); err != nil {
+		if err := helperinstall.LocalTestHelper(context.Background(), os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
 		return
 	}
 	if len(os.Args) == 2 && os.Args[1] == "install-permission-helper" {
-		if err := updater.InstallPermissionHelper(context.Background(), os.Stdout); err != nil {
+		if err := helperinstall.PermissionHelper(context.Background(), os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
@@ -119,6 +120,9 @@ func main() {
 		return
 	}
 	if lifecycle.RunUpdateCommand(os.Args) {
+		return
+	}
+	if sourcebuild.RunCommand(os.Args) {
 		return
 	}
 	if len(os.Args) < 3 || os.Args[1] != "server" || os.Args[2] != "run" {

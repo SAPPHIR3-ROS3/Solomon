@@ -27,10 +27,6 @@ func VerifyCurrentSignedRelease(ctx context.Context, version string) error {
 	return verifyCurrentSignedExecutable(ctx, version, "solomon", "solomon-standalone")
 }
 
-func VerifyCurrentSignedHelper(ctx context.Context, version string) error {
-	return verifyCurrentSignedExecutable(ctx, version, "solomonh")
-}
-
 func verifyCurrentSignedExecutable(ctx context.Context, version string, prefixes ...string) error {
 	path, err := os.Executable()
 	if err != nil {
@@ -40,10 +36,6 @@ func verifyCurrentSignedExecutable(ctx context.Context, version string, prefixes
 		path = "/proc/self/exe"
 	}
 	return verifySignedReleaseFile(ctx, path, version, prefixes...)
-}
-
-func VerifyInstalledPermissionHelper(ctx context.Context, path string) error {
-	return verifySignedReleaseFile(ctx, path, "", "solomonh")
 }
 
 func verifySignedReleaseFile(ctx context.Context, path, version string, prefixes ...string) error {

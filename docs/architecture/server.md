@@ -70,10 +70,13 @@ Closing the desktop window closes this gateway, while daemon-owned work continue
 | `solomon server status` | Print the PID, local and network URLs, mode, version, Vite status, development GUI source directory when in dev/HMR mode, and start time. |
 | `solomon server stop` | POST `/_solomon/stop`, wait for shutdown, then remove runtime state. If health fails or the process does not exit in time, the CLI force-stops the recorded server and Vite process groups and clears stale `state.json`. |
 | `solomon server restart` | Preserve the prior mode and development directory, then restart. |
+| `solomon server rebuild [directory] [--now] [--follow]` | Ask the daemon to run `make hot-install` from a source checkout in a detached coordinator, so it can be started from a Solomon terminal. `status`, `logs [interactive]` and `history [count]` report progress and past rebuilds. See [Rebuild from inside Solomon](../development/building-and-releases.md#rebuild-from-inside-solomon). |
 | `solomon server logs` | Print the recent server log. |
 | `solomon server logs interactive` | Continue streaming the server log until interrupted. |
 
-`make install`, `make hot-install` and `make desktop-install` prepare the CLI, frontend and native client before the coordinated runtime handoff. Deployment stops the daemon and clients, replaces the installation, then restarts the prior mode and reopens clients; preparation failures leave the existing runtime running.
+`make install`, `make hot-install` and `make desktop-install` prepare the CLI, frontend and native client in the caller's terminal before the coordinated runtime handoff, which runs detached and streams its output back so it survives being started from a Solomon terminal. Deployment stops the daemon and clients, replaces the installation, then restarts the prior mode and reopens clients; preparation failures leave the existing runtime running.
+
+`GET /__solomon/rebuild` returns the latest source rebuild (`id`, `phase`, `root`, `commit`, `branch`, `from_version`, `version`, `error`, `log`, `log_tail`) and the ten most recent in `history`; `POST /__solomon/rebuild` with `{"directory", "wait_idle", "trigger"}` starts one. The daemon launches the coordinator in its own session because terminal sessions are killed with their process group when the daemon stops. `GET /health` reports `active_runs`, the number of daemon chat runs in progress, which the rebuild waits on before stopping the daemon.
 
 `solomon server status` reports `stopped` when `state.json` is missing or `/health` fails. After a crash or interrupted shutdown, the next `start`/`stop` reclaims the recorded server and Vite process groups before clearing stale state.
 

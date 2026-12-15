@@ -11,6 +11,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/customization"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sourcebuild"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 )
 
@@ -137,4 +138,14 @@ func (a *BackgroundAPIForTest) Enabled() bool {
 	a.api.mu.Lock()
 	defer a.api.mu.Unlock()
 	return a.api.release != nil
+}
+
+// HandleSourceRebuildForTest serves /__solomon/rebuild.
+func HandleSourceRebuildForTest(w http.ResponseWriter, r *http.Request) { handleSourceRebuild(w, r) }
+
+// SetSourceRebuildLauncherForTest replaces the detached coordinator launch.
+func SetSourceRebuildLauncherForTest(launch func(sourcebuild.Options) (sourcebuild.Status, error)) func() {
+	previous := launchSourceRebuild
+	launchSourceRebuild = launch
+	return func() { launchSourceRebuild = previous }
 }

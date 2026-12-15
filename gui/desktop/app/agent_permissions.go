@@ -5,8 +5,8 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
+	helperinstall "github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
@@ -66,7 +66,7 @@ func (b *ServerBridge) changeAgentPermission(category, level, target string) err
 		return fmt.Errorf("install solomonh in the protected system location: %w", err)
 	}
 	if !agentpermissions.IsLocalTestHelper(helper) {
-		if err := updater.VerifyInstalledPermissionHelper(b.ctx, helper); err != nil {
+		if err := helperinstall.VerifyInstalled(b.ctx, helper); err != nil {
 			return fmt.Errorf("permission change requires online release verification: %w", err)
 		}
 	}

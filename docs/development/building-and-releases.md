@@ -226,6 +226,55 @@ compilation, Cursor dependency preparation, and restart with verification are
 shown as unnumbered status messages. An already installed CloakBrowser still
 appears as a skipped step.
 
+### Rebuild from inside Solomon
+
+`make hot-install` (and its aliases `make install` and `make desktop-install`)
+also works from a Solomon terminal. The build runs in your terminal, so failures
+and `sudo` prompts appear there and leave the running Solomon untouched. The
+handoff (stop, install, restart) then runs in a detached process whose output is
+streamed back to the terminal: stopping Solomon kills its terminals, which would
+otherwise kill `make` halfway through. In a Solomon terminal the stream ends when
+Solomon stops while the installation continues. Ctrl-C after the build only
+stops following the output. The Agent Permissions helper (`solomonh`) comes from
+the signed release rather than from the build, so it is installed in the
+foreground right after the build and before the handoff, while the terminal can
+still answer the `sudo` prompt; the prompt appears only when the installed
+helper differs from the release's. `make unsigned-hot-install` installs the
+helper built from the checkout instead, for work on `cmd/solomonh`; see
+[Agent Permissions](../user-guide/configuration.md).
+
+```bash
+make hot-install          # restart once running chats finish
+make hot-install NOW=1    # restart as soon as the build succeeds
+```
+
+The handoff waits up to 30 minutes for daemon chat runs to finish
+(`active_runs` in `/health`) before stopping Solomon; TUI sessions are not
+counted. `SOLOMON_HOT_INSTALL_WAIT_IDLE=<duration>` changes the limit. Clients
+that stay open reload when the daemon's source tree changes, even if the
+development version string is unchanged.
+
+The same rebuild can be started without a terminal from
+**Settings → Advanced → Rebuild from source**, with `/rebuild [directory] [--now]`
+in a chat or the TUI, or with `solomon server rebuild [directory] [--now]`. These
+ask the daemon to run `make hot-install` in a detached coordinator. Having no
+terminal, they cannot ask for a `sudo` password: when the helper needs an update
+they leave it unchanged and say so in the log; run `make hot-install` in a
+terminal to update it. Without a
+directory they use the current workspace when it is a Solomon checkout
+(including a worktree), otherwise the last rebuilt checkout.
+
+Every rebuild, whichever way it starts, gets an ID (its start time, such as
+`20261215-090512`) and records the checkout, commit, branch, number of
+uncommitted changes, the daemon version before and after, the trigger (`make`,
+`cli`, `slash` or `settings`), the outcome and its duration. The output is kept
+in `SOLOMON_HOME/logs/update/rebuild/<id>.log` (the 30 most recent) and the
+records in `SOLOMON_HOME/logs/update/rebuild/history.jsonl`, one JSON object per
+rebuild. `solomon server rebuild status|history` and `/rebuild status|history`
+print them. The coordinator drops `VERSION`, `SOLOMON_BUILD_VERSION_RESOLVED`,
+`SOLOMON_TERMINAL_ID` and recursive Make variables that a daemon inherits, so
+each rebuild computes a fresh version stamp.
+
 For separate builds:
 
 ```bash

@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agentpermissions"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
 	"io"
 	"net/http"
 	"time"

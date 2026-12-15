@@ -90,6 +90,12 @@ func activeAgentProjectName(root string) string {
 	return name
 }
 
+func (a *chatAPI) activeRunCount() int {
+	a.activeMu.Lock()
+	defer a.activeMu.Unlock()
+	return len(a.active)
+}
+
 func (a *chatAPI) runningChatsByProject() map[string]map[string]struct{} {
 	a.activeMu.Lock()
 	defer a.activeMu.Unlock()

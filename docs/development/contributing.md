@@ -14,7 +14,7 @@ make build
 
 `make build` prepares the Cursor integration, builds/stages the shared GUI, and compiles the CLI with version metadata. It can download existing locked dependencies. Do not add or update dependencies as an incidental part of a fix; discuss such changes separately with the maintainer.
 
-Avoid `make install` or `make hot-install` just to compile a patch: these modify the installed application and coordinate a runtime restart. See [Building and releases](building-and-releases.md) for deployment and desktop requirements.
+Avoid `make install` or `make hot-install` just to compile a patch: these modify the installed application and coordinate a runtime restart. See [Building and releases](building-and-releases.md) for deployment and desktop requirements. `make hot-install` also works from a Solomon terminal; see [Rebuild from inside Solomon](building-and-releases.md#rebuild-from-inside-solomon).
 
 ## Find the relevant code
 

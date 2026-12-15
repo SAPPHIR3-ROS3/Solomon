@@ -1,6 +1,9 @@
 //go:build windows
 
-package webbridge
+// Package wfp blocks direct outbound traffic of sandboxed commands with the
+// Windows Filtering Platform. The service runs in the elevated helper
+// (solomonh wfp-service); Solomon asks it over a named pipe.
+package wfp
 
 import (
 	"bufio"
@@ -197,7 +200,8 @@ func (e *wfpEngine) RemoveFilter(id uint64) error {
 	return nil
 }
 
-func RunWFPService(ctx context.Context) error {
+// RunService serves filter requests until ctx ends.
+func RunService(ctx context.Context) error {
 	engine, err := openWFPEngine()
 	if err != nil {
 		return err
@@ -312,8 +316,11 @@ func sendWFPRequest(req wfpRequest) (wfpResponse, error) {
 	return resp, nil
 }
 
-func applyWFP(ctx context.Context, cmd *exec.Cmd) (func(), error) {
-	if DirectApproved(ctx) || cmd == nil || strings.TrimSpace(cmd.Path) == "" {
+// Apply asks the service to block direct outbound traffic of cmd's executable
+// and returns the function that removes the filter. Without the service it
+// does nothing.
+func Apply(cmd *exec.Cmd) (func(), error) {
+	if cmd == nil || strings.TrimSpace(cmd.Path) == "" {
 		return func() {}, nil
 	}
 	_ = net.IPv4(127, 0, 0, 1)

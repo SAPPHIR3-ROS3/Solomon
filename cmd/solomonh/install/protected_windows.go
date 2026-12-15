@@ -1,4 +1,4 @@
-package updater
+package install
 
 import (
 	"context"
@@ -14,7 +14,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func installProtectedPermissionHelper(ctx context.Context, source, digest string, localTest bool, output io.Writer) error {
+func installProtected(ctx context.Context, source, digest string, localTest bool, output io.Writer) error {
 	system, err := windows.GetSystemDirectory()
 	if err != nil {
 		return err

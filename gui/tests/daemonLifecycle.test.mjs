@@ -26,6 +26,14 @@ test("a same-version daemon restart keeps the loaded page", () => {
   assert.equal(restarted(health(999, "v2026.1003.0", "2026-10-03T02:00:00Z")), false);
 });
 
+test("a source rebuild with an unchanged development version reloads clients", () => {
+  const restarted = daemonRestartTracker();
+  const build = (pid, source_tree) => ({ ...health(pid, "v2026.1003.0-dev"), server: { ...health(pid, "v2026.1003.0-dev").server, source_tree } });
+  assert.equal(restarted(build(123, "a".repeat(40))), false);
+  assert.equal(restarted(build(124, "a".repeat(40))), false);
+  assert.equal(restarted(build(125, "b".repeat(40))), true);
+});
+
 test("frontend transitions reload clients without requiring a daemon restart", () => {
   const changed = daemonRestartTracker();
   const normal = { ...health(123), server: { ...health(123).server, mode: "normal" } };

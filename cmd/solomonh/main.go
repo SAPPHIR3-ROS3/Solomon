@@ -9,9 +9,9 @@ import (
 	"runtime"
 	"strconv"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/wfp"
 	"golang.org/x/term"
 )
 
@@ -29,7 +29,7 @@ func run(args []string) error {
 		return fmt.Errorf("solomonh requires an elevated administrator session")
 	}
 	if len(args) == 1 && args[0] == "wfp-service" {
-		return webbridge.RunWFPService(context.Background())
+		return wfp.RunService(context.Background())
 	}
 	if len(args) == 1 && args[0] == "wfp-install" {
 		if runtime.GOOS != "windows" {
@@ -99,7 +99,7 @@ func run(args []string) error {
 		}
 	}
 	if version != agentpermissions.LocalTestHelperVersion || !agentpermissions.IsLocalTestHelper(installed) {
-		if err := updater.VerifyCurrentSignedHelper(context.Background(), version); err != nil {
+		if err := install.VerifyRunning(context.Background(), version); err != nil {
 			return fmt.Errorf("permission change requires online release verification: %w", err)
 		}
 	}

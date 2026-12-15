@@ -1,6 +1,6 @@
 //go:build linux || darwin
 
-package updater
+package install
 
 import (
 	"context"
@@ -11,7 +11,7 @@ import (
 	"strconv"
 )
 
-func installProtectedPermissionHelper(ctx context.Context, source, digest string, localTest bool, output io.Writer) error {
+func installProtected(ctx context.Context, source, digest string, localTest bool, output io.Writer) error {
 	directory, name := "/usr/local/libexec/solomon", "solomonh"
 	if runtime.GOOS == "darwin" {
 		directory, name = "/Library/PrivilegedHelperTools", "org.solomon.solomonh"

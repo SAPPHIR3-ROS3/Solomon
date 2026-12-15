@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
 	guibundle "github.com/SAPPHIR3-ROS3/Solomon/v2026/gui"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agentpermissions"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/database"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memoryprofile"
@@ -74,6 +74,9 @@ type Health struct {
 	API     string    `json:"api"`
 	GUI     string    `json:"gui"`
 	Workers string    `json:"workers"`
+	// ActiveRuns counts chat runs in progress, so an installation can wait
+	// for them before it stops the daemon.
+	ActiveRuns int `json:"active_runs"`
 }
 
 func StatePath() (string, error) {
@@ -278,6 +281,7 @@ func Run(ctx context.Context, options Options) error {
 	updateAPI := newUpdateAPI(serviceCtx, state)
 	defer updateAPI.close()
 	mux.HandleFunc("/__solomon/update", updateAPI.handle)
+	mux.HandleFunc("/__solomon/rebuild", handleSourceRebuild)
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		current := frontend.snapshot()
 		currentGUI := guiStatus
@@ -289,7 +293,7 @@ func Run(ctx context.Context, options Options) error {
 		}
 		writeJSON(w, http.StatusOK, Health{
 			OK: true, Server: current, Now: time.Now().UTC(), Uptime: time.Since(state.StartedAt).Round(time.Second).String(),
-			API: "ready", GUI: currentGUI, Workers: "ready",
+			API: "ready", GUI: currentGUI, Workers: "ready", ActiveRuns: chatAPI.activeRunCount(),
 		})
 	})
 	mux.HandleFunc("POST /_solomon/stop", func(w http.ResponseWriter, _ *http.Request) {

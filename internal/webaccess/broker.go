@@ -8,7 +8,7 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agentpermissions"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
 )
 
 type Pending struct {

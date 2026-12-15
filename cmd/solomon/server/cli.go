@@ -87,6 +87,8 @@ func Run(args []string) error {
 			return err
 		}
 		return start(mode, devDir, false)
+	case "rebuild":
+		return rebuild(args[1:])
 	case "logs":
 		interactive := len(args) == 2 && args[1] == "interactive"
 		if len(args) > 2 || (len(args) == 2 && !interactive) {
@@ -101,7 +103,7 @@ func Run(args []string) error {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: solomon server <start|customize|status|stop|restart|logs>")
+	fmt.Fprintln(os.Stderr, "usage: solomon server <start|customize|status|stop|restart|rebuild|logs>")
 }
 
 func parseStart(args []string) (string, string, error) {

@@ -1,6 +1,9 @@
 package lifecycle
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // UpdateOpsForTest lets the repository's top-level tests exercise recovery
 // without touching any running application or external release.
@@ -72,4 +75,9 @@ func StopClientForTest(executable string, pid int) error {
 		}
 	}
 	return nil
+}
+
+// WaitForIdleForTest polls a supplied active-run counter instead of a daemon.
+func WaitForIdleForTest(ctx context.Context, timeout, interval time.Duration, active func(context.Context) (int, error), waiting func(int)) error {
+	return waitForIdle(ctx, timeout, interval, active, waiting)
 }

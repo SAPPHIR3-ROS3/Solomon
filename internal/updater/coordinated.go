@@ -44,8 +44,27 @@ func launchUpdateCoordinator(tag, staged, target string) error {
 		return err
 	}
 	defer log.Close()
-	// A running .exe locks its own file. Run the helper from a separate copy.
+	args := []string{"__upgrade-runtime", tag, strconv.Itoa(os.Getpid())}
+	if staged != "" && target != "" {
+		args = append(args, staged, target)
+	}
+	if _, err := StartDetachedHelper(args, []string{"SOLOMON_BINARY=" + installedCLI}, log); err != nil {
+		return err
+	}
+	fmt.Fprintf(os.Stdout, "Solomon update coordinator started; progress: %s\n", log.Name())
+	return nil
+}
+
+// StartDetachedHelper runs this executable with args in a new session whose
+// output goes to log, so it outlives the daemon and the PTY that requested it.
+// On Windows it runs from a copy because the installed executable is replaced.
+func StartDetachedHelper(args, env []string, log *os.File) (int, error) {
+	executable, err := os.Executable()
+	if err != nil {
+		return 0, err
+	}
 	if runtime.GOOS == "windows" {
+		logDir := filepath.Dir(log.Name())
 		// Remove copies left by previous completed helpers; running .exe files
 		// remain locked and cannot be removed here.
 		oldCopies, _ := filepath.Glob(filepath.Join(logDir, "coordinator-*.exe"))
@@ -54,12 +73,12 @@ func launchUpdateCoordinator(tag, staged, target string) error {
 		}
 		source, err := os.Open(executable)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		defer source.Close()
 		copy, err := os.CreateTemp(logDir, "coordinator-*.exe")
 		if err != nil {
-			return err
+			return 0, err
 		}
 		_, err = io.Copy(copy, source)
 		closeErr := copy.Close()
@@ -68,25 +87,21 @@ func launchUpdateCoordinator(tag, staged, target string) error {
 		}
 		if err != nil {
 			os.Remove(copy.Name())
-			return err
+			return 0, err
 		}
 		executable = copy.Name()
 	}
-	args := []string{"__upgrade-runtime", tag, strconv.Itoa(os.Getpid())}
-	if staged != "" && target != "" {
-		args = append(args, staged, target)
-	}
 	command := exec.Command(executable, args...)
-	command.Env = append(os.Environ(), "SOLOMON_BINARY="+installedCLI)
+	command.Env = append(os.Environ(), env...)
 	command.Stdout, command.Stderr = log, log
 	configureCoordinator(command)
 	if err := command.Start(); err != nil {
 		if runtime.GOOS == "windows" {
 			_ = os.Remove(executable)
 		}
-		return err
+		return 0, err
 	}
+	pid := command.Process.Pid
 	_ = command.Process.Release()
-	fmt.Fprintf(os.Stdout, "Solomon update coordinator started; progress: %s\n", log.Name())
-	return nil
+	return pid, nil
 }

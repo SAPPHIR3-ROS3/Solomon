@@ -186,6 +186,7 @@ Highlights:
 | `/testweb` | Test web search config (OK / NOT OK + DuckDuckGo fallback) |
 | `/cleansessioncache` | Drop broken pasted PNG paths; strip orphaned `[img-*]` from transcript |
 | `/terminal` | Shell-first input: plain lines = shell; `!…` = AI message |
+| `/rebuild [directory] [--now]`, `/rebuild status`, `/rebuild history` | Development builds: compile and install Solomon from a source checkout, then restart it once running chats finish ([details](../development/building-and-releases.md#rebuild-from-inside-solomon)) |
 | `/version`, `/update`, `/upgrade`, `/autoupdate` | Version; check releases and refresh banner; install update; toggle startup auto-install (`autoupdate=true` installs before the prompt and restarts in the same terminal) |
 | `/configbackup` | Copy `config.toml` to `~/.solomon/backup/config.toml.<isodate>.bak` |
 | `/clear`, `/exit`, `/quit` | Clear terminal; exit REPL with resume hint |

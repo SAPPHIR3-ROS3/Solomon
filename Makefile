@@ -1,4 +1,4 @@
-.PHONY: tui-dev solomon build install hot-install install-prepare install-deploy test check-docs loc-chart server-stop desktop-dev desktop-build desktop-install gui-build gui-deps cursor-stop cursor-build cursor-bundle cursor-proxy-deps cursor-proxy-build cursor-proxy-test cursor-proxy-test-clean cloak-install clean-cursor-proxy clean-cursor-bundle clean-temp-exe
+.PHONY: tui-dev solomon build install hot-install unsigned-hot-install install-prepare install-deploy test check-docs loc-chart server-stop desktop-dev desktop-build desktop-install gui-build gui-deps cursor-stop cursor-build cursor-bundle cursor-proxy-deps cursor-proxy-build cursor-proxy-test cursor-proxy-test-clean cloak-install clean-cursor-proxy clean-cursor-bundle clean-temp-exe
 
 GOOS := $(shell go env GOOS)
 ifeq ($(GOOS),windows)
@@ -255,14 +255,22 @@ endif
 	@$(call PRINT_LINE,solomon -> $(INSTALL_BIN))
 
 # All source installations use the same runtime handoff on every platform.
+# The build runs here; the handoff runs detached and streams back, so this also
+# works from a Solomon terminal. It waits for running chats unless NOW=1.
 install hot-install desktop-install: cursor-bundle
 	@$(FIX_TTY)
 	@$(PRINT_BLANK)
 	@$(call PRINT_LINE,=== Solomon hot-install ($(VERSION)) ===)
-	go run ./scripts/hot_install "$(INSTALL_BIN)" "$(MAKE)" "$(BIN_DIR)"
+	go run ./scripts/hot_install "$(INSTALL_BIN)" "$(MAKE)" "$(BIN_DIR)" $(if $(NOW),--now)
 	@$(FIX_TTY)
 	@$(PRINT_BLANK)
 	@$(call PRINT_LINE,=== hot-install done ===)
+
+# hot-install with the Agent Permissions helper built from this checkout
+# instead of the signed release helper, for working on cmd/solomonh.
+# Linux and Windows only; asks for administrator authorization every time.
+unsigned-hot-install: export SOLOMON_TEST_UNSIGNED_HELPER := 1
+unsigned-hot-install: hot-install
 
 clean-cursor-bundle:
 ifeq ($(GOOS),windows)

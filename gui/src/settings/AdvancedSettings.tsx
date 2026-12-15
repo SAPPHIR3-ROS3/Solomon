@@ -4,6 +4,7 @@ import { refreshChatPreferences, setAdvancedSetting, useGUIChatPreferencesState 
 import { ReportButton } from "../notifications/Notifications";
 import { NewProjectDialog } from "../projects/NewProjectDialog";
 import { serverEndpoint } from "../platform";
+import { SourceRebuildSetting, sourceRebuildSearchText } from "./SourceRebuildSetting";
 import "./development-settings.css";
 
 const fields = [
@@ -26,7 +27,8 @@ export function AdvancedSettings({ query }: { query: string }) {
   const matchesDev = `Advanced Dev server Enable Vite development mode. server.dev_mode`.toLowerCase().includes(query.trim().toLowerCase());
   const matchesDirectory = `Advanced GUI source directory folder server.dev_directory`.toLowerCase().includes(query.trim().toLowerCase());
   const matchesReport = `Advanced Send report diagnostic logs note`.toLowerCase().includes(query.trim().toLowerCase());
-  if (query.trim() && !matches.length && !matchesDev && !matchesDirectory && !matchesReport) return null;
+  const matchesRebuild = sourceRebuildSearchText.toLowerCase().includes(query.trim().toLowerCase());
+  if (query.trim() && !matches.length && !matchesDev && !matchesDirectory && !matchesReport && !matchesRebuild) return null;
   return <section aria-label="Advanced settings" className="settings-models">
     <header className="settings-models-header"><h1>Advanced</h1></header>
     <div className="settings-models-content">
@@ -34,6 +36,7 @@ export function AdvancedSettings({ query }: { query: string }) {
         {matchesDev ? <DevServerSetting /> : null}
         {matchesDirectory ? <GUIDirectorySetting /> : null}
       </div> : null}
+      {matchesRebuild ? <SourceRebuildSetting /> : null}
       {matchesReport ? <ReportButton placement="settings" /> : null}
       {matches.map(({ key, ...field }) => <AutoSaveSetting key={key} id={`advanced-${key.replaceAll(".", "-")}`} {...field} saved={String(preferences.advanced[key] ?? "")} />)}
       <SettingsLoadStatus section="advanced" />
