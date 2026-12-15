@@ -7,7 +7,7 @@ import (
 	"os/exec"
 )
 
-func isolateNetwork(*exec.Cmd, string, bool) error {
+func isolateNetwork(*exec.Cmd, string, namespace) error {
 	return fmt.Errorf("managed process network isolation is unavailable on this platform")
 }
 

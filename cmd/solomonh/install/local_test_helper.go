@@ -16,9 +16,6 @@ import (
 // LocalTestHelper builds the helper from the current checkout and installs it
 // with a protected marker that lets only this build skip release verification.
 func LocalTestHelper(ctx context.Context, output io.Writer) error {
-	if runtime.GOOS != "linux" && runtime.GOOS != "windows" {
-		return fmt.Errorf("the unsigned helper test mode is available only on Linux and Windows")
-	}
 	stage, err := os.MkdirTemp("", "solomonh-local-test-*")
 	if err != nil {
 		return err

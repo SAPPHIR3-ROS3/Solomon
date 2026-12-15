@@ -11,7 +11,7 @@ import (
 
 type directApprovedKey struct{}
 
-var directProtocolPattern = regexp.MustCompile(`(?i)(?:^|[\s;&|()])(?:(?:[a-z]:)?[^\s;&|()]*[/\\])?(ping|tracert|traceroute|nslookup|dig|nc|ncat|netcat|telnet|ftp|tftp|psql|mysql|redis-cli|mongosh)(?:\.exe)?(?:\s+([^\s;&|()]+))?`)
+var directProtocolPattern = regexp.MustCompile(`(?i)(?:^|[\s;&|()])(?:(?:[a-z]:)?[^\s;&|()]*[/\\])?(ping6?|tracert|traceroute6?|tracepath|mtr|pathping|nslookup|dig|drill|whois|nc|ncat|netcat|socat|telnet|ftp|tftp|psql|mysql|mariadb|redis-cli|mongosh|mongo|sqlcmd|nmap|nping|arping|ntpdate|sntp|ldapsearch|ldapwhoami|smbclient|rpcclient|snmpget|snmpwalk|iperf3?|mosquitto_pub|mosquitto_sub|test-netconnection|test-connection|resolve-dnsname)(?:\.exe)?(?:\s+([^\s;&|()]+))?`)
 
 func WithDirectApproved(ctx context.Context) context.Context {
 	return context.WithValue(ctx, directApprovedKey{}, true)
@@ -23,12 +23,15 @@ func DirectApproved(ctx context.Context) bool {
 }
 
 func CheckDirectProtocols(ctx context.Context, command string) (bool, error) {
-	if !webaccess.Managed(ctx) || webaccess.Open(ctx) {
+	if !webaccess.Managed(ctx) {
 		return false, nil
 	}
 	matches := directProtocolPattern.FindAllStringSubmatch(command, -1)
 	if len(matches) == 0 {
 		return false, nil
+	}
+	if webaccess.Open(ctx) {
+		return true, nil
 	}
 	seen := map[string]bool{}
 	for _, match := range matches {

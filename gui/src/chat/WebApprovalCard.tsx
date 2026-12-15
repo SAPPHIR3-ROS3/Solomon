@@ -1,7 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { serverEndpoint } from "../platform";
 import "./webApproval.css";
-import { usageWebSummary } from "./usageWebSummary";
 
 type WebRequest = {
   kind?: string;
@@ -58,10 +57,6 @@ export function WebApprovalCard({ projectID, chatID, running }: {
   ) : null;
 }
 
-function linkLabel(url: string) {
-  return url.replace(/^tcp:\/\//, "").replace(/(:\/\/[^/]+|^[^/]+)\/$/, "$1");
-}
-
 function endpoint(project: string, chat: string) {
   return serverEndpoint(`/__solomon/web-access/pending?${new URLSearchParams({ project, chat })}`);
 }
@@ -71,7 +66,6 @@ function ApprovalPrompt({ request, onDecision }: { request: WebRequest; onDecisi
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const redirects = request.redirects ?? [];
-  const webUsage = request.kind === "usage" ? usageWebSummary(request.arguments) : null;
   const sections = request.sections ?? [];
   const [section, setSection] = useState(sections[0] ?? "");
   const redirectLabel = (hop: NonNullable<WebRequest["redirects"]>[number]) =>
@@ -91,17 +85,15 @@ function ApprovalPrompt({ request, onDecision }: { request: WebRequest; onDecisi
         <summary>{redirects.length} {redirects.length === 1 ? "redirect" : "redirects"} · {redirectLabel(redirects[redirects.length - 1])}</summary>
         <ol>{redirects.map((hop, index) => <li key={index}>{redirectLabel(hop)} · {hop.from} → {hop.to}</li>)}</ol>
       </details>}
-      {webUsage ? <pre className="web-approval-section web-approval-command">{[request.tool ?? "shell", webUsage.command, request.url ? linkLabel(request.url) : webUsage.targets.join(", ")].join(" → ")}</pre> : <>
-        <div className="chat-rate-limit-resume-info web-approval-info">
-          <span className="chat-rate-limit-resume-text">{request.kind === "usage" ? `Usage · ${request.host ? "Host execution" : "Sandbox action"}` : "Web access"}</span>
-          {request.method && request.method !== "GET" && <span className="chat-rate-limit-resume-text">{request.method}</span>}
-          <div className="web-approval-target">
-            <span className="chat-rate-limit-resume-models" tabIndex={0} aria-describedby={urlID}>{request.kind === "usage" ? `${request.parentTool ?? request.tool} · ${request.tool}` : request.url}</span>
-            <span className="web-approval-tooltip" id={urlID} role="tooltip">{request.kind === "usage" ? `${request.parentTool ?? request.tool} · ${request.tool}` : request.url}</span>
-          </div>
+      <div className="chat-rate-limit-resume-info web-approval-info">
+        <span className="chat-rate-limit-resume-text">{request.kind === "usage" ? `Usage · ${request.host ? "Host execution" : "Sandbox action"}` : "Web access"}</span>
+        {request.method && request.method !== "GET" && <span className="chat-rate-limit-resume-text">{request.method}</span>}
+        <div className="web-approval-target">
+          <span className="chat-rate-limit-resume-models" tabIndex={0} aria-describedby={urlID}>{request.kind === "usage" ? `${request.parentTool ?? request.tool} · ${request.tool}` : request.url}</span>
+          <span className="web-approval-tooltip" id={urlID} role="tooltip">{request.kind === "usage" ? `${request.parentTool ?? request.tool} · ${request.tool}` : request.url}</span>
         </div>
-        {request.kind === "usage" && <pre className="web-approval-section">{JSON.stringify(request.arguments, null, 2)}</pre>}
-      </>}
+      </div>
+      {request.kind === "usage" && <pre className="web-approval-section">{JSON.stringify(request.arguments, null, 2)}</pre>}
       {request.mode === "ask-new-links" && section && <label className="web-approval-section">
         Section · {sections.length === 1 ? section : <select value={section} disabled={saving}
           onChange={(event) => setSection(event.target.value)}>

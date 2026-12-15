@@ -108,6 +108,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/weblimit/` | Web backend rate-limit detection, reset handling, and browser suspensions | [MCP integration](mcp-integration.md) |
 | `internal/webaccess/` | Web permission decisions for HTTP, browser, shell, MCP, and WebSocket traffic | [Agent permissions](../user-guide/configuration.md#agent-permissions) |
 | `internal/webbridge/` | Isolated local bridge that applies the web policy to browser and WebSocket traffic | [Agent permissions](../user-guide/configuration.md#agent-permissions) |
+| `internal/webbridge/tunnel/` | Policy-checked SOCKS5 tunnel for TCP and UDP, sandbox relay and SSH wrappers | [Usage](usage.md#non-http-protocols) |
 | `internal/research/` | Research engine: asynchronous jobs, parsing, quality checks, LLM integration | [Deep research](research.md) |
 | `internal/research/html/` | HTML rendering templates for research results | [Deep research](research.md) |
 | `internal/roles/` | Manual subagent score catalog, table formatting, and role lookup | [Native tools](native-tools.md#subagent-roles) |
@@ -271,6 +272,7 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/tokcount/` | Core |
 | `internal/webaccess/` | Feature |
 | `internal/webbridge/` | Feature |
+| `internal/webbridge/tunnel/` | Feature |
 | `internal/webfetch/` | Support |
 | `internal/weblimit/` | Support |
 | `internal/tooling/` | Feature |

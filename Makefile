@@ -231,25 +231,22 @@ install-prepare:
 	@$(FIX_TTY)
 	@$(PRINT_BLANK)
 	@$(call PRINT_LINE,=== Prepare Solomon installation ($(VERSION)) ===)
-	$(call INSTALL_STEP,1/9 Build Cursor proxy,$(CURSOR_BUNDLER) build --force)
-	$(call INSTALL_STEP,2/9 Prepare embedded Cursor bundle,$(CURSOR_BUNDLER) bundle)
-	$(call INSTALL_STEP,3/9 Build production GUI and native desktop,$(MAKE) gui-build desktop-build)
+	$(call INSTALL_STEP,1/10 Build Cursor proxy,$(CURSOR_BUNDLER) build --force)
+	$(call INSTALL_STEP,2/10 Prepare embedded Cursor bundle,$(CURSOR_BUNDLER) bundle)
+	$(call INSTALL_STEP,3/10 Build production GUI and native desktop,$(MAKE) gui-build desktop-build)
 	$(call INSTALL_STEP,Build Solomon CLI,go build $(BUILD_FLAGS) -o "$(OUT)" ./cmd/solomon)
 	$(call INSTALL_STEP,Build Solomon standalone,$(STANDALONE_BUILD))
 ifneq ($(CLOAK_BROWSER_READY),1)
-	$(call INSTALL_STEP,4/9 Provision CloakBrowser,$(MAKE) cloak-install)
+	$(call INSTALL_STEP,4/10 Provision CloakBrowser,$(MAKE) cloak-install)
 else
-	$(call INSTALL_STEP_SKIPPED,4/9 Provision CloakBrowser)
+	$(call INSTALL_STEP_SKIPPED,4/10 Provision CloakBrowser)
 	@bash -c 'source scripts/install.sh; configure_runtime_defaults' >/dev/null
 endif
 
 # Called only by the coordinator, with both installed executables backed up.
 install-deploy:
-	$(call INSTALL_STEP,7/9 Install prompt templates,"$(INSTALL_BIN)" templates install)
+	$(call INSTALL_STEP,8/10 Install prompt templates,"$(INSTALL_BIN)" templates install)
 	$(CURSOR_BUNDLER) deploy-install "$(CURSOR_STAGE)" --progress
-ifeq ($(GOOS),windows)
-	$(call INSTALL_STEP,8/9 Install solomonh WFP helper,go build $(BUILD_FLAGS) -o "$(BIN_DIR)/solomonh.exe" ./cmd/solomonh && powershell -NoProfile -Command "if (-not (Test-Path '\\.\pipe\solomon-wfp')) { try { Start-Process -FilePath '$(BIN_DIR)/solomonh.exe' -ArgumentList 'wfp-install' -Verb RunAs -WindowStyle Hidden -Wait } catch {} }")
-endif
 	@$(FIX_TTY)
 	@$(PRINT_BLANK)
 	@$(call PRINT_LINE,solomon -> $(INSTALL_BIN))
@@ -268,7 +265,7 @@ install hot-install desktop-install: cursor-bundle
 
 # hot-install with the Agent Permissions helper built from this checkout
 # instead of the signed release helper, for working on cmd/solomonh.
-# Linux and Windows only; asks for administrator authorization every time.
+# Works on every platform; asks for administrator authorization every time.
 unsigned-hot-install: export SOLOMON_TEST_UNSIGNED_HELPER := 1
 unsigned-hot-install: hot-install
 

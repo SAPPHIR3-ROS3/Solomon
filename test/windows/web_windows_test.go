@@ -20,11 +20,22 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge/tunnel"
 )
 
 func TestMain(m *testing.M) {
 	if len(os.Args) >= 2 && os.Args[1] == "web-proxy-child" {
 		os.Exit(webbridge.RunProxyChild(os.Args[2:]))
+	}
+	if len(os.Args) >= 2 && os.Args[1] == "web-ssh" {
+		os.Exit(tunnel.RunSSH(os.Args[2:]))
+	}
+	if len(os.Args) >= 2 && os.Args[1] == "web-connect" {
+		if err := tunnel.RunConnect(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		os.Exit(0)
 	}
 	os.Exit(m.Run())
 }

@@ -3,17 +3,21 @@ package isolation
 import (
 	"context"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 	"os"
 	"os/exec"
 	"path/filepath"
 )
 
-func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket string) (func(), error) {
+func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket string) (func(), error) {
 	roots, err := allowedRoots(policy)
 	if err != nil {
 		return nil, err
 	}
 	args := []string{"--die-with-parent", "--new-session", "--unshare-all", "--cap-drop", "ALL", "--clearenv", "--setenv", "PATH", "/tmp/solomon-tools:/usr/local/bin:/usr/bin:/bin", "--setenv", "HOME", "/tmp", "--tmpfs", "/"}
+	if webbridge.DirectApproved(ctx) {
+		args = append(args, "--share-net")
+	}
 	system := false
 	for _, root := range roots {
 		if root == "/" {

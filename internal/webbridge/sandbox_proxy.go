@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"time"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge/tunnel"
 )
 
 const relayPasswordEnv = "SOLOMON_WEB_RELAY_PASSWORD"
@@ -23,7 +25,7 @@ func ProxySocketPath(gatewaySocket string) string {
 
 func ConfigureSandboxProxy(ctx context.Context, cmd *exec.Cmd, gatewaySocket string) (func(), error) {
 	if runtime.GOOS == "darwin" {
-		return configureDarwinSandboxProxy(ctx, cmd)
+		return configureDarwinSandboxProxy(ctx, cmd, gatewaySocket)
 	}
 	ca, err := createProxyCA(filepath.Dir(gatewaySocket))
 	if err != nil {
@@ -51,11 +53,19 @@ func ConfigureSandboxProxy(ctx context.Context, cmd *exec.Cmd, gatewaySocket str
 		}),
 	}
 	go func() { _ = server.Serve(listener) }()
+	forwarding, err := tunnel.StartUnix(policy, tunnel.SocketPath(gatewaySocket))
+	if err != nil {
+		cancel()
+		_ = server.Close()
+		_ = os.RemoveAll(filepath.Dir(ca.certPath))
+		return nil, err
+	}
 	cmd.Env = setEnvVar(cmd.Environ(), relayPasswordEnv, password)
 	cmd.Env = setEnvVar(cmd.Env, "SSL_CERT_FILE", ca.bundlePath)
 	cmd.Env = setEnvVar(cmd.Env, "GIT_SSL_CAINFO", ca.bundlePath)
 	cmd.Env = setEnvVar(cmd.Env, "NODE_EXTRA_CA_CERTS", ca.certPath)
 	return func() {
+		forwarding.Close()
 		cancel()
 		_ = server.Close()
 		_ = listener.Close()

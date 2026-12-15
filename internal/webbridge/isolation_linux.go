@@ -9,13 +9,21 @@ import (
 	"syscall"
 )
 
-var namespaceLoopback = sync.OnceValue(probeNamespaceLoopback)
+var namespaceLoopback = func(mode namespace) bool {
+	if mode == namespaceBrowser {
+		return browserLoopback()
+	}
+	return shellLoopback()
+}
 
-func isolateNetwork(cmd *exec.Cmd, _ string, browser bool) error {
-	if browser && !namespaceLoopback() {
+var browserLoopback = sync.OnceValue(func() bool { return probeNamespaceLoopback(namespaceBrowser) })
+var shellLoopback = sync.OnceValue(func() bool { return probeNamespaceLoopback(namespaceShell) })
+
+func isolateNetwork(cmd *exec.Cmd, _ string, mode namespace) error {
+	if !namespaceLoopback(mode) {
 		return isolateWithBubblewrap(cmd)
 	}
-	return isolateWithNamespaces(cmd, browser)
+	return isolateWithNamespaces(cmd, mode)
 }
 
 func isolateWithBubblewrap(cmd *exec.Cmd) error {
@@ -28,13 +36,13 @@ func isolateWithBubblewrap(cmd *exec.Cmd) error {
 	return nil
 }
 
-func probeNamespaceLoopback() bool {
+func probeNamespaceLoopback(mode namespace) bool {
 	target, err := exec.LookPath("true")
 	if err != nil {
 		return true
 	}
 	probe := exec.Command(target)
-	if err := isolateWithNamespaces(probe, true); err != nil {
+	if err := isolateWithNamespaces(probe, mode); err != nil {
 		return false
 	}
 	return probe.Run() == nil
@@ -42,11 +50,11 @@ func probeNamespaceLoopback() bool {
 
 func SetNamespaceLoopbackForTest(allowed bool) func() {
 	previous := namespaceLoopback
-	namespaceLoopback = func() bool { return allowed }
+	namespaceLoopback = func(namespace) bool { return allowed }
 	return func() { namespaceLoopback = previous }
 }
 
-func isolateWithNamespaces(cmd *exec.Cmd, browser bool) error {
+func isolateWithNamespaces(cmd *exec.Cmd, mode namespace) error {
 	if cmd.SysProcAttr == nil {
 		cmd.SysProcAttr = &syscall.SysProcAttr{}
 	}
@@ -55,17 +63,19 @@ func isolateWithNamespaces(cmd *exec.Cmd, browser bool) error {
 	attr.UidMappings = []syscall.SysProcIDMap{{ContainerID: os.Geteuid(), HostID: os.Geteuid(), Size: 1}}
 	attr.GidMappings = []syscall.SysProcIDMap{{ContainerID: os.Getegid(), HostID: os.Getegid(), Size: 1}}
 	attr.GidMappingsEnableSetgroups = false
-	if browser {
+	if mode == namespaceBrowser {
 		attr.UidMappings[0].ContainerID = 0
 		attr.GidMappings[0].ContainerID = 0
 		attr.Credential = &syscall.Credential{NoSetGroups: true}
-		executable, err := os.Executable()
-		if err != nil {
-			return err
-		}
-		cmd.Args = append([]string{executable, "web-browser-child", cmd.Path}, cmd.Args[1:]...)
-		cmd.Path = executable
+	} else {
+		attr.AmbientCaps = append(attr.AmbientCaps, unix.CAP_NET_ADMIN)
 	}
+	executable, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	cmd.Args = append([]string{executable, "web-browser-child", cmd.Path}, cmd.Args[1:]...)
+	cmd.Path = executable
 	return nil
 }
 
@@ -88,6 +98,12 @@ func RunBrowserChild(args []string) error {
 	loopback.SetUint16(loopback.Uint16() | unix.IFF_UP)
 	if err := unix.IoctlIfreq(fd, unix.SIOCSIFFLAGS, loopback); err != nil {
 		return fmt.Errorf("enable browser namespace loopback: %w", err)
+	}
+	if os.Getuid() != 0 {
+		if err := unix.Prctl(unix.PR_CAP_AMBIENT, unix.PR_CAP_AMBIENT_CLEAR_ALL, 0, 0, 0); err != nil {
+			return err
+		}
+		return unix.Exec(args[0], args, os.Environ())
 	}
 	const secureNoRoot = 1
 	const secureNoRootLocked = 2

@@ -1,0 +1,235 @@
+//go:build windows
+
+package wfp
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"strings"
+	"sync"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/svc"
+)
+
+const (
+	serviceName      = "SolomonWFP"
+	defaultPipe      = `\\.\pipe\solomon-wfp`
+	pipeSDDL         = "D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x12019b;;;AU)"
+	pipeRejectRemote = 0x00000008
+	managedSIDPrefix = "S-1-9-"
+)
+
+func pipeName() string {
+	if name := os.Getenv("SOLOMON_WFP_PIPE"); strings.HasPrefix(name, defaultPipe+"-") {
+		return name
+	}
+	return defaultPipe
+}
+
+type request struct {
+	Action string `json:"action"`
+	SID    string `json:"sid,omitempty"`
+	ID     uint64 `json:"id,omitempty"`
+}
+
+type response struct {
+	OK    bool   `json:"ok"`
+	ID    uint64 `json:"id,omitempty"`
+	Error string `json:"error,omitempty"`
+}
+
+type guard struct {
+	mu      sync.Mutex
+	engine  *engine
+	next    uint64
+	active  map[uint64]string
+	permits []uint64
+	blocks  []uint64
+}
+
+func (g *guard) apply(sid string) (uint64, error) {
+	if !strings.HasPrefix(sid, managedSIDPrefix) {
+		return 0, fmt.Errorf("unsupported command identity")
+	}
+	if _, err := windows.StringToSid(sid); err != nil {
+		return 0, err
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.next++
+	id := g.next
+	g.active[id] = sid
+	if err := g.rebuild(); err != nil {
+		delete(g.active, id)
+		_ = g.rebuild()
+		return 0, err
+	}
+	return id, nil
+}
+
+func (g *guard) release(id uint64) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if _, ok := g.active[id]; !ok {
+		return nil
+	}
+	delete(g.active, id)
+	return g.rebuild()
+}
+
+func (g *guard) rebuild() error {
+	if len(g.active) == 0 {
+		g.engine.remove(g.blocks)
+		g.engine.remove(g.permits)
+		g.blocks, g.permits = nil, nil
+		return nil
+	}
+	sids := make([]string, 0, len(g.active))
+	for _, sid := range g.active {
+		sids = append(sids, sid)
+	}
+	permits, err := g.engine.addPermits(sids)
+	if err != nil {
+		return err
+	}
+	g.engine.remove(g.permits)
+	g.permits = permits
+	if len(g.blocks) == 0 {
+		blocks, err := g.engine.addBlocks()
+		if err != nil {
+			return err
+		}
+		g.blocks = blocks
+	}
+	return nil
+}
+
+func RunService(ctx context.Context) error {
+	service, err := svc.IsWindowsService()
+	if err != nil {
+		return err
+	}
+	if !service {
+		return serve(ctx)
+	}
+	return svc.Run(serviceName, handler{})
+}
+
+type handler struct{}
+
+func (handler) Execute(_ []string, requests <-chan svc.ChangeRequest, status chan<- svc.Status) (bool, uint32) {
+	status <- svc.Status{State: svc.StartPending}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- serve(ctx) }()
+	status <- svc.Status{State: svc.Running, Accepts: svc.AcceptStop | svc.AcceptShutdown}
+	for {
+		select {
+		case err := <-done:
+			cancel()
+			if err != nil {
+				return true, 1
+			}
+			return false, 0
+		case change := <-requests:
+			switch change.Cmd {
+			case svc.Interrogate:
+				status <- change.CurrentStatus
+			case svc.Stop, svc.Shutdown:
+				status <- svc.Status{State: svc.StopPending}
+				cancel()
+				return false, 0
+			}
+		}
+	}
+}
+
+func serve(ctx context.Context) error {
+	current, err := openEngine()
+	if err != nil {
+		return err
+	}
+	defer current.close()
+	state := &guard{engine: current, active: map[uint64]string{}}
+	descriptor, err := windows.SecurityDescriptorFromString(pipeSDDL)
+	if err != nil {
+		return err
+	}
+	attributes := &windows.SecurityAttributes{Length: uint32(unsafe.Sizeof(windows.SecurityAttributes{})), SecurityDescriptor: descriptor}
+	name, err := windows.UTF16PtrFromString(pipeName())
+	if err != nil {
+		return err
+	}
+	mode := uint32(windows.PIPE_ACCESS_DUPLEX | windows.FILE_FLAG_FIRST_PIPE_INSTANCE)
+	for ctx.Err() == nil {
+		h, err := windows.CreateNamedPipe(name, mode, windows.PIPE_TYPE_BYTE|windows.PIPE_READMODE_BYTE|windows.PIPE_WAIT|pipeRejectRemote, windows.PIPE_UNLIMITED_INSTANCES, 4096, 4096, 0, attributes)
+		if err != nil {
+			return err
+		}
+		mode = windows.PIPE_ACCESS_DUPLEX
+		stop := context.AfterFunc(ctx, func() { _ = windows.CloseHandle(h) })
+		err = windows.ConnectNamedPipe(h, nil)
+		stopped := !stop()
+		if stopped {
+			return ctx.Err()
+		}
+		if err != nil && err != windows.ERROR_PIPE_CONNECTED {
+			_ = windows.CloseHandle(h)
+			continue
+		}
+		go handle(h, state)
+	}
+	return ctx.Err()
+}
+
+func handle(h windows.Handle, state *guard) {
+	defer windows.CloseHandle(h)
+	conn := &pipeConn{h: h}
+	scanner := bufio.NewScanner(conn)
+	if !scanner.Scan() {
+		return
+	}
+	var req request
+	result := response{OK: true}
+	if err := json.Unmarshal(scanner.Bytes(), &req); err != nil {
+		result = response{Error: err.Error()}
+	} else {
+		switch req.Action {
+		case "apply":
+			id, err := state.apply(req.SID)
+			result = response{OK: err == nil, ID: id}
+			if err != nil {
+				result.Error = err.Error()
+			}
+		case "remove":
+			if err := state.release(req.ID); err != nil {
+				result = response{Error: err.Error()}
+			}
+		default:
+			result = response{Error: "unknown action"}
+		}
+	}
+	data, _ := json.Marshal(result)
+	_, _ = conn.Write(append(data, '\n'))
+}
+
+type pipeConn struct {
+	h windows.Handle
+}
+
+func (p *pipeConn) Read(b []byte) (int, error) {
+	var n uint32
+	err := windows.ReadFile(p.h, b, &n, nil)
+	return int(n), err
+}
+
+func (p *pipeConn) Write(b []byte) (int, error) {
+	var n uint32
+	err := windows.WriteFile(p.h, b, &n, nil)
+	return int(n), err
+}

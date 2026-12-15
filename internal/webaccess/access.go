@@ -20,7 +20,6 @@ type Request struct {
 	ParentTool string          `json:"parentTool,omitempty"`
 	Host       bool            `json:"host,omitempty"`
 	URL        string          `json:"url,omitempty"`
-	Command    string          `json:"command,omitempty"`
 	Sections   []string        `json:"sections,omitempty"`
 	Reusable   bool            `json:"reusable,omitempty"`
 	Method     string          `json:"method,omitempty"`
@@ -140,8 +139,8 @@ func Redirects(req *http.Request) []Redirect {
 
 func canonical(raw string) (string, error) {
 	u, err := url.Parse(raw)
-	if err != nil || u.Hostname() == "" || u.User != nil || (u.Scheme != "https" && u.Scheme != "http" && u.Scheme != "ws" && u.Scheme != "wss" && u.Scheme != "tcp" && u.Scheme != "direct") {
-		return "", fmt.Errorf("web access requires a valid HTTP, WebSocket, TCP, or direct URL without credentials")
+	if err != nil || u.Hostname() == "" || u.User != nil || (u.Scheme != "https" && u.Scheme != "http" && u.Scheme != "ws" && u.Scheme != "wss" && u.Scheme != "tcp" && u.Scheme != "udp" && u.Scheme != "direct") {
+		return "", fmt.Errorf("web access requires a valid HTTP, WebSocket, TCP, UDP, or direct URL without credentials")
 	}
 	endpoint := path.Clean(u.Path)
 	if endpoint == "/__solomon" || strings.HasPrefix(endpoint, "/__solomon/") {
@@ -186,11 +185,10 @@ type Grant struct {
 	Chat    string `json:"chat,omitempty"`
 	URL     string `json:"url"`
 	Section bool   `json:"section"`
-	Command string `json:"command,omitempty"`
 }
 
 func (grant Grant) Matches(req Request) bool {
-	if !req.Reusable || grant.Command != req.Command {
+	if !req.Reusable {
 		return false
 	}
 	if !grant.Section {

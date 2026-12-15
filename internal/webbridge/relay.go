@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge/tunnel"
 )
 
 func RunProxyChild(args []string) int {
@@ -50,6 +52,16 @@ func runProxyChild(args []string) error {
 	ca := &proxyCA{bundlePath: os.Getenv("SSL_CERT_FILE"), certPath: os.Getenv("NODE_EXTRA_CA_CERTS")}
 	configureProxyEnv(cmd, endpoint.String(), ca)
 	cmd.Env = setEnvVar(cmd.Env, relayPasswordEnv, "")
+	forwarding, err := tunnel.StartRelay(tunnel.SocketPath(os.Getenv(socketEnv)))
+	if err != nil {
+		return err
+	}
+	defer forwarding.Close()
+	closeForwarding, err := configureForwarding(cmd, forwarding.Addr(), "", "", true)
+	if err != nil {
+		return err
+	}
+	defer closeForwarding()
 	return runRelayCommand(cmd)
 }
 

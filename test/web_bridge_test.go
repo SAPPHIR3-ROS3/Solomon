@@ -371,13 +371,33 @@ func (w streamingGitResponse) WriteHeader(status int) {
 	_ = http.NewResponseController(w.ResponseWriter).Flush()
 }
 
+func realGit() (string, error) {
+	lookup, err := exec.LookPath("git")
+	if err != nil {
+		return "", err
+	}
+	output, err := exec.Command(lookup, "--exec-path").Output()
+	if err != nil {
+		return lookup, nil
+	}
+	name := "git"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	candidate := filepath.Join(strings.TrimSpace(string(output)), name)
+	if info, err := os.Stat(candidate); err == nil && info.Mode().IsRegular() {
+		return candidate, nil
+	}
+	return lookup, nil
+}
+
 func testManagedProxyGit(t *testing.T, sandbox bool) {
 	if runtime.GOOS == "linux" && sandbox {
 		if _, err := exec.LookPath("bwrap"); err != nil {
 			t.Skip("requires Bubblewrap")
 		}
 	}
-	gitPath, err := exec.LookPath("git")
+	gitPath, err := realGit()
 	if err != nil {
 		t.Skip("requires Git")
 	}

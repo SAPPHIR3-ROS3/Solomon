@@ -3,6 +3,7 @@ package test
 import (
 	"fmt"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge/tunnel"
 	"os"
 	"testing"
 
@@ -34,6 +35,16 @@ func TestMain(m *testing.M) {
 			os.Exit(1)
 		}
 		return
+	}
+	if len(os.Args) >= 2 && os.Args[1] == "web-connect" {
+		if err := tunnel.RunConnect(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	if len(os.Args) >= 2 && os.Args[1] == "web-ssh" {
+		os.Exit(tunnel.RunSSH(os.Args[2:]))
 	}
 	if len(os.Args) >= 2 && os.Args[1] == "sandbox-worker" {
 		sandboxworker.Main()

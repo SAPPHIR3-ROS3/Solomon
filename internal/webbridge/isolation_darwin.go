@@ -6,9 +6,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge/tunnel"
 )
 
-func isolateNetwork(cmd *exec.Cmd, socket string, browser bool) error {
+func isolateNetwork(cmd *exec.Cmd, socket string, mode namespace) error {
+	browser := mode == namespaceBrowser
 	const seatbelt = "/usr/bin/sandbox-exec"
 	if _, err := os.Stat(seatbelt); err != nil {
 		return fmt.Errorf("managed Web isolation requires the macOS sandbox: %w", err)
@@ -29,6 +32,7 @@ func isolateNetwork(cmd *exec.Cmd, socket string, browser bool) error {
 	}
 	if !browser {
 		profile += "(allow network-outbound (remote unix-socket (path-literal (param \"PROXY_SOCKET\"))))"
+		profile += "(allow network-bind (local ip \"localhost:*\"))(allow network-inbound (local ip \"localhost:*\"))"
 	}
 	if allow := darwinProxyAllow(cmd); allow != "" {
 		profile += allow
@@ -43,13 +47,12 @@ func RunBrowserChild([]string) error {
 }
 
 func darwinProxyAllow(cmd *exec.Cmd) string {
-	addr := getEnvVar(cmd.Env, DarwinProxyEnv)
-	if addr == "" {
-		return ""
+	var profile string
+	for _, key := range []string{DarwinProxyEnv, tunnel.ProxyEnv, tunnel.UDPEnv} {
+		_, port, err := net.SplitHostPort(getEnvVar(cmd.Env, key))
+		if err == nil && port != "" {
+			profile += "\n (allow network-outbound (remote ip \"localhost:" + port + "\"))"
+		}
 	}
-	_, port, err := net.SplitHostPort(addr)
-	if err != nil || port == "" {
-		return ""
-	}
-	return "\n (allow network-outbound (remote ip \"localhost:" + port + "\"))"
+	return profile
 }

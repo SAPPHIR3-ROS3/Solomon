@@ -17,7 +17,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -146,51 +145,6 @@ func (ca *proxyCA) certForHost(host string) (*tls.Certificate, error) {
 	ca.certs[host] = leaf
 	ca.mu.Unlock()
 	return leaf, nil
-}
-
-func isolateProxy(ctx context.Context, cmd *exec.Cmd) (func(), error) {
-	// Scope trust to this command so a long-lived daemon never reuses an expired CA.
-	ca, err := createProxyCA("")
-	if err != nil {
-		return nil, fmt.Errorf("initialize managed web proxy CA: %w", err)
-	}
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		_ = os.RemoveAll(filepath.Dir(ca.certPath))
-		return nil, fmt.Errorf("start managed web proxy: %w", err)
-	}
-	policy, cancel := context.WithCancel(ctx)
-	p := &interceptProxy{policy: policy, ca: ca}
-	server := &http.Server{Handler: p}
-	go func() { _ = server.Serve(listener) }()
-
-	configureProxyEnv(cmd, "http://"+listener.Addr().String(), ca)
-	socksAddr, closeSOCKS, err := startSOCKS5Tunnel(policy)
-	if err != nil {
-		cancel()
-		_ = server.Close()
-		_ = listener.Close()
-		_ = os.RemoveAll(filepath.Dir(ca.certPath))
-		return nil, err
-	}
-	configureSOCKS5Env(cmd, socksAddr)
-	closeWFP, err := applyWFP(policy, cmd)
-	if err != nil {
-		closeSOCKS()
-		cancel()
-		_ = server.Close()
-		_ = listener.Close()
-		_ = os.RemoveAll(filepath.Dir(ca.certPath))
-		return nil, err
-	}
-	return func() {
-		closeWFP()
-		closeSOCKS()
-		cancel()
-		_ = server.Close()
-		_ = listener.Close()
-		_ = os.RemoveAll(filepath.Dir(ca.certPath))
-	}, nil
 }
 
 type interceptProxy struct {

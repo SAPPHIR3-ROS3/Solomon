@@ -253,13 +253,6 @@ func decodeArguments(raw string) map[string]any {
 }
 
 func toolInput(name string, args map[string]any, raw string) string {
-	if name == "httpRequest" {
-		method := strings.ToUpper(strings.TrimSpace(stringField(args, "method")))
-		if method == "" {
-			method = "GET"
-		}
-		return strings.TrimSpace(method + " " + stringField(args, "url"))
-	}
 	keys := []string{"source", "command", "path", "task", "query", "name", "pattern", "url", "id"}
 	for _, key := range keys {
 		if value := stringField(args, key); value != "" {

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	helperinstall "github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge/tunnel"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -174,11 +175,13 @@ func main() {
 			}
 			return
 		case "web-connect":
-			if err := webbridge.RunWebConnect(os.Args[2:]); err != nil {
+			if err := tunnel.RunConnect(os.Args[2:]); err != nil {
 				fmt.Fprintln(os.Stderr, err)
 				os.Exit(1)
 			}
 			return
+		case "web-ssh":
+			os.Exit(tunnel.RunSSH(os.Args[2:]))
 		case "web-proxy-child":
 			os.Exit(webbridge.RunProxyChild(os.Args[2:]))
 		case "web-browser-child":

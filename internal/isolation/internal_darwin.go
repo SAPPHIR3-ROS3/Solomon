@@ -8,14 +8,16 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge/tunnel"
 )
 
-func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket string) (func(), error) {
+func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket string) (func(), error) {
 	roots, err := allowedRoots(policy)
 	if err != nil {
 		return nil, err
@@ -76,7 +78,11 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 		profile += fmt.Sprintf("(allow network-outbound (remote unix-socket (path-literal %s)))", strconv.Quote(socket))
 		profile += fmt.Sprintf("(allow network-outbound (remote unix-socket (path-literal %s)))(allow file-read* (subpath %s))",
 			strconv.Quote(webbridge.ProxySocketPath(socket)), strconv.Quote(filepath.Dir(socket)))
-		if addr := policy.Environment[webbridge.DarwinProxyEnv]; addr != "" {
+		for _, key := range []string{webbridge.DarwinProxyEnv, tunnel.ProxyEnv, tunnel.UDPEnv} {
+			addr := policy.Environment[key]
+			if addr == "" {
+				continue
+			}
 			_, port, err := net.SplitHostPort(addr)
 			if err != nil {
 				cleanup()
@@ -84,6 +90,16 @@ func internal(_ context.Context, cmd *exec.Cmd, policy usage.Policy, socket stri
 			}
 			profile += fmt.Sprintf("(allow network-outbound (remote ip \"localhost:%s\"))", port)
 		}
+		profile += `(allow network-bind (local ip "localhost:*"))(allow network-inbound (local ip "localhost:*"))`
+		if executable, err := os.Executable(); err == nil {
+			profile += fmt.Sprintf("(allow file-read* (literal %s))", strconv.Quote(executable))
+		}
+		if shims := policy.Environment[tunnel.ShimEnv]; shims != "" {
+			cmd.Env[0] = "PATH=" + shims + string(os.PathListSeparator) + strings.TrimPrefix(cmd.Env[0], "PATH=")
+		}
+	}
+	if webbridge.DirectApproved(ctx) {
+		profile += "(allow network*)"
 	}
 	args := []string{"-p", profile, cmd.Path}
 	args = append(args, cmd.Args[1:]...)

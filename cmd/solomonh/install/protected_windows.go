@@ -11,20 +11,17 @@ import (
 	"strings"
 	"unicode/utf16"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/wfp"
 	"golang.org/x/sys/windows"
 )
 
+func quote(value string) string { return "'" + strings.ReplaceAll(value, "'", "''") + "'" }
+
 func installProtected(ctx context.Context, source, digest string, localTest bool, _ Elevation, output io.Writer) error {
-	system, err := windows.GetSystemDirectory()
-	if err != nil {
-		return err
-	}
 	root, err := windows.KnownFolderPath(windows.FOLDERID_ProgramFiles, 0)
 	if err != nil {
 		return err
 	}
-	powershell := filepath.Join(system, "WindowsPowerShell", "v1.0", "powershell.exe")
-	quote := func(value string) string { return "'" + strings.ReplaceAll(value, "'", "''") + "'" }
 	script := fmt.Sprintf("$source = %s\n$digest = %s\n$directory = %s\n$localTest = $%t\n", quote(source), quote(digest), quote(filepath.Join(root, "Solomon")), localTest) + `
 $ErrorActionPreference = 'Stop'
 $admins = [System.Security.Principal.SecurityIdentifier]::new('S-1-5-32-544')
@@ -79,8 +76,9 @@ try {
     if ($restart) { Stop-Service -Name SolomonWFP -Force }
     try {
         Publish-ProtectedFile $stage $destination $public
-    } finally {
-        if ($restart) { Start-Service -Name SolomonWFP }
+    } catch {
+        if ($restart) { Start-Service -Name SolomonWFP -ErrorAction SilentlyContinue }
+        throw
     }
     if ($localTest) {
         $stagedMarker = Join-Path $stageDirectory 'test-sha256'
@@ -92,10 +90,29 @@ try {
         Assert-ProtectedFileDestination $marker
         Remove-Item -LiteralPath $marker -Force
     }
+    & $destination wfp-install
+    if ($LASTEXITCODE -ne 0) { throw 'SolomonWFP service installation failed' }
 } finally {
     Remove-Item -LiteralPath $stageDirectory -Force -Recurse
 }
 `
+	return runElevated(ctx, script, output)
+}
+
+func ensureFilterService(ctx context.Context, installed string, output io.Writer) error {
+	if wfp.Ready(installed) == nil {
+		return nil
+	}
+	fmt.Fprintln(output, "Repairing the SolomonWFP service requires administrator authorization.")
+	return runElevated(ctx, fmt.Sprintf("$ErrorActionPreference = 'Stop'\n& %s wfp-install\nexit $LASTEXITCODE\n", quote(installed)), output)
+}
+
+func runElevated(ctx context.Context, script string, output io.Writer) error {
+	system, err := windows.GetSystemDirectory()
+	if err != nil {
+		return err
+	}
+	powershell := filepath.Join(system, "WindowsPowerShell", "v1.0", "powershell.exe")
 	encode := func(value string) string {
 		units := utf16.Encode([]rune(value))
 		data := make([]byte, len(units)*2)

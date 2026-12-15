@@ -76,3 +76,5 @@ fi
 	command.Stdin, command.Stdout, command.Stderr = os.Stdin, output, output
 	return command.Run()
 }
+
+func ensureFilterService(context.Context, string, io.Writer) error { return nil }

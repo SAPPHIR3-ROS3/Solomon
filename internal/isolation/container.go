@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"fmt"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -23,7 +24,11 @@ func container(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket s
 		return err
 	}
 	name := "solomon-sandbox-" + rand.Text()
-	args := []string{"run", "--rm", "--interactive", "--pull=never", "--name", name, "--network=none", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=4096", "--tmpfs", "/tmp:rw,nosuid,nodev", "--tmpfs", "/run:rw,nosuid,nodev", "--workdir", cmd.Dir, "--env", "HOME=/tmp", "--env", "PATH=/tmp/solomon-tools:/usr/local/bin:/usr/bin:/bin"}
+	network := "--network=none"
+	if webbridge.DirectApproved(ctx) {
+		network = "--network=bridge"
+	}
+	args := []string{"run", "--rm", "--interactive", "--pull=never", "--name", name, network, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=4096", "--tmpfs", "/tmp:rw,nosuid,nodev", "--tmpfs", "/run:rw,nosuid,nodev", "--workdir", cmd.Dir, "--env", "HOME=/tmp", "--env", "PATH=/tmp/solomon-tools:/usr/local/bin:/usr/bin:/bin"}
 	if runtime.GOOS != "windows" {
 		if policy.Backend == "podman" {
 			args = append(args, "--userns=keep-id")

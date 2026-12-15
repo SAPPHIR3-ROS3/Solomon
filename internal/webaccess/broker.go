@@ -103,12 +103,12 @@ func (b *Broker) Decide(chat, id, action, section string) error {
 		return fmt.Errorf("web request is no longer pending")
 	}
 	pending := entries[index]
-	if action != "deny" && pending.Mode != "usage" {
+	if action != "deny" && pending.Kind != "usage" {
 		if _, err := agentpermissions.Active().ResolveWebAccess(pending.Mode); err != nil {
 			return err
 		}
 	}
-	if pending.Mode == "usage" && action != "once" && action != "deny" {
+	if pending.Kind == "usage" && action != "once" && action != "deny" {
 		return fmt.Errorf("Usage requires an exact single-action decision")
 	}
 	var grant Grant
@@ -122,12 +122,12 @@ func (b *Broker) Decide(chat, id, action, section string) error {
 		if pending.Mode != "ask-new-links" || !pending.Reusable {
 			return fmt.Errorf("approval scope is unavailable")
 		}
-		grant = Grant{URL: pending.URL, Command: pending.Command}
+		grant = Grant{URL: pending.URL}
 		if action != "link" {
 			if !slices.Contains(pending.Sections, section) {
 				return fmt.Errorf("section does not cover the requested URL")
 			}
-			grant = Grant{URL: section, Section: true, Command: pending.Command}
+			grant = Grant{URL: section, Section: true}
 		}
 		if action == "chat-section" {
 			grant.Chat = chat

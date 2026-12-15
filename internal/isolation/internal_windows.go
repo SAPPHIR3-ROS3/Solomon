@@ -149,6 +149,15 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 	if privateSID != nil {
 		tokenCapabilities = append(tokenCapabilities, windows.SIDAndAttributes{Sid: privateSID, Attributes: windows.SE_GROUP_ENABLED})
 	}
+	if webbridge.DirectApproved(ctx) {
+		for _, value := range []string{"S-1-15-3-1", "S-1-15-3-2", "S-1-15-3-3"} {
+			sid, err := windows.StringToSid(value)
+			if err != nil {
+				return fail(err)
+			}
+			tokenCapabilities = append(tokenCapabilities, windows.SIDAndAttributes{Sid: sid, Attributes: windows.SE_GROUP_ENABLED})
+		}
+	}
 	if len(tokenCapabilities) != 0 {
 		capabilities.Capabilities = &tokenCapabilities[0]
 		capabilities.Count = uint32(len(tokenCapabilities))

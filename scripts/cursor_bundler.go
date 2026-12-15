@@ -206,13 +206,13 @@ func deployInstall(stage string, showProgress ...bool) error {
 	}
 	progress := len(showProgress) > 0 && showProgress[0]
 	if progress {
-		fmt.Println("\n── 8/9 Stop Cursor sidecar ──")
+		fmt.Println("\n── 9/10 Stop Cursor sidecar ──")
 	}
 	if err := cmdStop(); err != nil {
 		return err
 	}
 	if progress {
-		fmt.Println("\n── 9/9 Deploy Cursor integration ──")
+		fmt.Println("\n── 10/10 Deploy Cursor integration ──")
 	}
 	if err := updater.CommitDirectoryInstall(stage, dir); err != nil {
 		return err

@@ -281,7 +281,7 @@ func (p plan) install(ctx context.Context, out io.Writer) error {
 		return p.prepare(ctx, out)
 	}
 	deploy := func() error {
-		step(out, 6, "Install Solomon CLI, desktop and standalone")
+		step(out, 7, "Install Solomon CLI, desktop and standalone")
 		if err := updater.CommitInstall(stagedCLI, p.Target); err != nil {
 			return err
 		}
@@ -307,7 +307,7 @@ func (p plan) install(ctx context.Context, out io.Writer) error {
 		return lifecycle.HotInstallWithProgress(ctx, p.Target, gui, install, func(phase string) {
 			switch phase {
 			case "stop":
-				step(out, 5, "Stop Solomon server and native clients")
+				step(out, 6, "Stop Solomon server and native clients")
 				sourcebuild.ReportPhase(sourcebuild.PhaseInstalling, "Stopping Solomon and installing the new build")
 			case "start":
 				fmt.Fprintln(out, "\nRestarting and verifying Solomon server and native clients...")
@@ -324,6 +324,7 @@ func (p plan) install(ctx context.Context, out io.Writer) error {
 // installPermissionHelper installs or updates the Agent Permissions helper
 // (solomonh). Only a changed helper needs administrator authorization.
 func installPermissionHelper(ctx context.Context, out io.Writer, interactive bool) error {
+	step(out, 5, "Install Agent Permissions helper")
 	if os.Getenv("SOLOMON_TEST_UNSIGNED_HELPER") == "1" {
 		return helperinstall.LocalTestHelper(ctx, out)
 	}
@@ -361,7 +362,7 @@ func waitIdleBudget(raw string, set, inside, now bool) (time.Duration, error) {
 }
 
 func step(out io.Writer, number int, label string) {
-	fmt.Fprintf(out, "\n── %d/9 %s ──\n", number, label)
+	fmt.Fprintf(out, "\n── %d/10 %s ──\n", number, label)
 }
 
 func fail(err error) {

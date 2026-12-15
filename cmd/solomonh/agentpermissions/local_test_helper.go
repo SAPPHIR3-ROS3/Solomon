@@ -5,16 +5,12 @@ import (
 	"encoding/hex"
 	"io"
 	"os"
-	"runtime"
 	"strings"
 )
 
 const LocalTestHelperVersion = "local-permission-test"
 
 func IsLocalTestHelper(path string) bool {
-	if runtime.GOOS != "linux" && runtime.GOOS != "windows" {
-		return false
-	}
 	installed, err := InstalledHelper()
 	if err != nil || installed != path {
 		return false

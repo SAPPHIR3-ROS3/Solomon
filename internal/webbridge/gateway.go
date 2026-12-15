@@ -22,41 +22,6 @@ import (
 const socketEnv = "SOLOMON_WEB_SOCKET"
 const DarwinProxyEnv = "SOLOMON_DARWIN_PROXY"
 
-func configureDarwinSandboxProxy(ctx context.Context, cmd *exec.Cmd) (func(), error) {
-	addr, ca, cleanup, err := startDarwinLoopbackProxy(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if cmd.Env == nil {
-		cmd.Env = []string{}
-	}
-	configureProxyEnv(cmd, "http://"+addr, ca)
-	cmd.Env = setEnvVar(cmd.Env, "GIT_SSL_NO_VERIFY", "true")
-	cmd.Env = setEnvVar(cmd.Env, DarwinProxyEnv, addr)
-	return cleanup, nil
-}
-
-func startDarwinLoopbackProxy(ctx context.Context) (string, *proxyCA, func(), error) {
-	ca, err := createProxyCA("")
-	if err != nil {
-		return "", nil, nil, fmt.Errorf("initialize managed web proxy CA: %w", err)
-	}
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		_ = os.RemoveAll(filepath.Dir(ca.certPath))
-		return "", nil, nil, fmt.Errorf("start managed web proxy: %w", err)
-	}
-	policy, cancel := context.WithCancel(ctx)
-	server := &http.Server{Handler: &interceptProxy{policy: policy, ca: ca}}
-	go func() { _ = server.Serve(listener) }()
-	return listener.Addr().String(), ca, func() {
-		cancel()
-		_ = server.Close()
-		_ = listener.Close()
-		_ = os.RemoveAll(filepath.Dir(ca.certPath))
-	}, nil
-}
-
 func StartBrowser(policy func() context.Context) (string, string, func(), error) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -69,7 +34,7 @@ func StartBrowser(policy func() context.Context) (string, string, func(), error)
 
 func AttachBrowser(cmd *exec.Cmd, policy func() context.Context) ([]string, func(), error) {
 	if runtime.GOOS == "linux" || runtime.GOOS == "darwin" {
-		socket, close, err := startIsolated(cmd, policy, true)
+		socket, close, err := startIsolated(cmd, policy, namespaceBrowser)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -87,70 +52,6 @@ func serve(listener net.Listener, policy func() context.Context, token string) f
 	server := &http.Server{Handler: handler(lifetime, policy, token), MaxHeaderBytes: 32 << 10}
 	go func() { _ = server.Serve(listener) }()
 	return func() { cancel(); _ = server.Close(); _ = listener.Close() }
-}
-
-func Isolate(ctx context.Context, cmd *exec.Cmd) (func(), error) {
-	if !webaccess.Managed(ctx) {
-		return func() {}, nil
-	}
-	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
-		socket, closeGateway, err := Gateway(ctx)
-		if err != nil {
-			return nil, err
-		}
-		cmd.Env = append(cmd.Environ(), socketEnv+"="+socket)
-		closeProxy, err := isolateProxy(ctx, cmd)
-		if err != nil {
-			closeGateway()
-			return nil, err
-		}
-		return func() { closeProxy(); closeGateway() }, nil
-	}
-	if runtime.GOOS == "darwin" {
-		addr, ca, closeProxy, err := startDarwinLoopbackProxy(ctx)
-		if err != nil {
-			return nil, err
-		}
-		cmd.Env = append(cmd.Environ(), DarwinProxyEnv+"="+addr)
-		socket, closeIsolation, err := startIsolated(cmd, func() context.Context { return ctx }, false)
-		if err != nil {
-			closeProxy()
-			return nil, err
-		}
-		cmd.Env = append(cmd.Environ(), socketEnv+"="+socket)
-		configureProxyEnv(cmd, "http://"+addr, ca)
-		cmd.Env = setEnvVar(cmd.Env, "GIT_SSL_NO_VERIFY", "true")
-		return func() { closeProxy(); closeIsolation() }, nil
-	}
-	executable, err := os.Executable()
-	if err != nil {
-		return nil, err
-	}
-	cmd.Args = append([]string{executable, "web-proxy-child", cmd.Path}, cmd.Args[1:]...)
-	cmd.Path = executable
-	socket, close, err := startIsolated(cmd, func() context.Context { return ctx }, true)
-	if err != nil {
-		return nil, err
-	}
-	cmd.Env = append(cmd.Environ(), socketEnv+"="+socket)
-	closeProxy, err := ConfigureSandboxProxy(ctx, cmd, socket)
-	if err != nil {
-		close()
-		return nil, err
-	}
-	return func() { closeProxy(); close() }, nil
-}
-
-func startIsolated(cmd *exec.Cmd, policy func() context.Context, browser bool) (string, func(), error) {
-	socket, close, err := startUnix(policy)
-	if err != nil {
-		return "", nil, err
-	}
-	if err := isolateNetwork(cmd, socket, browser); err != nil {
-		close()
-		return "", nil, err
-	}
-	return socket, close, nil
 }
 
 func startUnix(policy func() context.Context) (string, func(), error) {

@@ -47,6 +47,7 @@ func TestWindowsWebChild(t *testing.T) {
 }
 
 func TestWindowsFullAccessWithManagedWebExcludesHostPipes(t *testing.T) {
+	startFilterService(t)
 	name := `\\.\pipe\solomon-permission-test-` + rand.Text()
 	path, err := windows.UTF16PtrFromString(name)
 	if err != nil {
@@ -167,6 +168,12 @@ func TestWindowsHostRequiresEnforcedWebPolicy(t *testing.T) {
 	ctx := webaccess.WithPolicy(context.Background(), "ask", nil)
 	ctx = usage.WithPolicy(ctx, usage.Policy{Level: "ask-execution", Backend: "internal", Root: t.TempDir(), Files: "workspace"})
 	cmd := exec.CommandContext(ctx, "cmd.exe", "/c", "echo host-with-proxy")
+	t.Setenv("SOLOMON_WFP_PIPE", `\\.\pipe\solomon-wfp-missing-`+rand.Text())
+	if _, err := isolation.Prepare(ctx, cmd, true); err == nil || !strings.Contains(err.Error(), "SolomonWFP") {
+		t.Fatalf("host execution without the WFP service was not refused: %v", err)
+	}
+	startFilterService(t)
+	cmd = exec.CommandContext(ctx, "cmd.exe", "/c", "echo host-with-proxy")
 	close, err := isolation.Prepare(ctx, cmd, true)
 	if err != nil {
 		t.Fatalf("host execution with managed Web failed: %v", err)
@@ -179,6 +186,7 @@ func TestWindowsHostRequiresEnforcedWebPolicy(t *testing.T) {
 }
 
 func TestWindowsShellPermissionMatrix(t *testing.T) {
+	startFilterService(t)
 	root := t.TempDir()
 	t.Setenv("SOLOMON_HOME", t.TempDir())
 	for _, tc := range []struct {
@@ -218,8 +226,8 @@ func TestWindowsShellPermissionMatrix(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer close()
-			if isolated := cmd.SysProcAttr != nil && cmd.SysProcAttr.Token != 0; isolated != tc.sandbox {
-				t.Fatalf("AppContainer = %v, want %v", isolated, tc.sandbox)
+			if restricted := cmd.SysProcAttr != nil && cmd.SysProcAttr.Token != 0; restricted != (tc.sandbox || tc.web != "") {
+				t.Fatalf("restricted token = %v, want %v", restricted, tc.sandbox || tc.web != "")
 			}
 			if out, err := isolation.CombinedOutput(cmd); err != nil || !strings.Contains(string(out), "cli-ran") {
 				t.Fatalf("native shell execution: %v: %s", err, out)

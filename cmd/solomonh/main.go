@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"runtime"
 	"strconv"
 
@@ -42,36 +41,18 @@ func run(args []string) error {
 		if runtime.GOOS != "windows" {
 			return fmt.Errorf("wfp-install is only supported on Windows")
 		}
-		exe, err := os.Executable()
+		installed, err := installedCopy()
 		if err != nil {
 			return err
 		}
-		_ = exec.Command("sc.exe", "stop", "SolomonWFP").Run()
-		_ = exec.Command("sc.exe", "delete", "SolomonWFP").Run()
-		if out, err := exec.Command("sc.exe", "create", "SolomonWFP", "binPath=", fmt.Sprintf(`"%s" wfp-service`, exe), "start=", "auto").CombinedOutput(); err != nil {
-			return fmt.Errorf("create SolomonWFP service: %v: %s", err, out)
-		}
-		_ = exec.Command("sc.exe", "start", "SolomonWFP").Run()
-		return nil
+		return wfp.Install(installed)
 	}
 	if len(args) < 3 || len(args) > 5 || args[0] != "permission" || (args[1] != "files" && args[1] != "web" && args[1] != "usage" && args[1] != "backend") {
 		return fmt.Errorf("usage: solomonh permission <files|web|usage|backend> <level> [default|maximum]")
 	}
-	installed, err := agentpermissions.InstalledHelper()
+	installed, err := installedCopy()
 	if err != nil {
 		return err
-	}
-	executable, err := os.Executable()
-	if err != nil {
-		return err
-	}
-	info, err := os.Stat(executable)
-	if err != nil {
-		return err
-	}
-	trusted, err := os.Stat(installed)
-	if err != nil || !os.SameFile(info, trusted) {
-		return fmt.Errorf("run the installed system copy of solomonh")
 	}
 	current, err := agentpermissions.Read()
 	if err != nil {
@@ -111,4 +92,24 @@ func run(args []string) error {
 		}
 	}
 	return agentpermissions.CommitPermission(current.Digest(), args[1], args[2], changeDefault)
+}
+
+func installedCopy() (string, error) {
+	installed, err := agentpermissions.InstalledHelper()
+	if err != nil {
+		return "", err
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	info, err := os.Stat(executable)
+	if err != nil {
+		return "", err
+	}
+	trusted, err := os.Stat(installed)
+	if err != nil || !os.SameFile(info, trusted) {
+		return "", fmt.Errorf("run the installed system copy of solomonh")
+	}
+	return installed, nil
 }

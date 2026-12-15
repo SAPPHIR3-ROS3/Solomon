@@ -30,7 +30,7 @@ func PermissionHelper(ctx context.Context, output io.Writer) error {
 	}
 	if installed, err := agentpermissions.InstalledHelper(); err == nil {
 		if digest, err := updater.FileSHA256(installed); err == nil && digest == release.Digest {
-			return nil
+			return ensureFilterService(ctx, installed, output)
 		}
 	}
 	return Update(ctx, release, TerminalElevation, output)
