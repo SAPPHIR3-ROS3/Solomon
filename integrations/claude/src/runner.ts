@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createSdkMcpServer, query, tool } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
-import { nextAction, type Action, type ChatMessage, type ToolCall } from "./history.ts";
+import { nextAction, plainText, type Action, type Block, type ChatMessage, type ToolCall } from "./history.ts";
 import { ClaudeRateLimitError, isClaudeLimitNotice } from "./rateLimit.ts";
 import type { Completion, ToolDefinition } from "./server.ts";
 
@@ -85,7 +85,15 @@ function options(executable: string, model: string, system: string, abort: Abort
   };
 }
 
-function user(prompt: string) { return { type: "user", message: { role: "user", content: prompt }, parent_tool_use_id: null }; }
+export function user(prompt: Block[]) {
+  const content = prompt.some((block) => block.type === "image") ? prompt : plainText(prompt);
+  return { type: "user", message: { role: "user", content }, parent_tool_use_id: null };
+}
+
+export function toolContent(output: Block[]) {
+  const content = output.map((block) => block.type === "text" ? { type: "text" as const, text: block.text } : { type: "image" as const, data: block.source.data, mimeType: block.source.media_type });
+  return { content: content.length ? content : [{ type: "text" as const, text: "" }] };
+}
 
 // LiveSession is one official SDK conversation. Like the Cursor sidecar's per-request agents,
 // sessions share no state, so title generation or a subagent never disturbs a chat that is
@@ -114,7 +122,7 @@ class LiveSession implements PoolSession {
   private input = new PushStream<Record<string, unknown>>();
   private abort = new AbortController();
   private events = new PushStream<Event>();
-  private pending = new Map<string, (output: string) => void>();
+  private pending = new Map<string, (output: Block[]) => void>();
   constructor(executable: string, model: string, effort?: string) {
     this.effort = effort;
     this.executable = executable;
@@ -147,17 +155,17 @@ class LiveSession implements PoolSession {
       signal.removeEventListener("abort", abort);
     }
   }
-  private start(system: string, prompt: string, tools: ToolDefinition[]) {
+  private start(system: string, prompt: Block[], tools: ToolDefinition[]) {
     const definitions = tools.flatMap((entry) => {
       const name = entry.function?.name || "";
       if (!name) return [];
       return [tool(name, entry.function?.description || name, schemaFor(entry.function?.parameters), async (args) => {
         const id = randomUUID();
-        const output = await new Promise<string>((resolve) => {
+        const output = await new Promise<Block[]>((resolve) => {
           this.pending.set(id, resolve);
           this.events.push({ kind: "tool", call: { id, name, arguments: JSON.stringify(args || {}) } });
         });
-        return { content: [{ type: "text" as const, text: output }] };
+        return toolContent(output);
       })];
     });
     const live = query({ prompt: this.input as AsyncIterable<any>, options: { ...options(this.executable, this.model, system, this.abort, this.effort), mcpServers: { solomon: createSdkMcpServer({ name: "solomon", tools: definitions }) }, allowedTools: definitions.map((entry) => "mcp__solomon__" + entry.name) } }) as Query;
@@ -220,7 +228,7 @@ class LiveSession implements PoolSession {
   }
   async close() {
     this.abort.abort();
-    for (const resolve of this.pending.values()) resolve("");
+    for (const resolve of this.pending.values()) resolve([]);
     this.pending.clear();
     this.input.end();
     if (this.live) await this.live.return().catch(() => undefined);

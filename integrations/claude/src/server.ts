@@ -35,7 +35,7 @@ async function readBody(req: IncomingMessage): Promise<string> {
   for await (const chunk of req) {
     const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     size += buffer.length;
-    if (size > 2_000_000) throw new Error("request is too large");
+    if (size > 64_000_000) throw new Error("request is too large");
     chunks.push(buffer);
   }
   return Buffer.concat(chunks).toString("utf8");

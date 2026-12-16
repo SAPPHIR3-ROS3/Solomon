@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { Action, ChatMessage } from "../src/history.ts";
+import { plainText, type Action, type ChatMessage } from "../src/history.ts";
 import { ClaudeRunner, type PoolSession } from "../src/runner.ts";
 
 type Fake = PoolSession & { closed: boolean; actions: Action[] };
@@ -17,7 +17,7 @@ function pool(opts: { gate?: () => Promise<void>; admitTimeoutMs?: number } = {}
         async run(action) {
           session.actions.push(action);
           if (opts.gate) await opts.gate();
-          const prompt = action.type === "start" || action.type === "user" ? action.prompt : "";
+          const prompt = action.type === "start" || action.type === "user" ? plainText(action.prompt) : "";
           waiting = prompt.startsWith("tool");
           if (waiting) return { content: "", toolCalls: [{ id: "call-" + created.indexOf(session), name: "search", arguments: "{}" }], finishReason: "tool_calls", usage: { promptTokens: 0, completionTokens: 0 } };
           return { content: "done", toolCalls: [], finishReason: "stop", usage: { promptTokens: 0, completionTokens: 0 } };
@@ -43,7 +43,7 @@ test("a full pool keeps conversations waiting on tool results and still complete
   assert.equal(created[0].closed, false, "the tool-waiting session was evicted");
   assert.equal(created[1].closed, true, "the oldest idle session should make room");
   await ask(runner, [...chat, { role: "assistant", content: "", tool_calls: first.toolCalls }, { role: "tool", tool_call_id: first.toolCalls[0].id, content: "found" }]);
-  assert.deepEqual(created[0].actions.at(-1), { type: "tools", results: [{ id: "call-0", output: "found" }] });
+  assert.deepEqual(created[0].actions.at(-1), { type: "tools", results: [{ id: "call-0", output: [{ type: "text", text: "found" }] }] });
   assert.equal(created.filter((session) => !session.closed).length, 8);
 });
 
@@ -93,7 +93,7 @@ test("idle expiry keeps conversations waiting on tool results", async (t) => {
   assert.equal(created[0].closed, false, "the tool-waiting session expired");
   assert.equal(created[1].closed, true, "the idle session should expire");
   await ask(runner, [...chat, { role: "assistant", content: "", tool_calls: first.toolCalls }, { role: "tool", tool_call_id: first.toolCalls[0].id, content: "found" }]);
-  assert.deepEqual(created[0].actions.at(-1), { type: "tools", results: [{ id: "call-0", output: "found" }] });
+  assert.deepEqual(created[0].actions.at(-1), { type: "tools", results: [{ id: "call-0", output: [{ type: "text", text: "found" }] }] });
 });
 
 test("reasoning changes use a distinct SDK session", async () => {
