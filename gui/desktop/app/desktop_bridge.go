@@ -97,7 +97,7 @@ func (DesktopBridge) ProjectSidebarData() (desktopSidebarData, error) {
 	// A malformed optional section must not hide projects and chats. Read the
 	// root TOML fields directly; config.Load is still used for writes.
 	settings := loadDesktopSettings()
-	return desktopSidebarData{FastMode: settings.FastMode, Projects: projects, ReasoningEffort: settings.ReasoningEffort, UserName: settings.UserName}, nil
+	return desktopSidebarData{FastMode: settings.FastMode, Projects: projects, ReasoningEffort: settings.ReasoningEffort, UserName: config.ResolveUserName(settings.UserName)}, nil
 }
 
 func (DesktopBridge) SaveUserName(userName string) (string, error) {
@@ -113,7 +113,7 @@ func (DesktopBridge) SaveUserName(userName string) (string, error) {
 	if err := config.Save(cfg); err != nil {
 		return "", fmt.Errorf("save config.toml: %w", err)
 	}
-	return userName, nil
+	return config.ResolveUserName(userName), nil
 }
 
 func (DesktopBridge) SaveReasoningEffort(effort string) (string, error) {

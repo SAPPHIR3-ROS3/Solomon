@@ -283,7 +283,7 @@ func (a *chatAPI) loadProjectSidebarData(limit int) (apiProjectSidebar, error) {
 	reasoning := "none"
 	userName := ""
 	if cfg != nil {
-		userName = strings.TrimSpace(cfg.UserName)
+		userName = cfg.UserName
 		if normalized, parseErr := config.ParseReasoningEffortToken(cfg.ReasoningEffort); parseErr == nil {
 			reasoning = normalized
 		}
@@ -292,7 +292,7 @@ func (a *chatAPI) loadProjectSidebarData(limit int) (apiProjectSidebar, error) {
 	if cfg != nil {
 		fastMode = cfg.EffectiveFastMode()
 	}
-	return apiProjectSidebar{FastMode: fastMode, Projects: projects, ReasoningEffort: reasoning, UserName: userName}, nil
+	return apiProjectSidebar{FastMode: fastMode, Projects: projects, ReasoningEffort: reasoning, UserName: config.ResolveUserName(userName)}, nil
 }
 
 func (a *chatAPI) projectInfo(root, id string, limit int) (apiProject, error) {

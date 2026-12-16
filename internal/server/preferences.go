@@ -34,7 +34,7 @@ func (a *projectAPI) handleUserName(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, http.StatusInternalServerError, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"userName": request.UserName})
+	writeJSON(w, http.StatusOK, map[string]string{"userName": config.ResolveUserName(request.UserName)})
 }
 
 func (a *projectAPI) handleReasoningEffort(w http.ResponseWriter, r *http.Request) {

@@ -89,7 +89,7 @@ func guiSettingsFromBytes(data []byte) (GUISettings, error) {
 	if err := toml.Unmarshal(data, &runtime); err != nil {
 		return GUISettings{}, err
 	}
-	gui.General = guisettings.GeneralSettings{UserName: runtime.UserName, ResponseLanguage: runtime.EffectiveResponseLanguage()}
+	gui.General = guisettings.GeneralSettings{UserName: ResolveUserName(runtime.UserName), ResponseLanguage: runtime.EffectiveResponseLanguage()}
 	gui.Advanced = guiAdvancedValues(&runtime)
 	return gui, nil
 }

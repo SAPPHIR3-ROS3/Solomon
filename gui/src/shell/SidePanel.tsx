@@ -453,7 +453,7 @@ export function SidePanel({
         ) : (
           <>
             <button className="side-panel-user-name" onDoubleClick={beginUserNameEdit} title="Double-click to edit" type="button">
-              {userName || "Unnamed user"}
+              {userName || "User"}
             </button>
             <UpdateButton update={appUpdate} />
             <HelperUpdateButton update={helperUpdate} />
