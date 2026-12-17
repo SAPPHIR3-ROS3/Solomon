@@ -293,7 +293,7 @@ func (a approvalCaller) Call(ctx context.Context, name string, args json.RawMess
 }
 
 func TestRunnerTimeoutExcludesApprovalWaits(t *testing.T) {
-	out, err := runScript(t, approvalCaller{wait: 700 * time.Millisecond}, run.Config{Timeout: 400 * time.Millisecond}, `package main
+	out, err := runScript(t, approvalCaller{wait: 5 * time.Second}, run.Config{Timeout: 2500 * time.Millisecond}, `package main
 
 import (
 	"fmt"

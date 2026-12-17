@@ -3,9 +3,11 @@
 package wfp
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -65,8 +67,20 @@ func openPipe() (windows.Handle, error) {
 	if err != nil {
 		return 0, err
 	}
-	return windows.CreateFile(name, windows.GENERIC_READ|windows.FILE_WRITE_DATA, 0, nil, windows.OPEN_EXISTING, 0, 0)
+	deadline := time.Now().Add(pipeBusyWait)
+	for {
+		h, err := windows.CreateFile(name, windows.GENERIC_READ|windows.FILE_WRITE_DATA, 0, nil, windows.OPEN_EXISTING, 0, 0)
+		if !errors.Is(err, windows.ERROR_PIPE_BUSY) || time.Now().After(deadline) {
+			return h, err
+		}
+		time.Sleep(pipeBusyRetry)
+	}
 }
+
+const (
+	pipeBusyWait  = 5 * time.Second
+	pipeBusyRetry = 10 * time.Millisecond
+)
 
 func pipeServer(h windows.Handle) (uint32, error) {
 	var pid uint32
