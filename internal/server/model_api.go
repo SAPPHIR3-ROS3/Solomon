@@ -236,10 +236,10 @@ func (a *modelAPI) loadCatalog(forceRefresh bool) (apiModelCatalog, error) {
 			ids, listErr := connect.ListModelsForProviderAll(ctx, cfg, &provider)
 			ids = uniqueModelIDs(ids)
 			liveCatalog := listErr == nil && len(ids) > 0
-			if len(ids) == 0 {
+			if len(ids) == 0 && provider.Name != config.ProviderNameChatGPTSub {
 				ids = uniqueModelIDs(cfg.RecentModels[provider.Name])
 			}
-			if provider.Name == cfg.Current.Provider {
+			if provider.Name == cfg.Current.Provider && provider.Name != config.ProviderNameChatGPTSub {
 				ids = ensureModelFirst(ids, cfg.Current.Model)
 			}
 			entry := apiProviderCatalog{

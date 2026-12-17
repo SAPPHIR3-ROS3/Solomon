@@ -166,9 +166,9 @@ func humanizeKnownCodexDetail(detail, model string) string {
 			name = strings.TrimSpace(model)
 		}
 		if name != "" {
-			return fmt.Sprintf("model %q is not available on your ChatGPT plan; use /models to pick another (free plan: gpt-5.4-mini)", name)
+			return fmt.Sprintf("model %q is not supported by Codex with this ChatGPT account; use /models to pick another", name)
 		}
-		return "this model is not available on your ChatGPT plan; use /models to pick another (free plan: gpt-5.4-mini)"
+		return "this model is not supported by Codex with this ChatGPT account; use /models to pick another"
 	}
 	lower := strings.ToLower(detail)
 	if strings.Contains(lower, "usage limit") {

@@ -144,14 +144,11 @@ func buildDesktopModelCatalog(cfg *config.Root) desktopModelCatalog {
 			defer wg.Done()
 			ids, listErr := connect.ListModelsForProviderAll(ctx, cfg, &provider)
 			complete := listErr == nil && len(ids) > 0
-			if !complete {
+			if !complete && provider.Name != config.ProviderNameChatGPTSub {
 				ids = cfg.RecentModels[provider.Name]
 			}
 			ids = uniqueDesktopModels(ids)
 			if provider.Name == config.ProviderNameChatGPTSub {
-				if provider.Name == cfg.Current.Provider {
-					ids = ensureDesktopModelPresent(ids, cfg.Current.Model)
-				}
 				ids = connect.OrderChatGPTSubModels(ids)
 			} else if provider.Name == cfg.Current.Provider {
 				ids = ensureDesktopModelFirst(ids, cfg.Current.Model)
@@ -180,15 +177,18 @@ func mergeDesktopCachedProviders(configured []config.Provider, cached []desktopP
 	}
 	result := make([]desktopProviderCatalog, 0, len(configured))
 	for _, provider := range configured {
-		if saved, ok := byName[provider.Name]; ok {
+		if saved, ok := byName[provider.Name]; ok && (provider.Name != config.ProviderNameChatGPTSub || saved.Complete) {
 			saved.Complete = false
 			saved.SupportsFastMode = config.FastModeSupportedByProvider(&provider)
 			saved.Disabled = config.HiddenModelIDs(cfg, provider.Name, saved.Models)
 			result = append(result, saved)
 			continue
 		}
-		ids := uniqueDesktopModels(cfg.RecentModels[provider.Name])
-		if provider.Name == cfg.Current.Provider {
+		var ids []string
+		if provider.Name != config.ProviderNameChatGPTSub {
+			ids = uniqueDesktopModels(cfg.RecentModels[provider.Name])
+		}
+		if provider.Name == cfg.Current.Provider && provider.Name != config.ProviderNameChatGPTSub {
 			ids = ensureDesktopModelFirst(ids, cfg.Current.Model)
 		}
 		result = append(result, desktopProviderCatalog{
@@ -254,17 +254,4 @@ func ensureDesktopModelFirst(ids []string, model string) []string {
 		}
 	}
 	return out
-}
-
-func ensureDesktopModelPresent(ids []string, model string) []string {
-	model = strings.TrimSpace(model)
-	if model == "" {
-		return ids
-	}
-	for _, id := range ids {
-		if id == model {
-			return ids
-		}
-	}
-	return append(ids, model)
 }

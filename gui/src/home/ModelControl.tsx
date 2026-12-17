@@ -156,7 +156,6 @@ export function ModelControl({ onReasoningCapabilityChange, onFastModeAvailableC
       if (seen.has(key)) continue;
       seen.add(key);
       out.push(choice);
-      if (out.length >= 10) break;
     }
     return out;
   }, [catalog.recent, selected]);
@@ -164,9 +163,11 @@ export function ModelControl({ onReasoningCapabilityChange, onFastModeAvailableC
   const visibleRecentModels = useMemo(() => recentModels.filter((choice) => {
     const provider = catalog.providers.find((group) => group.provider === choice.provider);
     if (provider?.disabled.includes(choice.model)) return false;
-    if (provider?.complete && !provider.models.includes(choice.model)) return false;
+    if (choice.provider === "ChatGPT Sub" || provider?.complete) {
+      return provider?.models.includes(choice.model) ?? false;
+    }
     return true;
-  }), [catalog.providers, recentModels]);
+  }).slice(0, 10), [catalog.providers, recentModels]);
 
   const showingRecents = activeProvider === recentProvider;
   const activeGroup = catalog.providers.find((group) => group.provider === activeProvider);

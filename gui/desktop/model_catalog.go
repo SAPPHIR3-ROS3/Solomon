@@ -63,6 +63,9 @@ func main() {
 		}
 		fallback := append([]string{}, cfg.RecentModels[provider.Name]...)
 		if cfg.Current.Provider == provider.Name {
+		if provider.Name == config.ProviderNameChatGPTSub {
+			return ids, err
+		}
 			fallback = append(fallback, cfg.Current.Model)
 		}
 		for _, entry := range cfg.Roles.Subagent {
@@ -131,14 +134,11 @@ func buildCatalog(cfg *config.Root, forceRefresh bool) catalogResponse {
 			defer wg.Done()
 			ids, listErr := connect.ListModelsForProviderAll(ctx, cfg, &provider)
 			complete := listErr == nil && len(ids) > 0
-			if !complete {
+			if !complete && provider.Name != config.ProviderNameChatGPTSub {
 				ids = cfg.RecentModels[provider.Name]
 			}
 			ids = uniqueModels(ids)
 			if provider.Name == config.ProviderNameChatGPTSub {
-				if provider.Name == cfg.Current.Provider {
-					ids = ensureModelPresent(ids, cfg.Current.Model)
-				}
 				ids = connect.OrderChatGPTSubModels(ids)
 			} else if provider.Name == cfg.Current.Provider {
 				ids = ensureModelFirst(ids, cfg.Current.Model)
@@ -171,15 +171,18 @@ func mergeCachedProviders(configured []config.Provider, cached []providerCatalog
 	}
 	result := make([]providerCatalog, 0, len(configured))
 	for _, provider := range configured {
-		if saved, ok := byName[provider.Name]; ok {
+		if saved, ok := byName[provider.Name]; ok && (provider.Name != config.ProviderNameChatGPTSub || saved.Complete) {
 			saved.Complete = false
 			saved.SupportsFastMode = config.FastModeSupportedByProvider(&provider)
 			saved.Disabled = config.HiddenModelIDs(cfg, provider.Name, saved.Models)
 			result = append(result, saved)
 			continue
 		}
-		ids := uniqueModels(cfg.RecentModels[provider.Name])
-		if provider.Name == cfg.Current.Provider {
+		var ids []string
+		if provider.Name != config.ProviderNameChatGPTSub {
+			ids = uniqueModels(cfg.RecentModels[provider.Name])
+		}
+		if provider.Name == cfg.Current.Provider && provider.Name != config.ProviderNameChatGPTSub {
 			ids = ensureModelFirst(ids, cfg.Current.Model)
 		}
 		result = append(result, providerCatalog{
@@ -245,19 +248,6 @@ func ensureModelFirst(ids []string, model string) []string {
 		}
 	}
 	return out
-}
-
-func ensureModelPresent(ids []string, model string) []string {
-	model = strings.TrimSpace(model)
-	if model == "" {
-		return ids
-	}
-	for _, id := range ids {
-		if id == model {
-			return ids
-		}
-	}
-	return append(ids, model)
 }
 
 func reasoningCacheComplete(providers []providerCatalog) bool {

@@ -54,7 +54,7 @@ func TestHumanizeCodexUpstreamError_unsupportedModel(t *testing.T) {
 	t.Parallel()
 	err := codexchat.ChatGPTSubUpstreamError(400, []byte(`{"detail":"The 'gpt-5.4' model is not supported when using Codex with a ChatGPT account."}`), "gpt-5.4")
 	got := strings.TrimPrefix(err.Error(), "ChatGPT Sub: ")
-	for _, want := range []string{`model "gpt-5.4"`, "/models", "gpt-5.4-mini"} {
+	for _, want := range []string{`model "gpt-5.4" is not supported by Codex with this ChatGPT account`, "/models"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("missing %q in %q", want, got)
 		}
