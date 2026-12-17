@@ -44,10 +44,23 @@ original order, so concurrency does not reorder the transcript or API events.
 The nested subagent loop follows the same rule. Legacy XML calls stay
 sequential because that protocol has no parallel-call signal. Separate
 `orchestrate` runs also use separate sandbox workers while the shared worker is
-busy; calls inside one Go script remain subject to the script's own control
-flow. `subagent` and `switchMode` remain serialized with sibling calls because
+busy; calls inside one Go script follow the script's own control flow, and
+`sdk.Parallel` runs independent parts of a script as concurrent branches (see
+[Plan vs build](plan-vs-build.md#parallel-branches)). `subagent` and `switchMode` remain serialized with sibling calls because
 they mutate shared runtime state. Turns from the LLM remain sequential because
 each later turn can depend on preceding results.
+
+Concurrent calls share these locks:
+
+- File writes and `shell` commands take one global file-change lock, because
+  file-change tracking snapshots the tree around each of them. Waiters inside
+  the daemon are queued in arrival order before the cross-process `flock`.
+- Calls to the same MCP server run one at a time, in arrival order. Cloak
+  browser operations are serialized by the Cloak client.
+- Reads and network calls are not locked.
+- When an approval is accepted or denied once, pending requests for the same
+  action in the same chat get the same answer. Prompt-based approvals (ACP)
+  are shown one at a time.
 
 ## Turn loop (sequence)
 

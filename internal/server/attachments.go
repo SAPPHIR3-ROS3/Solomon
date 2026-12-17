@@ -3,11 +3,13 @@ package server
 import (
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/atmention"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -37,6 +39,43 @@ func (a *chatAPI) handleChatImage(w http.ResponseWriter, _ *http.Request, projec
 	w.Header().Set("Cache-Control", "private, max-age=3600")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(b)
+}
+
+func generatedImagesForAPI(projectID, ownerID string, source []chatstore.Message, toolIndex int) []apiImage {
+	var out []apiImage
+	for mediaIndex, item := range source[toolIndex].ToolImages {
+		if !isGeneratedImage(item) {
+			continue
+		}
+		out = append(out, apiImage{
+			Name: filepath.Base(item.Path),
+			URL:  fmt.Sprintf("%s/%s/chats/%s/media/%d/%d", chatAPIPath, url.PathEscape(projectID), url.PathEscape(ownerID), toolIndex, mediaIndex),
+		})
+	}
+	return out
+}
+
+func isGeneratedImage(item images.Attachment) bool {
+	return item.Generated && len(item.Data) > 0 && strings.HasPrefix(item.MIMEType, "image/")
+}
+
+func (a *chatAPI) handleChatMedia(w http.ResponseWriter, projectID, chatID string, messageIndex, mediaIndex int) {
+	var messages []chatstore.Message
+	if sess, err := chatstore.ReadSession(projectID, chatID); err == nil {
+		messages = sess.Messages
+	} else if sub, subErr := chatstore.FindSubSessionByID(projectID, chatID); subErr == nil {
+		messages = sub.Messages
+	}
+	if messageIndex >= len(messages) || mediaIndex >= len(messages[messageIndex].ToolImages) || !isGeneratedImage(messages[messageIndex].ToolImages[mediaIndex]) {
+		writeAPIError(w, http.StatusNotFound, os.ErrNotExist)
+		return
+	}
+	item := messages[messageIndex].ToolImages[mediaIndex]
+	w.Header().Set("Content-Type", item.MIMEType)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "private, max-age=3600")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(item.Data)
 }
 
 func isSafeProjectImagePath(projectID, filePath string) bool {

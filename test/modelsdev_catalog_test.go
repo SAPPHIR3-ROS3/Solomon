@@ -1,6 +1,7 @@
 package test
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsdev"
@@ -124,5 +125,15 @@ func TestLookupCursorGLMVersionAlias(t *testing.T) {
 	result, ok := catalog.Lookup("Cursor Sub", "", "glm-5p3-flash")
 	if !ok || len(result.Modalities.Input) != 4 {
 		t.Fatal("expected canonical GLM input modalities")
+	}
+}
+
+func TestModelDecodesOutputModalities(t *testing.T) {
+	var model modelsdev.Model
+	if err := json.Unmarshal([]byte(`{"id":"image-model","modalities":{"input":["text"],"output":["text","image"]}}`), &model); err != nil {
+		t.Fatal(err)
+	}
+	if len(model.Modalities.Output) != 2 || model.Modalities.Output[1] != "image" {
+		t.Fatalf("expected output modalities, got %+v", model.Modalities.Output)
 	}
 }

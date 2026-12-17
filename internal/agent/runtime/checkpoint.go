@@ -136,7 +136,7 @@ func (r *Runtime) ApplyGotoCheckpoint(id *checkpoint.FullCheckpointID) error {
 	if r.Cfg != nil {
 		model = r.Cfg.ModelDisplayName(r.Prov, r.Model)
 	}
-	commands.WriteLabeledTranscript(r.Out, msgs, model, r.Cfg != nil && r.Cfg.UsageStatsEnabled())
+	commands.WriteLabeledTranscript(r.Out, msgs, model, r.Cfg != nil && r.Cfg.UsageStatsEnabled(), r.widgetScope())
 	tag := checkpoint.FormatCheckpointTag(id.Seq, id.Suffix)
 	if restoredFromBranch {
 		commands.PrintSystemf(r.Out, "goto %s: restored branch (%d messages).", tag, truncLen)
@@ -182,7 +182,7 @@ func (r *Runtime) ApplyRewindCheckpoint(plan *checkpoint.RewindPlan) error {
 	if r.Cfg != nil {
 		model = r.Cfg.ModelDisplayName(r.Prov, r.Model)
 	}
-	commands.WriteLabeledTranscript(r.Out, msgs, model, r.Cfg != nil && r.Cfg.UsageStatsEnabled())
+	commands.WriteLabeledTranscript(r.Out, msgs, model, r.Cfg != nil && r.Cfg.UsageStatsEnabled(), r.widgetScope())
 	tag := checkpoint.FormatCheckpointTag(id.Seq, id.Suffix)
 	commands.PrintSystemf(r.Out, "rewind %s: deleted %d message(s) and %d alternate branch(es) (%d message(s)).", tag, plan.DroppedMsgs, plan.RemovedBranches, plan.RemovedBranchMsgs)
 	return r.persistSession()

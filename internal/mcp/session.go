@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/fifolock"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -39,6 +40,7 @@ type serverSession struct {
 	// request can itself trigger recovery without deadlocking.
 	reconnectMu sync.Mutex
 	hydrateMu   sync.Mutex
+	calls       fifolock.Mutex
 
 	tools     []RemoteTool
 	resources []RemoteResource

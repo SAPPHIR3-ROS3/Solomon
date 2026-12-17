@@ -14,7 +14,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 )
 
-func WriteLabeledTranscript(out io.Writer, msgs []chatstore.Message, model string, showUsage bool) {
+func WriteLabeledTranscript(out io.Writer, msgs []chatstore.Message, model string, showUsage bool, scope terminalmedia.WidgetScope) {
 	if showUsage {
 		chatstore.BackfillSessionAssistantUsage(msgs)
 	}
@@ -25,11 +25,11 @@ func WriteLabeledTranscript(out io.Writer, msgs []chatstore.Message, model strin
 			if showUsage && i > turnStart {
 				writeStoredUsageLine(out, msgs, turnStart, i)
 			}
-			writeTranscriptMessage(out, msgs, i, model)
+			writeTranscriptMessage(out, msgs, i, model, scope)
 			turnStart = i + 1
 			continue
 		}
-		writeTranscriptMessage(out, msgs, i, model)
+		writeTranscriptMessage(out, msgs, i, model, scope)
 	}
 	if showUsage && turnStart < len(msgs) {
 		writeStoredUsageLine(out, msgs, turnStart, len(msgs))
@@ -44,7 +44,7 @@ func writeStoredUsageLine(out io.Writer, msgs []chatstore.Message, start, end in
 	fmt.Fprintln(out, termcolor.UsageTokensLine(ctxTok, usrTok, reasonTok, respTok, totalTok, cachedPromptTok, cacheCreationPromptTok, outputTPS, ttftSecs, promptTPS, ctxEst, turnWallSecs))
 }
 
-func writeTranscriptMessage(out io.Writer, msgs []chatstore.Message, idx int, model string) {
+func writeTranscriptMessage(out io.Writer, msgs []chatstore.Message, idx int, model string, scope terminalmedia.WidgetScope) {
 	m := msgs[idx]
 	model = transcriptAssistantLabel(m, model)
 	prefix := ""
@@ -73,7 +73,11 @@ func writeTranscriptMessage(out io.Writer, msgs []chatstore.Message, idx int, mo
 			fmt.Fprintf(out, "%s%s\n", prefix, termcolor.WrapThinking(rtxt))
 		}
 		if cshow != "" {
-			fmt.Fprintf(out, "%s%s %s\n", prefix, termcolor.WrapAssistant(model+":"), termcolor.ColorizeErrorLines(cshow))
+			separator := " "
+			if strings.HasPrefix(strings.TrimLeft(cshow, " "), "```") {
+				separator = "\n"
+			}
+			writeAssistantText(out, fmt.Sprintf("%s%s%s%s\n", prefix, termcolor.WrapAssistant(model+":"), separator, termcolor.ColorizeErrorLines(cshow)), scope)
 			seen := terminalmedia.WriteAttachments(context.Background(), out, m.MediaPreviews)
 			terminalmedia.WriteReferences(context.Background(), out, cshow, m.MediaRoot, seen)
 		}
@@ -173,4 +177,14 @@ func writeTranscriptMedia(out io.Writer, m chatstore.Message) {
 	if json.Unmarshal([]byte(raw), &result) == nil {
 		terminalmedia.WriteResult(ctx, out, result, m.MediaRoot, seen)
 	}
+}
+
+func writeAssistantText(out io.Writer, text string, scope terminalmedia.WidgetScope) {
+	if !terminalmedia.PreviewsEnabled(out) {
+		_, _ = io.WriteString(out, text)
+		return
+	}
+	widgetOut := terminalmedia.NewWidgetWriter(context.Background(), out, out, scope)
+	_, _ = io.WriteString(widgetOut, text)
+	_ = widgetOut.Close()
 }

@@ -9,6 +9,7 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands/connect"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagegen"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelcatalogcache"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsdev"
 )
@@ -57,6 +58,7 @@ type desktopModelMetadata struct {
 	Context int      `json:"context,omitempty"`
 	Input   []string `json:"input,omitempty"`
 	Output  int      `json:"output,omitempty"`
+	Outputs []string `json:"outputs,omitempty"`
 }
 
 type desktopModelCatalog struct {
@@ -211,16 +213,14 @@ func desktopCatalogHasCompleteProvider(providers []desktopProviderCatalog) bool 
 }
 
 func desktopModelsMetadata(catalog modelsdev.Catalog, provider config.Provider, ids []string) map[string]desktopModelMetadata {
-	if len(catalog) == 0 {
-		return nil
-	}
 	metadata := make(map[string]desktopModelMetadata)
 	for _, id := range ids {
 		model, ok := catalog.Lookup(provider.Name, provider.BaseURL, id)
-		if !ok {
+		outputs := imagegen.OutputModalities(&provider, id, model, ok)
+		if !ok && len(outputs) == 0 {
 			continue
 		}
-		metadata[id] = desktopModelMetadata{Context: model.Limit.Context, Input: model.Modalities.Input, Output: model.Limit.Output}
+		metadata[id] = desktopModelMetadata{Context: model.Limit.Context, Input: model.Modalities.Input, Output: model.Limit.Output, Outputs: outputs}
 	}
 	if len(metadata) == 0 {
 		return nil

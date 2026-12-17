@@ -20,6 +20,11 @@ func WithChatGPTSubMiddleware(accountID string) option.RequestOption {
 
 func chatGPTSubMiddleware(accountID string) option.Middleware {
 	return func(req *http.Request, next option.MiddlewareNext) (*http.Response, error) {
+		if req.Method == http.MethodPost && strings.Contains(req.URL.Path, "/images/") {
+			applyCodexUpstreamHeaders(req, req.Header.Get("Authorization"), strings.TrimSpace(accountID), ResolveClientVersion(req.Context(), false), "")
+			req.Header.Set("accept", "application/json")
+			return next(req)
+		}
 		if req.Method != http.MethodPost || !strings.Contains(req.URL.Path, "chat/completions") {
 			return next(req)
 		}

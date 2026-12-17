@@ -363,6 +363,7 @@ func Run(ctx context.Context, options Options) error {
 	mux.HandleFunc("/__solomon/language-server", languageServerHandler(serviceCtx))
 	mux.HandleFunc("/__solomon/models", modelAPI.handleCatalog)
 	mux.HandleFunc("/__solomon/current-model", modelAPI.handleCurrent)
+	mux.HandleFunc("/__solomon/image-model", modelAPI.handleImageModel)
 	mux.HandleFunc("/__solomon/model-visibility", modelAPI.handleVisibility)
 	mux.HandleFunc("/__solomon/disconnect-provider", modelAPI.handleDisconnectProvider)
 	mux.HandleFunc("/__solomon/connect-provider", modelAPI.handleConnectProvider)

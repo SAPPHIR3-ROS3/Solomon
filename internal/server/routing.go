@@ -180,6 +180,20 @@ func (a *chatAPI) handleProjectRoute(w http.ResponseWriter, r *http.Request) {
 			a.handleStopChat(w, r, projectID, chatID)
 			return
 		}
+	case "media":
+		if len(parts) == 6 && r.Method == http.MethodGet {
+			messageIndex, indexErr := strconv.Atoi(parts[4])
+			mediaIndex, mediaErr := strconv.Atoi(parts[5])
+			if indexErr != nil || mediaErr != nil || messageIndex < 0 || mediaIndex < 0 {
+				writeAPIError(w, http.StatusBadRequest, errors.New("invalid media index"))
+				return
+			}
+			a.handleChatMedia(w, projectID, chatID, messageIndex, mediaIndex)
+			return
+		}
+	case "widgets":
+		a.handleChatWidgetRoute(w, r, projectID, chatID, parts[4:])
+		return
 	case "images":
 		if len(parts) == 5 && r.Method == http.MethodGet {
 			seq, parseErr := strconv.Atoi(parts[4])

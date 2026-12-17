@@ -115,7 +115,7 @@
   .app-shell input:not([type="checkbox"]):not([type="range"]),
   .app-shell textarea { font-size: 16px; }
   .welcome-toolbar { --welcome-control-height: 36px; --composer-control: 36px; }
-  .welcome-model-menu { grid-template-columns: minmax(90px, 38%) minmax(0, 1fr); }
+  .welcome-model-menu { grid-template-columns: 61px minmax(90px, 32%) minmax(0, 1fr); }
   .welcome-model-menu, .welcome-workspace-menu { max-width: calc(100vw - 24px); }
   .welcome-composer .welcome-model-menu {
     left: calc(-1 * (8px + 1px));

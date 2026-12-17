@@ -67,11 +67,9 @@ body { font-size: 17px; }
 .welcome-model-trigger { font-size: 13px; }
 .welcome-provider-rail > header { font-size: 9px; }
 .welcome-provider-rail > button strong { font-size: 13px; }
-.welcome-provider-rail > button small { font-size: 12px; }
 .welcome-model-search input { font-size: 13px; }
-.welcome-model-browser > header span { font-size: 13px; }
-.welcome-model-browser > header small { font-size: 12px; }
-.welcome-model-list > button strong { font-size: 12px; }
+.welcome-model-search small { font-size: 12px; }
+.welcome-model-list > button strong { font-size: 13px; }
 .welcome-model-list > button small { font-size: 9px; }
 
 .chat-message { font-size: 15px; }

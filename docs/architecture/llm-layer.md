@@ -130,6 +130,16 @@ Tests: [`test/api_resilience_test.go`](../../test/api_resilience_test.go), [`tes
 
 User messages may contain `[img-N]` placeholders. OpenAI uses `image_url` data URIs; Anthropic uses `image` blocks with base64 `source` (PNG/JPEG/GIF).
 
+## Image generation
+
+Images are produced by tools, not by switching the chat model. The agent calls the deferred `generateImage` tool through `orchestrate`; each call generates one image with the default image model (`image_model` in config, chosen in the model picker's Image tab; when unset, the first available image model, preferring the chat model's provider) unless the call passes another `provider`/`model`, which `listImageModels` enumerates. Optional arguments are local `references` for editing, `outputPath`, `aspectRatio` and `quality`. `aspectRatio` accepts only `1:1`, `16:9`, `4:3`, `3:2`, `21:9`, `2:1`, `5:4` and their inverses; per-provider adapters in [`aspect.go`](../../internal/imagegen/aspect.go) send it as a pixel `size` to OpenAI image models (custom sizes in multiples of 16 for `gpt-image-2` and later, otherwise the nearest preset), as `image_config.aspect_ratio` to OpenRouter, as top-level `aspect_ratio` to other compatible servers, and append it to the prompt for ChatGPT Sub. Unsupported ratios map to the nearest supported one by log ratio (ties go to the squarest option for ratios under 1.5:1 and to the most elongated one otherwise), and the result reports the real width and height.
+
+The deferred `cropImage` tool reframes an existing local image to any `W:H` ratio without calling a model: optional `center` (fractions of the source, default the source center; the window is shifted to stay inside the image) and `width` in pixels (default the largest that fits). It writes a new PNG or JPEG next to the source, never overwriting, and shows it like a generated image.
+
+[`llm.NewImageGenerator`](../../internal/llm/factory.go) builds the provider client with a long request timeout and hands it to [`internal/imagegen/`](../../internal/imagegen/). OpenAI-compatible providers use the Images API (multipart edits), ChatGPT Sub uses the Codex `images/generations` and `images/edits` routes under `…/backend-api/codex/` (the chat base without `/v1`) with JSON edits; the server picks the model and size itself (only the prompt steers the aspect ratio), so its catalog exposes a single `auto` entry and the tool reports the model named in the response, and OpenRouter uses chat completions with image output. Claude Sub, Cursor Sub and Anthropic providers are not supported.
+
+Files are saved to `images/` in the project by default. The tool result carries a presentation-only attachment flagged `generated`, which the GUI shows in its own section under the tool call result, served from `/chats/{chat}/media/{toolMessage}/{index}`. To show images inside a reply, the agent passes their paths to `createWidget` (see [Sessions and storage](sessions-and-storage.md#widgets)).
+
 ## Stream integrity (OpenAI)
 
 `ChatCompletionAccumulator.AddChunk` must accept every chunk in a single completion stream. On rejection, Solomon aborts the turn without persisting partial results.

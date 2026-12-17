@@ -5,11 +5,13 @@ import (
 	"fmt"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelreasoning"
 	"os"
+	"slices"
 	"strings"
 
 	cursorauth "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/cursor"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagegen"
 	claudeint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/claude"
 	cursorint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/cursor"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsapi"
@@ -39,7 +41,11 @@ func listChatGPTSubModels(ctx context.Context, cfg *config.Root, p *config.Provi
 	if err != nil {
 		return nil, err
 	}
-	return filterChatGPTSubModels(ids), nil
+	ids = filterChatGPTSubModels(ids)
+	if !slices.Contains(ids, imagegen.AutoModel) {
+		ids = append(ids, imagegen.AutoModel)
+	}
+	return ids, nil
 }
 
 func listClaudeSubModels(ctx context.Context, cfg *config.Root, p *config.Provider) ([]string, error) {

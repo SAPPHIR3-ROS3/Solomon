@@ -12,12 +12,14 @@ import {
   getCachedModelCatalog,
   getCachedCurrentModel,
   saveCurrentModel,
+  saveImageModel,
   type ModelCatalog,
   type ModelChoice,
 } from "../projects/projects";
 import type { AddProviderRequest } from "../settings/ModelsPage";
 import "./welcome-model.css";
 import { modelLabel } from "../projects/modelLabels";
+import { modelType, modelTypes, ModelTypeRail, type ModelType } from "./modelTypes";
 
 const recentProvider = "__recent__";
 const emptyCatalog: ModelCatalog = { current: { provider: "", model: "" }, providers: [], recent: [] };
@@ -71,6 +73,7 @@ export function ModelControl({ onReasoningCapabilityChange, onFastModeAvailableC
   const [catalog, setCatalog] = useState<ModelCatalog>(() => getCachedModelCatalog() ?? emptyCatalog);
   const [selected, setSelected] = useState<ModelChoice>(() => getCachedCurrentModel() ?? getCachedModelCatalog()?.current ?? { provider: "", model: "" });
   const [activeProvider, setActiveProvider] = useState(recentProvider);
+  const [activeType, setActiveType] = useState<ModelType>("text");
   const [query, setQuery] = useState("");
   const [loadError, setLoadError] = useState(false);
   const [catalogLoaded, setCatalogLoaded] = useState(false);
@@ -169,20 +172,35 @@ export function ModelControl({ onReasoningCapabilityChange, onFastModeAvailableC
     return true;
   }).slice(0, 10), [catalog.providers, recentModels]);
 
-  const showingRecents = activeProvider === recentProvider;
-  const activeGroup = catalog.providers.find((group) => group.provider === activeProvider);
-  const activeLabel = showingRecents ? "Recent" : activeProvider;
-  const visibleModels = useMemo(() => {
-    const source = showingRecents
-      ? visibleRecentModels.map((choice) => ({
-          ...choice,
-          info: catalog.providers.find((group) => group.provider === choice.provider)?.metadata[choice.model],
-        }))
-      : (activeGroup?.models ?? []).filter((model) => !activeGroup?.disabled.includes(model)).map((model) => ({ provider: activeProvider, model, info: activeGroup?.metadata[model] }));
-    const needle = query.trim().toLowerCase();
-    if (!needle) return source;
-    return source.filter((choice) => modelMatchesQuery(choice.provider, choice.model, needle));
-  }, [activeGroup, activeProvider, catalog.providers, query, showingRecents, visibleRecentModels]);
+  const recentChoices = useMemo(() => visibleRecentModels.map((choice) => ({
+    ...choice,
+    info: catalog.providers.find((group) => group.provider === choice.provider)?.metadata[choice.model],
+  })), [catalog.providers, visibleRecentModels]);
+  const providerChoices = useMemo(() => catalog.providers.map((group) => ({
+    provider: group.provider,
+    choices: group.models
+      .filter((model) => !group.disabled.includes(model))
+      .map((model): ModelChoice => ({ provider: group.provider, model, info: group.metadata[model] })),
+  })), [catalog.providers]);
+  const availableTypes = useMemo(() => new Set(
+    [...recentChoices, ...providerChoices.flatMap((group) => group.choices)].map((choice) => modelType(choice.info)),
+  ), [providerChoices, recentChoices]);
+  const shownType = availableTypes.has(activeType) ? activeType : modelTypes.find((type) => availableTypes.has(type.id))?.id ?? activeType;
+  const ofType = (choices: ModelChoice[]) => choices.filter((choice) => modelType(choice.info) === shownType);
+  const recentOfType = ofType(recentChoices);
+  const providersOfType = providerChoices.filter((group) => ofType(group.choices).length > 0);
+  const activeProviderShown = activeProvider === recentProvider
+    ? recentOfType.length > 0
+    : providersOfType.some((group) => group.provider === activeProvider);
+  const shownProvider = activeProviderShown
+    ? activeProvider
+    : recentOfType.length ? recentProvider : providersOfType[0]?.provider ?? activeProvider;
+  const showingRecents = shownProvider === recentProvider;
+  const activeGroup = catalog.providers.find((group) => group.provider === shownProvider);
+  const activeLabel = showingRecents ? "Recent" : shownProvider;
+  const needle = query.trim().toLowerCase();
+  const visibleModels = (showingRecents ? recentOfType : ofType(providerChoices.find((group) => group.provider === shownProvider)?.choices ?? []))
+    .filter((choice) => !needle || modelMatchesQuery(choice.provider, choice.model, needle));
 
   const noProviders = catalogLoaded && !catalogLoading && catalog.providers.length === 0;
 
@@ -199,7 +217,22 @@ export function ModelControl({ onReasoningCapabilityChange, onFastModeAvailableC
     }
   }
 
+  async function selectImageModel(choice: ModelChoice) {
+    const previous = catalog.image;
+    setCatalog((current) => ({ ...current, image: choice }));
+    try {
+      await saveImageModel(choice.provider, choice.model);
+      setCatalog(await fetchModelCatalog());
+    } catch {
+      setCatalog((current) => ({ ...current, image: previous }));
+    }
+  }
+
   async function selectModel(choice: ModelChoice) {
+    if (shownType === "image") {
+      await selectImageModel(choice);
+      return;
+    }
     const previous = selected;
     setSelected(choice);
     setOpen(false);
@@ -232,6 +265,7 @@ export function ModelControl({ onReasoningCapabilityChange, onFastModeAvailableC
           setOpen(next);
           if (next) {
             setActiveProvider(recentProvider);
+            setActiveType(modelType(catalog.providers.find((group) => group.provider === selected.provider)?.metadata[selected.model]));
             setQuery("");
           }
         }}
@@ -243,26 +277,28 @@ export function ModelControl({ onReasoningCapabilityChange, onFastModeAvailableC
       </button>
       {isOpen ? (
         <div aria-label="Models configured in Solomon Home" className="welcome-model-menu" role="dialog">
+          <ModelTypeRail active={shownType} available={availableTypes} onSelect={setActiveType} />
           <nav aria-label="Providers" className="welcome-provider-rail">
             <header>{loadError ? "Cached" : catalogLoading && !catalog.providers.length && !catalog.recent.length ? "Loading…" : "Providers"}</header>
-            <button
-              aria-pressed={showingRecents}
-              className={`welcome-provider-recent${showingRecents ? " is-active" : ""}`}
-              onClick={() => {
-                setActiveProvider(recentProvider);
-                setQuery("");
-              }}
-              title="Recent"
-              type="button"
-            >
-              <span><HistoryIcon /></span>
-              <strong>Recent</strong>
-              <small>{visibleRecentModels.length}</small>
-            </button>
-            {catalog.providers.map((group) => (
+            {recentOfType.length ? (
               <button
-                aria-pressed={activeProvider === group.provider}
-                className={activeProvider === group.provider ? "is-active" : undefined}
+                aria-pressed={showingRecents}
+                className={`welcome-provider-recent${showingRecents ? " is-active" : ""}`}
+                onClick={() => {
+                  setActiveProvider(recentProvider);
+                  setQuery("");
+                }}
+                title="Recent"
+                type="button"
+              >
+                <span><HistoryIcon /></span>
+                <strong>Recent</strong>
+              </button>
+            ) : null}
+            {providersOfType.map((group) => (
+              <button
+                aria-pressed={shownProvider === group.provider}
+                className={shownProvider === group.provider ? "is-active" : undefined}
                 key={group.provider}
                 onClick={() => {
                   setActiveProvider(group.provider);
@@ -273,7 +309,6 @@ export function ModelControl({ onReasoningCapabilityChange, onFastModeAvailableC
               >
                 <span><ProviderIcon provider={group.provider} /></span>
                 <strong>{group.provider}</strong>
-                <small>{group.models.filter((model) => !group.disabled.includes(model)).length}</small>
               </button>
             ))}
           </nav>
@@ -286,17 +321,15 @@ export function ModelControl({ onReasoningCapabilityChange, onFastModeAvailableC
                 placeholder={`Search ${activeLabel.toLowerCase()}…`}
                 value={query}
               />
-            </label>
-            <header>
-              <span>{activeLabel}</span>
               <small>
                 {visibleModels.length} {visibleModels.length === 1 ? "model" : "models"}
                 {!showingRecents && activeGroup?.complete === false ? " · cached" : ""}
               </small>
-            </header>
+            </label>
             <div aria-label={`${activeLabel} models`} className="welcome-model-list" role="listbox">
               {catalogLoading && !catalog.providers.length && !catalog.recent.length ? <p>Loading models…</p> : visibleModels.length ? visibleModels.map((choice) => {
-                const isSelected = selected.provider === choice.provider && selected.model === choice.model;
+                const target = shownType === "image" ? catalog.image : selected;
+                const isSelected = target?.provider === choice.provider && target.model === choice.model;
                 return (
                   <button
                     aria-selected={isSelected}

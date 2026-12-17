@@ -254,6 +254,10 @@ func (m *Manager) callToolBinding(ctx context.Context, name string, binding *rem
 		defer cancel()
 		return session.CallTool(callCtx, &sdkmcp.CallToolParams{Name: binding.tool.ToolName, Arguments: args})
 	}
+	if err := binding.server.calls.Lock(ctx); err != nil {
+		return logFailure(err)
+	}
+	defer binding.server.calls.Unlock()
 	session, err := m.ensureSession(ctx, binding.server)
 	if err != nil {
 		return logFailure(unavailableError(binding.server.cfg.Name, "tools/call", err))

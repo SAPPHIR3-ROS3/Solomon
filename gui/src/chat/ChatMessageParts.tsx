@@ -1,5 +1,5 @@
 import { orderSubagentTools, subagentLabel } from "./subagents/hierarchy";
-import { memo, useEffect, useState, type CSSProperties } from "react";
+import { memo, useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import type { ChatImage, ChatMessage, RateLimitResumeTarget } from "./chatTypes";
 import { formatErrorResetLabel, parseChatBannerError, rateLimitResetAtMs } from "./chatMessageUtils";
@@ -27,10 +27,14 @@ export function InterruptedGenerationMarker() {
   );
 }
 
-export function ChatImageAttachments({ images: attachments }: { images: ChatImage[] }) {
+export function ChatImageAttachments({ fit = false, images: attachments }: { fit?: boolean; images: ChatImage[] }) {
  const images = attachments.filter(image => image.kind !== "file");
   const [selectedImageIndex, setSelectedImageIndex] = useState<number | null>(null);
   const selectedImage = selectedImageIndex === null ? undefined : images[selectedImageIndex];
+  const stripRef = useRef<HTMLDivElement>(null);
+  const capacity = useStripCapacity(stripRef, fit);
+  const shownCount = images.length > capacity ? capacity - 1 : images.length;
+  const hiddenCount = images.length - shownCount;
 
   useEffect(() => {
     if (selectedImageIndex === null) return;
@@ -74,8 +78,8 @@ export function ChatImageAttachments({ images: attachments }: { images: ChatImag
 
   return (
     <>
-      <div aria-label="Attached images" className="composer-image-previews chat-message-images">
-        {images.map((image, index) => (
+      <div aria-label="Attached images" className={`composer-image-previews chat-message-images${fit ? " is-fit" : ""}`} ref={stripRef}>
+        {images.slice(0, shownCount).map((image, index) => (
           <figure
             className="composer-image-preview"
             key={`${image.name}-${index}`}
@@ -92,6 +96,11 @@ export function ChatImageAttachments({ images: attachments }: { images: ChatImag
             <img alt={`Open preview of ${image.name}`} src={image.url} />
           </figure>
         ))}
+        {hiddenCount > 0 ? (
+          <button aria-label={`Show ${hiddenCount} more images`} className="composer-image-preview chat-image-more" onClick={() => setSelectedImageIndex(shownCount)} type="button">
+            +{hiddenCount}
+          </button>
+        ) : null}
       </div>
       {selectedImage ? createPortal(
         <div
@@ -122,6 +131,26 @@ export function ChatImageAttachments({ images: attachments }: { images: ChatImag
       ) : null}
     </>
   );
+}
+
+function useStripCapacity(ref: RefObject<HTMLDivElement | null>, enabled: boolean): number {
+  const [capacity, setCapacity] = useState(Number.POSITIVE_INFINITY);
+  useEffect(() => {
+    const node = ref.current;
+    if (!enabled || !node || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const style = getComputedStyle(node);
+      const gap = parseFloat(style.columnGap) || 0;
+      const tile = (node.firstElementChild as HTMLElement | null)?.offsetWidth || 96;
+      const width = node.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      setCapacity(Math.max(1, Math.floor((width + gap) / (tile + gap))));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [enabled, ref]);
+  return capacity;
 }
 
 export function ChatImageArrowIcon({ direction }: { direction: "left" | "right" }) {

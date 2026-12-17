@@ -184,12 +184,7 @@ func Run(ctx context.Context, h Host) error {
 			fmt.Fprintf(out, "%s%s (%s)%s: ", checkpoint.FormatLinePrefix(astSeq, branchKey), termcolor.WrapAssistant(h.ModelName()), termcolor.WrapThinking(reasoningEff), fastTag)
 		}
 		var legacySW *tooling.LegacyStreamWriter
-		legacyOut := out
-		if h.MachineMode() {
-			legacyOut = io.Discard
-		} else {
-			legacyOut = termcolor.NewErrorLineWriter(out)
-		}
+		legacyOut, closeOut := streamOutput(runCtx, h, out)
 		var contentOut io.Writer = legacyOut
 		if legacyTools {
 			allowed, err := h.AllowedToolNames()
@@ -216,6 +211,7 @@ func Run(ctx context.Context, h Host) error {
 			EnterStreaming()
 		}
 		turn, err := h.Backend().StreamTurn(runCtx, turnReq, contentOut, streamOpts)
+		closeOut()
 		if !h.MachineMode() {
 			fmt.Fprintln(out)
 		}

@@ -11,6 +11,7 @@ type orchestrateCall struct {
 	Name      string          `json:"name"`
 	Arguments json.RawMessage `json:"arguments"`
 	Result    json.RawMessage `json:"result"`
+	Branch    *int            `json:"branch,omitempty"`
 	failure   string
 }
 

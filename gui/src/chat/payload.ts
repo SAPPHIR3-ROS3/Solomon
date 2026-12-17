@@ -46,7 +46,7 @@ export function messageFromPayload(payload: unknown, index: number, imageOrigin:
   return message;
 }
 
-export function toolCallFromPayload(payload: unknown, index: number, _imageOrigin = ""): ChatToolCall {
+export function toolCallFromPayload(payload: unknown, index: number, imageOrigin = ""): ChatToolCall {
   const record = objectValue(payload);
   const args = objectValue(record.arguments);
   const error = stringValue(record.error);
@@ -62,6 +62,7 @@ export function toolCallFromPayload(payload: unknown, index: number, _imageOrigi
     delete: Boolean(record.delete),
     full: Boolean(record.full),
     id: stringValue(record.id) || `tool-${index}`,
+    images: imagesFromPayload(record.images, imageOrigin),
     input: stringValue(record.input) || firstString(args, ["source", "command", "path", "task", "query", "name", "pattern", "url", "id"]),
     intent: stringValue(record.intent) || stringValue(args.intent),
     mode: stringValue(record.mode) as ChatToolCall["mode"],

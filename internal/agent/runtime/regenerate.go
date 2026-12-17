@@ -41,7 +41,7 @@ func (r *Runtime) regenerate(ctx context.Context) (turnErr error) {
 		if err := commands.Clear(r.slashDeps(ctx)); err != nil {
 			return err
 		}
-		commands.WriteLabeledTranscript(r.Out, r.Session.Messages, r.Model, true)
+		commands.WriteLabeledTranscript(r.Out, r.Session.Messages, r.Model, true, r.widgetScope())
 	}
 	seq := r.Session.Messages[len(r.Session.Messages)-1].CheckpointSeq
 	defer func() {

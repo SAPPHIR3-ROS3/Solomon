@@ -16,6 +16,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands/connect"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagegen"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelcatalogcache"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsdev"
@@ -40,6 +41,7 @@ type modelMetadata struct {
 	Context int      `json:"context,omitempty"`
 	Input   []string `json:"input,omitempty"`
 	Output  int      `json:"output,omitempty"`
+	Outputs []string `json:"outputs,omitempty"`
 }
 
 type catalogResponse struct {
@@ -61,11 +63,11 @@ func main() {
 		if err == nil && len(ids) > 0 {
 			return ids, nil
 		}
-		fallback := append([]string{}, cfg.RecentModels[provider.Name]...)
-		if cfg.Current.Provider == provider.Name {
 		if provider.Name == config.ProviderNameChatGPTSub {
 			return ids, err
 		}
+		fallback := append([]string{}, cfg.RecentModels[provider.Name]...)
+		if cfg.Current.Provider == provider.Name {
 			fallback = append(fallback, cfg.Current.Model)
 		}
 		for _, entry := range cfg.Roles.Subagent {
@@ -205,16 +207,14 @@ func catalogHasCompleteProvider(providers []providerCatalog) bool {
 }
 
 func modelsMetadata(catalog modelsdev.Catalog, provider config.Provider, ids []string) map[string]modelMetadata {
-	if len(catalog) == 0 {
-		return nil
-	}
 	metadata := make(map[string]modelMetadata)
 	for _, id := range ids {
 		model, ok := catalog.Lookup(provider.Name, provider.BaseURL, id)
-		if !ok {
+		outputs := imagegen.OutputModalities(&provider, id, model, ok)
+		if !ok && len(outputs) == 0 {
 			continue
 		}
-		metadata[id] = modelMetadata{Context: model.Limit.Context, Input: model.Modalities.Input, Output: model.Limit.Output}
+		metadata[id] = modelMetadata{Context: model.Limit.Context, Input: model.Modalities.Input, Output: model.Limit.Output, Outputs: outputs}
 	}
 	if len(metadata) == 0 {
 		return nil

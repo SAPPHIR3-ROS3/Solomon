@@ -12,9 +12,11 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/ipc"
 )
@@ -22,11 +24,12 @@ import (
 type ToolExec func(ctx context.Context, name string, args json.RawMessage) (json.RawMessage, error)
 
 type Client struct {
-	mu     sync.Mutex
-	cmd    *exec.Cmd
-	in     io.WriteCloser
-	out    *bufio.Reader
-	closed bool
+	mu      sync.Mutex
+	writeMu sync.Mutex
+	cmd     *exec.Cmd
+	in      io.WriteCloser
+	out     *bufio.Reader
+	closed  bool
 }
 
 func Start(ctx context.Context) (*Client, error) {
@@ -138,13 +141,16 @@ func (c *Client) Run(ctx context.Context, wasm []byte, mode string, exec ToolExe
 		ID:         id,
 		WASM:       wasm,
 		Mode:       mode,
-		MaxCalls:   256,
-		TimeoutSec: 300,
+		MaxCalls:   DefaultMaxCalls,
+		TimeoutSec: DefaultTimeoutSec,
 	}
 	if err := c.writeJSON(req); err != nil {
 		c.markBroken()
 		return ipc.RunDone{}, err
 	}
+	calls := &inflight{}
+	execCtx, cancelExec := context.WithCancel(ctx)
+	defer func() { calls.finish(cancelExec, ctx.Err() == nil) }()
 	for {
 		line, err := c.out.ReadBytes('\n')
 		if err != nil {
@@ -170,17 +176,7 @@ func (c *Client) Run(ctx context.Context, wasm []byte, mode string, exec ToolExe
 				c.markBroken()
 				return ipc.RunDone{}, fmt.Errorf("unexpected sandbox tool request run ID %q", tr.RunID)
 			}
-			resp := ipc.ToolResponse{Type: ipc.TypeToolResponse, RunID: tr.RunID, ReqID: tr.ReqID}
-			result, err := exec(ctx, tr.Name, tr.Args)
-			if err != nil {
-				resp.Error = err.Error()
-			} else {
-				resp.Result = result
-			}
-			if err := c.writeJSON(resp); err != nil {
-				c.markBroken()
-				return ipc.RunDone{}, err
-			}
+			calls.start(func() { c.serveToolRequest(execCtx, tr, exec, calls) })
 		case ipc.TypeRunDone:
 			var done ipc.RunDone
 			if err := json.Unmarshal(line, &done); err != nil {
@@ -197,6 +193,28 @@ func (c *Client) Run(ctx context.Context, wasm []byte, mode string, exec ToolExe
 			logging.Log(logging.WARNING_LOG_LEVEL, "sandbox worker unexpected ipc message", logging.LogOptions{Params: map[string]any{"type": env.Type, "run_id": id}})
 			return ipc.RunDone{}, fmt.Errorf("unexpected ipc %q during run", env.Type)
 		}
+	}
+}
+
+func (c *Client) serveToolRequest(ctx context.Context, tr ipc.ToolRequest, exec ToolExec, calls *inflight) {
+	ctx = approvalwait.With(withBranch(ctx, tr.Branch), func(waiting bool) {
+		if calls.active() {
+			_ = c.writeJSON(ipc.ToolWait{Type: ipc.TypeToolWait, RunID: tr.RunID, ReqID: tr.ReqID, Waiting: waiting})
+		}
+	})
+	resp := ipc.ToolResponse{Type: ipc.TypeToolResponse, RunID: tr.RunID, ReqID: tr.ReqID}
+	if exec == nil {
+		resp.Error = fmt.Sprintf("sandbox tool %q has no executor", tr.Name)
+	} else if result, err := exec(ctx, tr.Name, tr.Args); err != nil {
+		resp.Error = err.Error()
+	} else {
+		resp.Result = result
+	}
+	if !calls.active() {
+		return
+	}
+	if err := c.writeJSON(resp); err != nil {
+		logging.Log(logging.WARNING_LOG_LEVEL, "sandbox tool response write failed", logging.LogOptions{Params: map[string]any{"run_id": tr.RunID, "err": err.Error()}})
 	}
 }
 
@@ -228,6 +246,8 @@ func (c *Client) writeJSON(v any) error {
 	if err != nil {
 		return err
 	}
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
 	_, err = fmt.Fprintf(c.in, "%s\n", b)
 	return err
 }
@@ -300,16 +320,16 @@ func ensureGlobalLocked(ctx context.Context) error {
 }
 
 func RunGlobal(ctx context.Context, wasm []byte, mode string, exec ToolExec) (ipc.RunDone, error) {
-	toolDispatched := false
+	var toolDispatched atomic.Bool
 	firstExec := func(ctx context.Context, name string, args json.RawMessage) (json.RawMessage, error) {
-		toolDispatched = true
+		toolDispatched.Store(true)
 		if exec == nil {
 			return nil, fmt.Errorf("sandbox tool %q has no executor", name)
 		}
 		return exec(ctx, name, args)
 	}
 	done, err := runOnce(ctx, wasm, mode, firstExec)
-	if err == nil || !isIPCDead(err) || toolDispatched || ctx.Err() != nil {
+	if err == nil || !isIPCDead(err) || toolDispatched.Load() || ctx.Err() != nil {
 		if err != nil {
 			logging.Log(logging.WARNING_LOG_LEVEL, "sandbox run failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
 		} else if strings.TrimSpace(done.Error) != "" {

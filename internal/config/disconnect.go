@@ -14,6 +14,9 @@ func RemoveProvider(name string) (*Root, error) {
 		if root.Current.Provider == name {
 			root.Current = Current{}
 		}
+		if root.ImageModel.Provider == name {
+			root.ImageModel = Current{}
+		}
 		return nil
 	})
 }

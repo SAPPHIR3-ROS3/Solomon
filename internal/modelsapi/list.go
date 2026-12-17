@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"runtime"
 	"strings"
 	"syscall"
@@ -45,8 +46,15 @@ func ListWithOpts(baseURL, bearer string, opts ListOpts) (out []string, err erro
 		}
 	}()
 	u := strings.TrimSuffix(baseURL, "/") + "/models"
+	query := url.Values{}
 	if opts.AllModels {
-		u += "?all=1"
+		query.Set("all", "1")
+	}
+	if strings.Contains(strings.ToLower(baseURL), "openrouter.ai") {
+		query.Set("output_modalities", "text,image")
+	}
+	if len(query) > 0 {
+		u += "?" + query.Encode()
 	}
 	ctx := opts.Context
 	if ctx == nil {

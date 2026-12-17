@@ -69,6 +69,7 @@ export type ModelInfo = {
   context: number;
   input: string[];
   output: number;
+  outputs?: string[];
 };
 
 export type ProviderCatalog = {
@@ -86,6 +87,7 @@ export type ProviderCatalog = {
 
 export type ModelCatalog = {
   current: ModelChoice;
+  image?: ModelChoice;
   providers: ProviderCatalog[];
   recent: ModelChoice[];
 };
@@ -294,6 +296,17 @@ export async function saveCurrentModel(provider: string, model: string): Promise
   return saved;
 }
 
+export async function saveImageModel(provider: string, model: string): Promise<ModelChoice> {
+  const response = await sendJSON("/__solomon/image-model", { provider, model }, { method: "PUT" });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(detail || `Unable to save image model: ${response.status}`);
+  }
+  const saved = modelChoiceFromPayload(await readJSON(response, "Unable to save image model"));
+  invalidateModelCatalogCache();
+  return saved;
+}
+
 function withModelVisibility(catalog: ModelCatalog, provider: string, model: string, enabled: boolean): ModelCatalog {
   return {
     ...catalog,
@@ -387,7 +400,8 @@ function modelCatalogFromPayload(payload: unknown): ModelCatalog {
   const recent = "recent" in payload && Array.isArray(payload.recent)
     ? payload.recent.map(modelChoiceFromPayload).filter((entry) => entry.provider && entry.model)
     : [];
-  return { current, providers, recent };
+  const image = "image" in payload ? modelChoiceFromPayload(payload.image) : undefined;
+  return { current, image: image?.provider && image.model ? image : undefined, providers, recent };
 }
 
 function modelInfoFromPayload(payload: unknown): ModelInfo | undefined {
@@ -397,8 +411,11 @@ function modelInfoFromPayload(payload: unknown): ModelInfo | undefined {
   const input = "input" in payload && Array.isArray(payload.input)
     ? payload.input.filter((mode): mode is string => typeof mode === "string" && Boolean(mode.trim()))
     : [];
-  if (!context && !output && !input.length) return undefined;
-  return { context, input, output };
+  const outputs = "outputs" in payload && Array.isArray(payload.outputs)
+    ? payload.outputs.filter((mode): mode is string => typeof mode === "string" && Boolean(mode.trim()))
+    : [];
+  if (!context && !output && !input.length && !outputs.length) return undefined;
+  return { context, input, output, outputs };
 }
 
 function savedCurrentModelFromPayload(payload: unknown): SavedCurrentModel {

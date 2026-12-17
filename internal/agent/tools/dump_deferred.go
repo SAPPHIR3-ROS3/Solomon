@@ -12,6 +12,8 @@ func BuildDeferredToolDump() (string, error) {
 			b.addBlock(tool.Name, tool.Description, "stat(path, intent string)")
 		case "copyFile":
 			b.addBlock(tool.Name, tool.Description, "copyFile(path, destination, intent string)")
+		case "parallel", "shared":
+			b.addBlock(tool.Name, tool.Description, tool.SDKCall)
 		}
 	}
 	if err := appendDeepResearchDump(b); err != nil {
@@ -61,6 +63,11 @@ func BuildDeferredToolDump() (string, error) {
 	b.addBlock("extractPDFImages", extractPDFImagesDescription, "ExtractPDFImages(path, outputDir string, firstPage, lastPage int, intent string) (PDFImageResult, error)")
 	b.addBlock("searchInPDF", searchInPDFDescription, "SearchInPDF(path, query string, limit int, fuzzy bool, intent string) (json.RawMessage, error)")
 	b.addBlock("readBigMedia", readBigMediaDescription, "ReadBigMedia(path, intent string) (ReadResult, error)")
+	b.addBlock("generateImage", generateImageDescription, "GenerateImage(req ImageRequest, intent string) (ImageResult, error)")
+	b.addBlock("cropImage", cropImageDescription, "CropImage(req CropRequest, intent string) (CropResult, error)")
+	b.addBlock("createWidget", createWidgetDescription, "CreateWidget(req WidgetRequest, intent string) (Widget, error)")
+	b.addBlock("listWidgets", listWidgetsDescription, "ListWidgets(intent string) (Widgets, error)")
+	b.addBlock("listImageModels", listImageModelsDescription, "ListImageModels(intent string) (ImageModels, error)")
 	if err := appendReadFileDump(b); err != nil {
 		return "", err
 	}

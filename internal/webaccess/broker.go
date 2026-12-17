@@ -9,6 +9,8 @@ import (
 	"sync"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/fifolock"
 )
 
 type Pending struct {
@@ -16,12 +18,14 @@ type Pending struct {
 	ID    string `json:"id"`
 	Mode  string `json:"mode"`
 	reply chan bool
+	done  chan struct{}
 	ctx   context.Context
 }
 
 type Broker struct {
 	mu      sync.Mutex
 	pending map[string][]Pending
+	prompts fifolock.Mutex
 }
 
 var ErrDenied = errors.New("web request denied")
@@ -54,12 +58,13 @@ func (b *Broker) approve(ctx context.Context, chat string, req Request, mode str
 			return nil
 		}
 	}
-	pending := Pending{Request: req, ID: rand.Text(), Mode: mode, reply: make(chan bool, 1), ctx: ctx}
+	pending := Pending{Request: req, ID: rand.Text(), Mode: mode, reply: make(chan bool, 1), done: make(chan struct{}), ctx: ctx}
 	if b.pending == nil {
 		b.pending = make(map[string][]Pending)
 	}
 	b.pending[chat] = append(b.pending[chat], pending)
 	b.mu.Unlock()
+	defer approvalwait.Begin(ctx)()
 	defer func() {
 		b.mu.Lock()
 		defer b.mu.Unlock()
@@ -69,11 +74,7 @@ func (b *Broker) approve(ctx context.Context, chat string, req Request, mode str
 		}
 	}()
 	if prompt != nil {
-		action, err := prompt(ctx, pending)
-		if err != nil {
-			return err
-		}
-		if err := b.Decide(chat, pending.ID, action, ""); err != nil {
+		if err := b.promptInTurn(ctx, chat, pending, prompt); err != nil {
 			return err
 		}
 	}
@@ -154,7 +155,17 @@ func (b *Broker) Decide(chat, id, action, section string) error {
 		return fmt.Errorf("unknown web approval action")
 	}
 	b.pending[chat] = slices.Delete(entries, index, index+1)
-	pending.reply <- action != "deny"
+	pending.resolve(action != "deny")
+	b.pending[chat] = slices.DeleteFunc(b.pending[chat], func(request Pending) bool {
+		if request.ctx.Err() != nil || !sameAction(pending, request) {
+			return false
+		}
+		request.resolve(action != "deny")
+		return true
+	})
+	if len(b.pending[chat]) == 0 {
+		delete(b.pending, chat)
+	}
 	if grant != (Grant{}) {
 		for key, requests := range b.pending {
 			if grant.Chat != "" && grant.Chat != key {
@@ -164,7 +175,7 @@ func (b *Broker) Decide(chat, id, action, section string) error {
 				if (request.Mode != "ask-new-links" && request.Mode != "usage") || request.ctx.Err() != nil || !grant.Matches(request.Request) {
 					return false
 				}
-				request.reply <- true
+				request.resolve(true)
 				return true
 			})
 		}

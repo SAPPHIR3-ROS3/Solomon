@@ -6,7 +6,7 @@ import { EditorView as CodeMirrorView, lineNumbers } from "@codemirror/view";
 import { cursorEditorHighlighting } from "../syntax/cursorEditorHighlighting";
 import { cursorForeground } from "../syntax/cursorSyntax";
 import type { ChatToolCall, ChatToolResult } from "./chatTypes";
-import { CheckpointLabel } from "./ChatMessageParts";
+import { ChatImageAttachments, CheckpointLabel } from "./ChatMessageParts";
 import { HammerIcon } from "./ChatIcons";
 import "./tool-activity.css";
 import { EditFileDiffCard, ToolResultCard } from "./ChatToolResults";
@@ -210,7 +210,7 @@ function OrchestrateToolCard({ tool }: { tool: ChatToolCall }) {
               <CodeModeSource source={source} />
             </div>
           ) : null}
-          {result ? <OrchestrateResult result={result} status={status} /> : (
+          {result ? <OrchestrateResult images={tool.images} result={result} status={status} /> : (
             <div className="chat-code-mode-pending">Waiting for the daemon result…</div>
           )}
         </div>
@@ -272,7 +272,7 @@ function CodeModeSource({ source }: { source: string }) {
   return <div className="chat-code-mode-source-editor"><div ref={hostRef} /></div>;
 }
 
-function OrchestrateResult({ result, status }: { result: ChatToolResult; status: NonNullable<ChatToolCall["status"]> }) {
+function OrchestrateResult({ images, result, status }: { images?: ChatToolCall["images"]; result: ChatToolResult; status: NonNullable<ChatToolCall["status"]> }) {
   const output = (result.output ?? "").replace(/\r\n?/g, "\n").trim();
   const error = result.error?.replace(/\r\n?/g, "\n").trim();
   const exitCode = /^shell: Command exited with code (-?\d+)\.(?:\n|$)/.exec(error ?? "")?.[1];
@@ -290,6 +290,7 @@ function OrchestrateResult({ result, status }: { result: ChatToolResult; status:
         {result.truncated ? <span className="chat-code-mode-result-truncated">truncated</span> : null}
       </div>
       <pre>{error ? <span className="chat-code-mode-result-error">{error}</span> : null}{error && body ? "\n" : null}{body}</pre>
+      {images?.length ? <div className="chat-code-mode-result-images"><ChatImageAttachments fit images={images} /></div> : null}
     </div>
   );
 }

@@ -3,6 +3,7 @@ package agentruntime
 import (
 	"context"
 	"encoding/json"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/terminalmedia"
 	"io"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
@@ -33,6 +34,7 @@ func (h turnHost) EnsureCursorSidecar(ctx context.Context) error {
 	return nil
 }
 func (h turnHost) MachineMode() bool                         { return h.Runtime.machineMode() }
+func (h turnHost) WidgetScope() terminalmedia.WidgetScope    { return h.Runtime.widgetScope() }
 func (h turnHost) Out() io.Writer                            { return h.Runtime.Out }
 func (h turnHost) Config() *config.Root                      { return h.Runtime.Cfg }
 func (h turnHost) Provider() *config.Provider                { return h.Runtime.Prov }

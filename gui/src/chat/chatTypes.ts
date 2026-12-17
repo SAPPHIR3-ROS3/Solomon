@@ -69,6 +69,7 @@ export type ChatToolCall = {
   delete?: boolean;
   full?: boolean;
   id: string;
+  images?: ChatImage[];
   input?: string;
   intent?: string;
   mode?: "files" | "text";

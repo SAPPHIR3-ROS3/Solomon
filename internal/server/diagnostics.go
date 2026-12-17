@@ -143,7 +143,7 @@ func diagnosticStack() []string {
 }
 
 func requestOperation(path string) string {
-	known := " projects chats messages file file-operation events commands stop branches history status git-status git-history worktrees research report plan skills terminal models current-model notifications settings gui-settings client-diagnostics health "
+	known := " projects chats messages file file-operation events commands stop branches history status git-status git-history worktrees research report plan skills terminal models current-model image-model notifications settings gui-settings client-diagnostics health "
 	parts := strings.Split(strings.Trim(path, "/"), "/")
 	for index, part := range parts {
 		if part == "__solomon" {

@@ -54,13 +54,13 @@ func apiToolCallsFromMessage(projectID, parentChatID string, messages []chatstor
 	if len(message.ToolCalls) == 0 {
 		return nil
 	}
-	results := make(map[string]chatstore.Message)
-	for _, candidate := range messages[messageIndex+1:] {
+	results := make(map[string]int)
+	for offset, candidate := range messages[messageIndex+1:] {
 		if candidate.Role == "user" && !isHiddenSessionMessage(candidate) {
 			break
 		}
 		if candidate.Role == "tool" && candidate.ToolCallID != "" {
-			results[candidate.ToolCallID] = candidate
+			results[candidate.ToolCallID] = messageIndex + 1 + offset
 		}
 	}
 	var subchatSessions []*chatstore.SubSession
@@ -114,8 +114,9 @@ func apiToolCallsFromMessage(projectID, parentChatID string, messages []chatstor
 			tool.Model = stringField(args, "model")
 			tool.ReasoningEffort = stringField(args, "reasoning_effort")
 		}
-		if resultMessage, ok := results[call.ID]; ok {
-			tool.Result = apiToolResult(resultMessage.Content)
+		if resultIndex, ok := results[call.ID]; ok {
+			tool.Result = apiToolResult(messages[resultIndex].Content)
+			tool.Images = generatedImagesForAPI(projectID, parentChatID, messages, resultIndex)
 			if resultStatus, ok := tool.Result["status"].(string); ok && resultStatus == "error" {
 				tool.Status = "error"
 			} else {

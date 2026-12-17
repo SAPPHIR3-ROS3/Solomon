@@ -17,3 +17,7 @@
 .chat-message-images { max-width: 100%; min-width: 0; }
 .chat-message-images .composer-image-preview { box-sizing: border-box; max-width: 100%; min-width: 0; }
 .chat-message-images .composer-image-preview img { max-width: 100%; }
+.chat-code-mode-result-images .chat-message-images { margin: 10px 0 0; }
+.chat-message-images.is-fit { overflow: hidden; }
+.chat-image-more { align-items: center; color: var(--color-text); display: flex; font: 600 18px/1 "Geist", sans-serif; justify-content: center; padding: 0; }
+.chat-image-more:hover { background: color-mix(in srgb, var(--color-surface-raised) 40%, #07111d); }

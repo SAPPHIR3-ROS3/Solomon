@@ -55,6 +55,22 @@ func AssignCurrentModel(root *Root, providerName, modelID string) error {
 	return nil
 }
 
+// UpdateImageModel atomically persists the default image generation model.
+func UpdateImageModel(providerName, modelID string) (*Root, error) {
+	providerName = strings.TrimSpace(providerName)
+	modelID = strings.TrimSpace(modelID)
+	if providerName == "" || modelID == "" {
+		return nil, fmt.Errorf("provider and model are required")
+	}
+	return updateConfig(func(root *Root) error {
+		if ProviderByName(root, providerName) == nil {
+			return fmt.Errorf("unknown provider %q", providerName)
+		}
+		root.ImageModel = Current{Provider: providerName, Model: modelID}
+		return nil
+	})
+}
+
 // UpdateReasoningEffort atomically persists the main-chat reasoning level.
 func UpdateReasoningEffort(effort string) (*Root, error) {
 	canonical, err := ParseReasoningEffortToken(effort)

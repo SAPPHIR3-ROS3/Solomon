@@ -17,6 +17,8 @@ Built-in OpenAI function tools implemented in Go (plan and build sets), plus rou
 | `fetch_web.go`, `web_search.go` | Web fetch and search |
 | `deep_research.go`, `research_status.go` | Background deep research and job status |
 | `docs_retrieval.go` | Embedded docs BM25 search (`docsRetrieval`) |
+| `generate_image.go`, `list_image_models.go`, `crop_image.go` | Image generation (`generateImage`), image model listing (`listImageModels`) and aspect ratio cropping (`cropImage`) |
+| `create_widget.go` | Chat widgets (`createWidget`, `listWidgets`) backed by [`internal/widgets/`](../../internal/widgets/) |
 | `exec.go` | `Exec`, `resolveToolInvocation`, dispatch |
 | `env.go` | Type alias to [`internal/agent/toolenv/Env`](../../internal/agent/toolenv/env.go) |
 | `internal/agent/toolenv/` | Canonical `Env` definition (avoids import cycles) |
@@ -41,8 +43,11 @@ Built-in OpenAI function tools implemented in Go (plan and build sets), plus rou
 | `subagent` | agent (native tool_call only; not deferred / orchestrate); optional `roleProvider` + `roleModel` from `[[roles.subagent]]` |
 | `listSubAgents` | agent (lists configured subagent role pool) |
 | `shell`, `readFile`, `editFile`, `find`, `fetchWeb`, `webSearch`, `httpRequest`, `stat`, `copyFile`, `createDir`, skills | deferred (orchestrate / legacy XML) |
+| `generateImage`, `listImageModels`, `cropImage` | deferred (orchestrate / legacy XML); one image per call, default model from `image_model` in config |
+| `createWidget`, `listWidgets` | deferred (orchestrate / legacy XML); the agent shows a widget by writing its ```` ```widget ```` block in the reply |
 | `deepResearch`, `researchStatus` | chat native; deferred in agent mode (orchestrate / legacy XML) |
 | `searchTools`, `orchestrate`, `switchMode` | agent |
+| `parallel`, `shared` (catalog entries for `sdk.Parallel` and `sdk.Shared*`) | orchestrate SDK only; see [Parallel branches](plan-vs-build.md#parallel-branches) |
 | `fetchWeb`, `webSearch`, `switchMode` | chat |
 | `customizeUI` | agent and chat; prepare and switch Solomon's frontend without restarting the daemon |
 

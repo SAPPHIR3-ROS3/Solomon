@@ -61,6 +61,21 @@ Image and GIF objects can omit the poster path. A video without a supplied
 poster retains its original path and has no preview. Solomon does not invoke
 FFmpeg, decode videos, download remote media, or extract embedded video posters.
 
+## Widgets
+
+When an assistant reply contains a widget block (a fenced block with language
+`widget` and a widget ID, created by the `createWidget` tool), the terminal
+replaces the block, as soon as it closes during streaming, with the widget
+header (title, item count, creation date) and a strip of square thumbnails that
+fits the terminal width. When there are more items than slots, the last slot
+shows `+N`. Replays from `/resume`, checkpoints and `/regenerate` render widgets
+the same way. A widget whose stored files changed, or an unknown ID, prints a
+warning line instead.
+
+`/widget <id> [n]` opens a fullscreen carousel starting at item `n` (default
+1): `←`/`→` (or `h`/`l`) browse, `q`, `Esc` or `Enter` close and restore the
+screen. Without a terminal, or with previews off, the block stays plain text.
+
 ## Saving and replay
 
 Previews are captured before tool text truncation and before the WASM boundary.

@@ -131,6 +131,7 @@ type apiToolCall struct {
 	Delete           bool               `json:"delete,omitempty"`
 	Full             bool               `json:"full,omitempty"`
 	ID               string             `json:"id"`
+	Images           []apiImage         `json:"images,omitempty"`
 	Input            string             `json:"input,omitempty"`
 	Intent           string             `json:"intent"`
 	Mode             string             `json:"mode,omitempty"`

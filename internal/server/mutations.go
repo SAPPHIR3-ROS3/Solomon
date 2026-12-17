@@ -8,6 +8,7 @@ import (
 	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets"
 	"io"
 	"net/http"
 	"os"
@@ -172,6 +173,9 @@ func (a *chatAPI) handleDeleteChat(w http.ResponseWriter, _ *http.Request, proje
 		if isSafeProjectImagePath(projectID, filePath) {
 			_ = os.Remove(filePath)
 		}
+	}
+	if err := widgets.RemoveChat(projectID, chatID); err != nil {
+		logging.Diagnostic("could not remove chat widgets", map[string]any{"error": err.Error()})
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

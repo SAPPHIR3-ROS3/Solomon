@@ -54,6 +54,7 @@ type rootFile struct {
 	UserName                  string                          `toml:"user_name"`
 	Providers                 map[string]Provider             `toml:"providers,omitempty"`
 	Current                   Current                         `toml:"current"`
+	ImageModel                Current                         `toml:"image_model,omitempty"`
 	RecentModels              map[string][]string             `toml:"recent_models,omitempty"`
 	HiddenModels              map[string][]string             `toml:"hidden_models,omitempty"`
 	SubagentTimeoutMinutes    int                             `toml:"subagent_timeout_minutes"`
@@ -117,6 +118,7 @@ func rootFromFile(f *rootFile) *Root {
 		GUI:                          f.GUI,
 		guiSnapshot:                  guiFingerprint(f.GUI),
 		Current:                      f.Current,
+		ImageModel:                   f.ImageModel,
 		RecentModels:                 f.RecentModels,
 		HiddenModels:                 f.HiddenModels,
 		SubagentTimeoutMinutes:       f.SubagentTimeoutMinutes,
@@ -173,6 +175,7 @@ func rootToFile(r *Root) *rootFile {
 		AgentPermissions:          r.EffectiveAgentPermissions(),
 		GUI:                       r.GUI,
 		Current:                   r.Current,
+		ImageModel:                r.ImageModel,
 		RecentModels:              r.RecentModels,
 		HiddenModels:              nil,
 		SubagentTimeoutMinutes:    r.SubagentTimeoutMinutes,

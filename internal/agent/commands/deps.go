@@ -60,6 +60,7 @@ type Deps struct {
 
 	PrefillInput             func(string)
 	Regenerate               func() error
+	BrowseWidget             func(id string, start int) error
 	SubmitUserMessage        func(string) error
 	SubmitVisibleUserMessage func(visible, api string) error
 	AtIncludeNotifier        func() *atmention.Notifier

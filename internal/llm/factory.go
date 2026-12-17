@@ -8,18 +8,23 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"time"
 
 	cursorauth "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/cursor"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagegen"
 	claudeint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/claude"
 	cursorint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/cursor"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/anthropic"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	"github.com/openai/openai-go/v2"
 	"github.com/openai/openai-go/v2/option"
 )
+
+const imageRequestTimeout = 10 * time.Minute
 
 func NewCompletionBackend(ctx context.Context, cfg *config.Root, p *config.Provider) (CompletionBackend, error) {
 	if p == nil {
@@ -86,6 +91,22 @@ func NewCompletionBackend(ctx context.Context, cfg *config.Root, p *config.Provi
 		}
 	}
 	return rb, nil
+}
+
+// NewImageGenerator builds an image generator for p with a client sized for slow image requests.
+func NewImageGenerator(ctx context.Context, cfg *config.Root, p *config.Provider) (imagegen.Generator, error) {
+	if p == nil {
+		return nil, fmt.Errorf("provider is required")
+	}
+	if p.IsCursorSub() || p.IsClaudeSub() || p.EffectiveAPIProtocol() == config.APIProtocolAnthropic {
+		return nil, fmt.Errorf("provider %q does not support image generation", p.Name)
+	}
+	imageHTTPClient := &http.Client{Transport: networkhttp.NewDefaultTransport(), Timeout: imageRequestTimeout}
+	client, err := newOpenAIClient(ctx, cfg, p, imageHTTPClient)
+	if err != nil {
+		return nil, err
+	}
+	return imagegen.NewGenerator(p, client, imageHTTPClient)
 }
 
 func newOpenAIClient(ctx context.Context, cfg *config.Root, p *config.Provider, httpClient *http.Client) (openai.Client, error) {

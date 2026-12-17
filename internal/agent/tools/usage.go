@@ -15,7 +15,7 @@ func checkUsage(ctx context.Context, env *Env, inv tooling.Invocation) error {
 		return nil
 	}
 	switch inv.Name {
-	case "orchestrate", "searchTools", "readChat", "searchCompaction", "readFile", "readBigMedia", "stat", "find", "listDir", "tree", "readPDFPage", "readPDFPages", "analyzePDFFast", "analyzePDFFull", "searchInPDF", "docsRetrieval", "fetchWeb", "httpRequest", "webSearch", "researchStatus", "searchSkill", "loadSkill", "todoList", "checkPlan", "listSubAgents", "subagent", "switchMode", "buildPlan", "deepResearch", "cloakBrowser":
+	case "orchestrate", "searchTools", "readChat", "searchCompaction", "readFile", "readBigMedia", "listImageModels", "listWidgets", "stat", "find", "listDir", "tree", "readPDFPage", "readPDFPages", "analyzePDFFast", "analyzePDFFull", "searchInPDF", "docsRetrieval", "fetchWeb", "httpRequest", "webSearch", "researchStatus", "searchSkill", "loadSkill", "todoList", "checkPlan", "listSubAgents", "subagent", "switchMode", "buildPlan", "deepResearch", "cloakBrowser":
 		return nil
 	}
 	if inv.Name == "settings" {

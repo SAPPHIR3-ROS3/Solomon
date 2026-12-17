@@ -5,6 +5,7 @@ import (
 	"errors"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelreasoning"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -13,6 +14,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands/connect"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagegen"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsdev"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/providerui"
 )
@@ -41,6 +43,7 @@ type apiModelMetadata struct {
 	Context int      `json:"context"`
 	Input   []string `json:"input"`
 	Output  int      `json:"output"`
+	Outputs []string `json:"outputs,omitempty"`
 }
 
 type apiProviderCatalog struct {
@@ -58,6 +61,7 @@ type apiProviderCatalog struct {
 
 type apiModelCatalog struct {
 	Current   apiModelChoice       `json:"current"`
+	Image     *apiModelChoice      `json:"image,omitempty"`
 	Providers []apiProviderCatalog `json:"providers"`
 	Recent    []apiModelChoice     `json:"recent"`
 }
@@ -96,7 +100,52 @@ func (a *modelAPI) handleCatalog(w http.ResponseWriter, r *http.Request) {
 		providers[i].Disabled = config.HiddenModelIDs(visibility, providers[i].Provider, providers[i].Models)
 	}
 	catalog.Providers = providers
+	catalog.Image = nil
+	if cfg, cfgErr := config.Load(); cfgErr == nil {
+		catalog.Image = defaultImageChoice(cfg, providers)
+	}
 	writeJSON(w, http.StatusOK, catalog)
+}
+
+func defaultImageChoice(cfg *config.Root, providers []apiProviderCatalog) *apiModelChoice {
+	if cfg.ImageModel.Provider != "" && cfg.ImageModel.Model != "" {
+		return &apiModelChoice{Model: cfg.ImageModel.Model, Provider: cfg.ImageModel.Provider}
+	}
+	ordered := append([]apiProviderCatalog(nil), providers...)
+	sort.SliceStable(ordered, func(i, j int) bool {
+		return ordered[i].Provider == cfg.Current.Provider && ordered[j].Provider != cfg.Current.Provider
+	})
+	for _, provider := range ordered {
+		for _, id := range provider.Models {
+			if !slices.Contains(provider.Disabled, id) && slices.Contains(provider.Metadata[id].Outputs, "image") {
+				return &apiModelChoice{Model: id, Provider: provider.Provider}
+			}
+		}
+	}
+	return nil
+}
+
+func (a *modelAPI) handleImageModel(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPut {
+		writeAPIError(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
+		return
+	}
+	var request apiModelChoice
+	if err := decodeJSONBody(w, r, &request, 8192); err != nil {
+		writeAPIError(w, http.StatusBadRequest, err)
+		return
+	}
+	request.Provider = strings.TrimSpace(request.Provider)
+	request.Model = strings.TrimSpace(request.Model)
+	if request.Provider == "" || request.Model == "" {
+		writeAPIError(w, http.StatusBadRequest, errors.New("provider and model are required"))
+		return
+	}
+	if _, err := config.UpdateImageModel(request.Provider, request.Model); err != nil {
+		writeAPIError(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, request)
 }
 
 func (a *modelAPI) handleCurrent(w http.ResponseWriter, r *http.Request) {
@@ -252,8 +301,9 @@ func (a *modelAPI) loadCatalog(forceRefresh bool) (apiModelCatalog, error) {
 			}
 			entry.Metadata = make(map[string]apiModelMetadata)
 			for _, id := range ids {
-				if model, ok := modelsCatalog.Lookup(provider.Name, provider.BaseURL, id); ok {
-					entry.Metadata[id] = apiModelMetadata{Context: model.Limit.Context, Input: model.Modalities.Input, Output: model.Limit.Output}
+				model, ok := modelsCatalog.Lookup(provider.Name, provider.BaseURL, id)
+				if outputs := imagegen.OutputModalities(&provider, id, model, ok); ok || len(outputs) > 0 {
+					entry.Metadata[id] = apiModelMetadata{Context: model.Limit.Context, Input: model.Modalities.Input, Output: model.Limit.Output, Outputs: outputs}
 				}
 			}
 			if provider.Name == config.ProviderNameChatGPTSub {

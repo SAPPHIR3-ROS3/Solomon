@@ -1,7 +1,6 @@
 package worker
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -16,23 +15,15 @@ import (
 )
 
 func Serve(ctx context.Context, in io.Reader, out io.Writer) error {
-	br := bufio.NewReader(in)
-	for {
-		line, err := br.ReadBytes('\n')
-		if err != nil {
-			if err == io.EOF {
-				return nil
-			}
-			logging.Log(logging.ERROR_LOG_LEVEL, "sandbox worker ipc read failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
-			return err
-		}
+	c := newConn(in, out)
+	for line := range c.msgs {
 		var env ipc.Envelope
 		if err := json.Unmarshal(line, &env); err != nil {
 			return err
 		}
 		switch env.Type {
 		case ipc.TypePing:
-			if err := writeJSON(out, ipc.Pong{Type: ipc.TypePong, OK: true}); err != nil {
+			if err := c.send(ipc.Pong{Type: ipc.TypePong, OK: true}); err != nil {
 				return err
 			}
 		case ipc.TypeShutdown:
@@ -42,37 +33,34 @@ func Serve(ctx context.Context, in io.Reader, out io.Writer) error {
 			if err := json.Unmarshal(line, &req); err != nil {
 				return err
 			}
-			if err := handleRun(ctx, br, out, req); err != nil {
+			if err := handleRun(ctx, c, req); err != nil {
 				return err
 			}
 		default:
-			logging.Log(logging.WARNING_LOG_LEVEL, "sandbox worker unknown ipc type", logging.LogOptions{Params: map[string]any{"type": env.Type}})
-			return fmt.Errorf("unknown ipc type %q", env.Type)
+			logging.Log(logging.WARNING_LOG_LEVEL, "sandbox worker ignored unknown ipc type", logging.LogOptions{Params: map[string]any{"type": env.Type}})
 		}
 	}
+	return c.err()
 }
 
-func handleRun(ctx context.Context, br *bufio.Reader, out io.Writer, req ipc.RunRequest) error {
+func handleRun(ctx context.Context, c *conn, req ipc.RunRequest) error {
 	start := time.Now()
-	bridge := &IPCBridge{in: br, out: out, runID: req.ID}
+	bridge := &IPCBridge{conn: c, runID: req.ID}
 	caller := &host.CountingCaller{Inner: bridge, MaxCalls: req.MaxCalls}
 	if caller.MaxCalls <= 0 {
-		caller.MaxCalls = 256
+		caller.MaxCalls = run.DefaultMaxToolCalls
 	}
 	timeout := time.Duration(req.TimeoutSec) * time.Second
 	if timeout <= 0 {
-		timeout = 5 * time.Minute
+		timeout = run.DefaultTimeout
 	}
-	runCtx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-
-	rn, err := run.NewRunner(runCtx, caller, run.Config{MaxToolCalls: caller.MaxCalls, Timeout: timeout})
+	rn, err := run.NewRunner(ctx, caller, run.Config{MaxToolCalls: caller.MaxCalls, Timeout: timeout})
 	if err != nil {
-		return writeJSON(out, ipc.RunDone{Type: ipc.TypeRunDone, RunID: req.ID, Error: err.Error()})
+		return c.send(ipc.RunDone{Type: ipc.TypeRunDone, RunID: req.ID, Error: err.Error()})
 	}
-	defer rn.Close(runCtx)
+	defer rn.Close(ctx)
 
-	output, runErr := rn.Run(runCtx, req.WASM)
+	output, runErr := rn.Run(ctx, req.WASM)
 	done := ipc.RunDone{
 		Type:       ipc.TypeRunDone,
 		RunID:      req.ID,
@@ -83,20 +71,11 @@ func handleRun(ctx context.Context, br *bufio.Reader, out io.Writer, req ipc.Run
 	if runErr != nil {
 		done.Error = runErr.Error()
 		logging.Log(logging.WARNING_LOG_LEVEL, "sandbox worker script run failed", logging.LogOptions{Params: map[string]any{"run_id": req.ID, "err": runErr.Error()}})
-	} else if caller.LastError != nil {
-		done.Error = caller.LastError.Error()
-		logging.Log(logging.WARNING_LOG_LEVEL, "sandbox worker tool call failed", logging.LogOptions{Params: map[string]any{"run_id": req.ID, "err": caller.LastError.Error()}})
+	} else if err := caller.LastError(); err != nil {
+		done.Error = err.Error()
+		logging.Log(logging.WARNING_LOG_LEVEL, "sandbox worker tool call failed", logging.LogOptions{Params: map[string]any{"run_id": req.ID, "err": err.Error()}})
 	}
-	return writeJSON(out, done)
-}
-
-func writeJSON(w io.Writer, v any) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	_, err = fmt.Fprintf(w, "%s\n", b)
-	return err
+	return c.send(done)
 }
 
 func Main() {

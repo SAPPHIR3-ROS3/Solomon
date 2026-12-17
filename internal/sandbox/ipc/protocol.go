@@ -16,12 +16,12 @@ type Pong struct {
 }
 
 type RunRequest struct {
-	Type       string          `json:"type"`
-	ID         string          `json:"id"`
-	WASM       []byte          `json:"wasm"`
-	Mode       string          `json:"mode"`
-	MaxCalls   int             `json:"max_calls"`
-	TimeoutSec int             `json:"timeout_sec"`
+	Type       string `json:"type"`
+	ID         string `json:"id"`
+	WASM       []byte `json:"wasm"`
+	Mode       string `json:"mode"`
+	MaxCalls   int    `json:"max_calls"`
+	TimeoutSec int    `json:"timeout_sec"`
 }
 
 type ToolRequest struct {
@@ -30,6 +30,14 @@ type ToolRequest struct {
 	ReqID  string          `json:"req_id"`
 	Name   string          `json:"name"`
 	Args   json.RawMessage `json:"args"`
+	Branch int             `json:"branch,omitempty"`
+}
+
+type ToolWait struct {
+	Type    string `json:"type"`
+	RunID   string `json:"run_id"`
+	ReqID   string `json:"req_id"`
+	Waiting bool   `json:"waiting"`
 }
 
 type ToolResponse struct {
@@ -59,6 +67,7 @@ const (
 	TypeRun          = "run"
 	TypeToolRequest  = "tool_request"
 	TypeToolResponse = "tool_response"
+	TypeToolWait     = "tool_wait"
 	TypeRunDone      = "run_done"
 	TypeShutdown     = "shutdown"
 )

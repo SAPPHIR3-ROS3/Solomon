@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 
@@ -27,7 +28,7 @@ type orchestrateArgs struct {
 }
 
 func orchestrateOpenAI() openai.ChatCompletionToolUnionParam {
-	return nativeToolUnion("orchestrate", "Run a Go orchestration script (package main) that calls deferred Solomon tools via the sandbox SDK. Use searchTools for exact SDK signatures before writing the script. SDK helpers include file reads/edits, Find/Glob/Grep, ListDir/Tree, Shell, web/docs/research, plan helpers, and connected MCP tools through sdk.mcp.<tool>(intent, args). Scripts run in WASM: use sdk.Shell for host commands (not os/exec). sdk.Shell returns (string, error) — assign output to a variable and fmt.Println it; bare sdk.Shell calls do not appear in the tool result. Read/transform/write files via SDK — do not paste large bodies with backticks into Go raw strings. Only fmt.Print/Println/Printf in main() is captured in the tool result output field. Compile failures return error_type=compile_error with source_hash, attempt, max_attempts, and retryable; do not repeat an identical source after a compile failure. In Go, := requires at least one new variable in the current scope; use = to reassign existing variables, or separate repeated operations into blocks.", map[string]any{
+	return nativeToolUnion("orchestrate", "Run a Go orchestration script (package main) that calls deferred Solomon tools via the sandbox SDK. Use searchTools for exact SDK signatures before writing the script. SDK helpers include file reads/edits, Find/Glob/Grep, ListDir/Tree, Shell, web/docs/research, plan helpers, and connected MCP tools through sdk.mcp.<tool>(intent, args). sdk.Parallel runs independent work in concurrent branches; search \"parallel\" for its contract. Scripts run in WASM: use sdk.Shell for host commands (not os/exec). sdk.Shell returns (string, error) — assign output to a variable and fmt.Println it; bare sdk.Shell calls do not appear in the tool result. Read/transform/write files via SDK — do not paste large bodies with backticks into Go raw strings. Only fmt.Print/Println/Printf in main() is captured in the tool result output field. Compile failures return error_type=compile_error with source_hash, attempt, max_attempts, and retryable; do not repeat an identical source after a compile failure. In Go, := requires at least one new variable in the current scope; use = to reassign existing variables, or separate repeated operations into blocks.", map[string]any{
 		"source": map[string]any{"type": "string", "description": "Complete Go source: package main, import sandbox SDK via import \"sdk\", func main(); use the exact signatures returned by searchTools"},
 		"intent": map[string]any{"type": "string", "description": "Brief phrase describing what this script does"},
 	}, []string{"source", "intent"})
@@ -38,7 +39,7 @@ func appendOrchestrateDump(b *dumpBuilder) error {
 	if err != nil {
 		return err
 	}
-	b.addBlock("orchestrate", "Run multi-tool Go scripts compiled to WASM. Import sandbox SDK via import \"sdk\" only and use the exact signatures from searchTools. Helpers include ReadFile, ReadFileLines, ReplaceInFile, WriteFile, DeleteFile, RenameFile, Find/Glob/Grep, ListDir/Tree, Shell (not os/exec), WebSearch, FetchWeb, DocsRetrieval, plan and research helpers, plus connected MCP tools through sdk.mcp.<tool>(intent, args). Do not embed markdown backticks in Go raw strings — ReadFile/transform/WriteFile instead. sdk.Shell returns (string, error): assign to a variable and fmt.Println it — bare calls are invisible in the tool result. Compile failures include source_hash and retry metadata; fix the source and do not repeat an identical failed script. Use = when reassigning existing variables; := requires a new variable in the current scope. Put repeated operations in separate blocks when reusing local names. Only fmt.Print/Println/Printf in main() is captured in the tool result output field.", sig)
+	b.addBlock("orchestrate", "Run multi-tool Go scripts compiled to WASM. Import sandbox SDK via import \"sdk\" only and use the exact signatures from searchTools. Helpers include ReadFile, ReadFileLines, ReplaceInFile, WriteFile, DeleteFile, RenameFile, Find/Glob/Grep, ListDir/Tree, Shell (not os/exec), WebSearch, FetchWeb, DocsRetrieval, plan and research helpers, plus connected MCP tools through sdk.mcp.<tool>(intent, args). sdk.Parallel runs independent work in concurrent branches. Do not embed markdown backticks in Go raw strings — ReadFile/transform/WriteFile instead. sdk.Shell returns (string, error): assign to a variable and fmt.Println it — bare calls are invisible in the tool result. Compile failures include source_hash and retry metadata; fix the source and do not repeat an identical failed script. Use = when reassigning existing variables; := requires a new variable in the current scope. Put repeated operations in separate blocks when reusing local names. Only fmt.Print/Println/Printf in main() is captured in the tool result output field.", sig)
 	return nil
 }
 
@@ -68,18 +69,30 @@ func execOrchestrate(ctx context.Context, env *Env, raw json.RawMessage) (any, e
 	}
 	var calls []orchestrateCall
 	var callsMu sync.Mutex
+	sequence := map[int]int{}
+	var eventsMu sync.Mutex
 	var attachments []images.Attachment
 	var attachmentsMu sync.Mutex
 	ctx, closeShellBatch := isolation.BeginShellBatch(ctx)
 	defer closeShellBatch()
 	done, err := parent.RunGlobal(ctx, wasm, deferredExecMode(env), func(ctx context.Context, name string, args json.RawMessage) (json.RawMessage, error) {
+		branch := parent.Branch(ctx)
 		callsMu.Lock()
 		index := len(calls)
-		inv := tooling.Invocation{Name: name, Args: args, ToolCallID: fmt.Sprintf("%s/sdk/%d", env.ParentToolCallID, index+1)}
-		calls = append(calls, orchestrateCall{ID: inv.ToolCallID, Name: name, Arguments: args})
+		sequence[branch]++
+		call := orchestrateCall{ID: fmt.Sprintf("%s/sdk/%d", env.ParentToolCallID, sequence[branch]), Name: name, Arguments: args}
+		if branch > 0 {
+			call.Branch = new(int)
+			*call.Branch = branch - 1
+			call.ID = fmt.Sprintf("%s/sdk/b%d/%d", env.ParentToolCallID, branch-1, sequence[branch])
+		}
+		inv := tooling.Invocation{Name: name, Args: args, ToolCallID: call.ID}
+		calls = append(calls, call)
 		callsMu.Unlock()
 		if name != "shell" && env.DeferredToolStart != nil {
+			eventsMu.Lock()
 			env.DeferredToolStart(inv)
+			eventsMu.Unlock()
 		}
 		result, callErr := orchestrateHostCall(ctx, env, inv, func(imgs []images.Attachment) {
 			attachmentsMu.Lock()
@@ -95,7 +108,9 @@ func execOrchestrate(ctx context.Context, env *Env, raw json.RawMessage) (any, e
 		calls[index].failure = failure
 		callsMu.Unlock()
 		if name != "shell" && env.DeferredToolResult != nil {
+			eventsMu.Lock()
 			env.DeferredToolResult(inv, result, callErr)
+			eventsMu.Unlock()
 		}
 		return result, callErr
 	})
@@ -103,10 +118,16 @@ func execOrchestrate(ctx context.Context, env *Env, raw json.RawMessage) (any, e
 		logging.Log(logging.WARNING_LOG_LEVEL, "orchestrate sandbox run failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
 		return nil, err
 	}
+	callsMu.Lock()
+	recorded := slices.Clone(calls)
+	callsMu.Unlock()
+	attachmentsMu.Lock()
+	collected := slices.Clone(attachments)
+	attachmentsMu.Unlock()
 	out := map[string]any{
 		"ok":             done.Error == "",
 		"tool_calls":     done.ToolCalls,
-		"sdk_tool_calls": calls,
+		"sdk_tool_calls": recorded,
 		"duration_ms":    done.DurationMs,
 	}
 	if strings.TrimSpace(done.Output) != "" {
@@ -115,7 +136,7 @@ func execOrchestrate(ctx context.Context, env *Env, raw json.RawMessage) (any, e
 	if done.Error != "" {
 		out["error"] = done.Error
 	}
-	for _, call := range calls {
+	for _, call := range recorded {
 		if call.failure != "" {
 			count, _ := out["failed_sdk_calls"].(int)
 			out["failed_sdk_calls"] = count + 1
@@ -124,10 +145,10 @@ func execOrchestrate(ctx context.Context, env *Env, raw json.RawMessage) (any, e
 			}
 		}
 	}
-	if len(attachments) > 0 {
-		out[images.ToolAttachmentsKey] = attachments
+	if len(collected) > 0 {
+		out[images.ToolAttachmentsKey] = collected
 		vision, previews := 0, 0
-		for _, a := range attachments {
+		for _, a := range collected {
 			if a.PresentationOnly {
 				previews++
 			} else {

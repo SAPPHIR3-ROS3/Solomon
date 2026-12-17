@@ -96,6 +96,7 @@ type Root struct {
 	UserName                     string                          `toml:"user_name"`
 	Providers                    map[string]*Provider            `toml:"-"`
 	Current                      Current                         `toml:"current"`
+	ImageModel                   Current                         `toml:"image_model,omitempty"`
 	RecentModels                 map[string][]string             `toml:"recent_models,omitempty"`
 	HiddenModels                 map[string][]string             `toml:"hidden_models,omitempty"`
 	SubagentTimeoutMinutes       int                             `toml:"subagent_timeout_minutes"`

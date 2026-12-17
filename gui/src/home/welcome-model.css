@@ -64,7 +64,7 @@
   bottom: 39px;
   box-shadow: 0 22px 60px var(--color-canvas);
   display: grid;
-  grid-template-columns: 210px minmax(0, 1fr);
+  grid-template-columns: 61px 158px minmax(0, 1fr);
   height: min(390px, calc(50vh - 20px));
   left: 0;
   min-height: 205px;
@@ -74,12 +74,85 @@
   z-index: 14;
 }
 
+.welcome-type-rail {
+  align-items: center;
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 0;
+  overflow: auto;
+  padding: 52px 7px 7px;
+  scrollbar-width: none;
+}
+
+.welcome-type-rail > button {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  display: grid;
+  flex: none;
+  height: 46px;
+  padding: 0;
+  place-items: center;
+  position: relative;
+  width: 46px;
+}
+
+.welcome-type-rail > button::before {
+  background: transparent;
+  border-radius: 0 2px 2px 0;
+  bottom: 9px;
+  content: "";
+  left: -7px;
+  position: absolute;
+  top: 9px;
+  width: 2px;
+}
+
+.welcome-type-rail > button:hover:not(:disabled) {
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.welcome-type-rail > button.is-active {
+  background: var(--color-surface-raised);
+  box-shadow: inset 0 0 0 1px var(--color-crown-gold);
+  color: var(--color-crown-gold);
+}
+
+.welcome-type-rail > button.is-active::before {
+  background: var(--color-crown-gold);
+}
+
+.welcome-type-rail > button:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+.welcome-type-rail svg {
+  fill: none;
+  height: 20px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+  width: 20px;
+}
+
 .welcome-provider-rail {
   background: var(--color-canvas);
   border-right: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
   min-height: 0;
   overflow: auto;
-  padding: 8px 7px;
+  padding: 0 7px 7px;
   scrollbar-width: none;
 }
 
@@ -87,11 +160,13 @@
   align-items: center;
   color: var(--color-text-muted);
   display: flex;
+  flex: none;
   font-size: 8px;
   font-weight: 650;
-  height: 27px;
+  height: 52px;
   letter-spacing: 0.11em;
-  padding: 0 8px;
+  margin-bottom: -7px;
+  padding: 0 7px;
   text-transform: uppercase;
 }
 
@@ -104,10 +179,11 @@
   color: var(--color-text-muted);
   cursor: pointer;
   display: grid;
+  flex: none;
   gap: 7px;
-  grid-template-columns: 27px minmax(0, 1fr) auto;
-  min-height: 46px;
-  padding: 6px 7px;
+  grid-template-columns: 27px minmax(0, 1fr);
+  height: 46px;
+  padding: 0 7px;
   position: relative;
   text-align: left;
   width: 100%;
@@ -180,18 +256,9 @@
   word-break: break-word;
 }
 
-.welcome-provider-rail > button small {
-  color: var(--color-text-muted);
-  font: 11px ui-monospace, monospace;
-}
-
-.welcome-provider-recent {
-  margin-bottom: 9px;
-}
-
 .welcome-provider-recent::after {
   background: var(--color-border);
-  bottom: -5px;
+  bottom: -4px;
   content: "";
   height: 1px;
   left: 2px;
@@ -201,7 +268,7 @@
 
 .welcome-model-browser {
   display: grid;
-  grid-template-rows: 52px 36px minmax(0, 1fr);
+  grid-template-rows: 52px minmax(0, 1fr);
   min-height: 0;
   min-width: 0;
 }
@@ -213,9 +280,9 @@
   border-radius: 9px;
   color: var(--color-text-muted);
   display: flex;
-  gap: 8px;
-  margin: 9px 11px 6px;
-  padding: 0 10px;
+  gap: 7px;
+  margin: 7px;
+  padding: 0 7px;
 }
 
 .welcome-model-search:focus-within {
@@ -249,29 +316,20 @@
   color: var(--color-text-muted);
 }
 
-.welcome-model-browser > header {
-  align-items: center;
-  border-bottom: 1px solid var(--color-border);
-  display: flex;
-  justify-content: space-between;
-  padding: 0 12px;
-}
-
-.welcome-model-browser > header span {
+.welcome-model-search small {
   color: var(--color-text-muted);
-  font-size: 12px;
-  font-weight: 650;
-}
-
-.welcome-model-browser > header small {
-  color: var(--color-text-muted);
+  flex: none;
   font-size: 11px;
+  white-space: nowrap;
 }
 
 .welcome-model-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
   min-height: 0;
   overflow: auto;
-  padding: 7px;
+  padding: 0 7px 7px;
   scrollbar-color: var(--color-border) transparent;
   scrollbar-width: var(--app-scrollbar-width, thin);
 }
@@ -285,9 +343,10 @@
   color: var(--color-text-muted);
   cursor: pointer;
   display: flex;
-  gap: 9px;
-  min-height: 49px;
-  padding: 7px 9px;
+  flex: none;
+  gap: 7px;
+  height: 46px;
+  padding: 0 7px;
   text-align: left;
   width: 100%;
 }
@@ -311,7 +370,7 @@
 .welcome-model-title {
   align-items: center;
   display: flex;
-  gap: 9px;
+  gap: 7px;
   min-width: 0;
 }
 

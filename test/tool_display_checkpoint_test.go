@@ -3,6 +3,7 @@ package test
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/terminalmedia"
 	"strings"
 	"testing"
 
@@ -64,7 +65,7 @@ func TestWriteLabeledTranscript_toolCallsUseStoredCheckpoints(t *testing.T) {
 			},
 		},
 	}
-	commands.WriteLabeledTranscript(&buf, msgs, "gpt-5", false)
+	commands.WriteLabeledTranscript(&buf, msgs, "gpt-5", false, terminalmedia.WidgetScope{})
 	plain := termcolor.Plain(buf.String())
 	if !strings.Contains(plain, "[#002]: Tool: readFile a.go") {
 		t.Fatalf("first tool display missing: %s", plain)
@@ -86,7 +87,7 @@ func TestWriteLabeledTranscript_editFileMultilineContinuation(t *testing.T) {
 			{Name: "editFile", Arguments: string(args), CheckpointSeq: 2, CpSeqSet: true},
 		}},
 	}
-	commands.WriteLabeledTranscript(&buf, msgs, "gpt-5", false)
+	commands.WriteLabeledTranscript(&buf, msgs, "gpt-5", false, terminalmedia.WidgetScope{})
 	plain := termcolor.Plain(buf.String())
 	if !strings.Contains(plain, "[#002]: Tool: editFile x.go") {
 		t.Fatalf("header line missing: %s", plain)
@@ -126,7 +127,7 @@ func TestWriteLabeledTranscript_toolResultNotRawJSON(t *testing.T) {
 		}},
 		{Role: "tool", ToolCallID: "call_1", Content: `{"path":"x.go","total_lines":3,"content":"package main"}`},
 	}
-	commands.WriteLabeledTranscript(&buf, msgs, "gpt-5", false)
+	commands.WriteLabeledTranscript(&buf, msgs, "gpt-5", false, terminalmedia.WidgetScope{})
 	plain := termcolor.Plain(buf.String())
 	if strings.Contains(plain, `"content":"package main"`) {
 		t.Fatalf("transcript should not dump tool result JSON: %s", plain)
@@ -149,7 +150,7 @@ func TestWriteLabeledTranscript_intentLineHasCheckpoint(t *testing.T) {
 			{Name: "editFile", Arguments: string(args), CheckpointSeq: 2, CpSeqSet: true},
 		}},
 	}
-	commands.WriteLabeledTranscript(&buf, msgs, "gpt-5", false)
+	commands.WriteLabeledTranscript(&buf, msgs, "gpt-5", false, terminalmedia.WidgetScope{})
 	plain := termcolor.Plain(buf.String())
 	if !strings.Contains(plain, "[#002]: update test file") {
 		t.Fatalf("intent line should have checkpoint with colon: %s", plain)

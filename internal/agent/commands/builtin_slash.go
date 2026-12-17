@@ -57,6 +57,7 @@ func getSlashBuiltins() []slashBuiltin {
 			}
 			return d.Regenerate()
 		}},
+		{[]string{"widget"}, "/widget", "/widget <id> [n] — browse a widget fullscreen with ← →", nil, func(d Deps, parts []string) error { return Widget(d, parts) }},
 		{[]string{"clear"}, "/clear", "clear terminal (ANSI)", nil, func(d Deps, parts []string) error { return Clear(d) }},
 		{[]string{"cleansessioncache"}, "/cleansessioncache", "/cleansessioncache — drop broken pasted PNG paths and strip orphaned [img-*] from transcript", nil, func(d Deps, parts []string) error {
 			return CleanSessionCache(d)

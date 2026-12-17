@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/fifolock"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
 	"github.com/gofrs/flock"
 )
@@ -18,6 +19,8 @@ import (
 // All Solomon shell/edit calls share the project lock, including calls from
 // chats where rendering is disabled. A snapshot can therefore only contain
 // changes made by the tool that owns the lock, not another Solomon chat.
+var fileChangeQueue fifolock.Mutex
+
 func WithFileChangeTracking(ctx context.Context, env *Env, run func() (any, error)) (any, error) {
 	if env == nil || env.ProjRoot == "" {
 		return run()
@@ -32,6 +35,10 @@ func WithFileChangeTrackingPaths(ctx context.Context, env *Env, paths []string, 
 	var err error
 	// Absolute tool targets may overlap even when the chats have different
 	// project roots. Serialize Solomon writers across roots, too.
+	if err := fileChangeQueue.Lock(ctx); err != nil {
+		return nil, err
+	}
+	defer fileChangeQueue.Unlock()
 	lock := flock.New(filepath.Join(os.TempDir(), fmt.Sprintf("solomon-file-changes-%x.lock", sha256.Sum256([]byte(os.Getenv("USER"))))))
 	ok, err := lock.TryLockContext(ctx, 25*time.Millisecond)
 	if err != nil {

@@ -21,6 +21,7 @@ export {
   prefetchModelCatalog,
   prefetchProviderQuotas,
   saveCurrentModel,
+  saveImageModel,
   setModelEnabled,
   connectProvider,
   MODEL_CATALOG_CHANGED_EVENT,

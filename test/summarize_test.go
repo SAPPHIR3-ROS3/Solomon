@@ -2,6 +2,7 @@ package test
 
 import (
 	"bytes"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/terminalmedia"
 	"runtime"
 	"strings"
 	"testing"
@@ -93,7 +94,7 @@ func TestWriteLabeledTranscript_compactSummaryNoModelPrefix(t *testing.T) {
 	body := commands.CompactSummaryBody(sep, "summary text", "")
 	termcolor.Init(termcolor.InitOptions{Out: &bytes.Buffer{}, NoColor: true})
 	var buf bytes.Buffer
-	commands.WriteLabeledTranscript(&buf, []chatstore.Message{{Role: "assistant", Content: body}}, "qwen-test", false)
+	commands.WriteLabeledTranscript(&buf, []chatstore.Message{{Role: "assistant", Content: body}}, "qwen-test", false, terminalmedia.WidgetScope{})
 	out := buf.String()
 	if strings.Contains(out, "qwen-test:") {
 		t.Fatalf("compact summary must not use assistant model prefix, got %q", out)

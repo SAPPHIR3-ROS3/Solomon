@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -14,6 +15,12 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/host"
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
+)
+
+const (
+	DefaultMaxToolCalls = 256
+	DefaultTimeout      = 8 * time.Minute
+	MemoryLimitPages    = 16384
 )
 
 type Config struct {
@@ -30,25 +37,37 @@ type Runner struct {
 }
 
 func NewRunner(ctx context.Context, caller host.ToolCaller, cfg Config) (*Runner, error) {
-	r := wazero.NewRuntime(ctx)
+	rn := &Runner{cache: make(map[string]wazero.CompiledModule), caller: caller, cfg: cfg}
+	r := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfig().WithCloseOnContextDone(true).WithMemoryLimitPages(MemoryLimitPages))
 	if _, err := wasi_snapshot_preview1.Instantiate(ctx, r); err != nil {
 		r.Close(ctx)
 		logging.Log(logging.ERROR_LOG_LEVEL, "sandbox runner wasi instantiate failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
 		return nil, err
 	}
-	if err := host.Register(ctx, r, caller); err != nil {
+	if err := host.RegisterHandler(ctx, r, rn.handle); err != nil {
 		r.Close(ctx)
 		logging.Log(logging.ERROR_LOG_LEVEL, "sandbox runner host register failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
 		return nil, err
 	}
-	if cfg.MaxToolCalls <= 0 {
-		cfg.MaxToolCalls = 256
+	if rn.cfg.MaxToolCalls <= 0 {
+		rn.cfg.MaxToolCalls = DefaultMaxToolCalls
 	}
-	if cfg.Timeout <= 0 {
-		cfg.Timeout = 5 * time.Minute
+	if rn.cfg.Timeout <= 0 {
+		rn.cfg.Timeout = DefaultTimeout
 	}
-	return &Runner{runtime: r, cache: make(map[string]wazero.CompiledModule), caller: caller, cfg: cfg}, nil
+	rn.runtime = r
+	return rn, nil
 }
+
+func (rn *Runner) handle(ctx context.Context, req []byte) []byte {
+	sess, _ := ctx.Value(sessionKey{}).(*session)
+	if sess == nil {
+		return host.Respond(nil, fmt.Errorf("sandbox rpc outside a script run"))
+	}
+	return sess.handle(ctx, req)
+}
+
+type sessionKey struct{}
 
 func (rn *Runner) Close(ctx context.Context) {
 	rn.mu.Lock()
@@ -80,13 +99,36 @@ func (rn *Runner) Run(ctx context.Context, wasm []byte) (output string, err erro
 		rn.cache[key] = compiled
 	}
 	var stdout, stderr bytes.Buffer
+	runCtx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	sess := &session{
+		runtime:  rn.runtime,
+		compiled: compiled,
+		name:     "solomon-script-" + key[:8],
+		caller:   rn.caller,
+		shared:   newSharedStore(),
+		stdout:   &stdout,
+	}
+	sess.budget = newBudget(rn.cfg.Timeout, func() {
+		cancel(&TimeoutError{Scope: "orchestrate script", Limit: rn.cfg.Timeout})
+	})
+	sess.budget.start()
+	defer sess.budget.stop()
+	main := &instance{branch: -1, budget: sess.budget, cancel: cancel}
+	instCtx := context.WithValue(context.WithValue(runCtx, sessionKey{}, sess), instanceKey{}, main)
 	cfg := wazero.NewModuleConfig().
 		WithStdout(&stdout).
 		WithStderr(&stderr).
-		WithName("solomon-script-" + key[:8])
-	runCtx, cancel := context.WithTimeout(ctx, rn.cfg.Timeout)
-	defer cancel()
-	mod, err := rn.runtime.InstantiateModule(runCtx, compiled, cfg)
+		WithName(sess.name)
+	mod, err := rn.runtime.InstantiateModule(instCtx, compiled, cfg)
+	if mod != nil {
+		defer mod.Close(context.WithoutCancel(ctx))
+	}
+	var timeout *TimeoutError
+	if cause := context.Cause(runCtx); errors.As(cause, &timeout) {
+		logging.Log(logging.WARNING_LOG_LEVEL, "sandbox script timed out", logging.LogOptions{Params: map[string]any{"limit": rn.cfg.Timeout.String()}})
+		return strings.TrimSpace(stdout.String()), timeout
+	}
 	if err != nil {
 		params := map[string]any{"err": err.Error()}
 		if msg := strings.TrimSpace(stderr.String()); msg != "" {
@@ -96,10 +138,9 @@ func (rn *Runner) Run(ctx context.Context, wasm []byte) (output string, err erro
 		logging.Log(logging.ERROR_LOG_LEVEL, "sandbox module instantiate failed", logging.LogOptions{Params: params})
 		return stdout.String(), err
 	}
-	defer mod.Close(runCtx)
-	if cc, ok := rn.caller.(*host.CountingCaller); ok && cc.LastError != nil {
-		logging.Log(logging.WARNING_LOG_LEVEL, "sandbox tool call failed", logging.LogOptions{Params: map[string]any{"err": cc.LastError.Error()}})
-		return stdout.String(), cc.LastError
+	if cc, ok := rn.caller.(*host.CountingCaller); ok && cc.LastError() != nil {
+		logging.Log(logging.WARNING_LOG_LEVEL, "sandbox tool call failed", logging.LogOptions{Params: map[string]any{"err": cc.LastError().Error()}})
+		return stdout.String(), cc.LastError()
 	}
 	out := strings.TrimSpace(stdout.String())
 	if out == "" && stderr.Len() > 0 {

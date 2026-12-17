@@ -21,7 +21,8 @@ const cacheTTL = 12 * time.Hour
 type Model struct {
 	ID         string `json:"id"`
 	Modalities struct {
-		Input []string `json:"input"`
+		Input  []string `json:"input"`
+		Output []string `json:"output"`
 	} `json:"modalities"`
 	Limit struct {
 		Context int `json:"context"`

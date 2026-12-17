@@ -80,6 +80,12 @@ Ephemeral parent sessions do not create persistent subagent records. On process 
 
 See [Data layout](../user-guide/data-layout.md) for the full `~/.solomon` tree diagram.
 
+## Widgets
+
+The deferred `createWidget` tool copies local files into `chats/<chat>/widgets/files/` (named by SHA-256) and records the widget in `chats/<chat>/widgets/widgets.json` with its type (inferred from the items, which must all be the same kind of media: image, video, audio or 3D, otherwise creation fails; only images are supported so far and make a `gallery`), title, creation time and items (source path, MIME, size, dimensions, SHA-256). The widget ID is the first 8 hex digits of the SHA-256 of the widget JSON; on a collision within the chat a zero byte is appended to the hashed input until the ID is unique. Widgets belong to the root conversation, so subagents resolve to it through [`widgets.RootChat`](../../internal/widgets/root.go). They move when a placeholder chat gets its final ID and are deleted with the chat.
+
+The agent shows a widget by writing a fenced block with language `widget` and the ID as its only line. The GUI renders it in place from `GET /chats/{chat}/widgets/{id}` and serves items from `/chats/{chat}/widgets/{id}/{index}`. Every read re-hashes the stored copy; a widget whose files changed is reported invalid and must be created again. In the terminal, [`terminalmedia.WidgetWriter`](../../internal/terminalmedia/widget_writer.go) wraps the streamed reply and replaces each top-level widget block with a thumbnail strip, and `/widget <id> [n]` opens a fullscreen carousel (see [Image previews](../user-guide/image-previews.md#widgets)).
+
 ## Extension points
 
 - New session fields: extend `Session` struct and migration in `FinishSessionLoad` if needed.

@@ -102,6 +102,7 @@ func (r *Runtime) slashDeps(ctx context.Context) commands.Deps {
 			r.setReplInputPrefill(s)
 		},
 		Regenerate:               func() error { return r.regenerate(ctx) },
+		BrowseWidget:             func(id string, start int) error { return r.browseWidget(ctx, pio.Out, id, start) },
 		SubmitUserMessage:        func(s string) error { return r.onUserMessage(ctx, s, false) },
 		SubmitVisibleUserMessage: func(visible, api string) error { return r.onUserMessageWithAPIContent(ctx, visible, api, false) },
 		AtIncludeNotifier:        r.atIncludeNotifier,

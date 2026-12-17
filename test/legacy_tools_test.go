@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/terminalmedia"
 	"strings"
 	"testing"
 
@@ -328,7 +329,7 @@ func TestWriteLabeledTranscriptRendersToolsNotXML(t *testing.T) {
 		{Role: "user", Content: "hi"},
 		{Role: "assistant", Content: sampleMultiLegacyToolCalls},
 	}
-	commands.WriteLabeledTranscript(&buf, msgs, "gpt-5", false)
+	commands.WriteLabeledTranscript(&buf, msgs, "gpt-5", false, terminalmedia.WidgetScope{})
 	out := ansi.Strip(buf.String())
 	if strings.Contains(out, "<tool_calls>") {
 		t.Fatalf("transcript should not show raw XML: %s", out)

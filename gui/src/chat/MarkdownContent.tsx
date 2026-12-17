@@ -17,6 +17,7 @@ import { copyText } from "./chatClipboard";
 
 import { MessageImage } from "./MessageImage";
 import { MermaidPreview } from "./MermaidPreview";
+import { WidgetBlock } from "./widgets/WidgetBlock";
 
 const markdownComponents: Components = {
   img: ({ src, alt }) => <MessageImage src={src} alt={alt} />,
@@ -24,7 +25,7 @@ const markdownComponents: Components = {
     <a {...props} className={`${props.className ?? ""}${isFileLink(href) ? " chat-file-link" : ""}`.trim()} href={href} rel="noreferrer" target="_blank">{children}</a>
   ),
   input: (props) => <input {...props} aria-label="Completed activity" className="chat-checkbox" disabled />,
-  pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
+  pre: ({ children }) => codeLanguageFromNode(children)?.toLowerCase() === "widget" ? <EmbeddedWidget code={textFromNode(children)} /> : <CodeBlock>{children}</CodeBlock>,
   table: ({ children, ...props }) => {
     const percents = tableColumnPercents(columnTextLengths(children));
     return (
@@ -87,6 +88,11 @@ const MarkdownTree = memo(function MarkdownTree({ content, preserveLineBreaks = 
   }
   return tree;
 });
+
+function EmbeddedWidget({ code }: { code: string }) {
+  const isStreaming = useContext(StreamingContext);
+  return <WidgetBlock id={code.trim()} isStreaming={isStreaming} />;
+}
 
 function CodeBlock({ children }: { children?: ReactNode }) {
   const isStreaming = useContext(StreamingContext);

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/terminalmedia"
 	"io"
 	"os"
 	"strings"
@@ -43,13 +44,13 @@ func Resume(d Deps, args []string) error {
 			}
 			return err
 		}
-	d.SetSession(sess)
-	if d.AcquireSessionFileLock != nil {
-		if err := d.AcquireSessionFileLock(); err != nil {
-			return fmt.Errorf("cannot resume chat %s: %w", sess.ID, err)
+		d.SetSession(sess)
+		if d.AcquireSessionFileLock != nil {
+			if err := d.AcquireSessionFileLock(); err != nil {
+				return fmt.Errorf("cannot resume chat %s: %w", sess.ID, err)
+			}
 		}
-	}
-	PrintSystemf(d.Out, "loaded chat %s (latest user message)", sess.ID)
+		PrintSystemf(d.Out, "loaded chat %s (latest user message)", sess.ID)
 		afterResumeLoaded(d, sess)
 		return nil
 	}
@@ -79,7 +80,7 @@ func afterResumeLoaded(d Deps, sess *chatstore.Session) {
 	if d.Cfg != nil {
 		model = d.Cfg.ModelDisplayName(d.Provider(), model)
 	}
-	printResumedTranscript(d.Out, sess, model, usageStatsEnabled(d))
+	printResumedTranscript(d.Out, sess, model, usageStatsEnabled(d), terminalmedia.WidgetScope{ProjectHex: d.ProjHex, ChatID: sess.ID})
 	syncReadlineHistoryFromSession(d, sess)
 }
 
@@ -128,12 +129,12 @@ func truncateRunes(s string, max int) string {
 	return string(r[:max]) + "…"
 }
 
-func printResumedTranscript(out io.Writer, sess *chatstore.Session, model string, showUsage bool) {
+func printResumedTranscript(out io.Writer, sess *chatstore.Session, model string, showUsage bool, scope terminalmedia.WidgetScope) {
 	if len(sess.Messages) == 0 {
 		return
 	}
 	fmt.Fprintln(out)
-	WriteLabeledTranscript(out, sess.Messages, model, showUsage)
+	WriteLabeledTranscript(out, sess.Messages, model, showUsage, scope)
 	fmt.Fprintln(out)
 }
 

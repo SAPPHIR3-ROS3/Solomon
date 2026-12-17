@@ -7,6 +7,7 @@ type Attachment struct {
 	PreviewPath      string `json:"preview_path,omitempty"`
 	MediaType        string `json:"media_type,omitempty"`
 	PresentationOnly bool   `json:"presentation_only,omitempty"`
+	Generated        bool   `json:"generated,omitempty"`
 	MIMEType         string `json:"mime_type"`
 	Data             []byte `json:"data"`
 }

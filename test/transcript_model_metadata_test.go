@@ -2,6 +2,7 @@ package test
 
 import (
 	"bytes"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/terminalmedia"
 	"strings"
 	"testing"
 
@@ -19,7 +20,7 @@ func TestTranscriptsUseEachMessagesRecordedTarget(t *testing.T) {
 		t.Run(format, func(t *testing.T) {
 			var out bytes.Buffer
 			if format == "terminal" {
-				commands.WriteLabeledTranscript(&out, messages, "current-model", false)
+				commands.WriteLabeledTranscript(&out, messages, "current-model", false, terminalmedia.WidgetScope{})
 			} else {
 				meta := commands.MarkdownExportMetaForTest("Recorded targets", "", "current-model")
 				if err := commands.WriteMarkdownExportForTest(&out, meta, &chatstore.Session{Messages: messages}, false); err != nil {

@@ -9,6 +9,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/title"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets"
 )
 
 func (r *Runtime) scheduleDeferredChatTitleFinalize(ctx context.Context) {
@@ -130,6 +131,9 @@ func (r *Runtime) runDeferredChatTitleFinalize(ctx context.Context) {
 		}
 		_ = chatstore.RemoveSessionPath(r.ProjHex, oldID)
 		return
+	}
+	if err := widgets.RenameChat(r.ProjHex, oldID, r.Session.ID); err != nil {
+		logging.Log(logging.WARNING_LOG_LEVEL, "move widgets after rename failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
 	}
 	if err := r.persistSessionUnsafe(); err != nil {
 		logging.Log(logging.ERROR_LOG_LEVEL, "persist session after title finalize failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})

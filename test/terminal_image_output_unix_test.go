@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/terminalmedia"
 	"os"
 	"path/filepath"
 	"strings"
@@ -71,7 +72,7 @@ func TestTerminalImageOutputLiveReplayAndMachine(t *testing.T) {
 				t.Fatal(err)
 			}
 			replay := &imageTerminalCapture{fd: slave.Fd()}
-			commands.WriteLabeledTranscript(replay, []chatstore.Message{assistant}, "test", false)
+			commands.WriteLabeledTranscript(replay, []chatstore.Message{assistant}, "test", false, terminalmedia.WidgetScope{})
 			if strings.Contains(replay.String(), "unavailable") || !strings.Contains(replay.String(), "38;2;") {
 				t.Fatal("assistant snapshot replay failed", replay.String())
 			}
@@ -96,7 +97,7 @@ func TestTerminalImageOutputLiveReplayAndMachine(t *testing.T) {
 	}
 	// Transcript attachments are rendered from snapshot bytes without the source.
 	out := &imageTerminalCapture{fd: slave.Fd()}
-	commands.WriteLabeledTranscript(out, []chatstore.Message{{Role: "tool", Content: `{"type":"image","path":"/deleted.png"}`, ToolImages: []images.Attachment{{Path: "/deleted.png", MIMEType: "image/png", Data: readImageFixtures(t)["png"]}}}}, "test", false)
+	commands.WriteLabeledTranscript(out, []chatstore.Message{{Role: "tool", Content: `{"type":"image","path":"/deleted.png"}`, ToolImages: []images.Attachment{{Path: "/deleted.png", MIMEType: "image/png", Data: readImageFixtures(t)["png"]}}}}, "test", false, terminalmedia.WidgetScope{})
 	if strings.Count(out.String(), "Image:") != 1 || strings.Contains(out.String(), "unavailable") || !strings.Contains(out.String(), "38;2;") {
 		t.Fatal("snapshot replay failed", out.String())
 	}
