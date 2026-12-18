@@ -3,6 +3,7 @@ import { installTextHistory } from "./textHistory";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { AppErrorBoundary } from "./shell/AppErrorBoundary";
 import { fetchIdentities } from "./projects/identities";
 
 installDiagnostics();
@@ -30,6 +31,8 @@ createRoot(document.getElementById("root")!, {
  onRecoverableError: (error) => reportGUIError(error, "react-recoverable"),
 }).render(
   <StrictMode>
-    <App />
+    <AppErrorBoundary>
+      <App />
+    </AppErrorBoundary>
   </StrictMode>,
 );

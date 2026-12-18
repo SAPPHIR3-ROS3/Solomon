@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { serverEndpoint } from "../platform";
+import { randomID } from "../randomID";
 
 export type Notification = { id: string; createdAt: string; level: string; message: string };
 export type NotificationGroup = Notification & { children: Notification[] };
@@ -54,7 +55,7 @@ export function notifyError(message: string) { notifyNotification(message, "erro
 export function notifyNotification(message: string, level = "system") {
   if (!message.trim()) return;
   if (history.some((entry) => entry.message === message && Date.now() - Date.parse(entry.createdAt) < 10_000)) return;
-  const entry = { id: crypto.randomUUID(), createdAt: new Date().toISOString(), level, message };
+  const entry = { id: randomID(), createdAt: new Date().toISOString(), level, message };
   local = [entry, ...local];
   try { localStorage.setItem(storageKey, JSON.stringify(local)); } catch { /* Keep the in-memory history. */ }
   history = [entry, ...history];

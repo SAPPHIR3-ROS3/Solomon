@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { consumeProviderReset, fetchProviderQuotas, type ProviderQuota } from "../projects/models";
+import { randomID } from "../randomID";
 import "./banked-reset.css";
 
 export function BankedResetButton({ provider, available, onUpdated }: { provider: string; available: number; onUpdated: (quotas: ProviderQuota[]) => void }) {
@@ -17,7 +18,7 @@ export function BankedResetButton({ provider, available, onUpdated }: { provider
     setBusy(true);
     setMessage("");
     setFailed(false);
-    key.current ??= crypto.randomUUID();
+    key.current ??= randomID();
     try {
       const code = await consumeProviderReset(provider, key.current);
       key.current = null;
