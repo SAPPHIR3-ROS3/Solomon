@@ -1,0 +1,56 @@
+name: Bug report
+description: Report a reproducible problem in Solomon.
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Solomon version or commit
+      description: Run `solomon version --binary`. If the daemon version differs, include it too.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Operating system and CPU architecture
+      placeholder: Ubuntu 24.04, x86_64
+    validations:
+      required: true
+  - type: input
+    id: interface
+    attributes:
+      label: Affected interface and mode
+      description: Specify CLI, web GUI, desktop app, or another entry point, plus relevant commands or settings.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Give the shortest steps that reproduce the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Observed behavior
+    validations:
+      required: true
+  - type: textarea
+    id: interfaces
+    attributes:
+      label: Behavior across interfaces
+      description: For shared behavior, list which interfaces you checked and where the bug reproduces.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Anonymized diagnostic logs
+      description: Reproduce the bug, then run `solomon support --print` to preview Solomon's redacted diagnostic report locally. Review it and remove any remaining secrets, private paths, or personal data before pasting it or attaching a sanitized file here.
+      render: text
+    validations:
+      required: true

@@ -1,0 +1,28 @@
+name: Feature request
+description: Propose a change to how Solomon works.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and use case
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired behavior
+      description: Describe what Solomon should do in that situation.
+    validations:
+      required: true
+  - type: textarea
+    id: interfaces
+    attributes:
+      label: Affected interfaces
+      description: Which interfaces should support this behavior? If it applies to just one, explain why.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
