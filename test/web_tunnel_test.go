@@ -119,7 +119,7 @@ func TestTunnelRelayUsesFramedSocket(t *testing.T) {
 func TestDirectProtocolsDetectNonProxyTools(t *testing.T) {
 	var approvals approvalLog
 	ctx := approvals.policy(context.Background(), true)
-	for command, expected := range map[string]bool{"ping 10.0.0.1": true, "dig example.com": true, "Test-NetConnection beast": true, "ssh beast": false, "docker run --network host image": false} {
+	for command, expected := range map[string]bool{"ping 10.0.0.1": true, "dig example.com": true, "Test-NetConnection devbox": true, "ssh devbox": false, "docker run --network host image": false} {
 		approved, err := webbridge.CheckDirectProtocols(ctx, command)
 		if err != nil || approved != expected {
 			t.Fatalf("%q: approved=%v err=%v", command, approved, err)

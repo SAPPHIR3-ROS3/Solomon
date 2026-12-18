@@ -22,7 +22,7 @@ import (
 func TestServerRuntime_sendChatMessageKeepsServerAlive(t *testing.T) {
 	for _, tc := range []struct{ content, title string }{
 		{"hello", "hello"},
-		{"/home/user/Pictures/Screenshots/Screenshot 2026-10-28.png", "home-oni-pictures-screenshots-screenshot-2026-10-28-png"},
+		{"/home/user/Pictures/Screenshots/Screenshot 2026-10-28.png", "home-user-pictures-screenshots-screenshot-2026-10-28-png"},
 	} {
 		t.Run(tc.content, func(t *testing.T) {
 			content := tc.content

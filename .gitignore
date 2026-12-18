@@ -45,3 +45,5 @@ integrations/claude/dist/
 integrations/claude/.test/
 integrations/claude/*.tsbuildinfo
 integrations/claude/report.*.json
+
+/gui/allowed-hosts.local

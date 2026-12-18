@@ -48,6 +48,13 @@ function rootIconPlugin(): Plugin {
   };
 }
 
+function localAllowedHosts(): string[] {
+  const path = fileURLToPath(new URL("./allowed-hosts.local", import.meta.url));
+  const listed = existsSync(path) ? readFileSync(path, "utf8").split(/\r?\n/) : [];
+  const detected = (process.env.SOLOMON_VITE_ALLOWED_HOSTS ?? "").split(",");
+  return [...new Set([...detected, ...listed].map((host) => host.replace(/#.*/, "").trim().toLowerCase().replace(/\.$/, "")).filter(Boolean))];
+}
+
 // Browser integration tests use a private dependency cache alongside their daemon.
 export default defineConfig({
   define: { __SOLOMON_GUI_BUILD_ID__: JSON.stringify(new Date().toISOString()) },
@@ -64,7 +71,7 @@ export default defineConfig({
       const pingReload = /await waitForSuccessfulPing\(url\.href\);\s*location\.reload\(\);/;
       if (!pingReload.test(code) || !code.includes("let willUnload = false;")) return;
       return code
-        .replace("let willUnload = false;", "let willUnload = false;\nif (typeof document !== \"undefined\") document.addEventListener(\"visibilitychange\", () => { if (document.hidden) window.__solomonPageWasHidden = true; });")
+        .replace("let willUnload = false;", "let willUnload = false;\nif (typeof document !== \"undefined\") { const solomonMarkHidden = () => { window.__solomonPageWasHidden = true; }; document.addEventListener(\"visibilitychange\", () => { if (document.hidden) solomonMarkHidden(); }); window.addEventListener(\"pagehide\", solomonMarkHidden); document.addEventListener(\"freeze\", solomonMarkHidden); }")
         .replace(pingReload, "const solomonKeepPage = document.hidden || window.__solomonPageWasHidden;\nwindow.__solomonPageWasHidden = false;\nconst solomonPingStarted = Date.now();\nawait waitForSuccessfulPing(url.href);\nif (solomonKeepPage || Date.now() - solomonPingStarted < 800) break;\nlocation.reload();");
     },
   }, react(), guiSettingsPlugin(), projectsPlugin(), customizationPlugin(), modelsPlugin(), rootIconPlugin(), syntaxAssetsPlugin(), bundleBudgetsPlugin()],
@@ -98,7 +105,7 @@ export default defineConfig({
     },
   },
   server: {
-    allowedHosts: ["server", "server.example.ts.net"],
+    allowedHosts: localAllowedHosts(),
     fs: {
       allow: [".."],
     },

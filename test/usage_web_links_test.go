@@ -25,7 +25,7 @@ func waitUsagePending(t *testing.T, broker *webaccess.Broker) webaccess.Pending 
 }
 
 func shellUsage(command string) usage.Request {
-	args, _ := json.Marshal(map[string]any{"command": command, "intent": "check strata CLI on beast", "trueshell": true})
+	args, _ := json.Marshal(map[string]any{"command": command, "intent": "check strata CLI on devbox", "trueshell": true})
 	return usage.Request{Tool: "shell", Arguments: args, Host: true}
 }
 
@@ -41,18 +41,18 @@ func firstUsagePending(t *testing.T, command string) webaccess.Pending {
 
 func TestUsageShellNetworkTargets(t *testing.T) {
 	cases := []struct{ command, program, url string }{
-		{`ssh -o ConnectTimeout=10 beast "where strata & strata --help" 2>&1 | head -50`, "ssh", "tcp://beast/"},
+		{`ssh -o ConnectTimeout=10 devbox "where strata & strata --help" 2>&1 | head -50`, "ssh", "tcp://devbox/"},
 		{`ssh -i ~/.ssh/id root@10.0.0.5 uptime`, "ssh", "tcp://10.0.0.5/"},
 		{`curl -s -H 'X: y' https://api.example.com/v1/items | jq .`, "curl", "https://api.example.com/v1/items"},
 		{`curl -s example.com/health`, "curl", "http://example.com/"},
 		{`cd /tmp && sudo /usr/bin/wget http://10.0.0.5:8080/file.tar`, "wget", "http://10.0.0.5:8080/file.tar"},
-		{`scp ./a.txt oni@beast:/tmp/`, "scp", "tcp://beast/"},
+		{`scp ./a.txt user@devbox:/tmp/`, "scp", "tcp://devbox/"},
 		{`git clone git@github.com:foo/bar.git`, "git", "tcp://github.com/"},
 		{`ping -c 3 192.168.1.20`, "ping", "tcp://192.168.1.20/"},
 	}
 	for _, c := range cases {
 		pending := firstUsagePending(t, c.command)
-		if pending.Program != c.program || pending.URL != c.url || pending.Command != c.command || pending.Intent != "check strata CLI on beast" {
+		if pending.Program != c.program || pending.URL != c.url || pending.Command != c.command || pending.Intent != "check strata CLI on devbox" {
 			t.Errorf("%s: pending %+v", c.command, pending.Request)
 		}
 	}
@@ -69,7 +69,7 @@ func TestUsageCommandForLinkIsBoundToExactCommand(t *testing.T) {
 	t.Setenv("SOLOMON_HOME", t.TempDir())
 	var broker webaccess.Broker
 	approve := broker.UsageApprover("chat")
-	req := shellUsage(`ssh beast "strata status"`)
+	req := shellUsage(`ssh devbox "strata status"`)
 	done := make(chan error, 1)
 	go func() { done <- approve(context.Background(), req) }()
 	pending := waitUsagePending(t, &broker)
@@ -86,15 +86,15 @@ func TestUsageCommandForLinkIsBoundToExactCommand(t *testing.T) {
 		t.Fatalf("approved command asked again: %v", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	go func() { done <- approve(ctx, shellUsage(`ssh beast "strata runtime stop"`)) }()
-	if pending := waitUsagePending(t, &broker); pending.URL != "tcp://beast/" {
+	go func() { done <- approve(ctx, shellUsage(`ssh devbox "strata runtime stop"`)) }()
+	if pending := waitUsagePending(t, &broker); pending.URL != "tcp://devbox/" {
 		t.Fatalf("pending %+v", pending.Request)
 	}
 	cancel()
 	<-done
 	grants, _ := broker.Grants()
 	for _, grant := range grants {
-		if grant.Matches(webaccess.Request{URL: "tcp://beast/", Reusable: true}) {
+		if grant.Matches(webaccess.Request{URL: "tcp://devbox/", Reusable: true}) {
 			t.Fatal("command grant approves plain web requests")
 		}
 	}
@@ -105,7 +105,7 @@ func TestUsageAsksOneLinkAtATimeAndDenyStops(t *testing.T) {
 	var broker webaccess.Broker
 	done := make(chan error, 1)
 	go func() {
-		done <- broker.UsageApprover("chat")(context.Background(), shellUsage("curl https://a.example/x && ssh beast uptime && curl https://b.example/y"))
+		done <- broker.UsageApprover("chat")(context.Background(), shellUsage("curl https://a.example/x && ssh devbox uptime && curl https://b.example/y"))
 	}()
 	for _, want := range []string{"https://a.example/x", "https://b.example/y"} {
 		pending := waitUsagePending(t, &broker)
@@ -118,7 +118,7 @@ func TestUsageAsksOneLinkAtATimeAndDenyStops(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	pending := waitUsagePending(t, &broker)
-	if pending.URL != "tcp://beast/" {
+	if pending.URL != "tcp://devbox/" {
 		t.Fatalf("pending %+v", pending.Request)
 	}
 	if err := broker.Decide("chat", pending.ID, "deny", ""); err != nil {

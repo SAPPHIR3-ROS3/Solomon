@@ -165,7 +165,7 @@ test('Usage popup shows exact host action and accepts a single decision', async 
 
 test('Usage popup for a network command shows command, link and command grant', async () => {
  const endpoint = '**/__solomon/web-access/pending?*';
- let pending = {id: 'ssh-beast', mode: 'usage', kind: 'usage', tool: 'shell', host: true, reusable: true, url: 'tcp://beast/', program: 'ssh', command: 'ssh beast "strata status"', intent: 'check strata status', arguments: {command: 'ssh beast "strata status"', trueshell: true}};
+ let pending = {id: 'ssh-devbox', mode: 'usage', kind: 'usage', tool: 'shell', host: true, reusable: true, url: 'tcp://devbox/', program: 'ssh', command: 'ssh devbox "strata status"', intent: 'check strata status', arguments: {command: 'ssh devbox "strata status"', trueshell: true}};
  let decision;
  await page.route(endpoint, async (route) => {
   if (route.request().method() === 'POST') {decision = route.request().postDataJSON();pending = undefined;await route.fulfill({status: 204});}
@@ -175,13 +175,13 @@ test('Usage popup for a network command shows command, link and command grant', 
   await load();
   const popup = page.getByRole('region', {name: 'Usage approval request'});
   await popup.waitFor();
-  assert.equal(await popup.locator('pre').innerText(), 'shell → ssh → beast');
+  assert.equal(await popup.locator('pre').innerText(), 'shell → ssh → devbox');
   assert.match(await popup.innerText(), /check strata status/);
   assert.doesNotMatch(await popup.innerText(), /[{}]|trueshell/);
   assert.deepEqual(await popup.getByRole('button').allInnerTexts(), ['Allow once', 'Allow command for link', 'Deny']);
   await popup.getByRole('button', {name: 'Allow command for link'}).click();
   await popup.waitFor({state: 'detached'});
-  assert.deepEqual(decision, {id: 'ssh-beast', action: 'command-link', section: ''});
+  assert.deepEqual(decision, {id: 'ssh-devbox', action: 'command-link', section: ''});
  } finally {await page.unroute(endpoint);}
 });
 
