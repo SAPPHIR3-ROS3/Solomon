@@ -70,6 +70,8 @@ Healthy HTTP polling remains quiet; mutations and requests taking at least one
 second are logged. Diagnostic strings are bounded, made single-line, and
 passed through credential and personal-data redaction.
 
+Each GUI page load also posts `POST /__solomon/client-page-load` with the navigation type, the component that requested the reload (`daemon-restart`, `vite-reconnect`, `vite-update`, `startup-retry`, `error-boundary` or empty), the time since the page was last hidden, whether the browser session is new, whether the app runs standalone, and the client platform derived from the user agent. The daemon validates the fields, accepts twenty events per minute and logs them as `GUI page load`. Interpretation is described in [Phone and remote access](../user-guide/phone-and-remote-access.md#unexpected-reloads).
+
 Logging storage failures have a rate-limited stderr fallback, without calling
 the logger recursively. This covers directory creation, opening and writing
 the notification journal, and writing or rotating daily logs.

@@ -21,6 +21,8 @@ Approvals contain the exact tool name, arguments, execution target and parent `o
 
 Native file tools continue checking Files boundaries. On Windows, restrictive managed Web permissions keep ordinary shell commands in the selected sandbox even with Full access. Explicit host execution under those Web permissions requires the `SolomonWFP` service and is refused without it, because an unrestricted process can ignore proxy settings. When allowed, explicit host execution leaves the filesystem sandbox and uses the host account's permissions. Protected-configuration argument checks and managed Web handling remain active.
 
+Git identity is resolved on the host. Before a sandboxed command starts, the daemon reads `user.name` and `user.email` for the command's directory (repository, then global configuration) and passes them as `GIT_AUTHOR_*` and `GIT_COMMITTER_*`, because the sandbox does not expose the user's global Git configuration. Sandboxed and host commands also receive `user.useConfigOnly=true` through `GIT_CONFIG_*`, appended after any proxy settings, so Git fails instead of deriving a name from the operating-system account.
+
 Use `sdk.HTTPRequest` for local and remote HTTP APIs. It applies the same Web approvals as browser tools and returns the endpoint's status and body even for HTTP errors. Windows AppContainer also makes `solomon web-request` available for shell scripts. Local privileged services such as the Docker engine pipe remain outside the AppContainer boundary.
 
 ## Backends

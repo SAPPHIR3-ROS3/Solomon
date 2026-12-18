@@ -10,6 +10,7 @@ Practical guides for running Solomon, configuring providers, and understanding w
 | [installation.md](installation.md) | Install script, `go install`, `make build`, PATH setup |
 | [configuration.md](configuration.md) | `~/.solomon/config.toml`, web search engines, logs, `[tools]` legacy XML |
 | [usage-and-commands.md](usage-and-commands.md) | CLI modes, features, slash commands (incl. `/research`, `/export`, `/legacytools`, `/cursortools`) |
+| [phone-and-remote-access.md](phone-and-remote-access.md) | HTTPS, reverse proxies, Tailscale, blank screens and reload diagnostics on phones |
 | [interface-and-terminal.md](interface-and-terminal.md) | Mappa delle funzioni disponibili nella GUI, nella REPL o su entrambe |
 | [image-previews.md](image-previews.md) | Visual media artifacts, fractional previews, color settings and video posters |
 | [terminal-setup.md](terminal-setup.md) | Monospace font, ligatures, colors, pipes |

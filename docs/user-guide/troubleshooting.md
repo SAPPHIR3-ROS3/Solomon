@@ -34,6 +34,14 @@ Confirm the daemon is healthy and open its reported loopback URL in a browser. B
 
 For source builds, run `make gui-build` before rebuilding the CLI; plain `go build` uses the last staged frontend. Development mode needs a GUI directory containing `package.json` and `src/`, plus working Node/npm dependencies. Use `solomon server start dev /absolute/path/to/Solomon/gui` when the server is stopped. See [Building and releases](../development/building-and-releases.md).
 
+## Phone app is blank or reloads often
+
+Use HTTPS and follow [Phone and remote access](phone-and-remote-access.md). The daemon log records each page load as `GUI page load` with the component that caused it, and each interface crash as `GUI error observed`. A reverse proxy answering 403 means the proxy's address is not allowed with `solomon access`. A Vite page answering 403 in development mode means the hostname is missing from `gui/allowed-hosts.local`.
+
+## Commits show an unexpected author
+
+Sandboxed commands receive the host's configured `user.name` and `user.email`, and every agent command runs with `user.useConfigOnly=true`. Git therefore refuses to commit without a configured identity instead of using the operating-system account name. Set the identity with `git config --global user.name` and `user.email`, or per repository with `--local`. To protect commits made by other tools on the same machine, also run `git config --global user.useConfigOnly true`.
+
 ## Provider authentication or model errors
 
 Use `/models` to inspect the selected provider/model and `/connect` to run the appropriate provider setup. Distinguish an invalid credential (401/403), an unavailable model, rate limiting (429), and network/TLS failures. Check the provider URL and account permissions; an OpenAI-compatible endpoint is not interchangeable with an Anthropic Messages endpoint. Subscription providers require their own login flow rather than an arbitrary API key.
