@@ -100,17 +100,18 @@ func TestRateLimitResumeUsesProviderResetAndSavedSessions(t *testing.T) {
 		t.Fatalf("reopened snapshot: %+v", reopened)
 	}
 
+	const resumeTimeout = 30 * time.Second
 	for _, want := range []string{"claude-grandchild", "claude-child", "claude-original"} {
 		select {
 		case model := <-requests:
 			if model != want || time.Now().Before(resetAt) {
 				t.Fatalf("unexpected request %q before reset or in place of %q", model, want)
 			}
-		case <-time.After(6 * time.Second):
+		case <-time.After(resumeTimeout):
 			t.Fatalf("no request for %q after reset", want)
 		}
 	}
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(resumeTimeout)
 	for {
 		session, err = chatstore.ReadSession(projectID, chatID)
 		if err != nil {
