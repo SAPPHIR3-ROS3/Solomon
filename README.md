@@ -145,18 +145,42 @@ If you normally connect over HTTP on your LAN or tailnet, use an HTTPS reverse p
 ## How it works
 
 ```mermaid
-flowchart LR
-  user([You]) --> repl[REPL / exec / GUI]
-  repl --> runtime[Agent runtime]
-  runtime --> llm[LLM layer]
-  llm --> providers[(OpenAI-compatible<br/>Anthropic<br/>ChatGPT / Claude / Cursor Sub)]
-  runtime --> orch[orchestrate<br/>Go to WASM sandbox]
-  orch --> tools[Files · Shell · Search · Web · Plans]
-  runtime --> ext[Skills · MCP · AGENTS.md]
-  runtime --> store[(~/.solomon<br/>sessions · plans · logs)]
+flowchart TB
+  user(["You"])
+
+  subgraph clients["Interfaces"]
+    terminal["Interactive CLI"]
+    web["Web app"]
+    desktop["Desktop app"]
+    headless["Headless CLI (solomon exec)"]
+  end
+
+  user --> terminal
+  user --> web
+  user --> desktop
+  user --> headless
+
+  subgraph daemon["Local daemon (solomon server)"]
+    pty["Terminal sessions (PTY)"]
+    chat["Chat API"]
+  end
+
+  terminal --> pty
+  web -->|"HTTP + SSE"| chat
+  desktop -->|"HTTP + SSE"| chat
+  web -->|"WebSocket"| pty
+  desktop -->|"WebSocket"| pty
+  pty -->|"Solomon REPL"| runtime["Solomon agent runtime"]
+  chat --> runtime
+  headless --> runtime
+
+  runtime <-->|"Requests and streamed replies"| providers["Provider adapters and model backends"]
+  runtime <-->|"Calls and results"| tools["Native tools and MCP"]
+  tools -->|"orchestrate"| sandbox["Go scripts in a WASM sandbox"]
+  runtime <--> storage[("Local state (~/.solomon)")]
 ```
 
-Each message starts a turn: Solomon streams the reply, runs any tool calls, feeds the results back, and loops until the model is done. In agent mode the model discovers tools with `searchTools` and chains many operations in one `orchestrate` script, keeping round trips and context usage low. Details: [Architecture overview](docs/architecture/overview.md) and [Agent turn pipeline](docs/architecture/agent-turn-pipeline.md).
+The desktop and web apps share the React frontend. The daemon owns chat runs and terminal sessions. Headless runs start the same agent runtime directly. During a turn, the runtime streams model output, runs requested tools, and sends their results back to the model. In agent mode, `searchTools` discovers operations and `orchestrate` batches them in a sandboxed Go script. See the [architecture overview](docs/architecture/overview.md) and [agent turn pipeline](docs/architecture/agent-turn-pipeline.md).
 
 ## Headless and CI
 
