@@ -1,3 +1,4 @@
+import { CHAT_REFERENCE } from "../../chat/references";
 import { useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 
 export function formatRelativeTime(dateTime: string) {
@@ -15,6 +16,7 @@ export function formatRelativeTime(dateTime: string) {
 
 type ChatListButtonProps = {
   chatID: string;
+  projectID?: string;
   dateTime?: string;
   isWorking?: boolean;
   isUnreadCompleted?: boolean;
@@ -28,7 +30,7 @@ type ChatListButtonProps = {
   title: string;
 };
 
-export function ChatListButton({ chatID, dateTime, isWorking = false, isUnreadCompleted = false, onClick, onContextMenu, onContextMenuKey, onLongPress, onSwipeDelete, timeLabel, timeTitle, title }: ChatListButtonProps) {
+export function ChatListButton({ chatID, dateTime, isWorking = false, isUnreadCompleted = false, onClick, onContextMenu, onContextMenuKey, onLongPress, onSwipeDelete, projectID, timeLabel, timeTitle, title }: ChatListButtonProps) {
   const suppressClick = useRef(false);
   const hold = useRef<{ timer: number; x: number; y: number; startX: number; startY: number; fired: boolean; moved: boolean; swiped: boolean } | null>(null);
   const showUnreadCompleted = isUnreadCompleted && !isWorking;
@@ -94,7 +96,14 @@ export function ChatListButton({ chatID, dateTime, isWorking = false, isUnreadCo
   }
 
   return (
-    <button aria-busy={isWorking || undefined} aria-label={showUnreadCompleted ? `${title}, completed, unread` : undefined} className={`side-panel-chat${isWorking ? " is-working" : showUnreadCompleted ? " is-unread-completed" : ""}`} key={chatID} onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } onClick(); }} onContextMenu={onContextMenu} onKeyDown={onContextMenuKey} onPointerDown={onPointerDown} title={title} type="button">
+    <button aria-busy={isWorking || undefined} aria-label={showUnreadCompleted ? `${title}, completed, unread` : undefined} className={`side-panel-chat${isWorking ? " is-working" : showUnreadCompleted ? " is-unread-completed" : ""}`} key={chatID}
+      draggable={Boolean(projectID)}
+      onDragStart={(event) => {
+        if (!projectID) return;
+        event.dataTransfer.effectAllowed = "copy";
+        event.dataTransfer.setData(CHAT_REFERENCE, JSON.stringify({ projectID, chatID, title }));
+      }}
+      onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } onClick(); }} onContextMenu={onContextMenu} onKeyDown={onContextMenuKey} onPointerDown={onPointerDown} title={title} type="button">
       {isWorking || showUnreadCompleted ? <span aria-hidden="true" className={`side-panel-chat-working-dot${showUnreadCompleted ? " is-completed" : ""}`} /> : null}
       <span>{title}</span>
       <time dateTime={dateTime} title={timeTitle}>{timeLabel}</time>

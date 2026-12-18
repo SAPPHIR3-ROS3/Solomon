@@ -1,3 +1,4 @@
+import { CHAT_REFERENCE, readChatAttachment } from "../../chat/references";
 import { useEffect, type RefObject } from "react";
 import type { ComposerImageAttachment } from "../../chat/composerTypes";
 import { attachmentFiles, attachmentPaths, readNativeAttachments, supportsNativeAttachments } from "../attachments";
@@ -21,8 +22,16 @@ export function useImageDrop({ canAttachImages, shellRef, latestComposerRef, pas
     let active = true;
     const visible = () => target.isConnected && target.getClientRects().length > 0 &&
       getComputedStyle(target).visibility === "visible" && !target.closest('[aria-hidden="true"], [inert]');
-    const imageDrag = (data: DataTransfer) => Array.from(data.types ?? []).includes("Files") || Array.from(data.items ?? []).some(item => item.kind === "file") ||
-      (supportsNativeAttachments() && Array.from(data.types ?? []).includes("text/uri-list"));
+    const insideComposer = (event: DragEvent) => {
+      const bounds = target.getBoundingClientRect();
+      return event.clientX >= bounds.left && event.clientX < bounds.right &&
+        event.clientY >= bounds.top && event.clientY < bounds.bottom;
+    };
+    const imageDrag = (event: DragEvent, data: DataTransfer) => {
+      if (data.types.includes(CHAT_REFERENCE)) return insideComposer(event);
+      return Array.from(data.types ?? []).includes("Files") || Array.from(data.items ?? []).some(item => item.kind === "file") ||
+        (supportsNativeAttachments() && Array.from(data.types ?? []).includes("text/uri-list"));
+    };
     const reset = () => { depth = 0; setIsDraggingImages(false); };
     const attachPaths = (paths: string[]) => {
       if (!paths.length || !visible()) return;
@@ -41,14 +50,14 @@ export function useImageDrop({ canAttachImages, shellRef, latestComposerRef, pas
       attachPaths((event as CustomEvent<string[]>).detail);
     };
     const enter = (event: DragEvent) => {
-      if (!visible() || !event.dataTransfer || !imageDrag(event.dataTransfer)) return;
+      if (!visible() || !event.dataTransfer || !imageDrag(event, event.dataTransfer)) return;
       event.preventDefault();
       event.stopPropagation();
       depth += 1;
       setIsDraggingImages(true);
     };
     const over = (event: DragEvent) => {
-      if (!visible() || !event.dataTransfer || !imageDrag(event.dataTransfer)) return;
+      if (!visible() || !event.dataTransfer || !imageDrag(event, event.dataTransfer)) return;
       event.preventDefault();
       event.stopPropagation();
       event.dataTransfer.dropEffect = "copy";
@@ -62,6 +71,25 @@ export function useImageDrop({ canAttachImages, shellRef, latestComposerRef, pas
       if (!visible()) return;
       const data = event.dataTransfer;
       if (!data) return;
+      if (data.types.includes(CHAT_REFERENCE)) {
+        if (!insideComposer(event)) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        pasteRequestRef.current += 1;
+        const composer = latestComposerRef.current;
+        void readChatAttachment(data.getData(CHAT_REFERENCE)).then((file) => {
+          if (!active || !visible()) return;
+          const current = latestComposerRef.current;
+          if (current.value !== composer.value || current.images !== composer.images) {
+            notifyError("The message changed. Drop the chat again.");
+            return;
+          }
+          current.attach([file]);
+        }).catch((error: unknown) => {
+          if (active) notifyError(error instanceof Error ? error.message : "Unable to attach chat");
+        });
+        return;
+      }
       const paths = supportsNativeAttachments() ? attachmentPaths(data) : [];
       const hasFiles = Array.from(data.types ?? []).includes("Files") ||
         Array.from(data.items ?? []).some((item) => item.kind === "file") || data.files.length > 0;

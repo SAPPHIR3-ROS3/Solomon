@@ -22,16 +22,18 @@ export function rehypeImageTags() {
 export function decorateText(node: Text): Array<Text | Element> {
   const result: Array<Text | Element> = [];
   let offset = 0;
-  const pattern = /\[(?:img-\d+(?:: [^\]\r\n]+)?|file-\d+(?:-\d+)?: [^\]\r\n]+|terminal-L\d+-L\d+)\]/g;
+  const pattern = /\[(?:img-\d+(?:: [^\]\r\n]+)?|(?:file|chat)-\d+(?:-\d+)?: [^\]\r\n]+|terminal-L\d+-L\d+)\]/g;
   for (const match of node.value.matchAll(pattern)) {
     if (match.index > offset) {
       result.push({ type: "text", value: node.value.slice(offset, match.index) });
     }
-    const isTerminal = match[0].startsWith("[terminal-");
+    const kind = match[0].match(/^\[(terminal|file|chat)-/)?.[1];
+    const className = kind === "terminal" ? ["composer-image-tag", "chat-terminal-tag"] : ["composer-image-tag", "chat-image-tag"];
+    if (kind === "file" || kind === "chat") className.push(`composer-${kind}-tag`);
     result.push({
       type: "element",
       tagName: "span",
-      properties: { className: isTerminal ? ["composer-image-tag", "chat-terminal-tag"] : ["composer-image-tag", "chat-image-tag"] },
+      properties: { className },
       children: [{ type: "text", value: match[0] }],
     });
     offset = match.index + match[0].length;

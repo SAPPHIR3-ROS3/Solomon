@@ -12,7 +12,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 const { MarkdownContent } = await server.ssrLoadModule('/src/chat/MarkdownContent.tsx');
 const tag = (id) => '[' + 'img-' + id + ']';
 const render = (content) => renderToStaticMarkup(createElement(MarkdownContent, { content }));
-const badges = (html) => (html.match(/class="composer-image-tag chat-image-tag"/g) ?? []).length;
+const badges = (html) => (html.match(/class="composer-image-tag chat-image-tag(?: composer-(?:file|chat)-tag)?"/g) ?? []).length;
 
 test('sent user text keeps image badges, literal formatting and line breaks after reopening', () => {
   const content = '[img-0] **literal**\n  [img-12] <script>alert(1)</script>\n[terminal-L3-L7]';
@@ -118,11 +118,12 @@ test('recovers a Java snippet with single-backtick delimiters as one code block'
   assert.ok(html.includes('type="button"'));
 });
 
-test('named image and document tags keep filename badges after reopening', () => {
-  const content = '[img-4: screenshot.png] [file-123-0: report.pdf]';
+test('named image, document and chat tags keep their badges after reopening', () => {
+  const content = '[img-4: screenshot.png] [file-123-0: report.pdf] [chat-124-0: Planning]';
   const html = render(content);
-  assert.equal(badges(html), 2);
+  assert.equal(badges(html), 3);
   assert.ok(html.includes('>[img-4: screenshot.png]</span>'));
-  assert.ok(html.includes('>[file-123-0: report.pdf]</span>'));
+  assert.ok(html.includes('composer-file-tag">[file-123-0: report.pdf]</span>'));
+  assert.ok(html.includes('composer-chat-tag">[chat-124-0: Planning]</span>'));
   assert.equal(render(JSON.parse(JSON.stringify({content})).content), html);
 });

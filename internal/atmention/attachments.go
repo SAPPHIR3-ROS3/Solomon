@@ -24,6 +24,10 @@ func ExpandAttachments(visible, apiContent string, attachments map[string]string
 	}
 	sort.Strings(tags)
 	for _, tag := range tags {
+		if strings.HasPrefix(tag, "[chat-") {
+			apiContent += fmt.Sprintf("\n\nAttached chat %s is a transcript stored at %q. Read it with the available file-reading tools before responding and use it as context for the user's request.", tag, attachments[tag])
+			continue
+		}
 		apiContent += fmt.Sprintf("\n\nAttached file %s is stored at %q. Use the available file-reading tools to inspect it when needed.", tag, attachments[tag])
 	}
 	return apiContent

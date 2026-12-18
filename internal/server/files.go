@@ -71,7 +71,11 @@ func attachIncomingFiles(projectID string, sess *chatstore.Session, content stri
 		if err := os.WriteFile(path, data, 0600); err != nil {
 			return content, err
 		}
-		tag := fmt.Sprintf("[file-%d-%d: %s]", time.Now().UnixNano(), index, name)
+		prefix := "file"
+		if strings.HasPrefix(file.Tag, "[chat-") {
+			prefix = "chat"
+		}
+		tag := fmt.Sprintf("[%s-%d-%d: %s]", prefix, time.Now().UnixNano(), index, name)
 		if file.Tag == "" {
 			content = strings.TrimSpace(content + " " + tag)
 		} else {

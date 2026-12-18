@@ -1,3 +1,4 @@
+import { ChatAttachment } from "../chat/references";
 import { NewProjectDialog } from "../projects/NewProjectDialog";
 import { attachmentKind, normalizeAttachment, readNativeAttachments } from "./attachments";
 import { reportGUIError } from "../diagnostics";
@@ -59,7 +60,8 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
   const { isColorPaletteOpen, selectedTool, selectedSketchTool, selectedEraserTool, selectedSelectionTool, textSize, selectedToolColor } = lightboxTools;
   const contextRef = useRef<SuggestionContext | null>(null);
   const selectedImage = images.find((image) => image.id === selectedImageID);
-  const previewImages = images.filter(image => image.kind !== "file");
+  const previewAttachments = images.filter(image => !image.hidePreview);
+  const previewImages = previewAttachments.filter(image => image.kind !== "file");
   const selectedImageIndex = previewImages.findIndex((image) => image.id === selectedImageID);
   const hasTags = images.length > 0 || clips.length > 0;
   const reposition = useEffectEvent(() => {
@@ -241,7 +243,8 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
     const pasted = files.map((file) => {
       const id = nextImageIDRef.current++;
       const kind = attachmentKind(file);
-      return { blob: file, kind, id, name: file.name || `image-${id}.png`, tag: clipboard && kind === "image" ? `[img-${id}]` : `[${kind === "image" ? "img" : "file"}-${id}: ${(file.name || `image-${id}.png`).replace(/[\[\]\r\n]/g, "_")}]`, url: URL.createObjectURL(file) };
+      const isChat = file instanceof ChatAttachment;
+      return { blob: file, hidePreview: isChat, kind, id, name: file.name || `image-${id}.png`, tag: clipboard && kind === "image" ? `[img-${id}]` : `[${kind === "image" ? "img" : isChat ? "chat" : "file"}-${id}: ${(file.name || `image-${id}.png`).replace(/[\[\]\r\n]/g, "_")}]`, url: URL.createObjectURL(file) };
     });
     if (!pasted.length) return;
     const input = inputRef.current;
@@ -292,9 +295,9 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
   return (
     <>
     <div className={`at-mention-input-shell${isDraggingImages ? " is-image-drop-target" : ""}`} ref={shellRef}>
-      {images.length ? (
+      {previewAttachments.length ? (
         <div aria-label="Attachments" className="composer-image-previews">
-          {images.map((image) => (
+          {previewAttachments.map((image) => (
             <figure
               className="composer-image-preview"
               key={image.id}
@@ -405,11 +408,13 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
         <div aria-hidden="true" className="composer-image-tag-layer">
           {imageTagPositions.map((position) => {
             const image = overlayTags(images, clips).find((candidate) => candidate.id === position.id);
-            return image ? (
-              <span className={image.tag.startsWith("[terminal-") ? "composer-image-tag composer-terminal-tag" : "composer-image-tag"} key={`${image.id}:${position.top}:${position.left}`} style={{ left: position.left, top: position.top, width: position.width }}>
+            if (!image) return null;
+            const kind = image.tag.match(/^\[(terminal|file|chat)-/)?.[1];
+            return (
+              <span className={kind ? `composer-image-tag composer-${kind}-tag` : "composer-image-tag"} key={`${image.id}:${position.top}:${position.left}`} style={{ left: position.left, top: position.top, width: position.width }}>
                 {position.text}
               </span>
-            ) : null;
+            );
           })}
         </div>
       </div>

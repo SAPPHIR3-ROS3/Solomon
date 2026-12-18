@@ -357,6 +357,7 @@ export function SidePanel({
                   {visibleChats.map((chat) => (
                     <ChatListButton
                       chatID={chat.id}
+                      projectID={project.id}
                       dateTime={chat.lastMessageAt}
                       isWorking={streamingChatIDs?.has(chat.id) || activeAgentChatIDs.has(chat.id)}
                       isUnreadCompleted={unreadCompletedChatIDs?.has(chat.id)}

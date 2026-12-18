@@ -124,6 +124,16 @@ func TestAttachmentExpansionOnlyIncludesReferencedFiles(t *testing.T) {
 	}
 }
 
+func TestChatAttachmentExpansionRequestsTranscript(t *testing.T) {
+	tag := "[chat-1: Planning]"
+	result := atmention.ExpandAttachments(tag, "", map[string]string{tag: "/private/Planning"})
+	if !strings.Contains(result, "Attached chat "+tag) ||
+		!strings.Contains(result, "/private/Planning") ||
+		!strings.Contains(result, "Read it with the available file-reading tools before responding") {
+		t.Fatalf("incorrect chat attachment expansion: %s", result)
+	}
+}
+
 func TestFilePickerReadsSelectedFiles(t *testing.T) {
 	server, stop := startServerForTest(t, serverruntime.Options{})
 	defer stop()
