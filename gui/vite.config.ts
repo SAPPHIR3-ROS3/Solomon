@@ -71,8 +71,9 @@ export default defineConfig({
       const pingReload = /await waitForSuccessfulPing\(url\.href\);\s*location\.reload\(\);/;
       if (!pingReload.test(code) || !code.includes("let willUnload = false;")) return;
       return code
-        .replace("let willUnload = false;", "let willUnload = false;\nif (typeof document !== \"undefined\") { const solomonMarkHidden = () => { window.__solomonPageWasHidden = true; }; document.addEventListener(\"visibilitychange\", () => { if (document.hidden) solomonMarkHidden(); }); window.addEventListener(\"pagehide\", solomonMarkHidden); document.addEventListener(\"freeze\", solomonMarkHidden); }")
-        .replace(pingReload, "const solomonKeepPage = document.hidden || window.__solomonPageWasHidden;\nwindow.__solomonPageWasHidden = false;\nconst solomonPingStarted = Date.now();\nawait waitForSuccessfulPing(url.href);\nif (solomonKeepPage || Date.now() - solomonPingStarted < 800) break;\nlocation.reload();");
+        .replace("let willUnload = false;", "let willUnload = false;\nconst solomonReload = (reason) => { try { sessionStorage.setItem(\"solomon.reload-reason\", reason); } catch {} location[\"reload\"](); };\nif (typeof document !== \"undefined\") { const solomonMarkHidden = () => { window.__solomonPageWasHidden = true; }; document.addEventListener(\"visibilitychange\", () => { if (document.hidden) solomonMarkHidden(); }); window.addEventListener(\"pagehide\", solomonMarkHidden); document.addEventListener(\"freeze\", solomonMarkHidden); }")
+        .replace(pingReload, "const solomonKeepPage = document.hidden || window.__solomonPageWasHidden;\nwindow.__solomonPageWasHidden = false;\nconst solomonPingStarted = Date.now();\nawait waitForSuccessfulPing(url.href);\nif (solomonKeepPage || Date.now() - solomonPingStarted < 800) break;\nsolomonReload(\"vite-reconnect\");")
+        .replace(/location\.reload\(\)/g, "solomonReload(\"vite-update\")");
     },
   }, react(), guiSettingsPlugin(), projectsPlugin(), customizationPlugin(), modelsPlugin(), rootIconPlugin(), syntaxAssetsPlugin(), bundleBudgetsPlugin()],
   optimizeDeps: {

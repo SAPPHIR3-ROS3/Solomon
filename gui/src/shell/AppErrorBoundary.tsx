@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from "react";
 import { reloadPage } from "../platform";
+import { markReload } from "../reloadDiagnostics";
 import "./appErrorBoundary.css";
 
 type State = { failed: boolean };
@@ -18,7 +19,7 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, State> 
         <p>Solomon stopped responding.</p>
         <div>
           <button type="button" onClick={() => this.setState({ failed: false })}>Try again</button>
-          <button type="button" onClick={reloadPage}>Reload Solomon</button>
+          <button type="button" onClick={() => { markReload("error-boundary"); reloadPage(); }}>Reload Solomon</button>
         </div>
       </section>
     );

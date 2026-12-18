@@ -300,6 +300,7 @@ func Run(ctx context.Context, options Options) error {
 	mux.HandleFunc("GET /__solomon/notifications", handleNotifications)
 	mux.HandleFunc("POST /__solomon/report", handleReport)
 	mux.HandleFunc("POST /__solomon/client-diagnostics", handleClientDiagnostic)
+	mux.HandleFunc("POST /__solomon/client-page-load", handleClientPageLoad)
 	mux.HandleFunc("GET /__solomon/memory", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		writeJSON(w, http.StatusOK, memoryprofile.Default.Report())

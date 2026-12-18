@@ -235,3 +235,32 @@ func TestClientDiagnosticsAcceptsMetadataAndRejectsPaths(t *testing.T) {
 		}
 	}
 }
+
+func TestClientPageLoadRecordsReloadCause(t *testing.T) {
+	read := diagnosticLogs(t)
+	handler := server.ClientPageLoadForTest()
+	request := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"navigation":"reload","reason":"daemon-restart","hidden_ms":4200,"standalone":true,"visible":true}`))
+	request.Header.Set("User-Agent", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)")
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusAccepted {
+		t.Fatalf("valid page load rejected: %d", response.Code)
+	}
+	text := read()
+	for _, want := range []string{"GUI page load", "navigation:reload", "reason:daemon-restart", "hidden_ms:4200", "client:iphone", "standalone:true"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("missing %q: %s", want, text)
+		}
+	}
+	for _, body := range []string{
+		`{"navigation":"elsewhere"}`,
+		`{"navigation":"reload","reason":"/private/path"}`,
+		`{"navigation":"reload","hidden_ms":-5}`,
+	} {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body)))
+		if response.Code != http.StatusBadRequest {
+			t.Fatalf("invalid page load accepted: %s", body)
+		}
+	}
+}

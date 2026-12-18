@@ -1,4 +1,5 @@
 import { installDiagnostics, reportGUIError } from "./diagnostics";
+import { reportPageLoad } from "./reloadDiagnostics";
 import { installTextHistory } from "./textHistory";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -7,6 +8,7 @@ import { AppErrorBoundary } from "./shell/AppErrorBoundary";
 import { fetchIdentities } from "./projects/identities";
 
 installDiagnostics();
+reportPageLoad();
 void fetchIdentities("").catch((error: unknown) => reportGUIError(error, "startup-identities"));
 import "./styles.css";
 import "./pulse.css";

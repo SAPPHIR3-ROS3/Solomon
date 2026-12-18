@@ -1,4 +1,5 @@
 import { serverEndpoint } from "./platform";
+import { markReload } from "./reloadDiagnostics";
 
 // A temporary outage or a same-version restart keeps the loaded page.
 // A new frontend (version, source build, mode, or dev server) reloads it.
@@ -26,6 +27,7 @@ export function watchDaemonLifecycle(onRestart: () => void): () => void {
       const response = await fetch(await serverEndpoint("/health"), { cache: "no-store", signal: request.signal });
       if (response.ok && restarted(await response.json()) && !stopped) {
         stopped = true;
+        markReload("daemon-restart");
         onRestart();
       }
     } catch {
