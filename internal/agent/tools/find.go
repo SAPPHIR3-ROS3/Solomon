@@ -5,51 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"time"
-
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-
-	"github.com/openai/openai-go/v2"
 )
 
 func signatureFind(pattern string, files bool, intent string) {}
 
-func findOpenAI() openai.ChatCompletionToolUnionParam {
-	return nativeToolUnion("find", "Search the project: files=true lists paths matching a glob pattern; files=false searches file contents with a Go regexp.", map[string]any{
-		"pattern": map[string]any{"type": "string", "description": "Glob pattern when files=true; Go regexp when files=false"},
-		"files":   map[string]any{"type": "boolean", "description": "true=list matching paths by mtime; false=search text in files"},
-		"path": map[string]any{
-			"type":        "string",
-			"description": "Directory relative to project root (default .)",
-		},
-		"pathGlob": map[string]any{
-			"type":        "string",
-			"description": "When files=false, optional extra glob filter on relative paths",
-		},
-		"outputMode": map[string]any{
-			"type":        "string",
-			"description": "When files=false: content (default), files_with_matches, or count",
-		},
-		"caseInsensitive": map[string]any{"type": "boolean"},
-		"contextBefore":   map[string]any{"type": "integer", "minimum": 0},
-		"contextAfter":    map[string]any{"type": "integer", "minimum": 0},
-		"context":         map[string]any{"type": "integer", "minimum": 0},
-		"headLimit":       map[string]any{"type": "integer", "minimum": 1},
-		"multiline":       map[string]any{"type": "boolean"},
-		"timeoutSeconds": map[string]any{
-			"type":        "integer",
-			"description": "Optional timeout in seconds; omit to use default 60",
-		},
-	}, []string{"pattern", "files"})
-}
-
-func appendFindDump(b *dumpBuilder) error {
-	sig, err := tooling.FuncSignature(signatureFind)
-	if err != nil {
-		return err
-	}
-	b.addBlock("find", "files=true: glob listing sorted by mtime desc. files=false: regexp content search. Both modes support optional timeoutSeconds (default 60s), pathGlob, outputMode, context lines, headLimit.", sig)
-	return nil
-}
+var findDump = toolDump{"find", "files=true: glob listing sorted by mtime desc. files=false: regexp content search. Both modes support optional timeoutSeconds (default 60s), pathGlob, outputMode, context lines, headLimit.", signatureFind}
 
 type findArgs struct {
 	Pattern         string `json:"pattern"`

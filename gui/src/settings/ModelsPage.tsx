@@ -11,7 +11,6 @@ import {
   fetchProviderQuotas,
   getCachedModelCatalog,
   getCachedProviderQuotas,
-  liveQuotaDetail,
   saveCurrentModel,
   setModelEnabled,
   type ModelCatalog,
@@ -20,7 +19,6 @@ import {
 } from "../projects/projects";
 import { InputModeIcons, ProviderIcon } from "../home/ModelControl";
 import { modelLabel } from "../projects/modelLabels";
-import { BankedResetButton } from "../home/BankedResetButton";
 
 type ProviderKind = 1 | 2 | 3 | 4 | 5 | 6;
 

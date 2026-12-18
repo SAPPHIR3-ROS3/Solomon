@@ -64,12 +64,6 @@
   color: #fff;
 }
 
-.welcome-token-separator {
-  color: var(--color-text-muted);
-  font-style: normal;
-  padding: 0 2px;
-}
-
 .welcome-token-label {
   color: var(--color-text-muted);
   margin-left: 5px;

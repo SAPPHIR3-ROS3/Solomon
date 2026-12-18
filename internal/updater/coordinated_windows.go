@@ -1,9 +1,10 @@
 package updater
 
 import (
-	"golang.org/x/sys/windows"
 	"os/exec"
 	"syscall"
+
+	"golang.org/x/sys/windows"
 )
 
 func configureCoordinator(command *exec.Cmd) {

@@ -106,23 +106,6 @@ func RunEngine(ctx context.Context, engineKey string, e Engine, req Request) (Re
 	return runEngine(ctx, engineKey, e, req, false)
 }
 
-func ForcedReason(selected string, attempts []BackendAttempt) string {
-	var prior []string
-	for _, attempt := range attempts {
-		if attempt.Success && attempt.Backend == selected {
-			break
-		}
-		if attempt.Error == "" {
-			continue
-		}
-		prior = append(prior, attempt.Backend+": "+attempt.Error)
-	}
-	if len(prior) == 0 {
-		return ""
-	}
-	return "using " + selected + " because " + strings.Join(prior, "; ")
-}
-
 func runEngine(ctx context.Context, engineKey string, e Engine, req Request, forceEngineName bool) (Response, error) {
 	if e == nil {
 		err := fmt.Errorf("%w: %q", ErrUnknownEngine, engineKey)

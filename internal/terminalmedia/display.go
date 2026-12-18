@@ -156,4 +156,3 @@ func WriteReferences(ctx context.Context, w io.Writer, content, root string, ski
 		writePreview(ctx, w, d.Path, d.Kind, func() (image.Image, error) { return imagepreview.Open(d.PreviewPath) })
 	}
 }
-func localPath(raw, root string) string { return mediaartifact.LocalPath(raw, root) }

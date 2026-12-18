@@ -9,7 +9,7 @@ export { FileEntries } from "./right-panel/Files";
 export { GitHistoryView } from "./right-panel/History";
 export { SearchIcon, NewDocumentIcon, GitHistoryIcon } from "./right-panel/icons";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { fetchHomeDirectoryEntries, fetchProjectDirectoryEntries, GitMissingError, fetchProjectGitHistory, fetchProjectGitStatus, fetchProjectResearch, PROJECT_GIT_BRANCH_CHANGED_EVENT, PROJECT_GIT_STATUS_CHANGED_EVENT, sameProjectDirectoryEntries, sameProjectGitHistory, sameProjectGitStatus, type Project, type ProjectDirectoryEntry, type ProjectGitHistory, type ProjectGitStatus, type ProjectResearch, PROJECT_FILES_CHANGED_EVENT, type ProjectFilesChanged } from "../projects/projects";
+import { fetchHomeDirectoryEntries, fetchProjectDirectoryEntries, GitMissingError, fetchProjectGitHistory, fetchProjectGitStatus, fetchProjectResearch, PROJECT_GIT_STATUS_CHANGED_EVENT, sameProjectDirectoryEntries, sameProjectGitHistory, sameProjectGitStatus, type Project, type ProjectDirectoryEntry, type ProjectGitHistory, type ProjectGitStatus, type ProjectResearch, PROJECT_FILES_CHANGED_EVENT, type ProjectFilesChanged } from "../projects/projects";
 import type { TemporaryWorkspace } from "../projects/temporaryWorkspace";
 import { SidePanelResizeHandle } from "./SidePanelResizeHandle";
 

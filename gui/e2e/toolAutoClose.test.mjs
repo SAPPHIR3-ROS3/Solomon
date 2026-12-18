@@ -4,20 +4,19 @@ import { existsSync } from "node:fs";
 import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { execFile, spawn } from "node:child_process";
-import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { chromium } from "playwright-core";
+import { startDaemon } from "../tests/support/daemon.mjs";
 
 const home = await mkdtemp(join(tmpdir(), "solomon-gui-settings-test-"));
 after(() => rm(home, { recursive: true, force: true }));
 const configPath = join(home, "config.toml");
-const helper = join(home, process.platform === "win32" ? "gui-settings-helper.exe" : "gui-settings-helper");
-await promisify(execFile)("go", ["build", "-o", helper, "gui/desktop/gui_settings.go"], { cwd: fileURLToPath(new URL("../..", import.meta.url)) });
 const baseConfig = "user_name = 'Fixture'\n[providers.OpenAI]\napi_key = 'secret-fixture'\n";
 await writeFile(configPath, baseConfig);
 let failNextWrite = false;
+const daemon = await startDaemon(home);
+after(() => daemon.stop());
 
 const fixtureSource = `
         import { createElement } from 'react';
@@ -82,26 +81,11 @@ const server = await createServer({
   plugins: [{
     name: "tool-auto-close-fixture",
     configureServer(server) {
-      server.middlewares.use("/__solomon/gui-settings", (request, response) => {
+      server.middlewares.use("/__solomon/gui-settings", (request, response, next) => {
+        if (request.method !== "PATCH" || !failNextWrite) return next();
+        failNextWrite = false; response.statusCode = 500;
         response.setHeader("Content-Type", "application/json");
-        if (request.method === "PATCH" && failNextWrite) {
-          failNextWrite = false; response.statusCode = 500;
-          response.end(JSON.stringify({ error: "Fixture write failed" })); return;
-        }
-        let body = "";
-        request.on("data", chunk => { body += chunk; });
-        request.on("end", () => {
-          const payload = request.method === "GET" ? { action: "read" } : { ...JSON.parse(body), action: "patch" };
-          const child = spawn(helper, [], { env: { ...process.env, SOLOMON_HOME: home }, stdio: ["pipe", "pipe", "pipe"] });
-          let output = "", error = "";
-          child.stdout.on("data", chunk => { output += chunk; });
-          child.stderr.on("data", chunk => { error += chunk; });
-          child.on("close", code => {
-            response.statusCode = code === 0 ? 200 : 500;
-            response.end(code === 0 ? output : JSON.stringify({ error }));
-          });
-          child.stdin.end(JSON.stringify(payload));
-        });
+        response.end(JSON.stringify({ error: "Fixture write failed" }));
       });
     },
     resolveId(id) { if (id === "/__tool_fixture.js") return id; },
@@ -109,7 +93,7 @@ const server = await createServer({
   }],
   root: fileURLToPath(new URL("..", import.meta.url)),
   configFile: false,
-  server: { host: "127.0.0.1", port: 0, hmr: false },
+  server: { host: "127.0.0.1", port: 0, hmr: false, proxy: daemon.proxy },
   esbuild: { jsx: "automatic" },
 });
 await server.listen();
@@ -186,6 +170,7 @@ test("subagent checkpoints stay hidden without horizontal overflow when tool cal
 });
 
 test("auto-close waits for completion, allows reopening, and persists the setting", async () => {
+  await writeFile(configPath, baseConfig);
   const page = await browser.newPage();
   after(() => page.close());
   page.setDefaultTimeout(10000);
@@ -215,10 +200,10 @@ test("auto-close waits for completion, allows reopening, and persists the settin
 
   const startClosed = page.getByRole("switch", { name: "Start tool calls collapsed" });
   assert.equal(await startClosed.getAttribute("aria-checked"), "false");
-  assert.equal(await page.locator(".chat-tool-card details").getAttribute("open"), "");
+  assert.equal(await page.locator(".chat-tool-card details").getAttribute("open"), null);
   const show = page.getByRole("button", { name: "Show 1 tool calls", exact: true });
 
-  // Neither option: new ordinary tools start open and remain open on completion.
+  // Neither option: the tool sequence starts open and remains open on completion.
   await page.evaluate(() => window.renderChat(false));
   await collapse.waitFor();
   await changeSwitch(page, toggle);
@@ -227,7 +212,7 @@ test("auto-close waits for completion, allows reopening, and persists the settin
   // Only auto-close: successful tools and final text stay open until the run ends.
   await page.evaluate(() => window.renderChat(true, 'shell', true, false, 'turn-2'));
   await collapse.waitFor();
-  assert.equal(await page.locator(".chat-tool-card details").getAttribute("open"), "");
+  assert.equal(await page.locator(".chat-tool-card details").getAttribute("open"), null);
   await page.evaluate(() => window.renderChat(false, 'shell', true, false, 'turn-2'));
   await show.waitFor();
   assert.equal(await page.locator(".chat-tool-card:visible").count(), 0);
@@ -237,11 +222,11 @@ test("auto-close waits for completion, allows reopening, and persists the settin
   await page.evaluate(() => window.renderChat(false, 'shell', true, false, 'turn-2'));
   await collapse.waitFor(); // Manual reopening survives subsequent updates.
 
-  // Only start-closed: reopening during work is preserved when the run ends.
+  // Only start-closed: a running turn stays open and a manual choice survives the end of the run.
   await changeSwitch(page, toggle);
   await changeSwitch(page, startClosed);
   await page.evaluate(() => window.renderChat(true, 'orchestrate', false, false, 'turn-3'));
-  await show.waitFor();
+  await collapse.click();
   await show.click();
   await collapse.waitFor();
   assert.equal(await page.locator(".chat-tool-card details").getAttribute("open"), null);
@@ -250,11 +235,9 @@ test("auto-close waits for completion, allows reopening, and persists the settin
   await collapse.waitFor();
   assert.equal(await page.locator(".chat-tool-card details").getAttribute("open"), "");
 
-  // Both options: new tools start closed and manually reopened activity closes at the end.
+  // Both options: a running turn stays open and the activity closes at the end.
   await changeSwitch(page, toggle);
   await page.evaluate(() => window.renderChat(true, 'shell', false, false, 'turn-4'));
-  await show.waitFor();
-  await show.click();
   await collapse.waitFor();
   await page.evaluate(() => window.renderChat(false, 'shell', true, true, 'turn-4'));
   await show.waitFor();
@@ -268,7 +251,7 @@ test("auto-close waits for completion, allows reopening, and persists the settin
   assert.match(saved, /auto_close_tool_calls = true/);
   assert.match(saved, /start_tool_calls_collapsed = true/);
   assert.equal(await page.evaluate(() => localStorage.getItem("solomon.chat.auto-collapse-tool-calls")), null);
-  await show.waitFor();
+  await collapse.waitFor();
   await changeSwitch(page, startClosed);
   await collapse.waitFor();
   await page.evaluate(() => window.renderChat(false));
@@ -309,7 +292,7 @@ test("daemon run_end closes tools even while the stream connection is still acti
   });
   const collapse = page.getByRole("button", { name: "Collapse tool calls", exact: true });
   await collapse.waitFor();
-  assert.equal(await page.locator(".chat-tool-card details").getAttribute("open"), "");
+  assert.equal(await page.locator(".chat-tool-card details").getAttribute("open"), null);
   await page.evaluate(() => {
     window.emitChatEvent({ type: "tool_result", id: "live-tool", result: { status: "success", output: "done" } });
     window.emitChatEvent({ type: "assistant_start", turn: 2 });
@@ -321,8 +304,6 @@ test("daemon run_end closes tools even while the stream connection is still acti
   await page.getByRole("button", { name: "Show 1 tool calls", exact: true }).waitFor();
   assert.equal(await page.locator(".chat-tool-card:visible").count(), 0);
 });
-
-
 
 test("browser migration is one-time and existing config values take precedence", async () => {
   await writeFile(configPath, baseConfig);
@@ -552,7 +533,7 @@ test("dev server controls prepare selected folders and switch the frontend witho
   assert.match(await readFile(configPath, "utf8"), /^dev_mode = false/m);
   assert.ok((await readFile(configPath, "utf8")).includes(`dev_directory = '${sourceDirectory}'`));
   assert.deepEqual(transitions, ["prepare", "dev", "normal"]);
-  await page.getByRole("button", { name: "Browse…", exact: true }).click();
+  await page.getByRole("button", { name: "Browse for GUI source directory", exact: true }).click();
   await page.getByRole("dialog", { name: "Select GUI source folder", exact: true }).waitFor();
   await page.getByRole("button", { name: "Close folder picker", exact: true }).click();
 });

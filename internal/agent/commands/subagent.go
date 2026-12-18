@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
 )
 
 func Subagent(d Deps, parts []string) error {
@@ -22,49 +21,6 @@ func Subagent(d Deps, parts []string) error {
 	default:
 		return subagentCommand(d, sub, strings.Join(parts[2:], " "))
 	}
-}
-
-func subagentList(d Deps) error {
-	sessions, err := chatstore.ListSubSessions(d.ProjHex)
-	if err != nil {
-		return err
-	}
-	if len(sessions) == 0 {
-		PrintSystem(d.Out, "no subagents")
-		return nil
-	}
-	type row struct {
-		n      int
-		title  string
-		status string
-		id     string
-	}
-	rows := make([]row, 0, len(sessions))
-	maxTitle := 0
-	maxID := 0
-	for i, s := range sessions {
-		title := s.Title
-		if title == "" {
-			title = s.ID
-		}
-		if len(title) > maxTitle {
-			maxTitle = len(title)
-		}
-		if len(s.ID) > maxID {
-			maxID = len(s.ID)
-		}
-		rows = append(rows, row{n: i + 1, title: title, status: s.Status, id: s.ID})
-	}
-	col := maxTitle
-	if maxID > col {
-		col = maxID
-	}
-	for _, r := range rows {
-		line1 := fmt.Sprintf("%d. %s %s", r.n, padRight(r.title, col), r.status)
-		fmt.Fprintln(d.Out, termcolor.WrapSystem(line1))
-		fmt.Fprintln(d.Out, termcolor.WrapSystem("   "+r.id))
-	}
-	return nil
 }
 
 func padRight(s string, w int) string {

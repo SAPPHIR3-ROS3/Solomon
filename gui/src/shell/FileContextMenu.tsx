@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
+import { useFloatingMenu } from "./menus";
 import { fetchProjectAtMentionSuggestions, operateProjectFile, restoreProjectChanges, type ProjectDirectoryEntry, type ProjectFileOperation } from "../projects/projects";
-import { copyTextFallback } from "../chat/chatClipboard";
+import { copyText } from "../chat/chatClipboard";
 import { addFileToChat } from "../chat/fileReferences";
 
 type FileClipboard = { projectID: string; entry: ProjectDirectoryEntry; cut: boolean };
@@ -31,35 +32,18 @@ export function useFileContextMenu({ projectID, allowAddToChat, clipboardDisable
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const close = () => { setTarget(null); triggerRef.current?.focus(); };
+  useFloatingMenu(menuRef, target, () => setTarget(null), "button:not(:disabled)");
   useEffect(() => {
     if (!target) return;
-    const outside = (event: PointerEvent) => { if (!menuRef.current?.contains(event.target as Node)) setTarget(null); };
     const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); close(); } };
-    const dismiss = () => setTarget(null);
-    document.addEventListener("pointerdown", outside);
     document.addEventListener("keydown", escape);
-    document.addEventListener("scroll", dismiss, true);
-    window.addEventListener("resize", dismiss);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("keydown", escape);
-      document.removeEventListener("scroll", dismiss, true);
-      window.removeEventListener("resize", dismiss);
-    };
-  }, [target]);
-  useLayoutEffect(() => {
-    const menu = menuRef.current;
-    if (!target || !menu) return;
-    const bounds = menu.getBoundingClientRect();
-    menu.style.left = `${Math.max(8, Math.min(target.x, window.innerWidth - bounds.width - 8))}px`;
-    menu.style.top = `${Math.max(8, Math.min(target.y, window.innerHeight - bounds.height - 8))}px`;
-    menu.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+    return () => document.removeEventListener("keydown", escape);
   }, [target]);
   function show(entry: ProjectDirectoryEntry, button: HTMLButtonElement, x: number, y: number) {
     triggerRef.current = button; setError(""); setTarget({ entry, x, y });
   }
   async function copy(text: string) {
-    try { if (navigator.clipboard?.writeText) { try { await navigator.clipboard.writeText(text); } catch { copyTextFallback(text); } } else copyTextFallback(text); close(); }
+    try { await copyText(text); close(); }
     catch { setError("Unable to copy to clipboard."); }
   }
   function beginDialog(kind: FileDialog["kind"], entry: ProjectDirectoryEntry) {

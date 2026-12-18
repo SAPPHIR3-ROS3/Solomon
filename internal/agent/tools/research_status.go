@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/research"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 
 	"github.com/openai/openai-go/v2"
 )
@@ -23,14 +22,7 @@ func researchStatusOpenAI() openai.ChatCompletionToolUnionParam {
 	}, []string{"jobId"})
 }
 
-func appendResearchStatusDump(b *dumpBuilder) error {
-	sig, err := tooling.FuncSignature(signatureResearchStatus)
-	if err != nil {
-		return err
-	}
-	b.addBlock("researchStatus", "Get status of a deep research job by jobId.", sig)
-	return nil
-}
+var researchStatusDump = toolDump{"researchStatus", "Get status of a deep research job by jobId.", signatureResearchStatus}
 
 func execResearchStatus(env *Env, raw json.RawMessage) (any, error) {
 	var a researchStatusArgs

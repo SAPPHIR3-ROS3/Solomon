@@ -3,10 +3,11 @@ package search
 import (
 	"context"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 	"net/http"
 	"net/url"
 	"strings"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/cloak"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/weblimit"

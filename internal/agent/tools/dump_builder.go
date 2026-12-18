@@ -3,6 +3,8 @@ package tools
 import (
 	"fmt"
 	"strings"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 )
 
 type dumpBuilder struct {
@@ -38,4 +40,20 @@ func signatureWithRequiredIntent(sig string) string {
 		params += ", intent string"
 	}
 	return sig[:open+1] + params + sig[close:]
+}
+
+type toolDump struct {
+	name, desc string
+	signature  any
+}
+
+func (b *dumpBuilder) add(tools ...toolDump) error {
+	for _, tool := range tools {
+		sig, err := tooling.FuncSignature(tool.signature)
+		if err != nil {
+			return err
+		}
+		b.addBlock(tool.name, tool.desc, sig)
+	}
+	return nil
 }

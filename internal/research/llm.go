@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/apitype"
@@ -41,13 +40,4 @@ func (b *backendLLM) Complete(userPrompt string, maxTokens int) (string, apitype
 	}
 	text = strings.TrimSpace(text)
 	return text, apitype.UsageStats{}, nil
-}
-
-func mergeUsage(dst *apitype.UsageStats, src apitype.UsageStats) {
-	dst.PromptTokens += src.PromptTokens
-	dst.ResponseTokens += src.ResponseTokens
-	dst.TotalTokens += src.TotalTokens
-	dst.ReasoningTokens += src.ReasoningTokens
-	dst.CachedPromptTokens = chatstore.SumCacheTokens(dst.CachedPromptTokens, src.CachedPromptTokens)
-	dst.CacheCreationPromptTokens = chatstore.SumCacheTokens(dst.CacheCreationPromptTokens, src.CacheCreationPromptTokens)
 }

@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { normalizeReasoningEffort, type ReasoningEffort } from "../projects/projects";
 import { reasoningOptions, type ReasoningCapability } from "../projects/reasoning";
 import { ComposerBoltIcon, ComposerChevronIcon } from "./ChatComposer";
+import { useDismiss } from "../shell/menus";
 
 const allReasoningOptions = [
   { value: "none", label: "None" },
@@ -39,21 +40,7 @@ export function ReasoningControl({ capability, value, onChange, open, onOpenChan
     if (open === undefined) setInternalOpen(next);
   }
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const close = (event: PointerEvent) => {
-      if (!controlRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("pointerdown", close);
-    document.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.removeEventListener("pointerdown", close);
-      document.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [isOpen]);
+  useDismiss(controlRef, isOpen, () => setOpen(false));
 
   return (
     <div className="welcome-reasoning" ref={controlRef}>

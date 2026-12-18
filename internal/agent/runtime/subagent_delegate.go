@@ -52,42 +52,6 @@ func (r *Runtime) delegateSubagentFromNested(ctx context.Context, cfg NestedRunC
 	return NestedRunResult{}, fmt.Errorf("parent unavailable for nested subagent spawn")
 }
 
-func (r *Runtime) consumePendingSubagentSpawns() {
-	if r.Session == nil {
-		return
-	}
-	for _, m := range r.Session.Messages {
-		if m.Role != "user" || !strings.HasPrefix(m.Content, "[subagent-pending] ") {
-			continue
-		}
-		raw := strings.TrimPrefix(m.Content, "[subagent-pending] ")
-		var p chatstore.PendingSubagentSpawn
-		if json.Unmarshal([]byte(raw), &p) != nil {
-			continue
-		}
-		spawn, _ := time.Parse(time.RFC3339Nano, p.SpawnISO)
-		cfg := NestedRunConfig{
-			ParentSubchatID:  p.ParentSubchatID,
-			Depth:            p.Depth,
-			SysPromptPath:    p.SysPromptPath,
-			Task:             p.Task,
-			ResumeID:         p.Resume,
-			Interrupt:        p.Interrupt,
-			RunInBackground:  p.RunInBackground,
-			ReasoningEffort:  p.ReasoningEffort,
-			RoleProvider:     strings.TrimSpace(p.RoleProvider),
-			RoleModel:        strings.TrimSpace(p.RoleModel),
-			ParentChatID:     r.Session.ID,
-			ParentToolCallID: p.ToolCall.ID,
-			ToolCall:         p.ToolCall,
-			SpawnTime:        spawn,
-			Origin:           chatstore.SubOriginParent,
-			ProjectHex:       r.ProjHex,
-		}
-		_, _ = r.runSubagentTool(context.Background(), cfg)
-	}
-}
-
 func (r *Runtime) execToolNestedAware(ctx context.Context, inv tooling.Invocation) (any, error) {
 	if inv.Name == "subagent" {
 		var args map[string]json.RawMessage

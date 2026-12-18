@@ -63,13 +63,6 @@ func (r *Runtime) checkpointBeforeProjAbs(absResolved string) {
 	_ = store.RecordBefore(absResolved)
 }
 
-func (r *Runtime) checkpointRecordEdit(kind, absPath, renameTo string, content []byte) {
-	if r == nil {
-		return
-	}
-	r.checkpointRecordEditAt(r.currentToolCpSeq, kind, absPath, renameTo, content)
-}
-
 func (r *Runtime) checkpointRecordEditAt(cpSeq int, kind, absPath, renameTo string, content []byte) {
 	if r == nil || checkpoint.SkipStagingIfRunningExecutable(absPath) {
 		return

@@ -4,12 +4,13 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/bm25"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 )
 
 const (
-	maxSnippetResults = 5
-	maxSnippetChars   = 400
+	maxSnippetResults   = 5
+	maxSnippetChars     = 400
 	maxFullArticleWords = 5
 )
 
@@ -23,17 +24,17 @@ type SnippetResult struct {
 }
 
 type RetrievalResult struct {
-	Mode    string           `json:"mode"`
-	Query   string           `json:"query"`
-	Path    string           `json:"path,omitempty"`
-	Lines   int              `json:"lines,omitempty"`
-	Content string           `json:"content,omitempty"`
-	Results []SnippetResult  `json:"results,omitempty"`
+	Mode    string          `json:"mode"`
+	Query   string          `json:"query"`
+	Path    string          `json:"path,omitempty"`
+	Lines   int             `json:"lines,omitempty"`
+	Content string          `json:"content,omitempty"`
+	Results []SnippetResult `json:"results,omitempty"`
 }
 
 type Options struct {
-	MinNormalizedScore   float64
-	FullArticleScore     float64
+	MinNormalizedScore float64
+	FullArticleScore   float64
 }
 
 func Retrieve(query string, opts Options) (*RetrievalResult, error) {
@@ -49,7 +50,7 @@ func Retrieve(query string, opts Options) (*RetrievalResult, error) {
 	if paths := matchPaths(c, q); len(paths) == 1 {
 		return articleResult(q, c.articles[paths[0]]), nil
 	}
-	qterms := tokenizeSearchText(q)
+	qterms := bm25.Tokenize(q)
 	if len(qterms) == 0 {
 		return nil, fmt.Errorf("docsRetrieval: query has no searchable terms")
 	}
@@ -57,17 +58,17 @@ func Retrieve(query string, opts Options) (*RetrievalResult, error) {
 	for i, ch := range c.chunks {
 		texts[i] = ch.searchText
 	}
-	corp := newBM25Corpus(texts)
-	ranked := corp.rankedDocs(qterms)
+	corp := bm25.New(texts)
+	ranked := corp.Ranked(qterms)
 	if len(ranked) == 0 {
 		err := suggestError(q, c)
 		logging.Log(logging.WARNING_LOG_LEVEL, "docs retrieval no match", logging.LogOptions{Params: map[string]any{"query": q, "err": err.Error()}})
 		return nil, err
 	}
-	ceil := corp.scoreCeiling(qterms)
-	topNorm := normalizeBM25Score(ranked[0].raw, ceil)
+	ceil := corp.Ceiling(qterms)
+	topNorm := bm25.Normalize(ranked[0].Score, ceil)
 	if queryWordCount(q) <= maxFullArticleWords && topNorm >= opts.FullArticleScore {
-		path := c.chunks[ranked[0].index].path
+		path := c.chunks[ranked[0].Index].path
 		return articleResult(q, c.articles[path]), nil
 	}
 	snippets, err := buildSnippets(c, ranked, ceil, opts.MinNormalizedScore)
@@ -94,7 +95,7 @@ func articleResult(query string, a *article) *RetrievalResult {
 	}
 }
 
-func buildSnippets(c *corpus, ranked []scoredDoc, ceil, minNorm float64) ([]SnippetResult, error) {
+func buildSnippets(c *corpus, ranked []bm25.Match, ceil, minNorm float64) ([]SnippetResult, error) {
 	type merged struct {
 		heading   string
 		startLine int
@@ -105,11 +106,11 @@ func buildSnippets(c *corpus, ranked []scoredDoc, ceil, minNorm float64) ([]Snip
 	byPath := map[string]*merged{}
 	order := []string{}
 	for _, sd := range ranked {
-		norm := normalizeBM25Score(sd.raw, ceil)
+		norm := bm25.Normalize(sd.Score, ceil)
 		if minNorm > 0 && norm < minNorm {
 			continue
 		}
-		ch := c.chunks[sd.index]
+		ch := c.chunks[sd.Index]
 		m, ok := byPath[ch.path]
 		if !ok {
 			m = &merged{heading: ch.heading, startLine: ch.startLine, endLine: ch.endLine, score: norm}

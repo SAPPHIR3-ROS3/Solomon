@@ -3,6 +3,8 @@ package roles
 import (
 	"fmt"
 	"strings"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
 func padCell(s string, width int) string {
@@ -17,59 +19,7 @@ func padCell(s string, width int) string {
 }
 
 func visibleLen(s string) int {
-	n := 0
-	for _, r := range s {
-		switch {
-		case r == '\t':
-			n += 4
-		case r < 0x20, r == 0xFE0E, r == 0xFE0F, r == 0x200D:
-			continue
-		default:
-			n += runeCellWidth(r)
-		}
-	}
-	return n
-}
-
-func runeCellWidth(r rune) int {
-	switch {
-	case r >= 0x1F000 && r <= 0x1FFFF:
-		return 2
-	case r >= 0x2300 && r <= 0x23FF:
-		return 2
-	case r >= 0x2600 && r <= 0x27BF:
-		return 2
-	case (r >= 0x1100 && r <= 0x115F) || (r >= 0x2329 && r <= 0x232A):
-		return 2
-	case r >= 0x2E80 && r <= 0x303E:
-		return 2
-	case r >= 0x3040 && r <= 0x3247:
-		return 2
-	case r >= 0x3250 && r <= 0x4DBF:
-		return 2
-	case r >= 0x4E00 && r <= 0x9FFF:
-		return 2
-	case r >= 0xA000 && r <= 0xA4C6:
-		return 2
-	case r >= 0xAC00 && r <= 0xD7A3:
-		return 2
-	case r >= 0xF900 && r <= 0xFAFF:
-		return 2
-	case r >= 0xFE10 && r <= 0xFE19:
-		return 2
-	case r >= 0xFE30 && r <= 0xFE6F:
-		return 2
-	case r >= 0xFF00 && r <= 0xFF60:
-		return 2
-	case r >= 0xFFE0 && r <= 0xFFE6:
-		return 2
-	case r >= 0x20000 && r <= 0x2FFFD:
-		return 2
-	case r >= 0x30000 && r <= 0x3FFFD:
-		return 2
-	default:
-		return 1
-	}
+	return ansi.StringWidth(strings.ReplaceAll(s, "\t", "    "))
 }
 
 func colWidth(header string, cells []string) int {
@@ -89,8 +39,6 @@ func FormatSubagentTable(view TableView) string {
 func FormatCompactTable(view TableView) string {
 	return formatTable(view, true)
 }
-
-const maxBenchmarkPreviewRows = 10
 
 func formatTable(view TableView, compact bool) string {
 	if len(view.Columns) == 0 {

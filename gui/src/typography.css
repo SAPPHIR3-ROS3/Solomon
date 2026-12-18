@@ -5,7 +5,6 @@ body { font-size: 17px; }
 .side-panel-wordmark { font-size: 20px; }
 .side-panel-actions { padding-top: 4px; }
 .right-side-panel-head { font-size: 11px; }
-.right-side-panel-project { font-size: 12px; }
 .right-side-panel-search input { font-size: 13px; }
 .right-side-panel-file-row { font-size: 13px; }
 .right-side-panel-message, .right-side-panel-loading { font-size: 13px; }
@@ -52,8 +51,7 @@ body { font-size: 17px; }
 .welcome-workspace-show-more { font-size: 12px; }
 .welcome-workspace-empty { font-size: 13px; }
 .welcome-input { font-size: 16px; }
-.welcome-menu { font-size: 13px; }
-.welcome-fast, .welcome-mode { font-size: 12px; }
+.welcome-mode { font-size: 12px; }
 
 .welcome-branch-trigger, .welcome-branch-menu > button { font-size: 11px; }
 .welcome-branch-error { font-size: 11px; }

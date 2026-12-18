@@ -2,7 +2,6 @@ package agentruntime
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -244,26 +243,6 @@ func (r *Runtime) subSessionImageFiles(sess *chatstore.SubSession) map[int]strin
 		return r.Session.ImageFiles
 	}
 	return nil
-}
-
-func (r *Runtime) appendPendingSpawnToParent(p chatstore.PendingSubagentSpawn) {
-	if r.Session == nil {
-		return
-	}
-	r.mutateSession(func(s *chatstore.Session) {
-		s.Messages = append(s.Messages, chatstore.Message{
-			Role:    "user",
-			Content: fmt.Sprintf("[subagent-pending] %s", mustJSON(p)),
-		})
-	})
-}
-
-func mustJSON(v any) string {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return "{}"
-	}
-	return string(b)
 }
 
 func subagentDoneSystemMessage(title, subchatID string) string {

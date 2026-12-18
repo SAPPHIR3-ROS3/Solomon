@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/plan"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 
 	"github.com/openai/openai-go/v2"
 )
@@ -22,14 +21,7 @@ func buildPlanOpenAI() openai.ChatCompletionToolUnionParam {
 	}, []string{"name"})
 }
 
-func appendBuildPlanDump(b *dumpBuilder) error {
-	sig, err := tooling.FuncSignature(signatureBuildPlan)
-	if err != nil {
-		return err
-	}
-	b.addBlock("buildPlan", "Prepare structured implementation brief from a plan (no nested run). Sets plan implementing mode.", sig)
-	return nil
-}
+var buildPlanDump = toolDump{"buildPlan", "Prepare structured implementation brief from a plan (no nested run). Sets plan implementing mode.", signatureBuildPlan}
 
 func execBuildPlan(env *Env, raw json.RawMessage) (any, error) {
 	var a buildPlanArgs

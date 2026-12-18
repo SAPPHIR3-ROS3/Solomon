@@ -5,7 +5,6 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/docs"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 
 	"github.com/openai/openai-go/v2"
 )
@@ -24,14 +23,7 @@ func docsRetrievalOpenAI() openai.ChatCompletionToolUnionParam {
 	}, []string{"query"})
 }
 
-func appendDocsRetrievalDump(b *dumpBuilder) error {
-	sig, err := tooling.FuncSignature(signatureDocsRetrieval)
-	if err != nil {
-		return err
-	}
-	b.addBlock("docsRetrieval", docsRetrievalDescription, sig)
-	return nil
-}
+var docsRetrievalDump = toolDump{"docsRetrieval", docsRetrievalDescription, signatureDocsRetrieval}
 
 func execDocsRetrieval(env *Env, raw json.RawMessage) (any, error) {
 	var a docsRetrievalArgs

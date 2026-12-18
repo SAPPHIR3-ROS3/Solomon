@@ -1,13 +1,11 @@
 import { defineConfig } from "vite";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
-import { projectsPlugin } from "./projectsPlugin.ts";
-import { customizationPlugin } from "./customizationPlugin.ts";
-import { guiSettingsPlugin } from "./guiSettingsPlugin.ts";
-import { modelsPlugin } from "./modelsPlugin.ts";
 import { bundleBudgetsPlugin, largeVendorGroups } from "./bundleBudgets.ts";
 import { syntaxAssetsPlugin } from "./syntaxAssetsPlugin.ts";
 
@@ -55,6 +53,19 @@ function localAllowedHosts(): string[] {
   return [...new Set([...detected, ...listed].map((host) => host.replace(/#.*/, "").trim().toLowerCase().replace(/\.$/, "")).filter(Boolean))];
 }
 
+// A standalone dev server forwards every API call to the running daemon.
+function daemonURL(): string {
+  try {
+    const home = process.env.SOLOMON_HOME?.trim() || join(homedir(), ".solomon");
+    const url = JSON.parse(readFileSync(join(home, "run", "server", "state.json"), "utf8")).url;
+    return typeof url === "string" ? url.trim().replace(/\/$/, "") : "";
+  } catch {
+    return "";
+  }
+}
+
+const daemon = daemonURL();
+
 // Browser integration tests use a private dependency cache alongside their daemon.
 export default defineConfig({
   define: { __SOLOMON_GUI_BUILD_ID__: JSON.stringify(new Date().toISOString()) },
@@ -75,7 +86,7 @@ export default defineConfig({
         .replace(pingReload, "const solomonKeepPage = document.hidden || window.__solomonPageWasHidden;\nwindow.__solomonPageWasHidden = false;\nconst solomonPingStarted = Date.now();\nawait waitForSuccessfulPing(url.href);\nif (solomonKeepPage || Date.now() - solomonPingStarted < 800) break;\nsolomonReload(\"vite-reconnect\");")
         .replace(/location\.reload\(\)/g, "solomonReload(\"vite-update\")");
     },
-  }, react(), guiSettingsPlugin(), projectsPlugin(), customizationPlugin(), modelsPlugin(), rootIconPlugin(), syntaxAssetsPlugin(), bundleBudgetsPlugin()],
+  }, react(), rootIconPlugin(), syntaxAssetsPlugin(), bundleBudgetsPlugin()],
   optimizeDeps: {
     // Avoid scanning/prebundling every lazy syntax grammar on startup.
     // Prebundle the shared UI dependencies (including nested CommonJS), while
@@ -107,6 +118,7 @@ export default defineConfig({
   },
   server: {
     allowedHosts: localAllowedHosts(),
+    proxy: daemon ? { "/__solomon": { target: daemon, ws: true } } : undefined,
     fs: {
       allow: [".."],
     },

@@ -4,17 +4,17 @@ const filters = ["System Prompts", "Rules", "Global AGENTS.md", "MCPs", "Skills"
 export type CustomizationFilter = (typeof filters)[number];
 const FILTERS_FADE_DISTANCE = 12;
 
-export function Filters({ activeFilter, disabled, onChange }: { activeFilter: CustomizationFilter; disabled: boolean; onChange: (filter: CustomizationFilter) => void }) {
-  const filtersScrollRef = useRef<HTMLDivElement | null>(null);
-  const [filtersLeftFade, setFiltersLeftFade] = useState(0);
-  const [filtersRightFade, setFiltersRightFade] = useState(0);
+export function useScrollFades(deps: unknown[]) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [leftFade, setLeftFade] = useState(0);
+  const [rightFade, setRightFade] = useState(0);
   useEffect(() => {
-    const scrollport = filtersScrollRef.current;
+    const scrollport = ref.current;
     if (!scrollport) return;
     const updateFades = () => {
       const scrollableWidth = scrollport.scrollWidth - scrollport.clientWidth;
-      setFiltersLeftFade(Math.min(1, scrollport.scrollLeft / FILTERS_FADE_DISTANCE));
-      setFiltersRightFade(Math.min(1, Math.max(0, scrollableWidth - scrollport.scrollLeft) / FILTERS_FADE_DISTANCE));
+      setLeftFade(Math.min(1, scrollport.scrollLeft / FILTERS_FADE_DISTANCE));
+      setRightFade(Math.min(1, Math.max(0, scrollableWidth - scrollport.scrollLeft) / FILTERS_FADE_DISTANCE));
     };
     const scrollFilters = (event: WheelEvent) => {
       if (event.ctrlKey || event.deltaX !== 0 || event.deltaY === 0) return;
@@ -37,14 +37,20 @@ export function Filters({ activeFilter, disabled, onChange }: { activeFilter: Cu
       scrollport.removeEventListener("scroll", updateFades);
       scrollport.removeEventListener("wheel", scrollFilters);
     };
-  }, []);
+  }, deps);
+
+  return { ref, style: { "--customization-filters-left-fade": leftFade, "--customization-filters-right-fade": rightFade } as CSSProperties };
+}
+
+export function Filters({ activeFilter, disabled, onChange }: { activeFilter: CustomizationFilter; disabled: boolean; onChange: (filter: CustomizationFilter) => void }) {
+  const fades = useScrollFades([]);
 
   return (
 <div
           className="customization-filters-shell"
-          style={{ "--customization-filters-left-fade": filtersLeftFade, "--customization-filters-right-fade": filtersRightFade } as CSSProperties}
+          style={fades.style}
         >
-          <div className="customization-filters-scrollport" ref={filtersScrollRef}>
+          <div className="customization-filters-scrollport" ref={fades.ref}>
             <nav aria-label="Agents Customization sections" className="customization-filters" role="tablist">
               {filters.map((filter) => (
                 <button

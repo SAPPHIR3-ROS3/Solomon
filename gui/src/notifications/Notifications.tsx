@@ -1,5 +1,5 @@
 import { CheckIcon, CopyIcon } from "../chat/ChatIcons";
-import { copyTextFallback } from "../chat/chatClipboard";
+import { copyText as copyToClipboard } from "../chat/chatClipboard";
 import { nativeBindings, serverEndpoint } from "../platform";
 import { useEffect, useRef, useState } from "react";
 import { dismissToast, groupNotifications, recentClientErrors, useNotifications, type Notification, type NotificationGroup, type Toast } from "./store";
@@ -23,10 +23,7 @@ function NotificationBody({ entry }: { entry: Notification }) {
   }, [copyState]);
   async function copyNotification() {
     try {
-      if (navigator.clipboard?.writeText) {
-        try { await navigator.clipboard.writeText(copyText); }
-        catch { copyTextFallback(copyText); }
-      } else copyTextFallback(copyText);
+      await copyToClipboard(copyText);
       setCopyState("copied");
     } catch { setCopyState("failed"); }
   }

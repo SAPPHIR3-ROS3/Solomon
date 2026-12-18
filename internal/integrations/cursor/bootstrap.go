@@ -8,7 +8,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"time"
 )
 
 type BootstrapIO interface {
@@ -23,23 +22,6 @@ func InstallDirReady(dir string) bool {
 		return false
 	}
 	return true
-}
-
-func InstallRuntime(out BootstrapIO, dir string) error {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	if err := extractBundle(dir); err != nil {
-		return fmt.Errorf("extract cursor integration: %w", err)
-	}
-	if sdkInstalled(dir) {
-		return nil
-	}
-	out.Print("installing Cursor integration with Cursor SDK")
-	if err := npmEnsureProdDeps(dir); err != nil {
-		return err
-	}
-	return nil
 }
 
 func Bootstrap(out BootstrapIO, dir string) error {
@@ -126,28 +108,6 @@ func npmEnsureProdDeps(dir string) error {
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("npm install failed in %s: %w", dir, err)
 	}
-	return nil
-}
-
-func removeInstallDirRobust(dir string) error {
-	if _, err := os.Stat(dir); os.IsNotExist(err) {
-		return nil
-	}
-	var last error
-	for attempt := 0; attempt < 5; attempt++ {
-		if attempt > 0 {
-			time.Sleep(time.Duration(attempt) * 300 * time.Millisecond)
-		}
-		last = os.RemoveAll(dir)
-		if last == nil {
-			return nil
-		}
-	}
-	stale := dir + ".replacing-" + fmt.Sprint(time.Now().UnixNano())
-	if err := os.Rename(dir, stale); err != nil {
-		return fmt.Errorf("%w (could not remove or rename %s)", last, dir)
-	}
-	go func() { _ = os.RemoveAll(stale) }()
 	return nil
 }
 

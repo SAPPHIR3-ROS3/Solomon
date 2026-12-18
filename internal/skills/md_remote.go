@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"context"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	"io"
 	"net/http"
 	"net/url"
@@ -14,8 +13,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
+
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 )
 
 func NormalizeMarkdownSourceURL(raw string) (string, error) {
@@ -260,39 +260,11 @@ func runRemoteMDInstall(opts InstallOpts, p *parsedAdd) (err error) {
 	if err != nil {
 		return err
 	}
-	fmFinal, err := ParseSkillFrontMatter(mdAbs)
-	if err != nil {
-		return err
-	}
-	display := p.DisplayName
-	if strings.TrimSpace(display) == "" {
-		display = DisplayNameFromFrontMatter(fmFinal, strings.TrimSuffix(filepath.Base(mdAbs), ".md"))
-	}
-	regPath, err := paths.SkillsRegistryPath()
-	if err != nil {
-		return err
-	}
-	lockPath, err := paths.SkillsRegistryLockPath()
-	if err != nil {
-		return err
-	}
-	if err := WithRegistryLock(lockPath, regPath, func(r *Registry) error {
-		final := UniqueDisplayName(r, normalized, display, p.Scope, opts.ProjHex, skillKey)
-		entry := SkillEntry{
-			Name:         final,
-			SourceRepo:   normalized,
-			SkillRelPath: ".",
-			ClonePath:    cloneAbs,
-			SkillMdPath:  mdAbs,
-			FrontMatter:  fmFinal,
-			InstalledAt:  time.Now().UTC().Format(time.RFC3339),
-		}
-		ApplyScope(r, p.Scope, opts.ProjHex, skillKey, entry)
-		if p.Scope == ScopeLocal {
-			mirror := paths.LocalSkillsMirrorPath(opts.ProjRoot)
-			return SaveMirrorJSON(mirror, ProjectEntries(r, opts.ProjHex))
-		}
-		return nil
+	if err := registerSkill(p, opts, skillKey, strings.TrimSuffix(filepath.Base(mdAbs), ".md"), SkillEntry{
+		SourceRepo:   normalized,
+		SkillRelPath: ".",
+		ClonePath:    cloneAbs,
+		SkillMdPath:  mdAbs,
 	}); err != nil {
 		return err
 	}

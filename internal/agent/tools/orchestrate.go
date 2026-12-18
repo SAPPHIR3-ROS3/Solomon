@@ -34,14 +34,7 @@ func orchestrateOpenAI() openai.ChatCompletionToolUnionParam {
 	}, []string{"source", "intent"})
 }
 
-func appendOrchestrateDump(b *dumpBuilder) error {
-	sig, err := tooling.FuncSignature(signatureOrchestrate)
-	if err != nil {
-		return err
-	}
-	b.addBlock("orchestrate", "Run multi-tool Go scripts compiled to WASM. Import sandbox SDK via import \"sdk\" only and use the exact signatures from searchTools. Helpers include ReadFile, ReadFileLines, ReplaceInFile, WriteFile, DeleteFile, RenameFile, Find/Glob/Grep, ListDir/Tree, Shell (not os/exec), WebSearch, FetchWeb, DocsRetrieval, plan and research helpers, plus connected MCP tools through sdk.mcp.<tool>(intent, args). sdk.Parallel runs independent work in concurrent branches. Do not embed markdown backticks in Go raw strings — ReadFile/transform/WriteFile instead. sdk.Shell returns (string, error): assign to a variable and fmt.Println it — bare calls are invisible in the tool result. Compile failures include source_hash and retry metadata; fix the source and do not repeat an identical failed script. Use = when reassigning existing variables; := requires a new variable in the current scope. Put repeated operations in separate blocks when reusing local names. Only fmt.Print/Println/Printf in main() is captured in the tool result output field.", sig)
-	return nil
-}
+var orchestrateDump = toolDump{"orchestrate", "Run multi-tool Go scripts compiled to WASM. Import sandbox SDK via import \"sdk\" only and use the exact signatures from searchTools. Helpers include ReadFile, ReadFileLines, ReplaceInFile, WriteFile, DeleteFile, RenameFile, Find/Glob/Grep, ListDir/Tree, Shell (not os/exec), WebSearch, FetchWeb, DocsRetrieval, plan and research helpers, plus connected MCP tools through sdk.mcp.<tool>(intent, args). sdk.Parallel runs independent work in concurrent branches. Do not embed markdown backticks in Go raw strings — ReadFile/transform/WriteFile instead. sdk.Shell returns (string, error): assign to a variable and fmt.Println it — bare calls are invisible in the tool result. Compile failures include source_hash and retry metadata; fix the source and do not repeat an identical failed script. Use = when reassigning existing variables; := requires a new variable in the current scope. Put repeated operations in separate blocks when reusing local names. Only fmt.Print/Println/Printf in main() is captured in the tool result output field.", signatureOrchestrate}
 
 func execOrchestrate(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
 	var a orchestrateArgs

@@ -27,10 +27,6 @@ func NewREPLReadline(defaultPrompt string) (*readline.Instance, func(string) (st
 	return repl.NewReadline(defaultPrompt)
 }
 
-func StdinIsTerminal() bool {
-	return repl.StdinIsTerminal()
-}
-
 func (r *Runtime) Run(ctx context.Context) error {
 	multiline.EnsureCookedTTY()
 	multiline.FlushStdin()

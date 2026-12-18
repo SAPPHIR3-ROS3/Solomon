@@ -13,11 +13,6 @@ export function applyTheme(theme: ThemeName): ThemeName {
   return theme;
 }
 
-export function saveTheme(theme: ThemeName): ThemeName {
-  window.localStorage.setItem(storageKey, theme);
-  return applyTheme(theme);
-}
-
 function isThemeName(value: string | null): value is ThemeName {
   return value === "dark";
 }

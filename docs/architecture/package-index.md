@@ -123,6 +123,8 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/gitignore/` | `.gitignore` matcher for `find` | [Native tools](native-tools.md) |
 | `internal/atmention/` | `@` file/folder tags and picker scoring | [Runtime — REPL](runtime-repl.md) |
 | `internal/docs/` | Embedded docs corpus, BM25 retrieval for `docsRetrieval` and `/docs` | [Supporting packages](supporting-packages.md) |
+| `internal/bm25/` | BM25 tokenizer and ranking shared by docs and skill search | [Supporting packages](supporting-packages.md) |
+| `internal/versionkey/` | Numeric version keys extracted from model and release names | [Supporting packages](supporting-packages.md) |
 
 ## Support
 
@@ -219,6 +221,8 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/auth/anthropic/claude/` | Support |
 | `internal/auth/openai/codex/` | Support |
 | `internal/auth/openai/codex/chat/` | Support |
+| `internal/bm25/` | Support |
+| `internal/versionkey/` | Support |
 | `internal/chatstore/` | Core |
 | `internal/checkpoint/` | Feature |
 | `internal/checkpoint/staging/` | Feature |

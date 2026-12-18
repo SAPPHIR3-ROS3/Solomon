@@ -47,13 +47,9 @@ func (h *headLimiter) allow() bool {
 	}
 }
 
-func runParallel[T any](ctx context.Context, in <-chan T, workers int, fn func(context.Context, T) error) error {
-	if workers < 1 {
-		workers = 1
-	}
-	wg := sync.WaitGroup{}
-	errCh := make(chan error, workers)
-	for i := 0; i < workers; i++ {
+func forEachCandidate(ctx context.Context, candidates <-chan fileCandidate, visit func(fileCandidate) bool) {
+	var wg sync.WaitGroup
+	for w := 0; w < searchWorkerCount(); w++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -61,12 +57,8 @@ func runParallel[T any](ctx context.Context, in <-chan T, workers int, fn func(c
 				select {
 				case <-ctx.Done():
 					return
-				case item, ok := <-in:
-					if !ok {
-						return
-					}
-					if err := fn(ctx, item); err != nil {
-						errCh <- err
+				case c, ok := <-candidates:
+					if !ok || !visit(c) {
 						return
 					}
 				}
@@ -74,11 +66,4 @@ func runParallel[T any](ctx context.Context, in <-chan T, workers int, fn func(c
 		}()
 	}
 	wg.Wait()
-	close(errCh)
-	for err := range errCh {
-		if err != nil {
-			return err
-		}
-	}
-	return ctx.Err()
 }

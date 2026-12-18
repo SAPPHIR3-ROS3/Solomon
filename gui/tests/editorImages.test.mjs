@@ -8,11 +8,11 @@ import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import react from "@vitejs/plugin-react";
 import { chromium } from "playwright-core";
+import { startDaemon } from "./support/daemon.mjs";
 
 const guiRoot = fileURLToPath(new URL("..", import.meta.url));
 const executablePath = process.env.SOLOMON_TEST_BROWSER || ["/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome"].find(existsSync);
-let fixture, entryDirectory, workspace, loader, server, browser, url;
-const previousHome = process.env.SOLOMON_HOME;
+let fixture, entryDirectory, workspace, daemon, server, browser, url;
 const projectA = { id: "a".repeat(64), name: "Project A", chats: [], chatCount: 0 };
 const projectB = { id: "b".repeat(64), name: "Project B", chats: [], chatCount: 0 };
 
@@ -51,10 +51,8 @@ before(async () => {
   await writeFile(path.join(workspace, "src", "nested", "draft.txt"), "");
   await writeFile(path.join(projectB.path, "other.txt"), "Other project");
   await writeFile(path.join(home, "projectsId.json"), JSON.stringify({ [workspace]: projectA.id, [projectB.path]: projectB.id }));
-  process.env.SOLOMON_HOME = home;
-  loader = await createServer({ root: guiRoot, configFile: false, cacheDir: path.join(fixture, 'loader-cache'), server: { middlewareMode: true, hmr: false } });
-  const { projectsPlugin } = await loader.ssrLoadModule("/projectsPlugin.ts");
-  server = await createServer({ root: guiRoot, configFile: false, cacheDir: path.join(fixture, 'browser-cache'), plugins: [react(), projectsPlugin()], server: { host: "127.0.0.1", port: 0, hmr: false } });
+  daemon = await startDaemon(home);
+  server = await createServer({ root: guiRoot, configFile: false, cacheDir: path.join(fixture, 'browser-cache'), plugins: [react()], server: { host: "127.0.0.1", port: 0, hmr: false, proxy: daemon.proxy } });
   await server.listen();
   url = `http://127.0.0.1:${server.httpServer.address().port}/editor-check`;
   browser = await chromium.launch({ executablePath, headless: true, args: ["--no-sandbox"] });
@@ -63,9 +61,7 @@ before(async () => {
 after(async () => {
   await browser?.close();
   await server?.close();
-  await loader?.close();
-  if (previousHome === undefined) delete process.env.SOLOMON_HOME;
-  else process.env.SOLOMON_HOME = previousHome;
+  await daemon?.stop();
   if (entryDirectory) await rm(entryDirectory, { recursive: true, force: true });
   if (fixture) await rm(fixture, { recursive: true, force: true });
 });
@@ -76,10 +72,16 @@ async function editorPage() {
   page.setDefaultTimeout(7000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  const saved = new Map();
   await page.route("**/__solomon/**", (route) => {
-    const pathname = new URL(route.request().url()).pathname;
+    const request = route.request(), url = new URL(request.url()), pathname = url.pathname;
     if (["/status", "/history", "/branches"].some((suffix) => pathname.endsWith(suffix))) {
       return route.fulfill({ json: { isRepo: false, changes: {}, staged: {}, branches: [], commits: [] } });
+    }
+    if (/\/(folder-state|pdf-preferences|file-position)$/.test(pathname)) {
+      const key = pathname + url.search;
+      if (request.method() === "PUT") { saved.set(key, request.postData()); return route.fulfill({ status: 204 }); }
+      return route.fulfill({ contentType: "application/json", body: saved.get(key) ?? "null" });
     }
     return route.continue();
   });

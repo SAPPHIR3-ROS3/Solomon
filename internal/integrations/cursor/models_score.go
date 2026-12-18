@@ -3,6 +3,8 @@ package cursor
 import (
 	"strconv"
 	"strings"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/versionkey"
 )
 
 func scoreLabModel(lab cursorLab, id string) flagshipScore {
@@ -30,7 +32,7 @@ func flagshipBetter(a, b flagshipScore) bool {
 	if a.lineTier != b.lineTier {
 		return a.lineTier > b.lineTier
 	}
-	if c := compareVersionKeys(a.ver, b.ver); c != 0 {
+	if c := versionkey.Compare(a.ver, b.ver); c != 0 {
 		return c > 0
 	}
 	return a.tier > b.tier
@@ -115,29 +117,11 @@ func scoreKeywordModel(id string, keywords ...string) flagshipScore {
 	if !ok {
 		return flagshipScore{}
 	}
-	ver := digitsVersionKey(m)
+	ver := versionkey.Digits(m)
 	if len(ver) == 0 {
 		return flagshipScore{tier: 50, ok: true}
 	}
 	return flagshipScore{ver: ver, tier: 100, ok: true}
-}
-
-func digitsVersionKey(m string) []int {
-	var key []int
-	for i := 0; i < len(m); {
-		if m[i] < '0' || m[i] > '9' {
-			i++
-			continue
-		}
-		j := i
-		for j < len(m) && m[j] >= '0' && m[j] <= '9' {
-			j++
-		}
-		n, _ := strconv.Atoi(m[i:j])
-		key = append(key, n)
-		i = j
-	}
-	return key
 }
 
 func scoreGrok(id string) flagshipScore {
@@ -147,7 +131,7 @@ func scoreGrok(id string) flagshipScore {
 	}
 	rest := strings.TrimPrefix(m, "grok-")
 	rest = strings.TrimPrefix(rest, "grok")
-	ver := digitsVersionKey(rest)
+	ver := versionkey.Digits(rest)
 	if len(ver) == 0 {
 		parts := strings.Split(rest, "-")
 		ver = parseVersionSegment(parts[0])
@@ -272,26 +256,6 @@ func isAnthropicSuffixPart(p string) bool {
 	default:
 		return strings.Contains(p, "thinking")
 	}
-}
-
-func compareVersionKeys(a, b []int) int {
-	n := len(a)
-	if len(b) > n {
-		n = len(b)
-	}
-	for i := 0; i < n; i++ {
-		var xa, xb int
-		if i < len(a) {
-			xa = a[i]
-		}
-		if i < len(b) {
-			xb = b[i]
-		}
-		if xa != xb {
-			return xa - xb
-		}
-	}
-	return 0
 }
 
 func parseVersionSegment(ver string) []int {

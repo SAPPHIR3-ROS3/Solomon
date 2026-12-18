@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	cursorint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/cursor"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/versionkey"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsapi"
@@ -129,46 +130,6 @@ func orderListedModelsAlphabetical(lms []ListedModel) []ListedModel {
 	return out
 }
 
-func modelVersionKey(model string) []int {
-	m := strings.ToLower(strings.TrimSpace(model))
-	var key []int
-	i := 0
-	for i < len(m) {
-		if m[i] < '0' || m[i] > '9' {
-			i++
-			continue
-		}
-		j := i
-		for j < len(m) && m[j] >= '0' && m[j] <= '9' {
-			j++
-		}
-		n, _ := strconv.Atoi(m[i:j])
-		key = append(key, n)
-		i = j
-	}
-	return key
-}
-
-func compareVersionKeysDesc(a, b []int) int {
-	n := len(a)
-	if len(b) > n {
-		n = len(b)
-	}
-	for i := 0; i < n; i++ {
-		var xa, xb int
-		if i < len(a) {
-			xa = a[i]
-		}
-		if i < len(b) {
-			xb = b[i]
-		}
-		if xa != xb {
-			return xa - xb
-		}
-	}
-	return 0
-}
-
 func modelHasSegment(model, keyword string) bool {
 	for _, seg := range strings.Split(strings.ToLower(strings.TrimSpace(model)), "-") {
 		if seg == keyword {
@@ -201,8 +162,8 @@ func bestListedMatching(lms []ListedModel, claimed map[string]bool, match func(s
 		if claimed[lmKey(lm)] || !match(lm.Model) {
 			continue
 		}
-		ver := modelVersionKey(lm.Model)
-		if !found || compareVersionKeysDesc(ver, bestVer) > 0 || (compareVersionKeysDesc(ver, bestVer) == 0 && lm.Model < best.Model) {
+		ver := versionkey.Digits(lm.Model)
+		if !found || versionkey.Compare(ver, bestVer) > 0 || (versionkey.Compare(ver, bestVer) == 0 && lm.Model < best.Model) {
 			best = lm
 			bestVer = ver
 			found = true
@@ -240,7 +201,7 @@ func orderChatGPTSubListedModels(lms []ListedModel) []ListedModel {
 		rest = append(rest, lms[i])
 	}
 	sort.Slice(rest, func(i, j int) bool {
-		if c := compareVersionKeysDesc(modelVersionKey(rest[i].Model), modelVersionKey(rest[j].Model)); c != 0 {
+		if c := versionkey.Compare(versionkey.Digits(rest[i].Model), versionkey.Digits(rest[j].Model)); c != 0 {
 			return c > 0
 		}
 		return rest[i].Model < rest[j].Model

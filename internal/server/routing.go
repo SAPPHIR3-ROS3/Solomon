@@ -209,11 +209,7 @@ func (a *chatAPI) handleProjectRoute(w http.ResponseWriter, r *http.Request) {
 	writeAPIError(w, http.StatusNotFound, os.ErrNotExist)
 }
 
-// handlesProjectRoute reports whether the daemon owns this project route.
-// The GUI development server owns the auxiliary project surfaces (files,
-// research and Git/worktrees), while chats and at-mentions must always use the
-// daemon runtime. Keeping this boundary explicit prevents the broad project
-// route from swallowing the existing GUI handlers with a 404.
+// handlesProjectRoute reports whether the chat runtime owns this project route.
 func (a *chatAPI) handlesProjectRoute(path string) bool {
 	parts := splitProjectRoute(path)
 	if len(parts) < 2 {

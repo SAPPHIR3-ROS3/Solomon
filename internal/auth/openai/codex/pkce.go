@@ -9,10 +9,6 @@ import (
 
 type PKCE = oauthutil.PKCE
 
-func NewPKCE() (PKCE, error) { return oauthutil.NewPKCE() }
-
-func BuildAuthorizeURL(pkce PKCE) string { return buildAuthorizeURL(pkce, RedirectURI) }
-
 func buildAuthorizeURL(pkce PKCE, redirect string) string {
 	params := url.Values{}
 	params.Set("response_type", "code")

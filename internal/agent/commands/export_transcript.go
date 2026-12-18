@@ -6,17 +6,18 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"math"
 	"os"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
+
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/checkpoint"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 )
 
@@ -130,74 +131,7 @@ func writeMarkdownUsageLine(out io.Writer, msgs []chatstore.Message, start, end 
 	if !ok {
 		return
 	}
-	fmt.Fprintf(out, "_%s_\n\n", exportPlainUsageLine(ctxTok, usrTok, reasonTok, respTok, totalTok, cachedPromptTok, cacheCreationPromptTok, outputTPS, ttftSecs, promptTPS, ctxEst, turnWallSecs))
-}
-
-func exportPlainUsageLine(contextPromptTok, lastUserPromptTok, reasoningTokens, responseTokens, totalTokens, cachedPromptTokens, cacheCreationPromptTokens int64, outputTPS, ttftSecs, promptTPS float64, contextEstimated bool, turnWallSecs float64) string {
-	formatContext := func(n int64) string {
-		s := strconv.FormatInt(n, 10)
-		if contextEstimated && n > 0 {
-			return "~" + s
-		}
-		return s
-	}
-	var promptSeg string
-	switch {
-	case contextPromptTok <= 0 && lastUserPromptTok <= 0:
-		promptSeg = "0"
-	case lastUserPromptTok <= 0:
-		promptSeg = formatContext(contextPromptTok)
-	case contextPromptTok <= 0:
-		promptSeg = strconv.FormatInt(lastUserPromptTok, 10)
-	default:
-		promptSeg = formatContext(contextPromptTok) + "+" + strconv.FormatInt(lastUserPromptTok, 10)
-	}
-	line := "token: " + promptSeg + "+" +
-		strconv.FormatInt(reasoningTokens, 10) + "+" +
-		strconv.FormatInt(responseTokens, 10) + "=" +
-		strconv.FormatInt(totalTokens, 10)
-	{
-		cacheCount := func(n int64) string {
-			if n < 0 {
-				return "n/a"
-			}
-			return strconv.FormatInt(n, 10)
-		}
-		line += fmt.Sprintf("\tcache read:%s write:%s", cacheCount(cachedPromptTokens), cacheCount(cacheCreationPromptTokens))
-	}
-	line += fmt.Sprintf("\t%st/s ttft:%ss pp:%st/s", formatExportFloatMax3(outputTPS), formatExportFloatMax3(ttftSecs), formatExportFloatMax3(promptTPS))
-	line += "\t worked for " + formatExportWorkedDuration(turnWallSecs)
-	return line
-}
-
-func formatExportFloatMax3(f float64) string {
-	s := fmt.Sprintf("%.3f", f)
-	s = strings.TrimRight(s, "0")
-	s = strings.TrimRight(s, ".")
-	if s == "" || s == "-" {
-		return "0"
-	}
-	return s
-}
-
-func formatExportWorkedDuration(secs float64) string {
-	if secs <= 0 || math.IsNaN(secs) || math.IsInf(secs, 0) {
-		return "0s"
-	}
-	totalSeconds := int(math.Round(secs))
-	h := totalSeconds / 3600
-	remaining := totalSeconds % 3600
-	m := remaining / 60
-	s := remaining % 60
-	var b strings.Builder
-	if h > 0 {
-		fmt.Fprintf(&b, "%dh", h)
-	}
-	if m > 0 || h > 0 {
-		fmt.Fprintf(&b, "%dm", m)
-	}
-	fmt.Fprintf(&b, "%ds", s)
-	return b.String()
+	fmt.Fprintf(out, "_%s_\n\n", ansi.Strip(termcolor.UsageTokensLine(ctxTok, usrTok, reasonTok, respTok, totalTok, cachedPromptTok, cacheCreationPromptTok, outputTPS, ttftSecs, promptTPS, ctxEst, turnWallSecs)))
 }
 
 func writeMarkdownMessage(out io.Writer, msgs []chatstore.Message, idx int, model string) {
@@ -272,7 +206,7 @@ func exportPlainToolLines(name string, rawArgs json.RawMessage) []string {
 	lines := tooling.FormatToolDisplayLines(name, rawArgs)
 	out := make([]string, 0, len(lines))
 	for _, line := range lines {
-		line = exportStripANSI(line)
+		line = ansi.Strip(line)
 		if line == "" {
 			continue
 		}
@@ -285,33 +219,13 @@ func exportPlainToolResultLines(toolName, payload string) []string {
 	lines := tooling.FormatToolResultDisplayLines(toolName, payload)
 	out := make([]string, 0, len(lines))
 	for _, line := range lines {
-		line = exportStripANSI(line)
+		line = ansi.Strip(line)
 		if line == "" {
 			continue
 		}
 		out = append(out, line)
 	}
 	return out
-}
-
-func exportStripANSI(s string) string {
-	var b strings.Builder
-	b.Grow(len(s))
-	inEsc := false
-	for i := 0; i < len(s); i++ {
-		if inEsc {
-			if s[i] == 'm' {
-				inEsc = false
-			}
-			continue
-		}
-		if s[i] == '\033' {
-			inEsc = true
-			continue
-		}
-		b.WriteByte(s[i])
-	}
-	return b.String()
 }
 
 func exportImageAppendixLines(sess *chatstore.Session) ([]string, error) {

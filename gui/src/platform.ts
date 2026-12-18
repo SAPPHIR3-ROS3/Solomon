@@ -32,48 +32,6 @@ type WailsServerBridge = {
   ReadDroppedImages?: (paths: string[]) => Promise<Array<{ name: string; data: string }>>;
 };
 
-type WailsDesktopBridge = {
-  ModelCatalog: () => Promise<unknown>;
-  ConnectProvider?: (request: { APIKey: string; BaseURL: string; Kind: number; Name: string }) => Promise<unknown>;
-  SetModelEnabled?: (provider: string, model: string, enabled: boolean) => Promise<unknown>;
-  ProjectSidebarData: () => Promise<unknown>;
-  HomeDirectoryEntries?: (relativePath: string) => Promise<unknown>;
-  ProjectDirectoryEntries?: (projectID: string, directoryPath: string) => Promise<unknown>;
-  ProjectAtMentionSuggestions?: (projectID: string, query: string) => Promise<unknown>;
-  HomeDirectoryBranches?: (relativePath: string) => Promise<unknown>;
-  HomeDirectoryWorktrees?: (relativePath: string) => Promise<unknown>;
-  CheckoutHomeDirectoryBranch?: (relativePath: string, branch: string) => Promise<unknown>;
-  ProjectResearch?: (projectID: string) => Promise<unknown>;
-  ProjectResearchReport?: (projectID: string, researchID: string) => Promise<string>;
-  ProjectBranches?: (projectID: string) => Promise<unknown>;
-  ProjectGitHistory?: (projectID: string) => Promise<unknown>;
-  ProjectGitStatus?: (projectID: string) => Promise<unknown>;
-  ProjectWorktrees?: (projectID: string) => Promise<unknown>;
-  CheckoutProjectBranch?: (projectID: string, branch: string) => Promise<unknown>;
-  ProjectRemovalInfo?: (projectID: string) => Promise<unknown>;
-  RemoveProjectFromDisk?: (projectID: string) => Promise<void>;
-  RemoveProjectFromSidebar?: (projectID: string) => Promise<void>;
-  SaveCurrentModel: (provider: string, model: string) => Promise<unknown>;
-  SaveFastMode?: (enabled: boolean) => Promise<boolean>;
-  SaveReasoningEffort?: (effort: string) => Promise<string>;
-  SaveUserName: (userName: string) => Promise<string>;
-  CustomizationRules?: () => Promise<unknown>;
-  ReorderCustomizationRules?: (ruleIDs: number[]) => Promise<unknown>;
-  UpdateCustomizationRule?: (ruleID: number, text: string) => Promise<unknown>;
-  DeleteCustomizationRule?: (ruleID: number) => Promise<unknown>;
-  CustomizationSkills?: () => Promise<unknown>;
-  CustomizationMcps?: () => Promise<unknown>;
-  CustomizationSubagents?: () => Promise<unknown>;
-  CustomizationPromptTemplates?: () => Promise<unknown>;
-  CustomizationPromptTemplate?: (id: string) => Promise<unknown>;
-  UpdateCustomizationPromptTemplate?: (id: string, content: string) => Promise<unknown>;
-  ResetCustomizationPromptTemplate?: (id: string) => Promise<unknown>;
-  UpdateCustomizationSubagent?: (id: string, detail: string, scores: Array<{ id: string; value: number }>) => Promise<unknown>;
-  DeleteCustomizationSubagent?: (id: string) => Promise<unknown>;
-  RolesTable?: () => Promise<unknown>;
-  SaveRolesTable?: (characteristics: string[]) => Promise<unknown>;
-};
-
 declare global {
   interface Window {
     runtime?: WailsEnvironment;
@@ -86,25 +44,11 @@ declare global {
 }
 
 type WailsBindings = {
-  DesktopBridge?: WailsDesktopBridge;
   ServerBridge?: WailsServerBridge;
 };
 
 export function nativeBindings(): WailsBindings | undefined {
   return window.go?.main ?? window.go?.app;
-}
-
-export async function desktopBridge(): Promise<WailsDesktopBridge | undefined> {
-  // Wails injects its bindings immediately after the document starts loading.
-  // Do not use runtime.Environment as the guard here: on a cold WebView load it
-  // can arrive after React has already requested sidebar data.
-  if (!isNativeLocation() && !nativeBindings()) return undefined;
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    const bridge = nativeBindings()?.DesktopBridge;
-    if (bridge) return bridge;
-    await new Promise((resolve) => window.setTimeout(resolve, 25));
-  }
-  return undefined;
 }
 
 export function initialClient(): ClientInfo {

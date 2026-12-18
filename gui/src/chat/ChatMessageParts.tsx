@@ -282,12 +282,6 @@ export function SubagentActivityIndicator({ isExpanded, onOpenSubagent, onToggle
   );
 }
 
-type ChatMessageGroupHandlers = {
-  onOpenSubagent?: (messageID: string, toolID: string) => void;
-  onRequestDelete?: (message: ChatMessage) => void;
-  onStopTool?: (messageID: string, toolID: string) => void;
-};
-
 export function RateLimitResumeCard({ isResuming, onToggle, raw, resetAt, scheduledAt, target }: {
   isResuming: boolean;
   onToggle: (armed: boolean) => void;

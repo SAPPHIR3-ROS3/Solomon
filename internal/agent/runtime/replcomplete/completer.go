@@ -137,36 +137,11 @@ func (c *replCompleter) gotoCandidates() []string {
 	if sess == nil {
 		return nil
 	}
-	seen := make(map[string]struct{})
-	var out []string
-	add := func(seq int, suffix string) {
-		tag := checkpoint.FormatCheckpointTag(seq, suffix)
-		tag = strings.Trim(tag, "[]")
-		if tag == "" {
-			return
-		}
-		if _, ok := seen[tag]; ok {
-			return
-		}
-		seen[tag] = struct{}{}
-		out = append(out, tag)
-		if n := strconv.Itoa(seq); n != "" {
-			if _, ok := seen[n]; !ok {
-				seen[n] = struct{}{}
-				out = append(out, n)
-			}
-		}
-	}
-	for _, m := range sess.Messages {
-		if m.CpSeqSet || m.CheckpointSeq >= 0 {
-			add(m.CheckpointSeq, m.CheckpointBranchKey)
-		}
-	}
+	add, out := checkpointTagCollector(func(int) bool { return true })
+	addMessageCheckpoints(add, sess.Messages)
 	for _, seg := range sess.Branches {
 		for _, m := range seg.Messages {
-			if m.CpSeqSet || m.CheckpointSeq >= 0 {
-				add(m.CheckpointSeq, m.CheckpointBranchKey)
-			}
+			addMessageCheckpoints(add, []chatstore.Message{m})
 			for _, tc := range m.ToolCalls {
 				if tc.CpSeqSet {
 					add(tc.CheckpointSeq, tc.CheckpointBranchKey)
@@ -178,7 +153,7 @@ func (c *replCompleter) gotoCandidates() []string {
 		add(i, "")
 		add(i, sess.CheckpointBranchSuffix)
 	}
-	return out
+	return *out
 }
 
 func (c *replCompleter) rewindCandidates() []string {
@@ -186,35 +161,39 @@ func (c *replCompleter) rewindCandidates() []string {
 	if sess == nil || sess.CheckpointLast < 0 {
 		return nil
 	}
+	add, out := checkpointTagCollector(func(seq int) bool { return seq < sess.CheckpointLast })
+	addMessageCheckpoints(add, sess.Messages)
+	return *out
+}
+
+func addMessageCheckpoints(add func(int, string), msgs []chatstore.Message) {
+	for _, m := range msgs {
+		if m.CpSeqSet || m.CheckpointSeq >= 0 {
+			add(m.CheckpointSeq, m.CheckpointBranchKey)
+		}
+	}
+}
+
+func checkpointTagCollector(keep func(int) bool) (func(int, string), *[]string) {
 	seen := make(map[string]struct{})
 	var out []string
-	add := func(seq int, suffix string) {
-		if seq >= sess.CheckpointLast {
-			return
+	push := func(tag string) {
+		if _, ok := seen[tag]; !ok {
+			seen[tag] = struct{}{}
+			out = append(out, tag)
 		}
-		tag := checkpoint.FormatCheckpointTag(seq, suffix)
-		tag = strings.Trim(tag, "[]")
-		if tag == "" {
+	}
+	return func(seq int, suffix string) {
+		tag := strings.Trim(checkpoint.FormatCheckpointTag(seq, suffix), "[]")
+		if !keep(seq) || tag == "" {
 			return
 		}
 		if _, ok := seen[tag]; ok {
 			return
 		}
-		seen[tag] = struct{}{}
-		out = append(out, tag)
-		if n := strconv.Itoa(seq); n != "" {
-			if _, ok := seen[n]; !ok {
-				seen[n] = struct{}{}
-				out = append(out, n)
-			}
-		}
-	}
-	for _, m := range sess.Messages {
-		if m.CpSeqSet || m.CheckpointSeq >= 0 {
-			add(m.CheckpointSeq, m.CheckpointBranchKey)
-		}
-	}
-	return out
+		push(tag)
+		push(strconv.Itoa(seq))
+	}, &out
 }
 
 func completeCandidates(line []rune, pos, startIdx int, prefix string, candidates []string) ([][]rune, int) {

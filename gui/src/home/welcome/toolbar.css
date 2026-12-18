@@ -31,30 +31,6 @@
   width: 1px;
 }
 
-.welcome-menu {
-  align-items: center;
-  appearance: none;
-  background: transparent;
-  border: 0;
-  border-radius: 8px;
-  box-sizing: border-box;
-  color: var(--color-text-muted);
-  cursor: pointer;
-  display: inline-flex;
-  font-family: "Geist", ui-sans-serif, system-ui, sans-serif;
-  font-size: 12px;
-  font-weight: 500;
-  gap: 5px;
-  height: var(--welcome-control-height);
-  line-height: 1;
-  padding: 0 8px;
-}
-
-.welcome-menu:hover {
-  color: var(--color-text);
-}
-
-.welcome-menu .welcome-chevron,
 .welcome-reasoning-label .welcome-chevron {
   fill: none;
   height: 14px;
@@ -66,7 +42,6 @@
   width: 14px;
 }
 
-.welcome-fast,
 .welcome-mode {
   align-items: center;
   appearance: none;
@@ -99,7 +74,6 @@
   min-width: 80px;
 }
 
-.welcome-fast svg,
 .welcome-mode-icon svg {
   display: block;
   fill: none;
@@ -113,11 +87,6 @@
   width: 14px;
 }
 
-.welcome-fast svg {
-  fill: transparent;
-  transition: fill 0.16s ease;
-}
-
 .welcome-mode-icon {
   display: grid;
   flex: none;
@@ -127,21 +96,15 @@
   width: 14px;
 }
 
-.welcome-fast:hover,
 .welcome-mode:hover {
   background: var(--color-surface-raised);
   color: var(--color-text);
 }
 
-.welcome-fast.is-active,
 .welcome-mode.is-agent {
   background: var(--color-surface-raised);
   box-shadow: inset 0 0 0 1px var(--color-crown-gold);
   color: var(--color-crown-gold);
-}
-
-.welcome-fast.is-active svg {
-  fill: currentColor;
 }
 
 .welcome-mode.is-chat {
@@ -183,8 +146,6 @@
 }
 
 .welcome-workspace:focus-visible,
-.welcome-menu:focus-visible,
-.welcome-chip:focus-visible,
 .welcome-send:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;

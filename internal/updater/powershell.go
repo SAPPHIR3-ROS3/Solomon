@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"os"
-	"os/exec"
 	"strings"
 )
 
@@ -14,15 +12,7 @@ func launchWindowsInstallRestart(ctx context.Context, pid int, tag, cwd, exe str
 	if err != nil {
 		return err
 	}
-	cmd := exec.CommandContext(ctx, windowsPowerShellExe(), "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", scriptPath)
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	if err := cmd.Start(); err != nil {
-		_ = os.Remove(scriptPath)
-		return err
-	}
-	go func() { _ = cmd.Wait(); _ = os.Remove(scriptPath) }()
-	return nil
+	return startScript(ctx, scriptPath, windowsPowerShellExe(), "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", scriptPath)
 }
 
 func writeWindowsInstallRestartScript(pid int, tag, cwd, exe string, args []string) (string, error) {

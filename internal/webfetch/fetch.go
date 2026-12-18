@@ -22,7 +22,7 @@ const (
 	MaxBodyBytes    = 5 * 1024 * 1024
 	DefaultTimeoutS = 30
 	MaxTimeoutSecs  = 120
-	UserAgent       = defaultUserAgent
+
 	maxFetchRetries = 3
 )
 

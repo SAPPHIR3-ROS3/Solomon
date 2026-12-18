@@ -127,7 +127,7 @@ function GUIDirectorySetting() {
         <div className="settings-dev-path">
           <FolderIcon />
           <input id="gui-source-directory" aria-label="GUI source directory" aria-describedby="gui-source-directory-help" disabled={saving || !preferences.ready} value={directory} onChange={event => setDirectory(event.target.value)} placeholder="Choose a folder for your interface" />
-          <button className="settings-dev-browse" disabled={saving || !preferences.ready} onClick={() => setPickerOpen(true)} type="button">Browse…</button>
+          <button aria-label="Browse for GUI source directory" className="settings-dev-browse" disabled={saving || !preferences.ready} onClick={() => setPickerOpen(true)} type="button">Browse…</button>
         </div>
         <button className="settings-dev-apply" disabled={saving || !directory.trim() || !preferences.ready} onClick={() => void selectDirectory(directory).catch(() => {})} type="button">{saving ? "Preparing…" : "Use folder"}</button>
       </div>

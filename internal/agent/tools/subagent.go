@@ -9,7 +9,6 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 
 	"github.com/openai/openai-go/v2"
 )
@@ -26,8 +25,6 @@ type SubagentArgs struct {
 	RoleProvider    string `json:"roleProvider,omitempty"`
 	RoleModel       string `json:"roleModel,omitempty"`
 }
-
-type subagentArgs = SubagentArgs
 
 type subagentResult struct {
 	OK        bool   `json:"ok"`
@@ -68,14 +65,7 @@ func subagentOpenAI() openai.ChatCompletionToolUnionParam {
 	}, []string{"sysPromptPath", "task"})
 }
 
-func appendSubagentDump(b *dumpBuilder) error {
-	sig, err := tooling.FuncSignature(signatureSubagent)
-	if err != nil {
-		return err
-	}
-	b.addBlock("subagent", subagentToolSummary(), sig)
-	return nil
-}
+var subagentDump = toolDump{"subagent", subagentToolSummary(), signatureSubagent}
 
 func execSubagent(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
 	a, err := parseSubagentArgs(raw)
@@ -159,7 +149,7 @@ func parseSubagentArgs(raw json.RawMessage) (SubagentArgs, error) {
 	if v, ok := m["resume"]; ok {
 		_ = json.Unmarshal(v, &a.Resume)
 	}
-	if b, ok := parseJSONBool(m["interrupt"]); ok {
+	if b, ok := ParseJSONBool(m["interrupt"]); ok {
 		a.Interrupt = b
 	}
 	if v, ok := m["reasoningEffort"]; ok {
@@ -171,13 +161,13 @@ func parseSubagentArgs(raw json.RawMessage) (SubagentArgs, error) {
 	if v, ok := m["roleModel"]; ok {
 		_ = json.Unmarshal(v, &a.RoleModel)
 	}
-	if b, ok := parseJSONBool(m["run_in_background"]); ok {
+	if b, ok := ParseJSONBool(m["run_in_background"]); ok {
 		a.RunInBackground = b
 	}
 	return a, nil
 }
 
-func parseJSONBool(raw json.RawMessage) (bool, bool) {
+func ParseJSONBool(raw json.RawMessage) (bool, bool) {
 	if len(raw) == 0 {
 		return false, false
 	}

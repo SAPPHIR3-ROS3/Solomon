@@ -3,11 +3,12 @@ package updater
 import (
 	"context"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"os"
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 )
 
 // SnapshotSourceTree records the source inputs before release binaries and their

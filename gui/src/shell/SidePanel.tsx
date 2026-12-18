@@ -6,6 +6,8 @@ import { Actions } from "./sidebar/Actions";
 import { ChatListButton, formatRelativeTime, FolderIcon, PlusIcon, ProjectTerminalIcon, SettingsIcon, CloseIcon } from "./sidebar/elements";
 export { ChatListButton } from "./sidebar/elements";
 import type { OpenChatContextMenu } from "./useChatContextMenu";
+import { clampMenuPoint, usePointMenuDismiss } from "./menus";
+import { copyText } from "../chat/chatClipboard";
 import { type CSSProperties, type FormEvent, type KeyboardEvent, type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { cacheUserName, fetchProjectRemovalInfo, fetchProjectSidebarData, getCachedProjectSidebarData, getCachedUserName, PROJECTS_CHANGED_EVENT, type Project, type ProjectRemovalInfo, removeProjectFromDisk, removeProjectFromSidebar, saveUserName } from "../projects/projects";
 import { applyProjectChatActivity, PROJECT_CHAT_ACTIVITY_EVENT } from "../projects/chatActivity";
@@ -20,7 +22,6 @@ import { useHelperUpdate } from "./useHelperUpdate";
 const INITIAL_CHAT_LIMIT = 5;
 const PROJECT_CONTEXT_MENU_HEIGHT = 158;
 const PROJECT_CONTEXT_MENU_WIDTH = 200;
-const PROJECT_CONTEXT_MENU_EDGE_GAP = 8;
 const ACTIVE_AGENT_POLL_MS = 1000;
 
 type ProjectContextMenu = { project: Project; x: number; y: number };
@@ -157,31 +158,10 @@ export function SidePanel({
     if (temporaryWorkspace) setIsTemporaryWorkspaceOpen(true);
   }, [temporaryWorkspace?.id]);
 
-  useEffect(() => {
-    if (!projectContextMenu) return;
-
-    const closeMenu = () => {
-      setProjectContextMenu(null);
-    };
-    const closeOnEscape = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") closeMenu();
-    };
-    window.addEventListener("pointerdown", closeMenu);
-    window.addEventListener("resize", closeMenu);
-    window.addEventListener("keydown", closeOnEscape);
-    return () => {
-      window.removeEventListener("pointerdown", closeMenu);
-      window.removeEventListener("resize", closeMenu);
-      window.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [projectContextMenu]);
+  usePointMenuDismiss(!!projectContextMenu, () => setProjectContextMenu(null));
 
   function openProjectContextMenu(project: Project, x: number, y: number) {
-    setProjectContextMenu({
-      project,
-      x: Math.max(PROJECT_CONTEXT_MENU_EDGE_GAP, Math.min(x, window.innerWidth - PROJECT_CONTEXT_MENU_WIDTH - PROJECT_CONTEXT_MENU_EDGE_GAP)),
-      y: Math.max(PROJECT_CONTEXT_MENU_EDGE_GAP, Math.min(y, window.innerHeight - PROJECT_CONTEXT_MENU_HEIGHT - PROJECT_CONTEXT_MENU_EDGE_GAP)),
-    });
+    setProjectContextMenu({ project, ...clampMenuPoint(x, y, PROJECT_CONTEXT_MENU_WIDTH, PROJECT_CONTEXT_MENU_HEIGHT) });
   }
 
   function handleProjectContextMenu(event: MouseEvent<HTMLElement>, project: Project) {
@@ -217,15 +197,6 @@ export function SidePanel({
     setProjects((currentProjects) => currentProjects.map((currentProject) => (
       currentProject.id === project.id ? { ...currentProject, name } : currentProject
     )));
-  }
-
-  async function copyProjectPath(path: string) {
-    try {
-      await navigator.clipboard.writeText(path);
-    } catch {
-      // The clipboard is unavailable on some non-secure browser previews.
-      window.prompt("Copy absolute path", path);
-    }
   }
 
   function removeProjectFromList(project: Project) {
@@ -475,7 +446,7 @@ export function SidePanel({
           <button onClick={() => { renameProject(projectContextMenu.project); setProjectContextMenu(null); }} role="menuitem" type="button">
             Rename
           </button>
-          <button onClick={() => { void copyProjectPath(projectContextMenu.project.path); setProjectContextMenu(null); }} role="menuitem" type="button">
+          <button onClick={() => { void copyText(projectContextMenu.project.path); setProjectContextMenu(null); }} role="menuitem" type="button">
             Copy absolute path
           </button>
           <div className="project-context-menu-divider" role="separator" />

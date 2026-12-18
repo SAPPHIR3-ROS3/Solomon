@@ -67,10 +67,6 @@ func (c *slashModelPickerCtx) providerFilterActive() bool {
 	return strings.TrimSpace(c.filterProv) != ""
 }
 
-func (c *slashModelPickerCtx) ensureProviderCatalog(ctx context.Context, cfg *config.Root, prov string) error {
-	return c.loadProviderCatalog(ctx, cfg, prov, false)
-}
-
 func (c *slashModelPickerCtx) loadProviderCatalog(ctx context.Context, cfg *config.Root, prov string, forceRefresh bool) error {
 	if c.providerCatalog == nil {
 		c.providerCatalog = map[string][]ListedModel{}

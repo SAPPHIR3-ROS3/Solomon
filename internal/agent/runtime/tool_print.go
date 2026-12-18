@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/checkpoint"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
@@ -435,29 +437,9 @@ func formatToolPlainLines(name string, rawArgs json.RawMessage) []string {
 	colored := tooling.FormatToolDisplayLines(name, rawArgs)
 	out := make([]string, len(colored))
 	for i, line := range colored {
-		out[i] = stripANSI(line)
+		out[i] = ansi.Strip(line)
 	}
 	return out
-}
-
-func stripANSI(s string) string {
-	var b strings.Builder
-	b.Grow(len(s))
-	inEsc := false
-	for i := 0; i < len(s); i++ {
-		if inEsc {
-			if s[i] == 'm' {
-				inEsc = false
-			}
-			continue
-		}
-		if s[i] == '\033' {
-			inEsc = true
-			continue
-		}
-		b.WriteByte(s[i])
-	}
-	return b.String()
 }
 
 func IsInternalToolCorrection(content string) bool {

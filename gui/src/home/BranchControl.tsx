@@ -12,6 +12,7 @@ import {
   type ProjectWorktree,
 } from "../projects/projects";
 import "./welcome-branch.css";
+import { useDismiss } from "../shell/menus";
 
 type BranchControlProps = {
   directoryPath?: string;
@@ -101,21 +102,7 @@ export function BranchControl({
     };
   }, [project?.id]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const close = (event: PointerEvent) => {
-      if (!controlRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("pointerdown", close);
-    document.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.removeEventListener("pointerdown", close);
-      document.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [isOpen]);
+  useDismiss(controlRef, isOpen, () => setOpen(false));
 
   if (!isRepo || (!project && directoryPath === undefined)) return null;
 
@@ -237,21 +224,7 @@ export function WorktreeControl({
     return () => controller.abort();
   }, [directoryPath, project?.id]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const close = (event: PointerEvent) => {
-      if (!controlRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("pointerdown", close);
-    document.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.removeEventListener("pointerdown", close);
-      document.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [isOpen]);
+  useDismiss(controlRef, isOpen, () => setOpen(false));
 
   if (worktrees.length === 0) return null;
 

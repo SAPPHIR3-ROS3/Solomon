@@ -3,13 +3,15 @@ package modelsapi
 import (
 	"context"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelreasoning"
 	"net/http"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelreasoning"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/versionkey"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/anthropic/claude"
 	sdk "github.com/anthropics/anthropic-sdk-go"
@@ -46,7 +48,7 @@ func OrderClaudeSubModelIDs(ids []string) []string {
 		rest = append(rest, id)
 	}
 	sort.Slice(rest, func(i, j int) bool {
-		if c := compareIntSlices(modelVersionKey(rest[i]), modelVersionKey(rest[j])); c != 0 {
+		if c := versionkey.Compare(versionkey.Digits(rest[i]), versionkey.Digits(rest[j])); c != 0 {
 			return c > 0
 		}
 		return rest[i] < rest[j]
@@ -66,34 +68,14 @@ func bestClaudeIDMatching(ids []string, keyword string, claimed map[string]bool)
 		if !strings.Contains(m, keyword) {
 			continue
 		}
-		ver := modelVersionKey(m)
-		if !found || compareIntSlices(ver, bestVer) > 0 || (compareIntSlices(ver, bestVer) == 0 && id < best) {
+		ver := versionkey.Digits(m)
+		if !found || versionkey.Compare(ver, bestVer) > 0 || (versionkey.Compare(ver, bestVer) == 0 && id < best) {
 			best = id
 			bestVer = ver
 			found = true
 		}
 	}
 	return best, found
-}
-
-func modelVersionKey(model string) []int {
-	m := strings.ToLower(strings.TrimSpace(model))
-	var key []int
-	i := 0
-	for i < len(m) {
-		if m[i] < '0' || m[i] > '9' {
-			i++
-			continue
-		}
-		j := i
-		for j < len(m) && m[j] >= '0' && m[j] <= '9' {
-			j++
-		}
-		n, _ := strconv.Atoi(m[i:j])
-		key = append(key, n)
-		i = j
-	}
-	return key
 }
 
 func ListAnthropic(baseURL, token string, oauthBearer bool) ([]string, error) {
@@ -259,7 +241,7 @@ func parseAnthropicVersionSuffix(suffix string) ([]int, int, bool) {
 }
 
 func anthropicRankBetter(a, b anthropicModelRank) bool {
-	if c := compareIntSlices(a.ver, b.ver); c != 0 {
+	if c := versionkey.Compare(a.ver, b.ver); c != 0 {
 		return c > 0
 	}
 	if a.date == 0 && b.date != 0 {
@@ -269,24 +251,4 @@ func anthropicRankBetter(a, b anthropicModelRank) bool {
 		return false
 	}
 	return a.date > b.date
-}
-
-func compareIntSlices(a, b []int) int {
-	n := len(a)
-	if len(b) > n {
-		n = len(b)
-	}
-	for i := 0; i < n; i++ {
-		var xa, xb int
-		if i < len(a) {
-			xa = a[i]
-		}
-		if i < len(b) {
-			xb = b[i]
-		}
-		if xa != xb {
-			return xa - xb
-		}
-	}
-	return 0
 }

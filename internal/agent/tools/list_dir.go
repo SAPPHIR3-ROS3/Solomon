@@ -4,10 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-
-	"github.com/openai/openai-go/v2"
 )
 
 func signatureListDir(path, intent string) {}
@@ -18,31 +14,7 @@ type listDirArgs struct {
 	RespectGitignore *bool  `json:"respectGitignore"`
 }
 
-func listDirOpenAI() openai.ChatCompletionToolUnionParam {
-	return nativeToolUnion("listDir", "List files and immediate subdirectories in a project-relative directory (non-recursive).", map[string]any{
-		"path": map[string]any{
-			"type":        "string",
-			"description": "Directory relative to project root (default .)",
-		},
-		"includeHidden": map[string]any{
-			"type":        "boolean",
-			"description": "Include dotfiles and dot-directories (default false)",
-		},
-		"respectGitignore": map[string]any{
-			"type":        "boolean",
-			"description": "Honor .gitignore rules (default true)",
-		},
-	}, []string{})
-}
-
-func appendListDirDump(b *dumpBuilder) error {
-	sig, err := tooling.FuncSignature(signatureListDir)
-	if err != nil {
-		return err
-	}
-	b.addBlock("listDir", "List one directory level (dirs first, then files). Optional includeHidden and respectGitignore.", sig)
-	return nil
-}
+var listDirDump = toolDump{"listDir", "List one directory level (dirs first, then files). Optional includeHidden and respectGitignore.", signatureListDir}
 
 func execListDir(env *Env, raw json.RawMessage) (any, error) {
 	var a listDirArgs

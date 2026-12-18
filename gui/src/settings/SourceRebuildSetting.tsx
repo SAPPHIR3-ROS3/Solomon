@@ -155,7 +155,7 @@ export function SourceRebuildSetting() {
             onChange={event => { edited.current = true; setDirectory(event.target.value); }}
             placeholder="Folder containing Solomon's go.mod"
           />
-          <button className="settings-dev-browse" disabled={active || starting} onClick={() => setPickerOpen(true)} type="button">Browse…</button>
+          <button aria-label="Browse for source checkout" className="settings-dev-browse" disabled={active || starting} onClick={() => setPickerOpen(true)} type="button">Browse…</button>
         </div>
         <button className="settings-dev-apply" aria-labelledby="source-rebuild-label" disabled={active || starting || !directory.trim()} onClick={() => void start()} type="button">
           {starting ? "Starting…" : active ? "Rebuilding…" : "Rebuild & restart"}

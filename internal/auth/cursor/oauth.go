@@ -3,13 +3,11 @@ package cursor
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha1"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	"io"
 	"net/http"
 	"net/url"
@@ -18,6 +16,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 )
 
 const (
@@ -386,17 +386,6 @@ func cursorClientOSVersion() string {
 func hashed64Hex(s, salt string) string {
 	sum := sha256.Sum256([]byte(s + salt))
 	return hex.EncodeToString(sum[:])
-}
-
-func uuidV5DNS(name string) string {
-	ns := []byte{0x6b, 0xa7, 0xb8, 0x10, 0x9d, 0xad, 0x11, 0xd1, 0x80, 0xb4, 0x00, 0xc0, 0x4f, 0xd4, 0x30, 0xc8}
-	h := sha1.New()
-	h.Write(ns)
-	h.Write([]byte(name))
-	sum := h.Sum(nil)[:16]
-	sum[6] = (sum[6] & 0x0f) | 0x50
-	sum[8] = (sum[8] & 0x3f) | 0x80
-	return hex.EncodeToString(sum[0:4]) + "-" + hex.EncodeToString(sum[4:6]) + "-" + hex.EncodeToString(sum[6:8]) + "-" + hex.EncodeToString(sum[8:10]) + "-" + hex.EncodeToString(sum[10:16])
 }
 
 func cursorChecksum(token string) string {

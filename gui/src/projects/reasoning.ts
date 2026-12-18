@@ -17,12 +17,6 @@ export function reasoningFromPayload(payload: unknown): Record<string, Reasoning
 export function reasoningOptions(capability?: ReasoningCapability): ReasoningEffort[] {
  return capability?.known ? capability.levels : classicReasoning;
 }
-export function resolveReasoning(value: ReasoningEffort, capability?: ReasoningCapability): ReasoningEffort | undefined {
- const levels = reasoningOptions(capability);
- if (levels.includes(value)) return value;
- if (capability?.default && levels.includes(capability.default)) return capability.default;
- return levels.includes("medium") ? "medium" : levels[0];
-}
 
 export function normalizeReasoningEffort(value: string): ReasoningEffort {
   const normalized = value.trim().toLowerCase().replaceAll("_", "-").replace(/\s+/g, "-");

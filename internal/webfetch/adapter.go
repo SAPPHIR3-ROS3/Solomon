@@ -3,8 +3,9 @@ package webfetch
 import (
 	"context"
 	"errors"
-	"strings"
 	"time"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/search"
 )
 
 var ErrNoContent = errors.New("fetch returned no content")
@@ -25,12 +26,7 @@ type Fetcher interface {
 	Fetch(context.Context, Request) (Result, error)
 }
 
-type Attempt struct {
-	Backend    string `json:"backend"`
-	Success    bool   `json:"success"`
-	Error      string `json:"error,omitempty"`
-	DurationMs int64  `json:"durationMs,omitempty"`
-}
+type Attempt = search.BackendAttempt
 
 type Metadata struct {
 	Provider     string         `json:"provider,omitempty"`
@@ -40,23 +36,6 @@ type Metadata struct {
 	Partial      bool           `json:"partial,omitempty"`
 	Attempts     []Attempt      `json:"attempts,omitempty"`
 	ProviderData map[string]any `json:"providerData,omitempty"`
-}
-
-func ForcedReason(selected string, attempts []Attempt) string {
-	var prior []string
-	for _, attempt := range attempts {
-		if attempt.Success && attempt.Backend == selected {
-			break
-		}
-		if attempt.Error == "" {
-			continue
-		}
-		prior = append(prior, attempt.Backend+": "+attempt.Error)
-	}
-	if len(prior) == 0 {
-		return ""
-	}
-	return "using " + selected + " because " + strings.Join(prior, "; ")
 }
 
 func withFetchMetadata(result Result, provider string, fallback bool, attempts []Attempt) Result {
@@ -71,7 +50,7 @@ func withFetchMetadata(result Result, provider string, fallback bool, attempts [
 		metadata.Adapter = provider
 	}
 	metadata.Fallback = fallback
-	reason := ForcedReason(provider, attempts)
+	reason := search.ForcedReason(provider, attempts)
 	if reason != "" {
 		metadata.Fallback = true
 		metadata.Reason = reason

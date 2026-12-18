@@ -53,16 +53,6 @@ func (c *IndexCache) Get(ctx context.Context, projRoot string) ([]Entry, error) 
 	return out, nil
 }
 
-func (c *IndexCache) Invalidate(projRoot string) {
-	root, err := filepath.Abs(projRoot)
-	if err != nil {
-		return
-	}
-	c.mu.Lock()
-	delete(c.cache, root)
-	c.mu.Unlock()
-}
-
 func BuildIndex(ctx context.Context, root string) ([]Entry, error) {
 	root, err := filepath.Abs(root)
 	if err != nil {

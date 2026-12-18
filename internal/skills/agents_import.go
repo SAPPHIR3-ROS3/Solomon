@@ -354,10 +354,6 @@ func copySkillFile(srcFile, dstFile string) error {
 	return os.Rename(tmp, dstFile)
 }
 
-var reSkillsAddSplit = regexp.MustCompile(`(?i)\bskills\s+add\s+`)
-var reSkillsSuffixGlobal = regexp.MustCompile(`(^|\s)(-g|--global)(\s|$)`)
-var reSkillsSuffixYes = regexp.MustCompile(`(^|\s)(-y|--yes)(\s|$)`)
-
 func EnsureSkillsAddGlobalYes(cmdLine string) string {
 	validated, err := parseSkillsInstallCommand(cmdLine)
 	if err != nil {

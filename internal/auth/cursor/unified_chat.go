@@ -1,16 +1,12 @@
 package cursor
 
 import (
-	"bytes"
-	"compress/gzip"
-	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"io"
 	"runtime"
 	"strings"
 	"time"
-	"unicode/utf8"
 )
 
 // encodeUnifiedChatRequest is the ChatService StreamUnifiedChat body.
@@ -89,10 +85,6 @@ func encodeUnifiedChatRequest(model string, turns []ChatTurn, tools []ChatTool) 
 	return request
 }
 
-func encodeLegacyChatRequest(model string, turns []ChatTurn) []byte {
-	return encodeUnifiedChatRequest(model, turns, nil)
-}
-
 func readUnifiedChatResponse(reader io.Reader, out io.Writer) (ChatResult, error) {
 	result := ChatResult{Usage: ChatUsage{CachedPromptTokens: -1, CacheWriteTokens: -1}}
 	var text strings.Builder
@@ -106,24 +98,9 @@ func readUnifiedChatResponse(reader io.Reader, out io.Writer) (ChatResult, error
 			}
 			return result, fmt.Errorf("cursor chat: incomplete stream: %w", err)
 		}
-		size := binary.BigEndian.Uint32(header[1:])
-		if size > 4<<20 {
-			return result, fmt.Errorf("cursor chat: response frame too large")
-		}
-		payload := make([]byte, size)
-		if _, err := io.ReadFull(reader, payload); err != nil {
-			return result, fmt.Errorf("cursor chat: incomplete frame: %w", err)
-		}
-		if header[0]&1 != 0 {
-			zr, err := gzip.NewReader(bytes.NewReader(payload))
-			if err != nil {
-				return result, fmt.Errorf("cursor chat: invalid gzip: %w", err)
-			}
-			payload, err = io.ReadAll(io.LimitReader(zr, (4<<20)+1))
-			_ = zr.Close()
-			if err != nil {
-				return result, err
-			}
+		payload, err := readFrameBody(reader, header)
+		if err != nil {
+			return result, err
 		}
 		if header[0]&2 != 0 {
 			if message := jsonChatError(payload); message != "" {
@@ -272,184 +249,4 @@ func protoValue(data []byte) any {
 	default:
 		return string(field.data)
 	}
-}
-
-func readLegacyChatResponse(reader io.Reader, out io.Writer) (ChatResult, error) {
-	raw, err := io.ReadAll(io.LimitReader(reader, 4<<20))
-	if err != nil {
-		return ChatResult{}, err
-	}
-	raw = maybeGunzip(raw)
-	if message := jsonChatError(raw); message != "" {
-		return ChatResult{}, fmt.Errorf("cursor chat: %s", message)
-	}
-	text := parseLegacyChatText(raw)
-	if text == "" {
-		return ChatResult{}, io.ErrUnexpectedEOF
-	}
-	if out != nil {
-		_, _ = io.WriteString(out, text)
-	}
-	return ChatResult{Content: text, FinishReason: "stop", Usage: ChatUsage{CachedPromptTokens: -1, CacheWriteTokens: -1}}, nil
-}
-
-func parseLegacyChatText(raw []byte) string {
-	raw = bytes.TrimSpace(raw)
-	if len(raw) == 0 {
-		return ""
-	}
-	if text := legacyJSONChatText(raw); text != "" {
-		return text
-	}
-	var full strings.Builder
-	rest := drainLegacyChatFrames(append([]byte(nil), raw...), &full)
-	if full.Len() == 0 && len(rest) > 0 {
-		writeLegacyChatText(protoUTF8Strings(rest), &full)
-	}
-	return full.String()
-}
-
-func legacyJSONChatText(raw []byte) string {
-	var payload any
-	if jsonUnmarshal(raw, &payload) == nil {
-		return findLegacyJSONText(payload)
-	}
-	var b strings.Builder
-	for _, frame := range connectJSONPayloads(raw) {
-		var item any
-		if jsonUnmarshal([]byte(frame), &item) == nil {
-			b.WriteString(findLegacyJSONText(item))
-		}
-	}
-	return b.String()
-}
-
-func drainLegacyChatFrames(buf []byte, full *strings.Builder) []byte {
-	for len(buf) >= 5 {
-		n := int(binary.BigEndian.Uint32(buf[1:5]))
-		if n < 0 || n > 1<<22 {
-			writeLegacyChatText(protoUTF8Strings(buf), full)
-			return nil
-		}
-		if len(buf) < 5+n {
-			return buf
-		}
-		payload := buf[5 : 5+n]
-		if text := legacyJSONChatText(payload); text != "" && !looksLikeLegacyRPCError(text) {
-			full.WriteString(text)
-		} else {
-			writeLegacyChatText(protoUTF8Strings(payload), full)
-		}
-		buf = buf[5+n:]
-	}
-	return buf
-}
-
-func writeLegacyChatText(parts []string, full *strings.Builder) {
-	for _, part := range parts {
-		if part == "" || looksLikeLegacyMeta(part) || looksLikeLegacyRPCError(part) {
-			continue
-		}
-		full.WriteString(part)
-	}
-}
-
-func looksLikeLegacyRPCError(s string) bool {
-	low := strings.ToLower(strings.TrimSpace(s))
-	return low == "error" || low == "failed" || low == "unimplemented" || strings.Contains(low, "streamunifiedchat") || strings.Contains(low, "invalid request")
-}
-
-func findLegacyJSONText(v any) string {
-	switch typed := v.(type) {
-	case map[string]any:
-		if typed["error"] != nil {
-			return findLegacyJSONText(typed["result"])
-		}
-		for _, key := range []string{"text", "content", "delta", "output"} {
-			if s, ok := typed[key].(string); ok {
-				s = strings.TrimSpace(s)
-				if s != "" && !looksLikeLegacyMeta(s) && !looksLikeLegacyRPCError(s) {
-					return s
-				}
-			}
-		}
-		var b strings.Builder
-		for k, child := range typed {
-			if k != "message" && k != "code" {
-				b.WriteString(findLegacyJSONText(child))
-			}
-		}
-		return b.String()
-	case []any:
-		var b strings.Builder
-		for _, child := range typed {
-			b.WriteString(findLegacyJSONText(child))
-		}
-		return b.String()
-	default:
-		return ""
-	}
-}
-
-func jsonUnmarshal(raw []byte, target any) error {
-	return json.Unmarshal(raw, target)
-}
-
-func looksLikeLegacyMeta(s string) bool {
-	if len(s) == 36 && strings.Count(s, "-") == 4 {
-		return true
-	}
-	low := strings.ToLower(strings.TrimSpace(s))
-	return low == "composer-2.5" || low == "grok-4.6" || low == "grok-4.5" || strings.HasPrefix(low, "cursor-")
-}
-
-func protoUTF8Strings(b []byte) []string {
-	var out []string
-	i := 0
-	for i < len(b) {
-		key, n := binary.Uvarint(b[i:])
-		if n <= 0 {
-			break
-		}
-		i += n
-		switch key & 7 {
-		case 0:
-			_, n = binary.Uvarint(b[i:])
-			if n <= 0 {
-				return out
-			}
-			i += n
-		case 1:
-			if i+8 > len(b) {
-				return out
-			}
-			i += 8
-		case 5:
-			if i+4 > len(b) {
-				return out
-			}
-			i += 4
-		case 2:
-			ln, n := binary.Uvarint(b[i:])
-			if n <= 0 {
-				return out
-			}
-			i += n
-			end := i + int(ln)
-			if end > len(b) {
-				return out
-			}
-			chunk := b[i:end]
-			if utf8.Valid(chunk) {
-				if text := strings.TrimSpace(string(chunk)); text != "" && !strings.ContainsRune(text, 0) {
-					out = append(out, text)
-				}
-			}
-			out = append(out, protoUTF8Strings(chunk)...)
-			i = end
-		default:
-			return out
-		}
-	}
-	return out
 }

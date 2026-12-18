@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { Project } from "../projects/projects";
 import type { TemporaryWorkspace } from "../projects/temporaryWorkspace";
+import { useDismiss } from "../shell/menus";
 
 export function WorkspaceControl({
   onOpenNewProject,
@@ -47,21 +48,7 @@ export function WorkspaceControl({
     }
   }, [open]);
 
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: PointerEvent) => {
-      if (!controlRef.current?.contains(event.target as Node)) onOpenChange(false);
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onOpenChange(false);
-    };
-    document.addEventListener("pointerdown", close);
-    document.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.removeEventListener("pointerdown", close);
-      document.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [onOpenChange, open]);
+  useDismiss(controlRef, open, () => onOpenChange(false));
 
   const selectProject = (project?: Project) => {
     onSelect(project);

@@ -9,13 +9,13 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	"io"
 	"net/http"
 	"os"
 	"strings"
-	"sync"
 	"time"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 )
 
 const chatURL = "https://api2.cursor.sh/aiserver.v1.InferenceService/Stream"
@@ -160,44 +160,6 @@ func buildCursorChatRequest(ctx context.Context, accessToken, model string, turn
 	}
 	return encodeInferenceRequest(selection, turns, tools), nil
 }
-
-func inferenceAccessToken(ctx context.Context, session string) string {
-	session = strings.TrimSpace(session)
-	if strings.Count(session, ".") != 2 || len(session) < 80 {
-		return session
-	}
-	apiAccessMu.Lock()
-	if apiAccessSession == session && apiAccessToken != "" && time.Now().Before(apiAccessUntil) {
-		tok := apiAccessToken
-		apiAccessMu.Unlock()
-		return tok
-	}
-	apiAccessMu.Unlock()
-	key, err := MintUserAPIKey(ctx, session)
-	if err != nil {
-		return session
-	}
-	tokens, err := Refresh(ctx, key)
-	if err != nil || strings.TrimSpace(tokens.AccessToken) == "" {
-		return session
-	}
-	apiAccessMu.Lock()
-	apiAccessSession = session
-	apiAccessToken = tokens.AccessToken
-	apiAccessUntil = time.Now().Add(20 * time.Minute)
-	if !tokens.ExpiresAt.IsZero() && tokens.ExpiresAt.Before(apiAccessUntil) {
-		apiAccessUntil = tokens.ExpiresAt
-	}
-	apiAccessMu.Unlock()
-	return tokens.AccessToken
-}
-
-var (
-	apiAccessMu      sync.Mutex
-	apiAccessSession string
-	apiAccessToken   string
-	apiAccessUntil   time.Time
-)
 
 func applyCursorClientHeaders(req *http.Request, accessToken, reqID string) {
 	req.Header.Set("Authorization", "Bearer "+accessToken)

@@ -75,7 +75,7 @@ func RepairStripUserImageLiterals(content string, imageFiles map[int]string) str
 			return ""
 		}
 		path, ok := imageFiles[seq]
-		if !ok || !imageFileHasRecognizedBinaryPayload(path) {
+		if !ok || !FileHasImagePayload(path) {
 			return ""
 		}
 		digest, err := DigestFromFile(path)

@@ -315,10 +315,6 @@ func Run(ctx context.Context, options Options) error {
 			projectAPI.handleProjectRoute(w, r)
 			return
 		}
-		if frontend.snapshot().Mode == "dev" {
-			frontend.ServeHTTP(w, r)
-			return
-		}
 		writeAPIError(w, http.StatusNotFound, os.ErrNotExist)
 	})
 	mux.HandleFunc("/__solomon/format-go", handleFormatGo)
@@ -371,6 +367,9 @@ func Run(ctx context.Context, options Options) error {
 	mux.HandleFunc("/__solomon/provider-quotas", quota.HandleQuotas)
 	mux.HandleFunc("/__solomon/provider-quotas/reset", quota.HandleQuotaReset)
 	mux.HandleFunc("/__solomon/terminal", terminalAPI.HandleWebSocket)
+	mux.HandleFunc("/__solomon/", func(w http.ResponseWriter, _ *http.Request) {
+		writeAPIError(w, http.StatusNotFound, os.ErrNotExist)
+	})
 	mux.Handle("/", frontend)
 	httpServer.Handler = requestDiagnostics(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !allowNetworkRequest(w, r) || !allowDeviceRequest(w, r) {

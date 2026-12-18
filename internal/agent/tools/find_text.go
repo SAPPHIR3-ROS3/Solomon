@@ -63,35 +63,18 @@ func execFindText(ctx context.Context, env *Env, root string, a *findArgs) (any,
 	if a.ContextAfter != nil {
 		ctxAfter = *a.ContextAfter
 	}
-	workers := searchWorkerCount()
-	var wg sync.WaitGroup
-	for w := 0; w < workers; w++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for {
-				select {
-				case <-cctx.Done():
-					return
-				case c, ok := <-candidates:
-					if !ok {
-						return
-					}
-					if filterGlob != "" {
-						okG, err := pathglob.Match(c.RelPath, filterGlob)
-						if err != nil || !okG {
-							continue
-						}
-					}
-					if env.ActivateInstructionsFromAbsPath != nil {
-						env.ActivateInstructionsFromAbsPath(c.AbsPath)
-					}
-					scanFile(cctx, c, re, mode, ctxBefore, ctxAfter, lim, &mu, &lines, fileCounts, fileSet)
-				}
+	forEachCandidate(cctx, candidates, func(c fileCandidate) bool {
+		if filterGlob != "" {
+			if okG, err := pathglob.Match(c.RelPath, filterGlob); err != nil || !okG {
+				return true
 			}
-		}()
-	}
-	wg.Wait()
+		}
+		if env.ActivateInstructionsFromAbsPath != nil {
+			env.ActivateInstructionsFromAbsPath(c.AbsPath)
+		}
+		scanFile(cctx, c, re, mode, ctxBefore, ctxAfter, lim, &mu, &lines, fileCounts, fileSet)
+		return true
+	})
 	if cctx.Err() != nil && len(lines) == 0 && len(fileCounts) == 0 {
 		return nil, cctx.Err()
 	}

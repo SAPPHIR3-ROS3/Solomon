@@ -6,7 +6,7 @@ import { createServer } from "vite";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const server = await createServer({ root, configFile: false, server: { middlewareMode: true, hmr: false } });
-const { providerLogo, modelLogoProvider } = await server.ssrLoadModule("/src/home/logos.ts");
+const { providerLogo } = await server.ssrLoadModule("/src/home/logos.ts");
 after(() => server.close());
 
 test("provider logos resolve bundled assets and common aliases", () => {
@@ -31,10 +31,7 @@ test("downloaded provider assets are standalone SVGs", () => {
   }
 });
 
-test("subscription labels and model families resolve local logos", () => {
+test("subscription labels resolve local logos", () => {
   assert.equal(providerLogo("ChatGPT Sub"), providerLogo("openai"));
   assert.equal(providerLogo("Claude Sub"), providerLogo("anthropic"));
-  assert.equal(modelLogoProvider("gpt-6.1-sol", "ChatGPT Sub"), "openai");
-  assert.equal(modelLogoProvider("google/gemini-3", "OpenRouter"), "google");
-  assert.equal(modelLogoProvider("custom-model", "LM Studio"), "LM Studio");
 });

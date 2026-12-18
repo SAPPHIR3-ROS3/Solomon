@@ -7,12 +7,13 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	"io"
 	"math"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 )
 
 func modelOffersFast(value any) bool {
@@ -330,27 +331,9 @@ func readInferenceResponse(reader io.Reader, out io.Writer) (ChatResult, error) 
 		if _, err := io.ReadFull(reader, header[:]); err != nil {
 			return result, fmt.Errorf("cursor chat: incomplete stream: %w", err)
 		}
-		size := binary.BigEndian.Uint32(header[1:])
-		if size > 4<<20 {
-			return result, fmt.Errorf("cursor chat: response frame too large")
-		}
-		payload := make([]byte, size)
-		if _, err := io.ReadFull(reader, payload); err != nil {
-			return result, fmt.Errorf("cursor chat: incomplete frame: %w", err)
-		}
-		if header[0]&1 != 0 {
-			zr, err := gzip.NewReader(bytes.NewReader(payload))
-			if err != nil {
-				return result, fmt.Errorf("cursor chat: invalid gzip: %w", err)
-			}
-			payload, err = io.ReadAll(io.LimitReader(zr, (4<<20)+1))
-			_ = zr.Close()
-			if err != nil {
-				return result, err
-			}
-			if len(payload) > 4<<20 {
-				return result, fmt.Errorf("cursor chat: decompressed frame too large")
-			}
+		payload, err := readFrameBody(reader, header)
+		if err != nil {
+			return result, err
 		}
 		if header[0]&2 != 0 {
 			if !json.Valid(payload) {
@@ -478,4 +461,32 @@ func inferenceVarint(fields []inferenceField, number uint64) int64 {
 		}
 	}
 	return -1
+}
+
+// readFrameBody reads one Connect envelope body after its 5-byte header, inflating gzip payloads.
+func readFrameBody(reader io.Reader, header [5]byte) ([]byte, error) {
+	size := binary.BigEndian.Uint32(header[1:])
+	if size > 4<<20 {
+		return nil, fmt.Errorf("cursor chat: response frame too large")
+	}
+	payload := make([]byte, size)
+	if _, err := io.ReadFull(reader, payload); err != nil {
+		return nil, fmt.Errorf("cursor chat: incomplete frame: %w", err)
+	}
+	if header[0]&1 == 0 {
+		return payload, nil
+	}
+	zr, err := gzip.NewReader(bytes.NewReader(payload))
+	if err != nil {
+		return nil, fmt.Errorf("cursor chat: invalid gzip: %w", err)
+	}
+	defer zr.Close()
+	payload, err = io.ReadAll(io.LimitReader(zr, (4<<20)+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(payload) > 4<<20 {
+		return nil, fmt.Errorf("cursor chat: decompressed frame too large")
+	}
+	return payload, nil
 }

@@ -1,11 +1,8 @@
 package gitignore
 
 import (
-	"path/filepath"
 	"strings"
 )
-
-var Separator = string(filepath.Separator)
 
 type pattern struct {
 	hasRootPrefix     bool

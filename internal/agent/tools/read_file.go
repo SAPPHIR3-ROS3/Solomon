@@ -14,9 +14,7 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mediaartifact"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 
-	"github.com/openai/openai-go/v2"
 	_ "golang.org/x/image/webp"
 )
 
@@ -32,30 +30,7 @@ type readArgs struct {
 	EndLine   *int   `json:"endLine,omitempty"`
 }
 
-func readFileOpenAI() openai.ChatCompletionToolUnionParam {
-	return nativeToolUnion("readFile", readFileDescription, map[string]any{
-		"path": map[string]any{"type": "string", "description": "Path relative to project root, or an absolute path"},
-		"startLine": map[string]any{
-			"type":        "integer",
-			"description": "Optional first line to read (1-based, inclusive)",
-			"minimum":     1,
-		},
-		"endLine": map[string]any{
-			"type":        "integer",
-			"description": "Optional last line to read (1-based, inclusive)",
-			"minimum":     1,
-		},
-	}, []string{"path"})
-}
-
-func appendReadFileDump(b *dumpBuilder) error {
-	sig, err := tooling.FuncSignature(signatureReadFile)
-	if err != nil {
-		return err
-	}
-	b.addBlock("readFile", readFileDescription, sig)
-	return nil
-}
+var readFileDump = toolDump{"readFile", readFileDescription, signatureReadFile}
 
 func execReadFile(env *Env, raw json.RawMessage) (any, error) {
 	var a readArgs

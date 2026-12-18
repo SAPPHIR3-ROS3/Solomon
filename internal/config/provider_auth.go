@@ -19,8 +19,8 @@ const (
 	ProviderNameCursorAPI   = "Cursor API"
 	ProviderNameCursorSub   = "Cursor Sub"
 	CursorAPIDefaultModelID = "composer-2.5"
-	OpenAIPlatformBase      = "https://api.openai.com"
-	AnthropicPlatformBase   = "https://api.anthropic.com"
+
+	AnthropicPlatformBase = "https://api.anthropic.com"
 
 	AuthKindAPIKey       = "api_key"
 	AuthKindOAuthChatGPT = "oauth_chatgpt"

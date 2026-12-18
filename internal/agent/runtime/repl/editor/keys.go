@@ -2,10 +2,12 @@ package editor
 
 import (
 	"bufio"
+	"os"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/multiline"
 	readline "github.com/chzyer/readline"
 )
 
@@ -25,7 +27,7 @@ func readEditorKey(r *bufio.Reader, interrupt <-chan struct{}) (editorKey, error
 			default:
 			}
 		}
-		if r.Buffered() == 0 && !stdinReady(50*time.Millisecond) {
+		if r.Buffered() == 0 && !multiline.InputReady(int(os.Stdin.Fd()), 50*time.Millisecond) {
 			continue
 		}
 		ch, err := readInputRune(r)
@@ -42,7 +44,7 @@ func readEditorKey(r *bufio.Reader, interrupt <-chan struct{}) (editorKey, error
 func readEditorKeyEscape(r *bufio.Reader, first rune) (editorKey, error) {
 	var b strings.Builder
 	b.WriteRune(first)
-	for r.Buffered() > 0 || stdinReady(20*time.Millisecond) {
+	for r.Buffered() > 0 || multiline.InputReady(int(os.Stdin.Fd()), 20*time.Millisecond) {
 		next, err := readInputRune(r)
 		if err != nil {
 			return editorKey{}, err
@@ -96,7 +98,7 @@ func readInputRune(r *bufio.Reader) (rune, error) {
 	}
 	buf := []byte{b}
 	for len(buf) < utf8.UTFMax && !utf8.FullRune(buf) {
-		if r.Buffered() == 0 && !stdinReady(20*time.Millisecond) {
+		if r.Buffered() == 0 && !multiline.InputReady(int(os.Stdin.Fd()), 20*time.Millisecond) {
 			break
 		}
 		next, err := r.ReadByte()

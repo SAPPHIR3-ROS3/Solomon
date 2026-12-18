@@ -70,7 +70,7 @@
   .settings-main { inset: 142px 0 0; }
   .settings-models-header { padding-inline: 16px; }
   .settings-models-content { padding: 20px 16px 32px; }
-  .settings-models-panel-heading, .settings-provider-toggle { flex-wrap: wrap; gap: 10px; }
+  .settings-models-panel-heading { flex-wrap: wrap; gap: 10px; }
   .settings-docs-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(80px, 140px) minmax(0, 1fr); }
   .settings-docs-files { border-right: 0; border-bottom: 1px solid var(--color-border); }
   .settings-docs-article { padding: 16px; overflow-wrap: anywhere; }
@@ -272,7 +272,7 @@
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
   }
-  .welcome-mode-icon, .welcome-mode-icon svg, .welcome-fast svg { width: 16px; height: 16px; }
+  .welcome-mode-icon, .welcome-mode-icon svg { width: 16px; height: 16px; }
   .welcome-send svg { width: 18px; height: 18px; }
 
   .welcome-composer-dock, .chat-view .chat-composer-dock {

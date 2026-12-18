@@ -14,6 +14,3 @@ export function Chevron({ open }: { open: boolean }) {
   return <svg className={open ? "open" : ""} viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>;
 }
 
-export function CodeIcon() {
-  return <svg viewBox="0 0 24 24"><path d="m8 6-6 6 6 6m8-12 6 6-6 6M14 3l-4 18" /></svg>;
-}

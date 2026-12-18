@@ -1,4 +1,4 @@
-import { FolderIcon, FolderPlusIcon, GitUrlIcon, ChevronLeftIcon, ChevronRightIcon, CheckIcon, normalizeFolderPath, displayFolderPath, parentFolderPath, isAbsoluteFolderPath, isWindowsFolderPath, sameFolderPath, joinFolderPath, resolveFolderInputPath, folderInputDraft } from "./picker/support";
+import { FolderIcon, FolderPlusIcon, GitUrlIcon, ChevronLeftIcon, ChevronRightIcon, CheckIcon, normalizeFolderPath, displayFolderPath, parentFolderPath, resolveFolderInputPath, folderInputDraft } from "./picker/support";
 import { useEffect, useRef, useState } from "react";
 import { createFilesystemFolder, fetchFilesystemDirectoryListing, type ProjectDirectoryEntry } from "./projects";
 import type { LocalFolderSelection } from "./temporaryWorkspace";

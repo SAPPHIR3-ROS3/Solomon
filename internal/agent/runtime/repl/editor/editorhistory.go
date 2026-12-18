@@ -98,10 +98,6 @@ func (e *MultilineEditorTest) InsertPaste(s string) {
 	e.insertPaste(s)
 }
 
-func (e *MultilineEditorTest) InsertString(s string) {
-	e.insertString(s)
-}
-
 func (e *MultilineEditorTest) TypeString(s string) {
 	for _, r := range s {
 		e.insertRune(r)
@@ -114,10 +110,6 @@ func (e *MultilineEditorTest) Backspace() {
 
 func (e *MultilineEditorTest) Up() {
 	e.up()
-}
-
-func (e *MultilineEditorTest) Down() {
-	e.down()
 }
 
 func (e *MultilineEditorTest) String() string {

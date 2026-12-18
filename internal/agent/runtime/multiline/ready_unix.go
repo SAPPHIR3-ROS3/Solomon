@@ -1,18 +1,20 @@
 //go:build !windows
 
-package editor
+package multiline
 
 import (
-	"os"
 	"time"
 
 	"golang.org/x/sys/unix"
 )
 
-func stdinReady(d time.Duration) bool {
+// InputReady reports whether fd has input to read within d.
+func InputReady(fd int, d time.Duration) bool {
+	if fd < 0 {
+		return false
+	}
 	var fds unix.FdSet
-	fd := int(os.Stdin.Fd())
-	fds.Bits[fd/64] |= 1 << (fd % 64)
+	fds.Bits[fd/64] |= 1 << (uint(fd) % 64)
 	tv := unix.NsecToTimeval(d.Nanoseconds())
 	n, err := unix.Select(fd+1, &fds, nil, nil, &tv)
 	return err == nil && n > 0

@@ -4,7 +4,7 @@ import { useGUIChatPreferencesState } from "../settings/chatPreferences";
 import { composerDraftKey } from "../chat/composerDrafts";
 import { NotificationControl } from "../notifications/Notifications";
 import { notifyError } from "../notifications/store";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AsciiBanner } from "./AsciiBanner";
 export { AsciiBanner } from "./AsciiBanner";
 import { WorkspaceControl, FolderIcon, ChevronIcon } from "./WorkspaceControl";
@@ -59,7 +59,6 @@ type Visibility = {
   chatCount: boolean;
   tokenCount: boolean;
 };
-
 
 export function Welcome({ bottomInset = 0, isSending = false, isTemporaryWorkspaceActive = false, isVisible = true, onComposerBoundsChange, onKeepAliveHeightChange, onOpenNewProject, onOpenTemporaryWorkspace, onTemporaryWorkspacePathChange, onSend, onWorkspaceChange, resetToken = 0, temporaryWorkspace = null, workspaceNameOverride = null, workspaceFocus = null }: WelcomeProps) {
   const { chat: chatPreferences } = useGUIChatPreferencesState();
@@ -242,6 +241,15 @@ export function Welcome({ bottomInset = 0, isSending = false, isTemporaryWorkspa
   const homeStatsFallback = !workspaceNameOverride && (!selectedProject || selectedProject.name === "Home") ? homeStats : null;
   const displayChatCount = selectedProject?.chatCount ?? homeStatsFallback?.chatCount ?? 0;
   const tokenStats = selectedProject?.tokenStats ?? homeStatsFallback?.tokenStats ?? emptyProjectTokenStats;
+  const metaRow = (ref?: RefObject<HTMLDivElement | null>) => (
+    <div className="welcome-meta-row" ref={ref}>
+      <div className="welcome-version"><strong>{formatVersion(version)}</strong></div>
+      <div className="welcome-chat-count"><strong>{formatChatCount(displayChatCount)}</strong> {displayChatCount === 1 ? "chat" : "chats"}</div>
+      <CatalogCounts counts={catalogCounts} />
+      <div className="welcome-token-count" title="Approximate tokens used in this folder"><WelcomeTokenTotal stats={tokenStats} /></div>
+    </div>
+  );
+
   return (
     <section
       aria-label="Home"
@@ -277,18 +285,7 @@ export function Welcome({ bottomInset = 0, isSending = false, isTemporaryWorkspa
             </div>
           </div>
         </div>
-        <div className="welcome-meta-row" ref={measureMetaRef}>
-          <div className="welcome-version">
-            <strong>{formatVersion(version)}</strong>
-          </div>
-          <div className="welcome-chat-count">
-            <strong>{formatChatCount(displayChatCount)}</strong> {displayChatCount === 1 ? "chat" : "chats"}
-          </div>
-          <CatalogCounts counts={catalogCounts} />
-          <div className="welcome-token-count" title="Approximate tokens used in this folder">
-            <WelcomeTokenTotal stats={tokenStats} />
-          </div>
-        </div>
+        {metaRow(measureMetaRef)}
       </div>
 
       <div className="welcome-stage">
@@ -396,20 +393,7 @@ export function Welcome({ bottomInset = 0, isSending = false, isTemporaryWorkspa
             </div>
           </div>
         ) : null}
-        {visibility.version || visibility.chatCount || visibility.tokenCount ? (
-          <div className="welcome-meta-row">
-            <div className="welcome-version">
-              <strong>{formatVersion(version)}</strong>
-            </div>
-            <div className="welcome-chat-count">
-              <strong>{formatChatCount(displayChatCount)}</strong> {displayChatCount === 1 ? "chat" : "chats"}
-            </div>
-            <CatalogCounts counts={catalogCounts} />
-            <div className="welcome-token-count" title="Approximate tokens used in this folder">
-              <WelcomeTokenTotal stats={tokenStats} />
-            </div>
-          </div>
-        ) : null}
+        {visibility.version || visibility.chatCount || visibility.tokenCount ? metaRow() : null}
       </div>
     </section>
   );

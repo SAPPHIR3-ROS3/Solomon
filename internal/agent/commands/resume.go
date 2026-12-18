@@ -142,26 +142,9 @@ func usageStatsEnabled(d Deps) bool {
 	return d.Cfg != nil && d.Cfg.UsageStatsEnabled()
 }
 
-func NewChat(d Deps) error {
-	if d.SetEphemeralSession != nil {
-		d.SetEphemeralSession(false)
-	}
+func startFreshSession(d Deps) {
 	now := time.Now()
-	d.SetSession(&chatstore.Session{
-		ID:                     "",
-		Title:                  "",
-		CreatedAt:              now,
-		LastMessageAt:          now,
-		Messages:               nil,
-		CheckpointLast:         -1,
-		CheckpointCP0:          true,
-		CheckpointBranchSuffix: "",
-		ForkChildCount:         nil,
-		Branches:               nil,
-		LastCommitOID:          "",
-		ImageSeq:               0,
-		ImageFiles:             nil,
-	})
+	d.SetSession(&chatstore.Session{CreatedAt: now, LastMessageAt: now, CheckpointLast: -1, CheckpointCP0: true})
 	if d.ResetReadlineHistory != nil {
 		d.ResetReadlineHistory()
 	}
@@ -169,6 +152,13 @@ func NewChat(d Deps) error {
 	if d.PrintWelcomeBanner != nil {
 		d.PrintWelcomeBanner()
 	}
+}
+
+func NewChat(d Deps) error {
+	if d.SetEphemeralSession != nil {
+		d.SetEphemeralSession(false)
+	}
+	startFreshSession(d)
 	return nil
 }
 
@@ -181,29 +171,7 @@ func TempChat(d Deps) error {
 		return fmt.Errorf("cannot create a temporary chat: the current chat already has messages")
 	}
 	d.SetEphemeralSession(true)
-	now := time.Now()
-	d.SetSession(&chatstore.Session{
-		ID:                     "",
-		Title:                  "",
-		CreatedAt:              now,
-		LastMessageAt:          now,
-		Messages:               nil,
-		CheckpointLast:         -1,
-		CheckpointCP0:          true,
-		CheckpointBranchSuffix: "",
-		ForkChildCount:         nil,
-		Branches:               nil,
-		LastCommitOID:          "",
-		ImageSeq:               0,
-		ImageFiles:             nil,
-	})
-	if d.ResetReadlineHistory != nil {
-		d.ResetReadlineHistory()
-	}
-	fmt.Fprint(d.Out, "\033[2J\033[H")
-	if d.PrintWelcomeBanner != nil {
-		d.PrintWelcomeBanner()
-	}
+	startFreshSession(d)
 	PrintSystem(d.Out, "temp session (in memory only; not saved to disk)")
 	return nil
 }

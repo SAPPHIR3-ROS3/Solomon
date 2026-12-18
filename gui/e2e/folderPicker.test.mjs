@@ -8,14 +8,15 @@ import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import react from "@vitejs/plugin-react";
 import { chromium } from "playwright-core";
+import { startDaemon } from "../tests/support/daemon.mjs";
 
 test("folder creation stays visible with short, long and filtered lists", async () => {
  const root = fileURLToPath(new URL("..", import.meta.url));
  const fixture = await mkdtemp(path.join(tmpdir(), "solomon-folder-picker-"));
- const loader = await createServer({ root, configFile: false, server: { middlewareMode: true, hmr: false } });
- let server, browser;
+ const home = await mkdtemp(path.join(tmpdir(), "solomon-folder-picker-home-"));
+ let daemon, server, browser;
  try {
-  const { projectsPlugin } = await loader.ssrLoadModule("/projectsPlugin.ts");
+  daemon = await startDaemon(home);
   const fixturePlugin = { name: "folder-picker-fixture", configureServer(vite) {
     vite.middlewares.use("/__folder-test", async (_req, res) => {
       res.setHeader("Content-Type", "text/html");
@@ -27,7 +28,7 @@ test("folder creation stays visible with short, long and filtered lists", async 
       </script></body></html>`));
     });
   } };
-  server = await createServer({ root, configFile: false, plugins: [react(), projectsPlugin(), fixturePlugin], server: { host: "127.0.0.1", port: 0, hmr: false } });
+  server = await createServer({ root, configFile: false, plugins: [react(), fixturePlugin], server: { proxy: daemon.proxy, host: "127.0.0.1", port: 0, hmr: false } });
   await server.listen();
   const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
   const endpoint = `${origin}/__solomon/filesystem-directories`;
@@ -73,6 +74,6 @@ test("folder creation stays visible with short, long and filtered lists", async 
   await page.waitForFunction(() => document.querySelector('[aria-label="Folder path or search folders"]').value.endsWith('/Created from picker'));
   assert.ok((await stat(path.join(fixture, "Created from picker"))).isDirectory());
  } finally {
-  await browser?.close(); await server?.close(); await loader.close(); await rm(fixture, { recursive: true, force: true });
+  await browser?.close(); await server?.close(); await daemon?.stop(); await rm(fixture, { recursive: true, force: true }); await rm(home, { recursive: true, force: true });
  }
 });

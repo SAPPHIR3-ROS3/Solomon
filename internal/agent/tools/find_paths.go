@@ -37,39 +37,20 @@ func execFindPaths(ctx context.Context, env *Env, root string, a *findArgs) (any
 	var mu sync.Mutex
 	hits := make([]pathHit, 0, 64)
 	lim := newHeadLimiter(head)
-	workers := searchWorkerCount()
-	var wg sync.WaitGroup
-	for w := 0; w < workers; w++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for {
-				select {
-				case <-cctx.Done():
-					return
-				case c, ok := <-candidates:
-					if !ok {
-						return
-					}
-					okMatch, err := pathglob.Match(c.RelPath, pattern)
-					if err != nil || !okMatch {
-						continue
-					}
-					if !lim.allow() {
-						return
-					}
-					st, err := os.Stat(c.AbsPath)
-					if err != nil {
-						continue
-					}
-					mu.Lock()
-					hits = append(hits, pathHit{rel: c.RelPath, mtime: st.ModTime().UnixNano()})
-					mu.Unlock()
-				}
-			}
-		}()
-	}
-	wg.Wait()
+	forEachCandidate(cctx, candidates, func(c fileCandidate) bool {
+		if okMatch, err := pathglob.Match(c.RelPath, pattern); err != nil || !okMatch {
+			return true
+		}
+		if !lim.allow() {
+			return false
+		}
+		if st, err := os.Stat(c.AbsPath); err == nil {
+			mu.Lock()
+			hits = append(hits, pathHit{rel: c.RelPath, mtime: st.ModTime().UnixNano()})
+			mu.Unlock()
+		}
+		return true
+	})
 	if cctx.Err() != nil && len(hits) == 0 {
 		return nil, cctx.Err()
 	}

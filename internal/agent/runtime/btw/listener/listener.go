@@ -79,7 +79,7 @@ func (l *Listener) run() {
 			return
 		default:
 		}
-		if !ready(fd, 50*time.Millisecond) {
+		if !multiline.InputReady(fd, 50*time.Millisecond) {
 			continue
 		}
 		r, _, err := rd.ReadRune()

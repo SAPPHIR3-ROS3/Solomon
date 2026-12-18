@@ -250,10 +250,6 @@ func (r *Runtime) systemPrompt(disableThinking bool) (string, error) {
 			dump = strings.TrimSpace(dump + "\n---\n" + section)
 		}
 	}
-	absWorkspace := r.ProjRoot
-	if p, err := filepath.Abs(r.ProjRoot); err == nil {
-		absWorkspace = p
-	}
 	bridge := r.externalToolBridge()
 	legacyEnabled := r.legacyToolsEnabledInPrompt()
 	planningActive := r.Session != nil && r.Session.PlanningActive
@@ -286,33 +282,16 @@ func (r *Runtime) systemPrompt(disableThinking bool) (string, error) {
 		}
 	}
 	d := prompt.Data{
-		Tools:                 dump,
-		Syntax:                syntax,
-		LegacySyntax:          legacySyntax,
-		LegacyToolsEnabled:    legacyEnabled,
-		LegacyToolsForced:     legacyForced,
-		ExternalToolBridge:    bridge,
-		Language:              r.Cfg.EffectiveResponseLanguage(),
-		UserName:              strings.TrimSpace(r.Cfg.UserName),
-		DisableThinking:       disableThinking,
-		WorkspaceAbsolutePath: absWorkspace,
-		Anonymize:             anonymize,
-		Surface:               r.promptSurface(),
+		Tools:              dump,
+		Syntax:             syntax,
+		LegacySyntax:       legacySyntax,
+		LegacyToolsEnabled: legacyEnabled,
+		LegacyToolsForced:  legacyForced,
+		ExternalToolBridge: bridge,
+		DisableThinking:    disableThinking,
 	}
-	if r.Session != nil {
-		d.PlanningActive = r.Session.PlanningActive
-		d.ActivePlanName = r.Session.ActivePlanName
-		d.PlanImplementing = r.Session.PlanImplementing
-	}
-	if r.Instructions != nil && r.Session != nil {
-		notify := r.atIncludeNotifier()
-		sections, err := r.Instructions.BuildPromptSections(context.Background(), r.ProjRoot, r.ProjHex, r.Session.ActivatedInstructionDirs, notify)
-		if err != nil {
-			return "", err
-		}
-		d.CustomRules = sections.CustomRules
-		d.GlobalInstructions = sections.GlobalInstructions
-		d.RepoInstructions = sections.RepoInstructions
+	if err := r.fillPromptContext(&d); err != nil {
+		return "", err
 	}
 	var s string
 	switch agenttools.NormalizeMode(r.Mode) {
@@ -328,34 +307,37 @@ func (r *Runtime) systemPrompt(disableThinking bool) (string, error) {
 	return chatstore.ScrubLiteralImgPlaceholdersForAPI(s), nil
 }
 
-func (r *Runtime) systemPromptBtw(disableThinking bool) (string, error) {
-	absWorkspace := r.ProjRoot
+// fillPromptContext adds the workspace, user, plan and instruction context shared by every system prompt.
+func (r *Runtime) fillPromptContext(d *prompt.Data) error {
+	d.WorkspaceAbsolutePath = r.ProjRoot
 	if p, err := filepath.Abs(r.ProjRoot); err == nil {
-		absWorkspace = p
+		d.WorkspaceAbsolutePath = p
 	}
-	anonymize := r.Cfg != nil && r.Cfg.Anonymize
-	d := prompt.Data{
-		Language:              r.Cfg.EffectiveResponseLanguage(),
-		UserName:              strings.TrimSpace(r.Cfg.UserName),
-		DisableThinking:       disableThinking,
-		WorkspaceAbsolutePath: absWorkspace,
-		Anonymize:             anonymize,
-		Surface:               r.promptSurface(),
-	}
+	d.Language = r.Cfg.EffectiveResponseLanguage()
+	d.UserName = strings.TrimSpace(r.Cfg.UserName)
+	d.Anonymize = r.Cfg != nil && r.Cfg.Anonymize
+	d.Surface = r.promptSurface()
 	if r.Session != nil {
 		d.PlanningActive = r.Session.PlanningActive
 		d.ActivePlanName = r.Session.ActivePlanName
 		d.PlanImplementing = r.Session.PlanImplementing
 	}
 	if r.Instructions != nil && r.Session != nil {
-		notify := r.atIncludeNotifier()
-		sections, err := r.Instructions.BuildPromptSections(context.Background(), r.ProjRoot, r.ProjHex, r.Session.ActivatedInstructionDirs, notify)
+		sections, err := r.Instructions.BuildPromptSections(context.Background(), r.ProjRoot, r.ProjHex, r.Session.ActivatedInstructionDirs, r.atIncludeNotifier())
 		if err != nil {
-			return "", err
+			return err
 		}
 		d.CustomRules = sections.CustomRules
 		d.GlobalInstructions = sections.GlobalInstructions
 		d.RepoInstructions = sections.RepoInstructions
+	}
+	return nil
+}
+
+func (r *Runtime) systemPromptBtw(disableThinking bool) (string, error) {
+	d := prompt.Data{DisableThinking: disableThinking}
+	if err := r.fillPromptContext(&d); err != nil {
+		return "", err
 	}
 	s, err := prompt.RenderBtwSystem(d)
 	if err != nil {

@@ -66,19 +66,6 @@ func StartLazyWithOptions(stderr io.Writer, options *ManagerOptions) (*Manager, 
 	return newManager(cfg, stderr, options), nil
 }
 
-func Start(ctx context.Context, stderr io.Writer) (*Manager, error) {
-	return StartWithOptions(ctx, stderr, nil)
-}
-
-func StartWithOptions(ctx context.Context, stderr io.Writer, options *ManagerOptions) (*Manager, error) {
-	m, err := StartLazyWithOptions(stderr, options)
-	if err != nil {
-		return nil, err
-	}
-	_, _, err = m.Connect(ctx)
-	return m, err
-}
-
 func NewManager(ctx context.Context, cfg *Config, stderr io.Writer) *Manager {
 	return NewManagerWithOptions(ctx, cfg, stderr, nil)
 }

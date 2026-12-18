@@ -5,7 +5,6 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/roles"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 
 	"github.com/openai/openai-go/v2"
 )
@@ -20,14 +19,7 @@ func listSubAgentsOpenAI() openai.ChatCompletionToolUnionParam {
 	return nativeToolUnion("listSubAgents", listSubAgentsSummary(), map[string]any{}, nil)
 }
 
-func appendListSubAgentsDump(b *dumpBuilder) error {
-	sig, err := tooling.FuncSignature(signatureListSubAgents)
-	if err != nil {
-		return err
-	}
-	b.addBlock("listSubAgents", listSubAgentsSummary(), sig)
-	return nil
-}
+var listSubAgentsDump = toolDump{"listSubAgents", listSubAgentsSummary(), signatureListSubAgents}
 
 func execListSubAgents(env *Env, raw json.RawMessage) (any, error) {
 	_ = raw

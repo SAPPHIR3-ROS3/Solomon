@@ -103,15 +103,6 @@ func profile() termenv.Profile {
 	return lipgloss.DefaultRenderer().ColorProfile()
 }
 
-func renderStyle(st lipgloss.Style, s string) string {
-	initMu.Lock()
-	defer initMu.Unlock()
-	if !colorOn.Load() {
-		return s
-	}
-	return st.Render(s)
-}
-
 func renderThemeStyle(style func() lipgloss.Style, s string) string {
 	initMu.Lock()
 	defer initMu.Unlock()
@@ -123,13 +114,4 @@ func renderThemeStyle(style func() lipgloss.Style, s string) string {
 
 func colorEnabled() bool {
 	return colorOn.Load()
-}
-
-func renderStyles(fn func() string) string {
-	initMu.Lock()
-	defer initMu.Unlock()
-	if !colorOn.Load() {
-		return ""
-	}
-	return fn()
 }

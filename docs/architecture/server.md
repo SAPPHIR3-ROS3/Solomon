@@ -52,9 +52,9 @@ Customization, model and terminal routes are also daemon-owned:
 | `PUT /__solomon/current-model`, `PUT /__solomon/model-visibility`, `POST /__solomon/connect-provider` | Change model/provider configuration. |
 | `GET /__solomon/terminal?path=...` (WebSocket upgrade) | Attach to a daemon-owned shell PTY with replay and resize. Add `mode=tui` for the Solomon REPL. |
 
-The browser and Wails GUI use these same daemon routes. The Vite middleware
-contains a development fallback for opening the frontend directly, but it is not
-the ownership boundary for a server-backed client; the Wails bridge exposes a private loopback gateway that forwards API requests,
+The browser and Wails GUI use these same daemon routes. The daemon owns every
+`/__solomon/*` path and answers unknown ones with 404; a standalone Vite server
+only proxies them to the running daemon. The Wails bridge exposes a private loopback gateway that forwards API requests,
 SSE streams and WebSockets to the current daemon. The gateway follows daemon
 state after a restart and adapts native `wails://wails` origins for older daemons.
 Closing the desktop window closes this gateway, while daemon-owned work continues.

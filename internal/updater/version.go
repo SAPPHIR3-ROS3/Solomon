@@ -3,6 +3,8 @@ package updater
 import (
 	"strconv"
 	"strings"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/versionkey"
 )
 
 func parseReleaseKey(tag string) []int {
@@ -35,26 +37,6 @@ func parseLeadingDigits(s string) (int, string) {
 	}
 	n, _ := strconv.Atoi(s[:i])
 	return n, s[i:]
-}
-
-func compareReleaseKeys(a, b []int) int {
-	n := len(a)
-	if len(b) > n {
-		n = len(b)
-	}
-	for i := 0; i < n; i++ {
-		var xa, xb int
-		if i < len(a) {
-			xa = a[i]
-		}
-		if i < len(b) {
-			xb = b[i]
-		}
-		if xa != xb {
-			return xa - xb
-		}
-	}
-	return 0
 }
 
 // IsDevelopmentVersion reports whether current identifies a local/development
@@ -92,5 +74,5 @@ func IsNewerRelease(latestTag, current string) bool {
 	if len(cur) == 0 {
 		return true
 	}
-	return compareReleaseKeys(latest, cur) > 0
+	return versionkey.Compare(latest, cur) > 0
 }

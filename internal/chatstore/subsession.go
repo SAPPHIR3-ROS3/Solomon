@@ -303,28 +303,8 @@ func WriteActiveSubagents(f *ActiveSubagentsFile) (err error) {
 }
 
 func ApplyTurnUsageDisplayToLastSubAssistant(s *SubSession, ctxTok, usrTok int64, ctxEst bool, reasonTok, respTok, totalTok, cachedPromptTok, cacheCreationPromptTok int64, outputTPS, ttftSecs, promptTPS, turnWallSecs float64) {
-	if s == nil {
-		return
-	}
-	for i := len(s.Messages) - 1; i >= 0; i-- {
-		if s.Messages[i].Role != "assistant" {
-			continue
-		}
-		m := &s.Messages[i]
-		m.TurnDisplaySaved = true
-		m.TurnContextTokens = ctxTok
-		m.TurnContextEst = ctxEst
-		m.TurnUserTokens = usrTok
-		m.TurnCachedPromptTokens = cachedPromptTok
-		m.TurnCacheCreationPromptTokens = cacheCreationPromptTok
-		m.TurnReasonTokens = reasonTok
-		m.TurnRespTokens = respTok
-		m.TurnTotalDisplay = totalTok
-		m.TurnOutputTPS = outputTPS
-		m.TurnTTFTSecs = ttftSecs
-		m.TurnPromptTPS = promptTPS
-		m.TurnWallDisplay = turnWallSecs
-		return
+	if s != nil {
+		ApplyTurnUsageDisplayToLastAssistant(&Session{Messages: s.Messages}, ctxTok, usrTok, ctxEst, reasonTok, respTok, totalTok, cachedPromptTok, cacheCreationPromptTok, outputTPS, ttftSecs, promptTPS, turnWallSecs)
 	}
 }
 

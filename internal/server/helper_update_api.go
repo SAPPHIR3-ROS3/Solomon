@@ -74,14 +74,7 @@ func (a *helperUpdateAPI) discardStaged() {
 }
 
 func (a *helperUpdateAPI) handle(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
-	if r.Method != http.MethodGet && r.Method != http.MethodPost {
-		w.Header().Set("Allow", "GET, POST")
-		writeAPIError(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
-		return
-	}
-	if r.Method == http.MethodPost && !terminalOriginAllowed(r) {
-		writeAPIError(w, http.StatusForbidden, errors.New("request origin is not allowed"))
+	if !updateRequestAllowed(w, r) {
 		return
 	}
 	automatic := a.automatic()

@@ -235,13 +235,31 @@ func RunInstall(opts InstallOpts) (err error) {
 	if err != nil {
 		return err
 	}
-	fm, err := ParseSkillFrontMatter(mdAbs)
+	if err := registerSkill(p, opts, skillKey, filepath.Base(filepath.Dir(mdAbs)), SkillEntry{
+		SourceRepo:   canonical,
+		SkillRelPath: skillRelDir,
+		ClonePath:    cloneAbs,
+		SkillMdPath:  mdAbs,
+		AuditSummary: auditSummary,
+		SkillSSHPage: pageURL,
+	}); err != nil {
+		return err
+	}
+	logging.Log(logging.INFO_LOG_LEVEL, "skill install complete", logging.LogOptions{Params: map[string]any{"scope": p.Scope, "repo": canonical, "folder": picked}})
+	if err := CleanupNPMCwdArtifacts(cwdSnap, picked); err != nil {
+		logging.Log(logging.WARNING_LOG_LEVEL, "skill install cwd cleanup failed", logging.LogOptions{Params: map[string]any{"err": err.Error(), "projRoot": opts.ProjRoot}})
+	}
+	return nil
+}
+
+func registerSkill(p *parsedAdd, opts InstallOpts, skillKey, fallbackName string, entry SkillEntry) error {
+	fm, err := ParseSkillFrontMatter(entry.SkillMdPath)
 	if err != nil {
 		return err
 	}
 	display := p.DisplayName
 	if strings.TrimSpace(display) == "" {
-		display = DisplayNameFromFrontMatter(fm, filepath.Base(filepath.Dir(mdAbs)))
+		display = DisplayNameFromFrontMatter(fm, fallbackName)
 	}
 	regPath, err := paths.SkillsRegistryPath()
 	if err != nil {
@@ -251,33 +269,16 @@ func RunInstall(opts InstallOpts) (err error) {
 	if err != nil {
 		return err
 	}
-	if err := WithRegistryLock(lockPath, regPath, func(r *Registry) error {
-		final := UniqueDisplayName(r, canonical, display, p.Scope, opts.ProjHex, skillKey)
-		entry := SkillEntry{
-			Name:         final,
-			SourceRepo:   canonical,
-			SkillRelPath: skillRelDir,
-			ClonePath:    cloneAbs,
-			SkillMdPath:  mdAbs,
-			FrontMatter:  fm,
-			AuditSummary: auditSummary,
-			SkillSSHPage: pageURL,
-			InstalledAt:  time.Now().UTC().Format(time.RFC3339),
-		}
+	return WithRegistryLock(lockPath, regPath, func(r *Registry) error {
+		entry.Name = UniqueDisplayName(r, entry.SourceRepo, display, p.Scope, opts.ProjHex, skillKey)
+		entry.FrontMatter = fm
+		entry.InstalledAt = time.Now().UTC().Format(time.RFC3339)
 		ApplyScope(r, p.Scope, opts.ProjHex, skillKey, entry)
 		if p.Scope == ScopeLocal {
-			mirror := paths.LocalSkillsMirrorPath(opts.ProjRoot)
-			return SaveMirrorJSON(mirror, ProjectEntries(r, opts.ProjHex))
+			return SaveMirrorJSON(paths.LocalSkillsMirrorPath(opts.ProjRoot), ProjectEntries(r, opts.ProjHex))
 		}
 		return nil
-	}); err != nil {
-		return err
-	}
-	logging.Log(logging.INFO_LOG_LEVEL, "skill install complete", logging.LogOptions{Params: map[string]any{"scope": p.Scope, "repo": canonical, "folder": picked}})
-	if err := CleanupNPMCwdArtifacts(cwdSnap, picked); err != nil {
-		logging.Log(logging.WARNING_LOG_LEVEL, "skill install cwd cleanup failed", logging.LogOptions{Params: map[string]any{"err": err.Error(), "projRoot": opts.ProjRoot}})
-	}
-	return nil
+	})
 }
 
 func cloneBaseDir(scope, projHex, projRoot string) (string, error) {

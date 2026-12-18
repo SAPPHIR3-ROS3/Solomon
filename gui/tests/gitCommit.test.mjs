@@ -9,22 +9,22 @@ import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import react from "@vitejs/plugin-react";
 import { chromium } from "playwright-core";
+import { startDaemon } from "./support/daemon.mjs";
 const guiRoot = fileURLToPath(new URL("..", import.meta.url));
 const executablePath = process.env.SOLOMON_TEST_BROWSER || ["/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome"].find(existsSync);
-const projectID = "a".repeat(64), previousHome = process.env.SOLOMON_HOME;
-let fixture, entry, workspace, loader, server, browser, url;
+const projectID = "a".repeat(64);
+let fixture, entry, workspace, daemon, server, browser, url;
 const git = (...args) => execFileSync("git", ["-C", workspace, ...args], { encoding: "utf8" }).trim();
 before(async () => {
   fixture = await mkdtemp(path.join(tmpdir(), "solomon-git-commit-"));
   entry = await mkdtemp(path.join(guiRoot, ".git-commit-test-"));
   workspace = path.join(fixture, "workspace");
   const home = path.join(fixture, "home");
-  await mkdir(workspace); await mkdir(home); process.env.SOLOMON_HOME = home;
+  await mkdir(workspace); await mkdir(home);
   await writeFile(path.join(home, "projectsId.json"), JSON.stringify({ [workspace]: projectID }));
   git("init"); git("config", "user.name", "UI Commit Test"); git("config", "user.email", "ui@example.com"); git("config", "commit.gpgsign", "false");
   await writeFile(path.join(workspace, "file.txt"), "initial"); git("add", "file.txt"); git("commit", "-m", "initial");
-  loader = await createServer({ root: guiRoot, configFile: false, cacheDir: path.join(fixture, "loader"), server: { middlewareMode: true, hmr: false } });
-  const { projectsPlugin } = await loader.ssrLoadModule("/projectsPlugin.ts");
+  daemon = await startDaemon(home);
   await writeFile(path.join(entry, "index.html"), '<div id="root"></div><script type="module" src="./entry.tsx"></script>');
   await writeFile(path.join(entry, "entry.tsx"), `
     import React from 'react'; import { createRoot } from 'react-dom/client';
@@ -43,13 +43,12 @@ before(async () => {
       return <GitHistoryView project={project} error="" gitStatus={status} gitStatusError="" gitStatusLoading={loading} history={history} loading={loading} />;
     } createRoot(document.getElementById('root')).render(<Harness />);
   `);
-  server = await createServer({ root: guiRoot, configFile: false, cacheDir: path.join(fixture, "browser"), plugins: [react(), projectsPlugin()], server: { host: "127.0.0.1", port: 0, hmr: false } });
+  server = await createServer({ root: guiRoot, configFile: false, cacheDir: path.join(fixture, "browser"), plugins: [react()], server: { host: "127.0.0.1", port: 0, hmr: false, proxy: daemon.proxy } });
   await server.listen(); url = `http://127.0.0.1:${server.httpServer.address().port}/${path.basename(entry)}/index.html`;
   browser = await chromium.launch({ executablePath, headless: true, args: ["--no-sandbox"] });
 });
 after(async () => {
-  await browser?.close(); await server?.close(); await loader?.close();
-  if (previousHome === undefined) delete process.env.SOLOMON_HOME; else process.env.SOLOMON_HOME = previousHome;
+  await browser?.close(); await server?.close(); await daemon?.stop();
   if (entry) await rm(entry, { recursive: true, force: true }); if (fixture) await rm(fixture, { recursive: true, force: true });
 });
 test("Commit UI creates a staged-only commit, blocks duplicate submission and refreshes history/status", async () => {

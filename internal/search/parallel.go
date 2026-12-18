@@ -9,7 +9,6 @@ import (
 const (
 	ParallelAdapterName    = "parallel"
 	ParallelSearchToolName = "web_search"
-	ParallelFetchToolName  = "web_fetch"
 )
 
 // ParallelAdapter translates Solomon's neutral request into the current

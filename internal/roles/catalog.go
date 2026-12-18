@@ -56,20 +56,6 @@ func CharacteristicSymbol(id string) string {
 	return id
 }
 
-var characteristicAbbrevs = map[string]string{
-	"world_knowledge":       "wk",
-	"reasoning":             "R",
-	"instruction_following": "IF",
-	"science_and_math":      "sci",
-	"real_cost":             "$",
-	"cost":                  "c",
-	"speed":                 "sp",
-	"long_horizon":          "lh",
-	"agentic_capabilities":  "Ag",
-	"taste":                 "t",
-	"consistency":           "co",
-}
-
 func CharacteristicColumn(id string) string {
 	return CharacteristicSymbol(id)
 }

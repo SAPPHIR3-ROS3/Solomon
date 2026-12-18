@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/openai/openai-go/v2"
 )
 
@@ -22,14 +21,7 @@ func switchModeOpenAI() openai.ChatCompletionToolUnionParam {
 	}, []string{"mode"})
 }
 
-func appendSwitchModeDump(b *dumpBuilder) error {
-	sig, err := tooling.FuncSignature(signatureSwitchMode)
-	if err != nil {
-		return err
-	}
-	b.addBlock("switchMode", "Switch between agent and chat modes after a cancellable countdown.", sig)
-	return nil
-}
+var switchModeDump = toolDump{"switchMode", "Switch between agent and chat modes after a cancellable countdown.", signatureSwitchMode}
 
 func execSwitchMode(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
 	var a switchModeArgs

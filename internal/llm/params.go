@@ -205,14 +205,6 @@ func ImagePlaceholder(seq int, imagePath string) string {
 	return images.PlaceholderBuffer(seq)
 }
 
-func CanonicalizeUserLineForStorage(line string, imageFiles map[int]string) string {
-	return images.CanonicalizeUserLineForStorage(line, imageFiles)
-}
-
-func NormalizeREPLBuffer(line []rune, pos int) ([]rune, int) {
-	return images.NormalizeREPLBuffer(line, pos)
-}
-
 // MessageParams builds OpenAI API message params from chatstore messages.
 // If imageFiles is non-nil and contains entries for [img-<n>] placeholders
 // found in user messages, those placeholders are replaced with image content parts.
@@ -436,10 +428,6 @@ func BackspaceOverImgTag(line []rune, pos int) ([]rune, int, bool) {
 
 func DeleteForwardOverImgTag(line []rune, pos int) ([]rune, int, bool) {
 	return images.DeleteImgTagForward(line, pos)
-}
-
-func ModelID(s string) shared.ChatModel {
-	return shared.ChatModel(s)
 }
 
 func PopulateAssistantTurnUsage(dst *chatstore.Message, system string, msgsPrior []chatstore.Message, u UsageStats) {

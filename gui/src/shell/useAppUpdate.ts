@@ -49,8 +49,8 @@ export async function updateRequest<T extends { error?: string } = UpdateStatus>
   }
 }
 
-export function useAppUpdate() {
-  const [status, setStatus] = useState<UpdateStatus | null>(null);
+export function useUpdateEndpoint<T extends { phase: string; error?: string }>(path: string, activePhases: string[], idleDelay: number, failureDelay: number, fallbackError: string) {
+  const [status, setStatus] = useState<T | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const actionInFlight = useRef(false);
@@ -60,55 +60,63 @@ export function useAppUpdate() {
     const controller = new AbortController();
     let timer: number | undefined;
     const poll = async () => {
-      let delay = 30_000;
+      let delay = idleDelay;
       const version = actionVersion.current;
       try {
-        const next = await updateRequest({}, controller.signal);
+        const next = await updateRequest<T>({}, controller.signal, path);
         if (controller.signal.aborted) return;
         if (!actionInFlight.current && version === actionVersion.current) {
           setStatus(next);
           setError("");
         }
-        if (next.phase === "checking" || next.phase === "downloading" || next.phase === "restarting") delay = 2000;
+        if (activePhases.includes(next.phase)) delay = 2000;
       } catch {
-        // Keep the update visible while the daemon restarts or reconnects.
-        delay = 2000;
+        delay = failureDelay;
       } finally {
         if (!controller.signal.aborted) timer = window.setTimeout(() => void poll(), delay);
       }
     };
     if (status?.phase) {
-      const active = status.phase === "checking" || status.phase === "downloading" || status.phase === "restarting";
-      timer = window.setTimeout(() => void poll(), active ? 2000 : 30_000);
+      timer = window.setTimeout(() => void poll(), activePhases.includes(status.phase) ? 2000 : idleDelay);
     } else {
       void poll();
     }
     return () => { controller.abort(); window.clearTimeout(timer); };
   }, [status?.phase]);
 
-  const busy = pending || status?.phase === "downloading" || status?.phase === "restarting";
-
-  async function act() {
-    if (!status || busy || actionInFlight.current) return;
+  async function post(body: Record<string, unknown>, silent = false) {
+    if (actionInFlight.current) return;
     actionInFlight.current = true;
     actionVersion.current += 1;
     setPending(true);
     setError("");
     try {
-      const next = await updateRequest({
+      setStatus(await updateRequest<T>({
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: status.phase === "ready" ? "install" : "download" }),
-      });
-      setStatus(next);
+        body: JSON.stringify(body),
+      }, undefined, path));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to update Solomon. Try again.");
+      if (!silent) setError(cause instanceof Error ? cause.message : fallbackError);
     } finally {
       actionInFlight.current = false;
       setPending(false);
     }
   }
 
-  return { status, error, busy, act };
+  return { status, error, pending, post };
+}
+
+export function useAppUpdate() {
+  const update = useUpdateEndpoint<UpdateStatus>("/__solomon/update", ["checking", "downloading", "restarting"], 30_000, 2000, "Unable to update Solomon. Try again.");
+  const { status } = update;
+  const busy = update.pending || status?.phase === "downloading" || status?.phase === "restarting";
+
+  async function act() {
+    if (!status || busy) return;
+    await update.post({ action: status.phase === "ready" ? "install" : "download" });
+  }
+
+  return { status, error: update.error, busy, act };
 }
 
 export type AppUpdate = ReturnType<typeof useAppUpdate>;

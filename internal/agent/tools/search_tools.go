@@ -8,7 +8,6 @@ import (
 	"unicode"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/compile"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/openai/openai-go/v2"
 )
 
@@ -138,14 +137,7 @@ func searchToolsOpenAI() openai.ChatCompletionToolUnionParam {
 	}, []string{"query"})
 }
 
-func appendSearchToolsDump(b *dumpBuilder) error {
-	sig, err := tooling.FuncSignature(signatureSearchTools)
-	if err != nil {
-		return err
-	}
-	b.addBlock("searchTools", "Discover deferred tools, SDK signatures for orchestrate scripts, and connected MCP schemas (MCP.<server>.<tool>). Invoke MCP tools from orchestrate with sdk.mcp.<tool>(intent, args); intent is separate from the remote argument dictionary.", sig)
-	return nil
-}
+var searchToolsDump = toolDump{"searchTools", "Discover deferred tools, SDK signatures for orchestrate scripts, and connected MCP schemas (MCP.<server>.<tool>). Invoke MCP tools from orchestrate with sdk.mcp.<tool>(intent, args); intent is separate from the remote argument dictionary.", signatureSearchTools}
 
 func execSearchTools(env *Env, raw json.RawMessage) (any, error) {
 	var a searchToolsArgs

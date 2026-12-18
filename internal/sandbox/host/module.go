@@ -26,10 +26,6 @@ type rpcResp struct {
 	Error  string          `json:"error,omitempty"`
 }
 
-func Register(ctx context.Context, r wazero.Runtime, caller ToolCaller) error {
-	return RegisterHandler(ctx, r, CallerHandler(caller))
-}
-
 func RegisterHandler(ctx context.Context, r wazero.Runtime, handler Handler) error {
 	builder := r.NewHostModuleBuilder("solomon")
 	builder.NewFunctionBuilder().
@@ -39,16 +35,6 @@ func RegisterHandler(ctx context.Context, r wazero.Runtime, handler Handler) err
 		Export("rpc")
 	_, err := builder.Instantiate(ctx)
 	return err
-}
-
-func CallerHandler(caller ToolCaller) Handler {
-	return func(ctx context.Context, req []byte) []byte {
-		tool, args, err := DecodeRequest(req)
-		if err != nil {
-			return Respond(nil, err)
-		}
-		return Respond(caller.Call(ctx, tool, args))
-	}
 }
 
 func DecodeRequest(b []byte) (string, json.RawMessage, error) {

@@ -7,7 +7,6 @@ import (
 	"syscall"
 )
 
-const detachedProcess = 0x00000008
 const createNoWindow = 0x08000000
 
 func configureSidecarProcess(cmd *exec.Cmd) {

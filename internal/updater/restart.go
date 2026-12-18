@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"runtime"
 	"strings"
-	"syscall"
 )
 
 var ErrRestartScheduled = errors.New("restart scheduled after update")
@@ -89,36 +88,6 @@ func defaultExecInstallRestart(ctx context.Context, tag string) error {
 	}
 }
 
-func execUnixInstallRestart(ctx context.Context, tag string) error {
-	if runtime.GOOS == "linux" {
-		return launchCoordinatedUpdate(tag)
-	}
-	_ = ctx
-	exe, err := restartExecutable()
-	if err != nil {
-		return err
-	}
-	cwd, err := os.Getwd()
-	if err != nil {
-		cwd = ""
-	}
-	args := append([]string(nil), os.Args[1:]...)
-	scriptPath, err := writeUnixInstallRestartScript(0, tag, cwd, exe, args)
-	if err != nil {
-		return err
-	}
-	bash, err := exec.LookPath("bash")
-	if err != nil {
-		_ = os.Remove(scriptPath)
-		return err
-	}
-	if err := syscall.Exec(bash, []string{"bash", scriptPath}, os.Environ()); err != nil {
-		_ = os.Remove(scriptPath)
-		return err
-	}
-	return nil
-}
-
 func launchUnixInstallRestart(ctx context.Context, pid int, tag, cwd, exe string, args []string, progress io.Writer) error {
 	_ = ctx
 	_ = progress
@@ -126,15 +95,7 @@ func launchUnixInstallRestart(ctx context.Context, pid int, tag, cwd, exe string
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command("bash", scriptPath)
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	if err := cmd.Start(); err != nil {
-		_ = os.Remove(scriptPath)
-		return err
-	}
-	go func() { _ = cmd.Wait(); _ = os.Remove(scriptPath) }()
-	return nil
+	return startScript(context.Background(), scriptPath, "bash", scriptPath)
 }
 
 func writeUnixInstallRestartScript(pid int, tag, cwd, exe string, args []string) (string, error) {
@@ -229,27 +190,17 @@ func scheduleRestartOnly(ctx context.Context, pid int, cwd, exe string, args []s
 		if err != nil {
 			return err
 		}
-		cmd := exec.CommandContext(ctx, "bash", scriptPath)
-		cmd.Stdout = os.Stdout
-		cmd.Stderr = os.Stderr
-		if err := cmd.Start(); err != nil {
-			_ = os.Remove(scriptPath)
+		if err := startScript(ctx, scriptPath, "bash", scriptPath); err != nil {
 			return err
 		}
-		go func() { _ = cmd.Wait(); _ = os.Remove(scriptPath) }()
 	case "windows":
 		scriptPath, err := writeWindowsRestartOnlyScript(pid, cwd, exe, args)
 		if err != nil {
 			return err
 		}
-		cmd := exec.CommandContext(ctx, windowsPowerShellExe(), "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", scriptPath)
-		cmd.Stdout = os.Stdout
-		cmd.Stderr = os.Stderr
-		if err := cmd.Start(); err != nil {
-			_ = os.Remove(scriptPath)
+		if err := startScript(ctx, scriptPath, windowsPowerShellExe(), "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", scriptPath); err != nil {
 			return err
 		}
-		go func() { _ = cmd.Wait(); _ = os.Remove(scriptPath) }()
 	default:
 		return fmt.Errorf("unsupported OS: %s", runtime.GOOS)
 	}
@@ -284,43 +235,43 @@ if ($Cwd) { Set-Location $Cwd }
 }
 
 func writeExecutableScript(body string) (string, error) {
-	f, err := os.CreateTemp("", "solomon-install-restart-*.sh")
+	return writeTempScript("solomon-install-restart-*.sh", body, 0o700)
+}
+
+func writePowerShellScript(body string) (string, error) {
+	return writeTempScript("solomon-install-restart-*.ps1", body, 0)
+}
+
+func writeTempScript(pattern, body string, mode os.FileMode) (string, error) {
+	f, err := os.CreateTemp("", pattern)
 	if err != nil {
 		return "", err
 	}
 	path := f.Name()
-	if _, err := f.WriteString(body); err != nil {
-		_ = f.Close()
-		_ = os.Remove(path)
-		return "", err
+	_, err = f.WriteString(body)
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
 	}
-	if err := f.Close(); err != nil {
-		_ = os.Remove(path)
-		return "", err
+	if err == nil && mode != 0 {
+		err = os.Chmod(path, mode)
 	}
-	if err := os.Chmod(path, 0o700); err != nil {
+	if err != nil {
 		_ = os.Remove(path)
 		return "", err
 	}
 	return path, nil
 }
 
-func writePowerShellScript(body string) (string, error) {
-	f, err := os.CreateTemp("", "solomon-install-restart-*.ps1")
-	if err != nil {
-		return "", err
+func startScript(ctx context.Context, scriptPath, name string, args ...string) error {
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	if err := cmd.Start(); err != nil {
+		_ = os.Remove(scriptPath)
+		return err
 	}
-	path := f.Name()
-	if _, err := f.WriteString(body); err != nil {
-		_ = f.Close()
-		_ = os.Remove(path)
-		return "", err
-	}
-	if err := f.Close(); err != nil {
-		_ = os.Remove(path)
-		return "", err
-	}
-	return path, nil
+	go func() { _ = cmd.Wait(); _ = os.Remove(scriptPath) }()
+	return nil
 }
 
 func psQuote(s string) string {

@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 const server = await createServer({ root: fileURLToPath(new URL("..", import.meta.url)), configFile: false, server: { middlewareMode: true, hmr: false }, esbuild: { jsx: "automatic" } });
 after(() => server.close());
 const { ReasoningControl } = await server.ssrLoadModule("/src/chat/ReasoningControl.tsx");
-const { reasoningFromPayload, resolveReasoning } = await server.ssrLoadModule("/src/projects/reasoning.ts");
+const { reasoningFromPayload } = await server.ssrLoadModule("/src/projects/reasoning.ts");
 function render(capability, extra = {}) {
  return renderToStaticMarkup(createElement(ReasoningControl, { capability, value: "low", open: true, onChange() {}, ...extra }));
 }
@@ -41,11 +41,9 @@ test("known unsupported hides slider but retains Fast", () => {
  assert.match(html, /Not supported/);
  assert.match(html, />Fast</);
 });
-test("payload preserves minimal, normalizes order and resolves invalid selection", () => {
+test("payload preserves minimal and normalizes order", () => {
  const cap = reasoningFromPayload({ model: { known: true, levels: ["high", "minimal", "high"], default: "high" } }).model;
  assert.deepEqual(cap.levels, ["minimal", "high"]);
- assert.equal(resolveReasoning("max", cap), "high");
- assert.equal(resolveReasoning("low", { known: true, levels: [] }), undefined);
 });
 
 test("Fast indicator requires model support even with a saved enabled preference", () => {

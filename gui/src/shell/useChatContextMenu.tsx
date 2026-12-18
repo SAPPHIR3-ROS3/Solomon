@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { clampMenuPoint, usePointMenuDismiss } from "./menus";
+import { copyText } from "../chat/chatClipboard";
 
 const CHAT_CONTEXT_MENU_HEIGHT = 120;
 const CHAT_CONTEXT_MENU_WIDTH = 200;
-const PROJECT_CONTEXT_MENU_EDGE_GAP = 8;
 
 type ChatContextMenu = {
   chatID: string;
@@ -30,21 +31,7 @@ export function useChatContextMenu({ onRenameChat, onDeleteChat }: {
   const [isDeletingChat, setIsDeletingChat] = useState(false);
   const chatDeleteCancelRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    if (!chatContextMenu) return;
-    const closeMenu = () => setChatContextMenu(null);
-    const closeOnEscape = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") closeMenu();
-    };
-    window.addEventListener("pointerdown", closeMenu);
-    window.addEventListener("resize", closeMenu);
-    window.addEventListener("keydown", closeOnEscape);
-    return () => {
-      window.removeEventListener("pointerdown", closeMenu);
-      window.removeEventListener("resize", closeMenu);
-      window.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [chatContextMenu]);
+  usePointMenuDismiss(!!chatContextMenu, () => setChatContextMenu(null));
 
   useEffect(() => {
     if (!chatDeletionDialog) return;
@@ -64,22 +51,7 @@ export function useChatContextMenu({ onRenameChat, onDeleteChat }: {
   }, [chatDeletionDialog, isDeletingChat]);
 
   function openChatContextMenu(projectID: string, chatID: string, title: string, x: number, y: number) {
-    setChatContextMenu({
-      chatID,
-      projectID,
-      title,
-      x: Math.max(PROJECT_CONTEXT_MENU_EDGE_GAP, Math.min(x, window.innerWidth - CHAT_CONTEXT_MENU_WIDTH - PROJECT_CONTEXT_MENU_EDGE_GAP)),
-      y: Math.max(PROJECT_CONTEXT_MENU_EDGE_GAP, Math.min(y, window.innerHeight - CHAT_CONTEXT_MENU_HEIGHT - PROJECT_CONTEXT_MENU_EDGE_GAP)),
-    });
-  }
-
-  async function copyChatID(chatID: string) {
-    try {
-      await navigator.clipboard.writeText(chatID);
-    } catch {
-      // The clipboard is unavailable on some non-secure browser previews.
-      window.prompt("Copy chat ID", chatID);
-    }
+    setChatContextMenu({ chatID, projectID, title, ...clampMenuPoint(x, y, CHAT_CONTEXT_MENU_WIDTH, CHAT_CONTEXT_MENU_HEIGHT) });
   }
 
   function renameChatFromContextMenu() {
@@ -137,7 +109,7 @@ export function useChatContextMenu({ onRenameChat, onDeleteChat }: {
           role="menu"
           style={{ left: chatContextMenu.x, top: chatContextMenu.y }}
         >
-          <button onClick={() => { void copyChatID(chatContextMenu.chatID); setChatContextMenu(null); }} role="menuitem" type="button">
+          <button onClick={() => { void copyText(chatContextMenu.chatID); setChatContextMenu(null); }} role="menuitem" type="button">
             Copy chat ID
           </button>
           <button onClick={renameChatFromContextMenu} role="menuitem" type="button">

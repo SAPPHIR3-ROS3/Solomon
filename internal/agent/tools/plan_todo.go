@@ -5,9 +5,6 @@ import (
 	"fmt"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/plan"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-
-	"github.com/openai/openai-go/v2"
 )
 
 func signatureAddTodo(name, todo, intent string) {}
@@ -28,66 +25,13 @@ type shaArgs struct {
 	SHA1 string `json:"sha1"`
 }
 
-func addTodoOpenAI() openai.ChatCompletionToolUnionParam {
-	return nativeToolUnion("addTodo", "Append an open todo as the last line of the plan file.", map[string]any{
-		"name": map[string]any{"type": "string", "description": "Plan filename"},
-		"todo": map[string]any{"type": "string", "description": "One-sentence todo"},
-	}, []string{"name", "todo"})
-}
+var addTodoDump = toolDump{"addTodo", "Append an open todo as the last line of the plan file.", signatureAddTodo}
 
-func todoListOpenAI() openai.ChatCompletionToolUnionParam {
-	return nativeToolUnion("todoList", "List open todos for the active or named plan.", map[string]any{
-		"name": map[string]any{"type": "string", "description": "Optional plan filename; defaults to active plan"},
-	}, []string{})
-}
+var todoListDump = toolDump{"todoList", "List open todos for the active or named plan.", signatureTodoList}
 
-func checkTodoOpenAI() openai.ChatCompletionToolUnionParam {
-	return nativeToolUnion("checkTodo", "Mark a todo done by SHA1.", map[string]any{
-		"sha1": map[string]any{"type": "string", "description": "SHA1 hex digest of the todo"},
-	}, []string{"sha1"})
-}
+var checkTodoDump = toolDump{"checkTodo", "Mark a todo done by SHA1.", signatureCheckTodo}
 
-func removeTodoOpenAI() openai.ChatCompletionToolUnionParam {
-	return nativeToolUnion("removeTodo", "Remove a todo line by SHA1.", map[string]any{
-		"sha1": map[string]any{"type": "string", "description": "SHA1 hex digest of the todo"},
-	}, []string{"sha1"})
-}
-
-func appendAddTodoDump(b *dumpBuilder) error {
-	sig, err := tooling.FuncSignature(signatureAddTodo)
-	if err != nil {
-		return err
-	}
-	b.addBlock("addTodo", "Append an open todo as the last line of the plan file.", sig)
-	return nil
-}
-
-func appendTodoListDump(b *dumpBuilder) error {
-	sig, err := tooling.FuncSignature(signatureTodoList)
-	if err != nil {
-		return err
-	}
-	b.addBlock("todoList", "List open todos for the active or named plan.", sig)
-	return nil
-}
-
-func appendCheckTodoDump(b *dumpBuilder) error {
-	sig, err := tooling.FuncSignature(signatureCheckTodo)
-	if err != nil {
-		return err
-	}
-	b.addBlock("checkTodo", "Mark a todo done by SHA1.", sig)
-	return nil
-}
-
-func appendRemoveTodoDump(b *dumpBuilder) error {
-	sig, err := tooling.FuncSignature(signatureRemoveTodo)
-	if err != nil {
-		return err
-	}
-	b.addBlock("removeTodo", "Remove a todo line by SHA1.", sig)
-	return nil
-}
+var removeTodoDump = toolDump{"removeTodo", "Remove a todo line by SHA1.", signatureRemoveTodo}
 
 func execAddTodo(env *Env, raw json.RawMessage) (any, error) {
 	var a addTodoArgs
@@ -101,25 +45,13 @@ func execAddTodo(env *Env, raw json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	b, err := readPlanBytes(p)
+	status, _, err := rewritePlanTodos(p, func(body string) (string, bool, error) {
+		return plan.AppendTodoLine(body, a.Todo), true, nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	meta, body, err := plan.ParseDocument(b)
-	if err != nil {
-		return nil, err
-	}
-	newBody := plan.AppendTodoLine(string(body), a.Todo)
-	sec := plan.ParseSections([]byte(newBody))
-	meta.Status = plan.StatusFromItems(sec.Todo.Checklist)
-	doc, err := plan.WriteDocument(meta, []byte(newBody))
-	if err != nil {
-		return nil, err
-	}
-	if err := writePlanBytes(p, doc); err != nil {
-		return nil, err
-	}
-	return map[string]any{"ok": true, "sha": plan.TodoSHA(a.Todo), "status": meta.Status}, nil
+	return map[string]any{"ok": true, "sha": plan.TodoSHA(a.Todo), "status": status}, nil
 }
 
 func execTodoList(env *Env, raw json.RawMessage) (any, error) {
@@ -149,45 +81,14 @@ func execTodoList(env *Env, raw json.RawMessage) (any, error) {
 }
 
 func execCheckTodo(env *Env, raw json.RawMessage) (any, error) {
-	var a shaArgs
-	if err := json.Unmarshal(raw, &a); err != nil {
-		return nil, err
-	}
-	if a.SHA1 == "" {
-		return nil, fmt.Errorf("sha1 is required")
-	}
-	p, err := findPlanByTodoSHA(env, a.SHA1)
-	if err != nil {
-		return map[string]any{"ok": false, "reason": "sha not found"}, nil
-	}
-	b, err := readPlanBytes(p)
-	if err != nil {
-		return nil, err
-	}
-	meta, body, err := plan.ParseDocument(b)
-	if err != nil {
-		return nil, err
-	}
-	newBody, ok, err := plan.ReplaceTodoChecked(string(body), a.SHA1)
-	if err != nil {
-		return nil, err
-	}
-	if !ok {
-		return map[string]any{"ok": false, "reason": "sha not found"}, nil
-	}
-	sec := plan.ParseSections([]byte(newBody))
-	meta.Status = plan.StatusFromItems(sec.Todo.Checklist)
-	doc, err := plan.WriteDocument(meta, []byte(newBody))
-	if err != nil {
-		return nil, err
-	}
-	if err := writePlanBytes(p, doc); err != nil {
-		return nil, err
-	}
-	return map[string]any{"ok": true, "status": meta.Status}, nil
+	return execTodoBySHA(env, raw, plan.ReplaceTodoChecked)
 }
 
 func execRemoveTodo(env *Env, raw json.RawMessage) (any, error) {
+	return execTodoBySHA(env, raw, plan.RemoveTodoLine)
+}
+
+func execTodoBySHA(env *Env, raw json.RawMessage, edit func(body, sha string) (string, bool, error)) (any, error) {
 	var a shaArgs
 	if err := json.Unmarshal(raw, &a); err != nil {
 		return nil, err
@@ -195,33 +96,39 @@ func execRemoveTodo(env *Env, raw json.RawMessage) (any, error) {
 	if a.SHA1 == "" {
 		return nil, fmt.Errorf("sha1 is required")
 	}
+	notFound := map[string]any{"ok": false, "reason": "sha not found"}
 	p, err := findPlanByTodoSHA(env, a.SHA1)
 	if err != nil {
-		return map[string]any{"ok": false, "reason": "sha not found"}, nil
+		return notFound, nil
 	}
-	b, err := readPlanBytes(p)
-	if err != nil {
-		return nil, err
-	}
-	meta, body, err := plan.ParseDocument(b)
-	if err != nil {
-		return nil, err
-	}
-	newBody, ok, err := plan.RemoveTodoLine(string(body), a.SHA1)
+	status, ok, err := rewritePlanTodos(p, func(body string) (string, bool, error) { return edit(body, a.SHA1) })
 	if err != nil {
 		return nil, err
 	}
 	if !ok {
-		return map[string]any{"ok": false, "reason": "sha not found"}, nil
+		return notFound, nil
 	}
-	sec := plan.ParseSections([]byte(newBody))
-	meta.Status = plan.StatusFromItems(sec.Todo.Checklist)
+	return map[string]any{"ok": true, "status": status}, nil
+}
+
+// rewritePlanTodos edits the plan body and recomputes its status from the todo checklist.
+func rewritePlanTodos(path string, edit func(body string) (string, bool, error)) (string, bool, error) {
+	b, err := readPlanBytes(path)
+	if err != nil {
+		return "", false, err
+	}
+	meta, body, err := plan.ParseDocument(b)
+	if err != nil {
+		return "", false, err
+	}
+	newBody, ok, err := edit(string(body))
+	if err != nil || !ok {
+		return "", ok, err
+	}
+	meta.Status = plan.StatusFromItems(plan.ParseSections([]byte(newBody)).Todo.Checklist)
 	doc, err := plan.WriteDocument(meta, []byte(newBody))
 	if err != nil {
-		return nil, err
+		return "", false, err
 	}
-	if err := writePlanBytes(p, doc); err != nil {
-		return nil, err
-	}
-	return map[string]any{"ok": true, "status": meta.Status}, nil
+	return meta.Status, true, writePlanBytes(path, doc)
 }

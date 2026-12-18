@@ -6,6 +6,7 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/repl/replhl"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
+	"github.com/charmbracelet/x/ansi"
 )
 
 const replGhostANSI = "\x1b[2m\x1b[90m"
@@ -140,7 +141,7 @@ func visualRowEnd(text []rune, start, maxCells int) int {
 	}
 	cells := 0
 	for i := start; i < len(text); i++ {
-		w := runeDisplayWidth(text[i])
+		w := runeCells(text[i])
 		if i > start && cells+w > maxCells {
 			return i
 		}
@@ -153,7 +154,7 @@ func (e *multilineEditor) textCellsFor(prompt string) int {
 	if e.width <= 1 {
 		return 1
 	}
-	cols := e.width - 1 - visibleCells(prompt)
+	cols := e.width - 1 - ansi.StringWidth(prompt)
 	if cols < 1 {
 		return 1
 	}
@@ -319,10 +320,10 @@ func (e *multilineEditor) cursorVisualInRows(rows []visualRow) (int, int) {
 		if e.col < row.start || e.col > end {
 			continue
 		}
-		cells := visibleCells(row.prompt) + runesCells(e.lines[e.row][row.start:e.col])
+		cells := ansi.StringWidth(row.prompt) + runesCells(e.lines[e.row][row.start:e.col])
 		return i, cells
 	}
-	return 0, visibleCells(e.promptFor(e.row))
+	return 0, ansi.StringWidth(e.promptFor(e.row))
 }
 
 func (e *multilineEditor) visualRows(prompt string, line []rune) int {
@@ -347,7 +348,9 @@ func (e *multilineEditor) visualRows(prompt string, line []rune) int {
 func runesCells(rs []rune) int {
 	total := 0
 	for _, r := range rs {
-		total += runeDisplayWidth(r)
+		total += runeCells(r)
 	}
 	return total
 }
+
+func runeCells(r rune) int { return ansi.StringWidth(string(r)) }

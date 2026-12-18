@@ -15,6 +15,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
 )
@@ -312,7 +314,7 @@ func tail(path string, lines int) []string {
 		if index := strings.LastIndex(line, "\r"); index >= 0 {
 			line = line[index+1:]
 		}
-		line = strings.TrimRight(stripANSI(line), " \t")
+		line = strings.TrimRight(ansi.Strip(line), " \t")
 		if line == "" {
 			continue
 		}
@@ -322,24 +324,4 @@ func tail(path string, lines int) []string {
 		}
 	}
 	return out
-}
-
-func stripANSI(value string) string {
-	if !strings.Contains(value, "\x1b") {
-		return value
-	}
-	var builder strings.Builder
-	for index := 0; index < len(value); index++ {
-		if value[index] != 0x1b {
-			builder.WriteByte(value[index])
-			continue
-		}
-		if index+1 < len(value) && value[index+1] == '[' {
-			index += 2
-			for index < len(value) && (value[index] < '@' || value[index] > '~') {
-				index++
-			}
-		}
-	}
-	return builder.String()
 }

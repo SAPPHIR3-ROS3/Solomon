@@ -12,20 +12,14 @@ import (
 )
 
 func (a *API) handleSubagents(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodPost {
+	switch r.Method {
+	case http.MethodPost:
 		a.handleCreateSubagent(w, r)
-		return
+	case http.MethodGet:
+		writeSubagents(w)
+	default:
+		writeAPIError(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
 	}
-	if r.Method == http.MethodGet {
-		items, err := loadSubagents()
-		if err != nil {
-			writeAPIError(w, http.StatusInternalServerError, err)
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"subagents": items})
-		return
-	}
-	writeAPIError(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
 }
 
 func (a *API) handleCreateSubagent(w http.ResponseWriter, r *http.Request) {
@@ -39,48 +33,28 @@ func (a *API) handleCreateSubagent(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, http.StatusBadRequest, err)
 		return
 	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	cfg, err := config.Load()
-	if err != nil {
-		writeAPIError(w, http.StatusInternalServerError, err)
-		return
-	}
-	entry := config.SubagentRoleConfig{
-		Provider:    strings.TrimSpace(request.Provider),
-		Model:       strings.TrimSpace(request.Model),
-		Description: strings.TrimSpace(request.Detail),
-		Scores:      map[string]int{},
-	}
-	for _, score := range request.Scores {
-		id := strings.TrimSpace(score.ID)
-		if _, exists := entry.Scores[id]; exists {
-			writeAPIError(w, http.StatusBadRequest, fmt.Errorf("duplicate characteristic %q", id))
-			return
+	a.mutateSubagents(w, "", func(cfg *config.Root, _ int) error {
+		entry := config.SubagentRoleConfig{
+			Provider:    strings.TrimSpace(request.Provider),
+			Model:       strings.TrimSpace(request.Model),
+			Description: strings.TrimSpace(request.Detail),
+			Scores:      map[string]int{},
 		}
-		entry.Scores[id] = score.Value
-	}
-	for _, id := range cfg.Roles.Table.Characteristics {
-		if _, exists := entry.Scores[id]; !exists {
-			writeAPIError(w, http.StatusBadRequest, fmt.Errorf("score required for %q", id))
-			return
+		for _, score := range request.Scores {
+			id := strings.TrimSpace(score.ID)
+			if _, exists := entry.Scores[id]; exists {
+				return fmt.Errorf("duplicate characteristic %q", id)
+			}
+			entry.Scores[id] = score.Value
 		}
-	}
-	cfg.Roles.Subagent = append(cfg.Roles.Subagent, entry)
-	if err := config.ValidateRoles(r.Context(), cfg); err != nil {
-		writeAPIError(w, http.StatusBadRequest, err)
-		return
-	}
-	if err := config.Save(cfg); err != nil {
-		writeAPIError(w, http.StatusInternalServerError, err)
-		return
-	}
-	items, err := loadSubagents()
-	if err != nil {
-		writeAPIError(w, http.StatusInternalServerError, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"subagents": items})
+		for _, id := range cfg.Roles.Table.Characteristics {
+			if _, exists := entry.Scores[id]; !exists {
+				return fmt.Errorf("score required for %q", id)
+			}
+		}
+		cfg.Roles.Subagent = append(cfg.Roles.Subagent, entry)
+		return config.ValidateRoles(r.Context(), cfg)
+	})
 }
 
 func (a *API) handleUpdateSubagent(w http.ResponseWriter, r *http.Request) {
@@ -101,47 +75,24 @@ func (a *API) handleUpdateSubagent(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, http.StatusBadRequest, errors.New("id is required"))
 		return
 	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	index, err := subagentIndex(request.ID)
-	if err != nil {
-		writeAPIError(w, http.StatusBadRequest, err)
-		return
-	}
-	cfg, err := config.Load()
-	if err != nil || index >= len(cfg.Roles.Subagent) {
-		if err == nil {
-			err = errors.New("subagent not found")
+	a.mutateSubagents(w, request.ID, func(cfg *config.Root, index int) error {
+		role := &cfg.Roles.Subagent[index]
+		role.Description = strings.TrimSpace(request.Detail)
+		if role.Scores == nil {
+			role.Scores = map[string]int{}
 		}
-		writeAPIError(w, http.StatusBadRequest, err)
-		return
-	}
-	cfg.Roles.Subagent[index].Description = strings.TrimSpace(request.Detail)
-	if cfg.Roles.Subagent[index].Scores == nil {
-		cfg.Roles.Subagent[index].Scores = map[string]int{}
-	}
-	for _, score := range request.Scores {
-		id := strings.TrimSpace(score.ID)
-		if !roles.IsKnownCharacteristic(id) {
-			writeAPIError(w, http.StatusBadRequest, fmt.Errorf("unknown characteristic %q", id))
-			return
+		for _, score := range request.Scores {
+			id := strings.TrimSpace(score.ID)
+			if !roles.IsKnownCharacteristic(id) {
+				return fmt.Errorf("unknown characteristic %q", id)
+			}
+			if err := roles.ValidateScoreValue(id, score.Value); err != nil {
+				return err
+			}
+			role.Scores[id] = score.Value
 		}
-		if err := roles.ValidateScoreValue(id, score.Value); err != nil {
-			writeAPIError(w, http.StatusBadRequest, err)
-			return
-		}
-		cfg.Roles.Subagent[index].Scores[id] = score.Value
-	}
-	if err := config.Save(cfg); err != nil {
-		writeAPIError(w, http.StatusInternalServerError, err)
-		return
-	}
-	items, err := loadSubagents()
-	if err != nil {
-		writeAPIError(w, http.StatusInternalServerError, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"subagents": items})
+		return nil
+	})
 }
 
 type apiScorePatchRequest struct {
@@ -161,26 +112,48 @@ func (a *API) handleDeleteSubagent(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, http.StatusBadRequest, err)
 		return
 	}
+	if strings.TrimSpace(request.ID) == "" {
+		writeAPIError(w, http.StatusBadRequest, errors.New("id is required"))
+		return
+	}
+	a.mutateSubagents(w, request.ID, func(cfg *config.Root, index int) error {
+		cfg.Roles.Subagent = append(cfg.Roles.Subagent[:index], cfg.Roles.Subagent[index+1:]...)
+		return nil
+	})
+}
+
+func (a *API) mutateSubagents(w http.ResponseWriter, id string, mutate func(cfg *config.Root, index int) error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	index, err := subagentIndex(request.ID)
-	if err != nil {
-		writeAPIError(w, http.StatusBadRequest, err)
-		return
+	index := -1
+	if id != "" {
+		var err error
+		if index, err = subagentIndex(id); err != nil {
+			writeAPIError(w, http.StatusBadRequest, err)
+			return
+		}
 	}
 	cfg, err := config.Load()
-	if err != nil || index >= len(cfg.Roles.Subagent) {
-		if err == nil {
-			err = errors.New("subagent not found")
-		}
+	if err != nil {
+		writeAPIError(w, http.StatusInternalServerError, err)
+		return
+	}
+	if index >= len(cfg.Roles.Subagent) {
+		writeAPIError(w, http.StatusBadRequest, errors.New("subagent not found"))
+		return
+	}
+	if err := mutate(cfg, index); err != nil {
 		writeAPIError(w, http.StatusBadRequest, err)
 		return
 	}
-	cfg.Roles.Subagent = append(cfg.Roles.Subagent[:index], cfg.Roles.Subagent[index+1:]...)
 	if err := config.Save(cfg); err != nil {
 		writeAPIError(w, http.StatusInternalServerError, err)
 		return
 	}
+	writeSubagents(w)
+}
+
+func writeSubagents(w http.ResponseWriter) {
 	items, err := loadSubagents()
 	if err != nil {
 		writeAPIError(w, http.StatusInternalServerError, err)

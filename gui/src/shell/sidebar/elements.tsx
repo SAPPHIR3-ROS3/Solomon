@@ -183,8 +183,3 @@ export function CustomizationIcon() {
     </svg>
   );
 }
-type ProjectScrollThumb = {
-  height: number;
-  isVisible: boolean;
-  top: number;
-};

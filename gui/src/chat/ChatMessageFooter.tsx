@@ -3,7 +3,7 @@ import type { ChatMessage, ChatStats } from "./chatTypes";
 import { CheckIcon, CloseIcon, CopyIcon, InfoIcon } from "./ChatIcons";
 import { copyText } from "./chatClipboard";
 
-export function MessageFooter({ index, message, onRequestDelete, onRegenerate }: { index: number; message: ChatMessage; onRequestDelete?: () => void; onRegenerate?: () => void }) {
+export function MessageFooter({ message, onRequestDelete, onRegenerate }: { message: ChatMessage; onRequestDelete?: () => void; onRegenerate?: () => void }) {
   const [copied, setCopied] = useState(false);
   const [isStatsOpen, setIsStatsOpen] = useState(false);
   const statsRef = useRef<HTMLDivElement>(null);

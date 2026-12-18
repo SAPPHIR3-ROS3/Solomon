@@ -2,9 +2,10 @@ package config
 
 import (
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"strings"
 	"sync"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 )
 
 type modelVisibilityUpdate struct {
@@ -81,11 +82,4 @@ func (q *ModelVisibilityQueue) run() {
 		}
 		q.mu.Unlock()
 	}
-}
-
-var defaultModelVisibilityQueue = NewModelVisibilityQueue(UpdateModelVisibility)
-
-// QueueModelVisibility schedules a visibility update on the process-wide writer queue.
-func QueueModelVisibility(providerName, modelID string, enabled bool) error {
-	return defaultModelVisibilityQueue.Enqueue(providerName, modelID, enabled)
 }

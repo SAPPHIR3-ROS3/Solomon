@@ -4,9 +4,6 @@ import (
 	"encoding/json"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/plan"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-
-	"github.com/openai/openai-go/v2"
 )
 
 func signatureCreatePlan(name, goal string) {}
@@ -16,21 +13,7 @@ type createPlanArgs struct {
 	Goal string `json:"goal"`
 }
 
-func createPlanOpenAI() openai.ChatCompletionToolUnionParam {
-	return nativeToolUnion("createPlan", "Create a structured plan file with frontmatter and Goal section under the project plans directory.", map[string]any{
-		"name": map[string]any{"type": "string", "description": "Plan filename, e.g. feature.md"},
-		"goal": map[string]any{"type": "string", "description": "One-sentence goal for the feature or task"},
-	}, []string{"name", "goal"})
-}
-
-func appendCreatePlanDump(b *dumpBuilder) error {
-	sig, err := tooling.FuncSignature(signatureCreatePlan)
-	if err != nil {
-		return err
-	}
-	b.addBlock("createPlan", "Create a structured plan file with frontmatter and Goal section under the project plans directory.", sig)
-	return nil
-}
+var createPlanDump = toolDump{"createPlan", "Create a structured plan file with frontmatter and Goal section under the project plans directory.", signatureCreatePlan}
 
 func execCreatePlan(env *Env, raw json.RawMessage) (any, error) {
 	var a createPlanArgs

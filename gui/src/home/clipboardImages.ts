@@ -17,15 +17,6 @@ function imageFile(file: File): File[] {
   return type ? [new File([file], file.name, { type, lastModified: file.lastModified })] : [];
 }
 
-// While dragging, browsers protect file bytes; only item types may be visible.
-export function isImageFileDrag(data: DataTransfer): boolean {
-  const items = Array.from(data.items ?? []);
-  if (items.length) return items.some((item) => item.kind === "file" && (!item.type || item.type.startsWith("image/")));
-  const files = Array.from(data.files ?? []);
-  if (files.length) return files.some((file) => file.type.startsWith("image/"));
-  return Array.from(data.types ?? []).includes("Files");
-}
-
 export function nativeImageDropPaths(data: DataTransfer): string[] {
   const uris = data.getData("text/uri-list");
   const text = uris || data.getData("text/plain");
@@ -43,20 +34,6 @@ export function nativeImageDropPaths(data: DataTransfer): string[] {
     else if ((line.startsWith('"') && line.endsWith('"')) || (line.startsWith("'") && line.endsWith("'"))) line = line.slice(1, -1);
     return /^(\/|[a-z]:[\\/])/i.test(line) && /\.(png|jpe?g|webp|gif)$/i.test(line) ? [line] : [];
   });
-}
-
-export function supportsNativeImageDrop(): boolean {
-  return Boolean(nativeBindings()?.ServerBridge?.ReadDroppedImages);
-}
-
-export async function readNativeDroppedImages(paths: string[]): Promise<File[]> {
-  const read = nativeBindings()?.ServerBridge?.ReadDroppedImages;
-  if (!read || !paths.length) return [];
-  const images = await read(paths);
-  return Promise.all(images.map(async (image) => {
-    const blob = await (await fetch(image.data)).blob();
-    return new File([blob], image.name, { type: blob.type });
-  }));
 }
 
 export async function readNativeClipboardImage(): Promise<File[]> {

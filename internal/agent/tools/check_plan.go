@@ -5,9 +5,6 @@ import (
 	"os"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/plan"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-
-	"github.com/openai/openai-go/v2"
 )
 
 func signatureCheckPlan(name string, full bool) {}
@@ -17,36 +14,9 @@ type checkPlanArgs struct {
 	Full *bool  `json:"full"`
 }
 
-func checkPlanOpenAI() openai.ChatCompletionToolUnionParam {
-	return nativeToolUnion("checkPlan", "Inspect plan status and remaining todos, or return full plan body.", map[string]any{
-		"name": map[string]any{"type": "string", "description": "Plan filename or path"},
-		"full": map[string]any{"type": "boolean", "description": "If true, return entire plan markdown body"},
-	}, []string{"name"})
-}
+var checkPlanDump = toolDump{"checkPlan", "Inspect plan status and remaining todos, or return full plan body.", signatureCheckPlan}
 
-func deletePlanOpenAI() openai.ChatCompletionToolUnionParam {
-	return nativeToolUnion("deletePlan", "Delete a plan file from the project plans directory.", map[string]any{
-		"name": map[string]any{"type": "string", "description": "Plan filename or path"},
-	}, []string{"name"})
-}
-
-func appendCheckPlanDump(b *dumpBuilder) error {
-	sig, err := tooling.FuncSignature(signatureCheckPlan)
-	if err != nil {
-		return err
-	}
-	b.addBlock("checkPlan", "Inspect plan status and remaining todos, or return full plan body.", sig)
-	return nil
-}
-
-func appendDeletePlanDump(b *dumpBuilder) error {
-	sig, err := tooling.FuncSignature(signatureDeletePlan)
-	if err != nil {
-		return err
-	}
-	b.addBlock("deletePlan", "Delete a plan file from the project plans directory.", sig)
-	return nil
-}
+var deletePlanDump = toolDump{"deletePlan", "Delete a plan file from the project plans directory.", signatureDeletePlan}
 
 func signatureDeletePlan(name string) {}
 

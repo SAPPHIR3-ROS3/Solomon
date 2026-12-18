@@ -2,158 +2,23 @@ package skills
 
 import (
 	"fmt"
-	"math"
 	"os"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/bm25"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 )
 
-const bm25k1 = 1.2
-const bm25b = 0.75
-
-func tokenizeSearchText(s string) []string {
-	s = strings.ToLower(s)
-	var cur strings.Builder
-	var out []string
-	flush := func() {
-		if cur.Len() == 0 {
-			return
-		}
-		out = append(out, cur.String())
-		cur.Reset()
-	}
-	for _, r := range s {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) {
-			cur.WriteRune(r)
-		} else {
-			flush()
-		}
-	}
-	flush()
-	return out
-}
-
-type bm25Corpus struct {
-	docs     [][]string
-	docLen   []int
-	avgdl    float64
-	n        int
-	df       map[string]int
-	termFreq []map[string]int
-}
-
-func newBM25Corpus(documents []string) *bm25Corpus {
-	n := len(documents)
-	if n == 0 {
-		return &bm25Corpus{n: 0, df: map[string]int{}}
-	}
-	c := &bm25Corpus{
-		n:        n,
-		df:       map[string]int{},
-		docs:     make([][]string, n),
-		docLen:   make([]int, n),
-		termFreq: make([]map[string]int, n),
-	}
-	sumdl := 0
-	for i, raw := range documents {
-		toks := tokenizeSearchText(raw)
-		c.docs[i] = toks
-		c.docLen[i] = len(toks)
-		sumdl += len(toks)
-		f := map[string]int{}
-		seen := map[string]struct{}{}
-		for _, t := range toks {
-			f[t]++
-			if _, ok := seen[t]; !ok {
-				seen[t] = struct{}{}
-				c.df[t]++
-			}
-		}
-		c.termFreq[i] = f
-	}
-	c.avgdl = float64(sumdl) / float64(n)
-	if c.avgdl == 0 {
-		c.avgdl = 1
-	}
-	return c
-}
-
-func (c *bm25Corpus) scoreDoc(docI int, qterms []string) float64 {
-	if docI < 0 || docI >= c.n {
-		return 0
-	}
-	dl := float64(c.docLen[docI])
-	f := c.termFreq[docI]
-	score := 0.0
-	for _, t := range qterms {
-		ft := f[t]
-		if ft == 0 {
-			continue
-		}
-		df := c.df[t]
-		idf := math.Log(1 + (float64(c.n)-float64(df)+0.5)/(float64(df)+0.5))
-		denom := float64(ft) + bm25k1*(1-bm25b+bm25b*dl/c.avgdl)
-		score += idf * (float64(ft) * (bm25k1 + 1)) / denom
-	}
-	return score
-}
-
-func (c *bm25Corpus) scoreCeiling(qterms []string) float64 {
-	var sum float64
-	for _, t := range qterms {
-		df, ok := c.df[t]
-		if !ok || df == 0 {
-			continue
-		}
-		idf := math.Log(1 + (float64(c.n)-float64(df)+0.5)/(float64(df)+0.5))
-		sum += idf * (bm25k1 + 1)
-	}
-	return sum
-}
-
-func (c *bm25Corpus) bestDocAndScore(qterms []string) (int, float64) {
-	if len(qterms) == 0 || c.n == 0 {
-		return 0, 0
-	}
-	besti := 0
-	best := -1.0
-	for i := 0; i < c.n; i++ {
-		s := c.scoreDoc(i, qterms)
-		if s > best {
-			best = s
-			besti = i
-		}
-	}
-	return besti, best
-}
-
-func trySkillSearchPhase(binds []SkillSlashBinding, docTexts []string, qterms []string, minNorm float64) (idx int, normalized float64, ok bool) {
-	if len(binds) != len(docTexts) {
+func trySkillSearchPhase(docTexts []string, qterms []string, minNorm float64) (int, float64, bool) {
+	corp := bm25.New(docTexts)
+	ranked := corp.Ranked(qterms)
+	if len(ranked) == 0 {
 		return 0, 0, false
 	}
-	corp := newBM25Corpus(docTexts)
-	idx, raw := corp.bestDocAndScore(qterms)
-	if raw <= 0 {
-		return 0, 0, false
-	}
-	ceil := corp.scoreCeiling(qterms)
-	if ceil <= 0 {
-		return 0, 0, false
-	}
-	normalized = raw / ceil
-	if normalized > 1 {
-		normalized = 1
-	}
-	if minNorm <= 0 {
-		return idx, normalized, true
-	}
-	if normalized < minNorm {
-		return idx, normalized, false
-	}
-	return idx, normalized, true
+	normalized := bm25.Normalize(ranked[0].Score, corp.Ceiling(qterms))
+	return ranked[0].Index, normalized, normalized > 0 && normalized >= minNorm
 }
 
 func skillSearchFullFileText(e *SkillEntry) string {
@@ -188,7 +53,7 @@ func SearchBestInstalledSkill(query string, projHex, projRoot string, minNormali
 	if q == "" {
 		return nil, fmt.Errorf("searchSkill: empty query")
 	}
-	qterms := tokenizeSearchText(q)
+	qterms := bm25.Tokenize(q)
 	if len(qterms) == 0 {
 		return nil, fmt.Errorf("searchSkill: query has no searchable terms")
 	}
@@ -209,13 +74,13 @@ func SearchBestInstalledSkill(query string, projHex, projRoot string, minNormali
 	for i := range binds {
 		textsDesc[i] = skillSearchDescriptionOnly(&binds[i].Entry)
 	}
-	idx, norm, ok := trySkillSearchPhase(binds, textsDesc, qterms, minNormalized)
+	idx, norm, ok := trySkillSearchPhase(textsDesc, qterms, minNormalized)
 	if !ok {
 		textsFull := make([]string, len(binds))
 		for i := range binds {
 			textsFull[i] = skillSearchFullFileText(&binds[i].Entry)
 		}
-		idx, norm, ok = trySkillSearchPhase(binds, textsFull, qterms, minNormalized)
+		idx, norm, ok = trySkillSearchPhase(textsFull, qterms, minNormalized)
 	}
 	if !ok {
 		if minNormalized > 0 {

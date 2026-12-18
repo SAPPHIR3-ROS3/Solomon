@@ -43,14 +43,7 @@ func fetchWebOpenAI() openai.ChatCompletionToolUnionParam {
 	}, []string{"url"})
 }
 
-func appendFetchWebDump(b *dumpBuilder) error {
-	sig, err := tooling.FuncSignature(signatureFetchWeb)
-	if err != nil {
-		return err
-	}
-	b.addBlock("fetchWeb", fetchMarkdownDescription, sig)
-	return nil
-}
+var fetchWebDump = toolDump{"fetchWeb", fetchMarkdownDescription, signatureFetchWeb}
 
 func execFetchWeb(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
 	var a fetchWebArgs

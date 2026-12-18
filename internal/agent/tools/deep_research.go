@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 
 	"github.com/openai/openai-go/v2"
 )
@@ -37,14 +36,7 @@ func deepResearchOpenAI() openai.ChatCompletionToolUnionParam {
 	}, []string{"query"})
 }
 
-func appendDeepResearchDump(b *dumpBuilder) error {
-	sig, err := tooling.FuncSignature(signatureDeepResearch)
-	if err != nil {
-		return err
-	}
-	b.addBlock("deepResearch", "Start a background deep research job with HTML report output.", sig)
-	return nil
-}
+var deepResearchDump = toolDump{"deepResearch", "Start a background deep research job with HTML report output.", signatureDeepResearch}
 
 func execDeepResearch(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
 	var a deepResearchArgs

@@ -107,7 +107,7 @@ Other retained requirements include in-app onboarding, workspace-wide filename s
 - **Browser:** consumes the daemon's frontend and APIs directly. Browser delivery already exists and is not a future `--static-dir` milestone.
 - **Wails desktop:** `gui/desktop/app/` calls `EnsureRunning` through the CLI, uses `DesktopFrontend()` for assets, and exposes a loopback API/WebSocket proxy through `ServerBridge.URL()`. Frontend requests normally reach the daemon through that proxy. If daemon discovery/asset forwarding fails, desktop frontend serving can fall back to embedded assets; this does not make backend operations available offline.
 - **Lifecycle:** one daemon owns the Solomon home lock; discovery/state is in `<SolomonHome>/run/server/state.json`. It is started/reused on demand rather than requiring launchd/systemd/Windows-service registration in this architecture.
-- **Development:** Vite and development middleware remain useful for fixtures and tests; they are not the production backend or proof of full integration.
+- **Development:** Vite serves only the frontend and proxies `/__solomon/*` to the daemon; browser tests run against a real daemon or explicit route fixtures.
 
 ### 3.2 Runtime and persistence
 
@@ -215,7 +215,7 @@ Validation must cover stream interruption/replay, ten rapid project switches, fi
 
 ### Risks
 
-- Large UI components and duplicated development middleware can drift from production APIs.
+- Large UI components can drift from production APIs.
 - Concurrent chats require per-chat/project isolation; do not introduce a global single-turn assumption.
 - Native tray availability differs across Linux desktops; document support and validate without manipulating the user's graphical session.
 - Windows pseudoconsole lifecycle and desktop WebSocket proxying need platform testing.

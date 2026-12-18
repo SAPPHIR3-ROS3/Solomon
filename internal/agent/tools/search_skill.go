@@ -5,7 +5,6 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/skills"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 
 	"github.com/openai/openai-go/v2"
 )
@@ -22,14 +21,7 @@ func searchSkillOpenAI() openai.ChatCompletionToolUnionParam {
 	}, []string{"query"})
 }
 
-func appendSearchSkillDump(b *dumpBuilder) error {
-	sig, err := tooling.FuncSignature(signatureSearchSkill)
-	if err != nil {
-		return err
-	}
-	b.addBlock("searchSkill", "BM25 search; two phases; score normalized [0,1]; min threshold from config (default 0.05).", sig)
-	return nil
-}
+var searchSkillDump = toolDump{"searchSkill", "BM25 search; two phases; score normalized [0,1]; min threshold from config (default 0.05).", signatureSearchSkill}
 
 func execSearchSkill(env *Env, raw json.RawMessage) (any, error) {
 	var a searchSkillArgs

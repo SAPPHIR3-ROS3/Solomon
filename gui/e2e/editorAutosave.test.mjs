@@ -8,11 +8,11 @@ import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import react from "@vitejs/plugin-react";
 import { chromium } from "playwright-core";
+import { startDaemon } from "../tests/support/daemon.mjs";
 
 const guiRoot = fileURLToPath(new URL("..", import.meta.url));
 const executablePath = process.env.SOLOMON_TEST_BROWSER || ["/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome"].find(existsSync);
-let fixture, entryDirectory, workspace, loader, server, browser, url;
-const previousHome = process.env.SOLOMON_HOME;
+let fixture, entryDirectory, workspace, daemon, server, browser, url;
 const projectA = { id: "a".repeat(64), name: "Project A", chats: [], chatCount: 0 };
 const projectB = { id: "b".repeat(64), name: "Project B", chats: [], chatCount: 0 };
 
@@ -29,10 +29,8 @@ before(async () => {
   await writeFile(path.join(workspace, "src", "nested", "draft.txt"), "");
   await writeFile(path.join(projectB.path, "other.txt"), "Other project");
   await writeFile(path.join(home, "projectsId.json"), JSON.stringify({ [workspace]: projectA.id, [projectB.path]: projectB.id }));
-  process.env.SOLOMON_HOME = home;
-  loader = await createServer({ root: guiRoot, configFile: false, server: { middlewareMode: true, hmr: false } });
-  const { projectsPlugin } = await loader.ssrLoadModule("/projectsPlugin.ts");
-  server = await createServer({ root: guiRoot, configFile: false, plugins: [react(), projectsPlugin()], server: { host: "127.0.0.1", port: 0 } });
+  daemon = await startDaemon(home);
+  server = await createServer({ root: guiRoot, configFile: false, plugins: [react()], server: { host: "127.0.0.1", port: 0, proxy: daemon.proxy } });
   await server.listen();
   url = `http://127.0.0.1:${server.httpServer.address().port}/editor-check`;
   browser = await chromium.launch({ executablePath, headless: true, args: ["--no-sandbox"] });
@@ -41,14 +39,12 @@ before(async () => {
 after(async () => {
   await browser?.close();
   await server?.close();
-  await loader?.close();
-  if (previousHome === undefined) delete process.env.SOLOMON_HOME;
-  else process.env.SOLOMON_HOME = previousHome;
+  await daemon?.stop();
   if (entryDirectory) await rm(entryDirectory, { recursive: true, force: true });
   if (fixture) await rm(fixture, { recursive: true, force: true });
 });
 
-async function editorPage(folderStates, pdfPreferences, filePositions) {
+async function editorPage(folderStates = new Map(), pdfPreferences = new Map(), filePositions = new Map()) {
   const context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
   const page = await context.newPage();
   page.setDefaultTimeout(7000);
@@ -62,7 +58,6 @@ async function editorPage(folderStates, pdfPreferences, filePositions) {
     return route.continue();
   });
   for (const [endpoint, values] of [["folder-state?panel=editor", folderStates], ["pdf-preferences", pdfPreferences], ["file-position?*", filePositions]]) {
-    if (!values) continue;
     await page.route(`**/__solomon/projects/*/${endpoint}`, (route) => {
       const request = route.request();
       const url = new URL(request.url());

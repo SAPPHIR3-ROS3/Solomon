@@ -10,7 +10,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -244,11 +243,4 @@ func TestDaemonRecoveryRejectsRedirects(t *testing.T) {
 	if _, err := serverruntime.ReadHealth(context.Background(), serverruntime.State{URL: redirect.URL}); err == nil || requests != 0 {
 		t.Fatalf("followed health redirect: requests=%d err=%v", requests, err)
 	}
-}
-
-func occupyWildcardPort() (net.Listener, error) {
-	if runtime.GOOS == "darwin" {
-		return net.Listen("tcp4", "0.0.0.0:0")
-	}
-	return net.Listen("tcp", "127.0.0.1:0")
 }

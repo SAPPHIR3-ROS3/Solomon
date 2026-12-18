@@ -15,12 +15,9 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/prompt/shellutils"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
-
-	"github.com/openai/openai-go/v2"
 )
 
 const shellAuthDiagnostics = "For gh auth status, keep the complete output and exit status. Check the underlying API error before concluding that credentials are invalid or expired, since DNS, proxy and Web policy failures can produce the same summary."
@@ -29,31 +26,7 @@ const shellDescription = "Run a shell command in the harness working directory. 
 
 func signatureShell(command string, trueshell ...bool) {}
 
-func shellOpenAI() openai.ChatCompletionToolUnionParam {
-	return nativeToolUnion("shell", shellDescription, map[string]any{
-		"command":   map[string]any{"type": "string", "description": "Shell command to run"},
-		"trueshell": map[string]any{"type": "boolean", "description": "Request user approval to run this command on the host instead of inside the sandbox. Defaults to false."},
-		"intent":    map[string]any{"type": "string", "description": "Brief phrase describing why this command is being run"},
-		"timeoutSeconds": map[string]any{
-			"type":        "integer",
-			"description": "Optional timeout in seconds for this command",
-		},
-		"filePaths": map[string]any{
-			"type":        "array",
-			"items":       map[string]any{"type": "string"},
-			"description": "Existing files or directories needed outside the workspace by this Windows AppContainer command. They must be allowed by the Files policy. For new files, declare the containing directory.",
-		},
-	}, []string{"command", "intent"})
-}
-
-func appendShellDump(b *dumpBuilder) error {
-	sig, err := tooling.FuncSignature(signatureShell)
-	if err != nil {
-		return err
-	}
-	b.addBlock("shell", shellDescription+" Requires intent (brief purpose). On Windows AppContainer, use filePaths for existing paths needed outside the workspace.", sig)
-	return nil
-}
+var shellDump = toolDump{"shell", shellDescription + " Requires intent (brief purpose). On Windows AppContainer, use filePaths for existing paths needed outside the workspace.", signatureShell}
 
 func execShell(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
 	var rawMap map[string]json.RawMessage

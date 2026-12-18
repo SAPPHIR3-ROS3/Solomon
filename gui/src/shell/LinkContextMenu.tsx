@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useFloatingMenu } from "./menus";
 import { externalLinkURL } from "../externalLinks";
 import { copyText } from "../chat/chatClipboard";
 
@@ -7,6 +8,7 @@ export function LinkContextMenu() {
   const [target, setTarget] = useState<{ url: string; anchor: HTMLElement; x: number; y: number } | null>(null);
   const [error, setError] = useState("");
   const menuRef = useRef<HTMLDivElement>(null);
+  useFloatingMenu(menuRef, target, () => setTarget(null));
   const close = () => { setTarget(null); target?.anchor.focus({ preventScroll: true }); };
 
   useEffect(() => {
@@ -23,29 +25,6 @@ export function LinkContextMenu() {
     document.addEventListener("contextmenu", show);
     return () => document.removeEventListener("contextmenu", show);
   }, []);
-
-  useEffect(() => {
-    if (!target) return;
-    const outside = (event: PointerEvent) => { if (!menuRef.current?.contains(event.target as Node)) setTarget(null); };
-    const dismiss = () => setTarget(null);
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("scroll", dismiss, true);
-    window.addEventListener("resize", dismiss);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("scroll", dismiss, true);
-      window.removeEventListener("resize", dismiss);
-    };
-  }, [target]);
-
-  useLayoutEffect(() => {
-    const menu = menuRef.current;
-    if (!target || !menu) return;
-    const bounds = menu.getBoundingClientRect();
-    menu.style.left = `${Math.max(8, Math.min(target.x, window.innerWidth - bounds.width - 8))}px`;
-    menu.style.top = `${Math.max(8, Math.min(target.y, window.innerHeight - bounds.height - 8))}px`;
-    menu.querySelector("button")?.focus();
-  }, [target]);
 
   if (!target) return null;
   return createPortal(<div ref={menuRef} className="project-context-menu" role="menu" aria-label="Link actions" style={{ left: target.x, top: target.y }} onContextMenu={event => event.preventDefault()} onKeyDown={event => {

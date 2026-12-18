@@ -107,35 +107,6 @@ func OrderModelIDs(ids []string) []string {
 	return append(out, other...)
 }
 
-func sortLabModelIDs(lab cursorLab, ids []string) []string {
-	if len(ids) == 0 {
-		return nil
-	}
-	type item struct {
-		id string
-		sc flagshipScore
-	}
-	items := make([]item, 0, len(ids))
-	for _, id := range ids {
-		sc := scoreLabModel(lab, id)
-		items = append(items, item{id: id, sc: sc})
-	}
-	sort.Slice(items, func(i, j int) bool {
-		if items[i].sc.ok != items[j].sc.ok {
-			return items[i].sc.ok
-		}
-		if !items[i].sc.ok {
-			return items[i].id < items[j].id
-		}
-		return flagshipBetter(items[i].sc, items[j].sc)
-	})
-	out := make([]string, len(items))
-	for i := range items {
-		out[i] = items[i].id
-	}
-	return out
-}
-
 func classifyCursorLab(id string) cursorLab {
 	m := strings.ToLower(strings.TrimSpace(id))
 	switch {

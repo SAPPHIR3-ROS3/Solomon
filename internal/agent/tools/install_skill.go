@@ -7,7 +7,6 @@ import (
 	"fmt"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/skills"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/openai/openai-go/v2"
 )
 
@@ -19,14 +18,7 @@ func installSkillOpenAI() openai.ChatCompletionToolUnionParam {
 	}, []string{"args"})
 }
 
-func appendInstallSkillDump(b *dumpBuilder) error {
-	sig, err := tooling.FuncSignature(signatureInstallSkill)
-	if err != nil {
-		return err
-	}
-	b.addBlock("installSkill", "Install a user-requested skill via the /add installer; args are /add arguments, including optional scope.", sig)
-	return nil
-}
+var installSkillDump = toolDump{"installSkill", "Install a user-requested skill via the /add installer; args are /add arguments, including optional scope.", signatureInstallSkill}
 
 func execInstallSkill(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
 	var a struct {

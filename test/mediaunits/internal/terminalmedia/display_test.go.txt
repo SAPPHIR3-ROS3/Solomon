@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mediaartifact"
 )
 
 func pngFixture(t *testing.T) []byte {
@@ -42,21 +43,21 @@ func TestExplicitMediaAndVideoPoster(t *testing.T) {
 		map[string]any{"type": "video", "path": "no-poster.mp4"},
 		map[string]any{"type": "text", "path": "ignore.txt"},
 	}}, "/project", nil)
-	want := "  Video: " + localPath("movie.mp4", "/project") + "\n  Media: " + localPath("no-poster.mp4", "/project") + " (no preview supplied)\n"
+	want := "  Video: " + mediaartifact.LocalPath("movie.mp4", "/project") + "\n  Media: " + mediaartifact.LocalPath("no-poster.mp4", "/project") + " (no preview supplied)\n"
 	if out.String() != want {
 		t.Fatalf("%q", out.String())
 	}
 }
 func TestLocalPaths(t *testing.T) {
 	for _, raw := range []string{"https://example.com/a.png", "data:image/png,abc", "//server/a.png", "#anchor"} {
-		if localPath(raw, "/root") != "" {
+		if mediaartifact.LocalPath(raw, "/root") != "" {
 			t.Fatal(raw)
 		}
 	}
-	if got := localPath("file:///tmp/a%20b.png", "/root"); got != localPath("/tmp/a b.png", "/root") {
+	if got := mediaartifact.LocalPath("file:///tmp/a%20b.png", "/root"); got != mediaartifact.LocalPath("/tmp/a b.png", "/root") {
 		t.Fatal(got)
 	}
-	if got := localPath("./a.png", "/root"); got != localPath("a.png", "/root") {
+	if got := mediaartifact.LocalPath("./a.png", "/root"); got != mediaartifact.LocalPath("a.png", "/root") {
 		t.Fatal(got)
 	}
 }

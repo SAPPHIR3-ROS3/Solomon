@@ -28,12 +28,3 @@ func EnsureUniversalTools(tools []openai.ChatCompletionToolUnionParam) []openai.
 	}
 	return out
 }
-
-func toolParamsHasName(tools []openai.ChatCompletionToolUnionParam, name string) bool {
-	for _, t := range tools {
-		if t.OfFunction != nil && t.OfFunction.Function.Name == name {
-			return true
-		}
-	}
-	return false
-}

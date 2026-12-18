@@ -80,7 +80,7 @@ const UserTurn = memo(function UserTurn({ entry, rateLimitNotice, ...handlers }:
   const actions = messageActions(entry, handlers);
   return (
     <>
-      <ChatMessageTurn checkpoint={entry.checkpoint} index={entry.index} message={entry.message} onOpenSubagent={actions.onOpenSubagent} onRegenerate={handlers.onRegenerate} onRequestDelete={actions.onRequestDelete} onStopTool={actions.onStopTool} />
+      <ChatMessageTurn checkpoint={entry.checkpoint} message={entry.message} onOpenSubagent={actions.onOpenSubagent} onRegenerate={handlers.onRegenerate} onRequestDelete={actions.onRequestDelete} onStopTool={actions.onStopTool} />
       {rateLimitNotice ? <RateLimitNotice raw={rateLimitNotice} /> : null}
     </>
   );
@@ -218,7 +218,7 @@ const AssistantTurn = memo(function AssistantTurn({
           <WorkedForCounter isLive={activeWorkedFor !== undefined} seconds={activeWorkedFor ?? footerMessage.workedFor!} />
         ) : null}
         {activeWorkedFor !== undefined ? null : (
-          <MessageFooter index={entries[entries.length - 1].index} message={footerMessage} />
+          <MessageFooter message={footerMessage} />
         )}
       </div>
     </div>
@@ -302,12 +302,12 @@ function AssistantMessageBlock({ checkpoint, isWorking = false, message, onOpenS
   );
 }
 
-function ChatMessageTurn({ checkpoint, index, message, onOpenSubagent, onRequestDelete, onRegenerate, onStopTool }: { checkpoint?: CheckpointMetadata; index: number; message: ChatMessage; onOpenSubagent?: (tool: ChatToolCall) => void; onRequestDelete?: () => void; onRegenerate?: () => void; onStopTool?: (toolID: string) => void }) {
+function ChatMessageTurn({ checkpoint, message, onOpenSubagent, onRequestDelete, onRegenerate, onStopTool }: { checkpoint?: CheckpointMetadata; message: ChatMessage; onOpenSubagent?: (tool: ChatToolCall) => void; onRequestDelete?: () => void; onRegenerate?: () => void; onStopTool?: (toolID: string) => void }) {
   return (
     <div className={`chat-turn is-${message.role}`} data-checkpoint={checkpoint?.label}>
       <ChatMessageBody checkpoint={checkpoint} message={message} onOpenSubagent={onOpenSubagent} onStopTool={onStopTool} />
       {message.status === "interrupted" ? <InterruptedGenerationMarker /> : null}
-      <MessageFooter index={index} message={message} onRegenerate={onRegenerate} onRequestDelete={onRequestDelete} />
+      <MessageFooter message={message} onRegenerate={onRegenerate} onRequestDelete={onRequestDelete} />
     </div>
   );
 }

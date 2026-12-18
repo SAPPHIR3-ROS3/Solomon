@@ -62,14 +62,6 @@ func (r *Runtime) cachedUpdateNotice() *updater.Notice {
 	return r.updateNotice
 }
 
-func (r *Runtime) resetUpdateCache() {
-	r.updateMu.Lock()
-	r.updateChecked = false
-	r.updateNotice = nil
-	r.updateCheckErr = nil
-	r.updateMu.Unlock()
-}
-
 func (r *Runtime) setPendingUpdateTag(tag string) {
 	r.pendingUpdateTag = strings.TrimSpace(tag)
 }

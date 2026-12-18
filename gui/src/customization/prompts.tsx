@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   fetchCustomizationPromptTemplate,
   fetchCustomizationPromptTemplates,
@@ -9,8 +9,8 @@ import {
   type PromptTemplate,
 } from "./rules";
 import { catalogMatches } from "./catalog";
+import { useScrollFades } from "./Filters";
 
-const FILTERS_FADE_DISTANCE = 12;
 
 export function SystemPromptsPanel({ query }: { query: string }) {
   const [items, setItems] = useState<CustomizationCatalogItem[]>([]);
@@ -22,12 +22,10 @@ export function SystemPromptsPanel({ query }: { query: string }) {
   const [draft, setDraft] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
-  const [leftFade, setLeftFade] = useState(0);
-  const [rightFade, setRightFade] = useState(0);
-  const scrollRef = useRef<HTMLDivElement | null>(null);
   const editorRef = useRef<HTMLTextAreaElement | null>(null);
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const visibleItems = items.filter((item) => catalogMatches(item, normalizedQuery));
+  const fades = useScrollFades([visibleItems.length]);
   const activeId = visibleItems.some((item) => item.id === selectedId) ? selectedId : (visibleItems[0]?.id ?? "");
 
   useEffect(() => {
@@ -76,36 +74,6 @@ export function SystemPromptsPanel({ query }: { query: string }) {
     if (activeId && selectedId !== activeId) setSelectedId(activeId);
   }, [activeId, selectedId]);
 
-  useEffect(() => {
-    const scrollport = scrollRef.current;
-    if (!scrollport) return;
-    const updateFades = () => {
-      const scrollableWidth = scrollport.scrollWidth - scrollport.clientWidth;
-      setLeftFade(Math.min(1, scrollport.scrollLeft / FILTERS_FADE_DISTANCE));
-      setRightFade(Math.min(1, Math.max(0, scrollableWidth - scrollport.scrollLeft) / FILTERS_FADE_DISTANCE));
-    };
-    const scrollFilters = (event: WheelEvent) => {
-      if (event.ctrlKey || event.deltaX !== 0 || event.deltaY === 0) return;
-      const maximum = scrollport.scrollWidth - scrollport.clientWidth;
-      const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
-        : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? scrollport.clientWidth : 1;
-      const next = Math.max(0, Math.min(maximum, scrollport.scrollLeft + event.deltaY * unit));
-      if (next === scrollport.scrollLeft) return;
-      event.preventDefault();
-      scrollport.scrollLeft = next;
-    };
-    const resizeObserver = new ResizeObserver(updateFades);
-    resizeObserver.observe(scrollport);
-    if (scrollport.firstElementChild) resizeObserver.observe(scrollport.firstElementChild);
-    scrollport.addEventListener("scroll", updateFades, { passive: true });
-    scrollport.addEventListener("wheel", scrollFilters, { passive: false });
-    updateFades();
-    return () => {
-      resizeObserver.disconnect();
-      scrollport.removeEventListener("scroll", updateFades);
-      scrollport.removeEventListener("wheel", scrollFilters);
-    };
-  }, [visibleItems.length]);
 
   useEffect(() => {
     if (!isEditing) return;
@@ -182,9 +150,9 @@ export function SystemPromptsPanel({ query }: { query: string }) {
 
       <div
         className="customization-filters-shell customization-prompt-picker-shell"
-        style={{ "--customization-filters-left-fade": leftFade, "--customization-filters-right-fade": rightFade } as CSSProperties}
+        style={fades.style}
       >
-        <div className="customization-filters-scrollport" ref={scrollRef}>
+        <div className="customization-filters-scrollport" ref={fades.ref}>
           <nav aria-label="System prompt templates" className="customization-filters" role="tablist">
             {visibleItems.map((item) => (
               <button

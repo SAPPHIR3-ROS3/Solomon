@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
+import { useFloatingMenu } from "../shell/menus";
 import type { ProjectResearch } from "../projects/projects";
 import { serverEndpoint } from "../platform";
 import { notifyError } from "../notifications/store";
@@ -12,31 +13,10 @@ export function useResearchContextMenu(projectID: string | undefined, onDeleted:
   const [target, setTarget] = useState<Target | null>(null);
   const [deleting, setDeleting] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  useFloatingMenu(menuRef, target, () => setTarget(null));
   const close = () => { setTarget(null); target?.anchor.focus({ preventScroll: true }); };
 
   useEffect(() => { setTarget(null); }, [projectID]);
-  useEffect(() => {
-    if (!target) return;
-    const outside = (event: PointerEvent) => { if (!menuRef.current?.contains(event.target as Node)) setTarget(null); };
-    const dismiss = () => setTarget(null);
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("scroll", dismiss, true);
-    window.addEventListener("resize", dismiss);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("scroll", dismiss, true);
-      window.removeEventListener("resize", dismiss);
-    };
-  }, [target]);
-
-  useLayoutEffect(() => {
-    const menu = menuRef.current;
-    if (!target || !menu) return;
-    const bounds = menu.getBoundingClientRect();
-    menu.style.left = `${Math.max(8, Math.min(target.x, window.innerWidth - bounds.width - 8))}px`;
-    menu.style.top = `${Math.max(8, Math.min(target.y, window.innerHeight - bounds.height - 8))}px`;
-    menu.querySelector("button")?.focus();
-  }, [target]);
 
   function open(event: MouseEvent<HTMLElement>, job: Pick<ProjectResearch, "id" | "title">) {
     if (!projectID || deleting) return;

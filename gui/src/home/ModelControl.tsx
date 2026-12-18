@@ -20,6 +20,7 @@ import type { AddProviderRequest } from "../settings/ModelsPage";
 import "./welcome-model.css";
 import { modelLabel } from "../projects/modelLabels";
 import { modelType, modelTypes, ModelTypeRail, type ModelType } from "./modelTypes";
+import { useDismiss } from "../shell/menus";
 
 const recentProvider = "__recent__";
 const emptyCatalog: ModelCatalog = { current: { provider: "", model: "" }, providers: [], recent: [] };
@@ -134,21 +135,7 @@ export function ModelControl({ onReasoningCapabilityChange, onFastModeAvailableC
     void fetchModelCatalog().catch(() => setLoadError(true));
   }, [isOpen]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const close = (event: PointerEvent) => {
-      if (!controlRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("pointerdown", close);
-    document.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.removeEventListener("pointerdown", close);
-      document.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [isOpen]);
+  useDismiss(controlRef, isOpen, () => setOpen(false));
 
   const recentModels = useMemo(() => {
     const seen = new Set<string>();

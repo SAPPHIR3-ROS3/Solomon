@@ -12,12 +12,6 @@ type Matcher interface {
 	Match(path string, isDir bool) bool
 }
 
-type DummyMatcher bool
-
-func (d DummyMatcher) Match(path string, isDir bool) bool {
-	return bool(d)
-}
-
 type gitIgnore struct {
 	ignorePatterns scanStrategy
 	acceptPatterns scanStrategy

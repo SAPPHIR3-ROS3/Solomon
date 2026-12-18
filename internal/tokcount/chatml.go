@@ -23,14 +23,18 @@ func messageOverhead(model string) (tokensPerMessage, tokensPerName int) {
 	return 3, 1
 }
 
-func encodeString(tkm interface{ Encode(string, []string, []string) []int }, s string) int64 {
+func encodeString(tkm interface {
+	Encode(string, []string, []string) []int
+}, s string) int64 {
 	if s == "" {
 		return 0
 	}
 	return int64(len(tkm.Encode(s, nil, nil)))
 }
 
-func encodeJSONField(tkm interface{ Encode(string, []string, []string) []int }, raw json.RawMessage) int64 {
+func encodeJSONField(tkm interface {
+	Encode(string, []string, []string) []int
+}, raw json.RawMessage) int64 {
 	if len(raw) == 0 {
 		return 0
 	}
@@ -39,15 +43,4 @@ func encodeJSONField(tkm interface{ Encode(string, []string, []string) []int }, 
 		return encodeString(tkm, asString)
 	}
 	return encodeString(tkm, string(raw))
-}
-
-func countMessageMap(tkm interface{ Encode(string, []string, []string) []int }, raw map[string]json.RawMessage, tokensPerName int) int64 {
-	var n int64
-	for key, val := range raw {
-		n += encodeJSONField(tkm, val)
-		if key == "name" {
-			n += int64(tokensPerName)
-		}
-	}
-	return n
 }

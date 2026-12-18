@@ -55,7 +55,7 @@ export function separateParallelEdges(svg: Document) {
     const cross = axis === "x" ? "y" : "x";
     const groups = new Map<string, { source: Box; target: Box; routes: Route[] }>();
     for (const route of routes) {
-      const { path, points } = route;
+      const { points } = route;
       const start = points[0], next = points[1], end = points.at(-1)!, previous = points.at(-2)!;
       const direction = Math.sign(end[axis] - start[axis]);
       if (!direction || Math.abs(start[cross] - next[cross]) >= epsilon || Math.abs(end[cross] - previous[cross]) >= epsilon) continue;

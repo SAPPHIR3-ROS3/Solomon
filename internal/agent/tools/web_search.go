@@ -11,7 +11,6 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/search"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 
 	"github.com/openai/openai-go/v2"
 )
@@ -35,27 +34,7 @@ type webSearchArgs struct {
 }
 
 func MergeWebSearchExtras(cfg *config.Root, engineKey string, tool map[string]any) map[string]any {
-	ek := strings.ToLower(strings.TrimSpace(engineKey))
-	out := map[string]any{}
-	if cfg != nil {
-		switch ek {
-		case "searxng":
-			if s := strings.TrimSpace(cfg.WebSearchBaseURL); s != "" {
-				out["baseURL"] = s
-			}
-		case "googlepse":
-			if s := strings.TrimSpace(cfg.WebSearchAPIKey); s != "" {
-				out["apiKey"] = s
-			}
-			if s := strings.TrimSpace(cfg.WebSearchCX); s != "" {
-				out["cx"] = s
-			}
-		case "brave", "bing":
-			if s := strings.TrimSpace(cfg.WebSearchAPIKey); s != "" {
-				out["apiKey"] = s
-			}
-		}
-	}
+	out := search.ConfigExtras(cfg, engineKey)
 	for k, v := range tool {
 		out[k] = v
 	}
@@ -92,14 +71,7 @@ func webSearchOpenAI() openai.ChatCompletionToolUnionParam {
 	}, []string{"query"})
 }
 
-func appendWebSearchDump(b *dumpBuilder) error {
-	sig, err := tooling.FuncSignature(signatureWebSearch)
-	if err != nil {
-		return err
-	}
-	b.addBlock("webSearch", webSearchDescription, sig)
-	return nil
-}
+var webSearchDump = toolDump{"webSearch", webSearchDescription, signatureWebSearch}
 
 func execWebSearch(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
 	var a webSearchArgs

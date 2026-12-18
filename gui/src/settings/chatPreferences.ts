@@ -128,7 +128,6 @@ export function setStartToolCallsCollapsed(enabled: boolean) { return setPrefere
 export function setStartReasoningCollapsed(enabled: boolean) { return setPreference("startReasoningCollapsed", enabled).catch(() => {}); }
 export function setComposerQuotaBars(enabled: boolean) { return setPreference("composerQuotaBars", enabled).catch(() => {}); }
 export function useGUIChatPreferencesState() { return useSyncExternalStore(subscribe, () => state, () => initialState); }
-export function useAutoCollapseToolCalls() { return useGUIChatPreferencesState().chat.autoCloseToolCalls; }
 export function useStartToolCallsCollapsed() { return useGUIChatPreferencesState().chat.startToolCallsCollapsed; }
 
 export function setFloatingLetters(enabled: boolean) { return setPreference("floatingLetters", enabled).catch(() => {}); }

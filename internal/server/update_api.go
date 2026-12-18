@@ -73,14 +73,7 @@ func (a *updateAPI) close() {
 }
 
 func (a *updateAPI) handle(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
-	if r.Method != http.MethodGet && r.Method != http.MethodPost {
-		w.Header().Set("Allow", "GET, POST")
-		writeAPIError(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
-		return
-	}
-	if r.Method == http.MethodPost && !terminalOriginAllowed(r) {
-		writeAPIError(w, http.StatusForbidden, errors.New("request origin is not allowed"))
+	if !updateRequestAllowed(w, r) {
 		return
 	}
 	a.mu.Lock()
@@ -178,4 +171,18 @@ func (p updateProgress) DownloadProgress(downloaded, total int64) {
 	p.api.mu.Lock()
 	defer p.api.mu.Unlock()
 	p.api.status.Downloaded, p.api.status.Total = downloaded, total
+}
+
+func updateRequestAllowed(w http.ResponseWriter, r *http.Request) bool {
+	w.Header().Set("Cache-Control", "no-store")
+	if r.Method != http.MethodGet && r.Method != http.MethodPost {
+		w.Header().Set("Allow", "GET, POST")
+		writeAPIError(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
+		return false
+	}
+	if r.Method == http.MethodPost && !terminalOriginAllowed(r) {
+		writeAPIError(w, http.StatusForbidden, errors.New("request origin is not allowed"))
+		return false
+	}
+	return true
 }

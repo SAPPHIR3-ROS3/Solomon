@@ -1,20 +1,19 @@
 package webfetch
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/search"
 )
 
 // MCPToolCaller is the narrow host-side surface needed by MCP-backed fetch
 // adapters. The concrete MCP manager stays outside this package so adapters
 // remain unit-testable without a live remote server.
-type MCPToolCaller interface {
-	CallInternalTool(ctx context.Context, serverName, toolName, intent string, args map[string]any) (any, error)
-}
+type MCPToolCaller = search.MCPToolCaller
 
 type fetchDocument struct {
 	URL         string

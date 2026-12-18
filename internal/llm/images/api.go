@@ -1,14 +1,15 @@
 package images
 
-import "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images/token"
+import (
+	"strings"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images/token"
+)
 
 const PayloadSep = token.PayloadSep
 
-type Token = token.Token
 type UserSegment = token.UserSegment
 type RuneBounds = token.RuneBounds
-
-var PlaceholderRE = token.ImgTagRE
 
 func DigestFromFile(path string) ([32]byte, error) {
 	return token.DigestFromFile(path)
@@ -28,14 +29,6 @@ func PlaceholderBuffer(seq int) string {
 
 func PlaceholderStored(seq int, digest [32]byte) string {
 	return token.PlaceholderStored(seq, digest)
-}
-
-func FindAllCompleteTokens(content string) []Token {
-	return token.FindAllCompleteTokens(content)
-}
-
-func TokenFileOK(tok Token, imageFiles map[int]string) bool {
-	return token.TokenFileOK(tok, imageFiles)
 }
 
 func CanonicalizeUserLineForStorage(line string, imageFiles map[int]string) string {
@@ -84,6 +77,10 @@ func RepairStripUserImageLiterals(content string, imageFiles map[int]string) str
 
 func CollectReferencedSeqs(content string) map[int]struct{} {
 	return token.CollectReferencedSeqs(content)
+}
+
+func FileHasImagePayload(path string) bool {
+	return token.FileHasImagePayload(strings.TrimSpace(path))
 }
 
 func MIMEForBinary(data []byte) (mime string, ok bool) {

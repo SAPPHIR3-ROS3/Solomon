@@ -21,10 +21,10 @@ var (
 	storedTokenRE   = regexp.MustCompile(`\[img-(\d+)\x{200b}([\x{E000}-\x{E0FF}]{32})\]`)
 	legacyHexRE     = regexp.MustCompile(`\[img-(\d+)\x{200b}([0-9a-f]{64})\]`)
 	completeTokenRE = storedTokenRE
-	ImgTagRE        = storedTokenRE
-	legacyBareRE    = regexp.MustCompile(`\[img-(\d+)\]`)
-	visibleBareRE   = regexp.MustCompile(`\[img-\d+\]`)
-	userLiteralRE   = regexp.MustCompile(`\[img-[^\]]*\]`)
+
+	legacyBareRE = regexp.MustCompile(`\[img-(\d+)\]`)
+
+	userLiteralRE = regexp.MustCompile(`\[img-[^\]]*\]`)
 )
 
 type Token struct {
@@ -126,10 +126,6 @@ func findStoredTokens(content string) []Token {
 	return out
 }
 
-func FindAllCompleteTokens(content string) []Token {
-	return findStoredTokens(content)
-}
-
 func TokenFileOK(tok Token, imageFiles map[int]string) bool {
 	if imageFiles == nil {
 		return false
@@ -138,7 +134,7 @@ func TokenFileOK(tok Token, imageFiles map[int]string) bool {
 	if !ok || path == "" {
 		return false
 	}
-	if !imageFileHasRecognizedBinaryPayload(path) {
+	if !FileHasImagePayload(path) {
 		return false
 	}
 	fileDigest, err := DigestFromFile(path)
@@ -148,7 +144,7 @@ func TokenFileOK(tok Token, imageFiles map[int]string) bool {
 	return fileDigest == tok.Digest
 }
 
-func imageFileHasRecognizedBinaryPayload(path string) bool {
+func FileHasImagePayload(path string) bool {
 	st, err := os.Stat(path)
 	if err != nil || !st.Mode().IsRegular() || st.Size() < 3 {
 		return false
@@ -184,7 +180,7 @@ func ExpandBareTagsForStorage(content string, imageFiles map[int]string) string 
 			return tag
 		}
 		path, ok := imageFiles[seq]
-		if !ok || !imageFileHasRecognizedBinaryPayload(path) {
+		if !ok || !FileHasImagePayload(path) {
 			return tag
 		}
 		digest, err := DigestFromFile(path)

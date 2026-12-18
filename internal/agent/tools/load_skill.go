@@ -7,7 +7,6 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/atmention"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/skills"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 
 	"github.com/openai/openai-go/v2"
 )
@@ -24,14 +23,7 @@ func loadSkillOpenAI() openai.ChatCompletionToolUnionParam {
 	}, []string{"name"})
 }
 
-func appendLoadSkillDump(b *dumpBuilder) error {
-	sig, err := tooling.FuncSignature(signatureLoadSkill)
-	if err != nil {
-		return err
-	}
-	b.addBlock("loadSkill", "Load installed agent skill body (markdown body only).", sig)
-	return nil
-}
+var loadSkillDump = toolDump{"loadSkill", "Load installed agent skill body (markdown body only).", signatureLoadSkill}
 
 func execLoadSkill(env *Env, raw json.RawMessage) (any, error) {
 	var a loadSkillArgs

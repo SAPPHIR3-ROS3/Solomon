@@ -5,14 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"net/http"
 	"os"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 )
 
 type chatRun struct {
@@ -98,12 +99,6 @@ func (r *chatRun) Emit(ev cievents.Event) {
 			r.unsubscribe(subscriber.id)
 		}
 	}
-}
-
-func (r *chatRun) rateLimit() string {
-	r.stateMu.Lock()
-	defer r.stateMu.Unlock()
-	return r.rateLimitNotice
 }
 
 func rateLimitNoticeFromEvent(ev cievents.Event) string {
@@ -266,47 +261,6 @@ func (a *chatAPI) streamChatRun(w http.ResponseWriter, r *http.Request, run *cha
 		}
 	}
 }
-
-type httpEventSink struct {
-	ctx     context.Context
-	events  chan cievents.Event
-	once    sync.Once
-	stateMu sync.RWMutex
-	closed  bool
-}
-
-func newHTTPEventSink(ctx context.Context) *httpEventSink {
-	return &httpEventSink{ctx: ctx, events: make(chan cievents.Event, 256)}
-}
-
-func (s *httpEventSink) Emit(ev cievents.Event) {
-	s.stateMu.RLock()
-	defer s.stateMu.RUnlock()
-	if s.closed {
-		return
-	}
-	select {
-	case s.events <- ev:
-	case <-s.ctx.Done():
-	}
-}
-
-func (s *httpEventSink) StreamMode() bool { return true }
-
-func (s *httpEventSink) Events() []cievents.Event { return nil }
-
-func (s *httpEventSink) FlushReport(cievents.ReportMeta, int, string, string, any) error { return nil }
-
-func (s *httpEventSink) Close() {
-	s.once.Do(func() {
-		s.stateMu.Lock()
-		s.closed = true
-		close(s.events)
-		s.stateMu.Unlock()
-	})
-}
-
-func (s *httpEventSink) EventsChannel() <-chan cievents.Event { return s.events }
 
 func apiEvent(typ string, fields map[string]any) cievents.Event {
 	event := cievents.Event{"v": cievents.SchemaVersion, "type": typ, "ts": time.Now().UTC().Format(time.RFC3339Nano)}

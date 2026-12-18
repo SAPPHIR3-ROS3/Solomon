@@ -8,8 +8,6 @@ import (
 	"strings"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-
-	"github.com/openai/openai-go/v2"
 )
 
 func signatureEditFile(path, oldString, newString string) {}
@@ -25,17 +23,6 @@ type editArgs struct {
 	Intent    string `json:"intent"`
 	Delete    bool   `json:"delete,omitempty"`
 	RenameTo  string `json:"renameTo,omitempty"`
-}
-
-func editFileOpenAI() openai.ChatCompletionToolUnionParam {
-	return nativeToolUnion("editFile", "Replace oldString once with newString; use empty oldString to create or overwrite; set delete=true with empty oldString and newString to remove the file at path; set renameTo to move or rename path.", map[string]any{
-		"path":      map[string]any{"type": "string", "description": "Path relative to project root"},
-		"oldString": map[string]any{"type": "string", "description": "Substring to replace once; empty means create/overwrite when delete is false; must be empty when delete is true or renameTo is set"},
-		"newString": map[string]any{"type": "string", "description": "New content or replacement text; must be empty when delete is true or renameTo is set"},
-		"delete":    map[string]any{"type": "boolean", "description": "When true, deletes the file at path; oldString and newString must be empty"},
-		"renameTo":  map[string]any{"type": "string", "description": "When set, renames or moves path to renameTo; oldString, newString must be empty and delete must be false"},
-		"intent":    map[string]any{"type": "string", "description": "Brief phrase describing the purpose of this edit, deletion, or rename"},
-	}, []string{"path", "intent"})
 }
 
 func appendEditFileDump(b *dumpBuilder) error {

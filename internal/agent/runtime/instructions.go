@@ -2,7 +2,6 @@ package agentruntime
 
 import (
 	"context"
-	"path/filepath"
 	"strings"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/atmention"
@@ -21,13 +20,6 @@ func (r *Runtime) atIncludeNotifier() *atmention.Notifier {
 		r.atSkipNotify = atmention.NewNotifier()
 	}
 	return r.atSkipNotify
-}
-
-func (r *Runtime) mergeAtIncludeNotifier(other *atmention.Notifier) {
-	if r == nil || other == nil {
-		return
-	}
-	r.atIncludeNotifier().Merge(other)
 }
 
 func (r *Runtime) flushAtIncludeNotices() {
@@ -100,12 +92,4 @@ func (r *Runtime) mergeSystemWithInstructions(customSys string) (string, error) 
 		return block, nil
 	}
 	return block + "\n\n" + customSys, nil
-}
-
-func (r *Runtime) activateInstructionsFromProjectRelPath(relPath string) {
-	if r.ProjRoot == "" || relPath == "" {
-		return
-	}
-	abs := filepath.Join(r.ProjRoot, filepath.FromSlash(relPath))
-	r.activateInstructionsFromAbsPath(abs)
 }
