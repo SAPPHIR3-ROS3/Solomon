@@ -46,8 +46,12 @@ func (r *Runtime) resumeRateLimitedAgents(ctx context.Context, agents []*chatsto
 		}
 		group.Wait()
 		for i, agent := range agents[:n] {
-			if failures[i] == nil {
-				failures[i] = r.deliverResumedAgentResult(agent, outputs[i])
+			if failures[i] != nil {
+				failures[i] = fmt.Errorf("resume subagent %s: %w", agent.ID, failures[i])
+				continue
+			}
+			if err := r.deliverResumedAgentResult(agent, outputs[i]); err != nil {
+				failures[i] = fmt.Errorf("deliver resumed result for subagent %s: %w", agent.ID, err)
 			}
 		}
 		if err := errors.Join(failures...); err != nil {

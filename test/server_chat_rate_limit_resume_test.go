@@ -104,11 +104,26 @@ func TestRateLimitResumeUsesProviderResetAndSavedSessions(t *testing.T) {
 	for _, want := range []string{"claude-grandchild", "claude-child", "claude-original"} {
 		select {
 		case model := <-requests:
+			t.Logf("received request for %q at %s relative to reset", model, time.Since(resetAt))
 			if model != want || time.Now().Before(resetAt) {
 				t.Fatalf("unexpected request %q before reset or in place of %q", model, want)
 			}
 		case <-time.After(resumeTimeout):
-			t.Fatalf("no request for %q after reset", want)
+			for _, id := range []string{"grandchild", "child"} {
+				agent, err := chatstore.FindSubSessionByID(projectID, id)
+				if err != nil {
+					t.Logf("cannot read subagent %s: %v", id, err)
+					continue
+				}
+				t.Logf("subagent %s status=%s messages=%d rate_limited=%t", id, agent.Status, len(agent.Messages), agent.RateLimitNotice != "")
+			}
+			parent, err := chatstore.ReadSession(projectID, chatID)
+			if err != nil {
+				t.Logf("cannot read parent chat: %v", err)
+			} else {
+				t.Logf("parent chat messages=%d rate_limited=%t", len(parent.Messages), parent.RateLimitNotice != "")
+			}
+			t.Fatalf("no request for %q after %s since reset", want, time.Since(resetAt))
 		}
 	}
 	deadline := time.Now().Add(resumeTimeout)

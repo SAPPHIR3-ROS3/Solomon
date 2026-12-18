@@ -202,6 +202,7 @@ func (a *chatAPI) waitForRateLimit(ctx context.Context, schedule *rateLimitSched
 		return
 	}
 	if err := a.resumeRateLimitedChat(run, projectID, root, surface, sess, target); err != nil {
+		logging.Log(logging.WARNING_LOG_LEVEL, "scheduled chat resume failed", logging.LogOptions{Params: map[string]any{"chat_id": chatID, "err": err.Error()}})
 		run.Emit(cievents.ErrorEvent(1, err.Error()))
 	}
 }
