@@ -197,68 +197,17 @@ Released under the [MIT License](LICENSE).
 
 ## Acknowledgements
 
-Thanks to the maintainers and contributors of the projects Solomon uses. The [Go manifest](go.mod) and npm lockfiles for the [GUI](gui/package-lock.json), [Cursor integration](integrations/cursor/package-lock.json), and [Claude integration](integrations/claude/package-lock.json) record the pinned versions. The inventory includes direct runtime and development dependencies.
+Thanks to the maintainers and contributors of the projects Solomon uses. The [Go manifest](go.mod) and npm lockfiles for the [GUI](gui/package-lock.json), [Cursor integration](integrations/cursor/package-lock.json), and [Claude integration](integrations/claude/package-lock.json) record the pinned versions. The inventory includes direct runtime and development dependencies. It also credits bundled assets.
 
-### Go modules
-
-| License | Module |
+| License | Projects and packages |
 | --- | --- |
-| Apache-2.0 | `github.com/openai/openai-go/v2`, `github.com/tetratelabs/wazero` |
+| Apache-2.0 | `github.com/openai/openai-go/v2`, `github.com/tetratelabs/wazero`, `@connectrpc/connect-node`, `pdfjs-dist`, `playwright-core`, `typescript` |
 | Apache-2.0 and MIT (code), CC-BY-4.0 (non-specification documentation) | `github.com/modelcontextprotocol/go-sdk` |
 | BSD-2-Clause | `github.com/godbus/dbus/v5`, `github.com/gorilla/websocket` |
 | BSD-3-Clause | `github.com/gofrs/flock`, `golang.org/x/image`, `golang.org/x/net`, `golang.org/x/oauth2`, `golang.org/x/sys`, `golang.org/x/term`, `google.golang.org/protobuf` |
-| MIT | `github.com/anthropics/anthropic-sdk-go`, `github.com/charmbracelet/bubbletea`, `github.com/charmbracelet/lipgloss`, `github.com/charmbracelet/x/ansi`, `github.com/chzyer/readline`, `github.com/creack/pty`, `github.com/JohannesKaufmann/html-to-markdown/v2`, `github.com/klippa-app/go-pdfium`, `github.com/muesli/termenv`, `github.com/ncruces/go-sqlite3`, `github.com/pelletier/go-toml/v2`, `github.com/pkoukk/tiktoken-go`, `github.com/rivo/uniseg`, `github.com/wailsapp/wails/v2`, `github.com/yuin/goldmark` |
+| MIT | `github.com/anthropics/anthropic-sdk-go`, `github.com/charmbracelet/bubbletea`, `github.com/charmbracelet/lipgloss`, `github.com/charmbracelet/x/ansi`, `github.com/chzyer/readline`, `github.com/creack/pty`, `github.com/JohannesKaufmann/html-to-markdown/v2`, `github.com/klippa-app/go-pdfium`, `github.com/muesli/termenv`, `github.com/ncruces/go-sqlite3`, `github.com/pelletier/go-toml/v2`, `github.com/pkoukk/tiktoken-go`, `github.com/rivo/uniseg`, `github.com/wailsapp/wails/v2`, `github.com/yuin/goldmark`, `@codemirror/autocomplete`, `@codemirror/commands`, `@codemirror/lang-go`, `@codemirror/language`, `@codemirror/legacy-modes`, `@codemirror/search`, `@codemirror/state`, `@codemirror/view`, `@lezer/highlight`, `@mermaid-js/mermaid-cli`, `@mermaid-js/mermaid-zenuml`, `@shikijs/core`, `@shikijs/engine-oniguruma`, `@shikijs/langs`, `@shikijs/types`, `@types/node`, `@types/react-dom`, `@types/react`, `@vitejs/plugin-react`, `@xterm/addon-fit`, `@xterm/xterm`, `esbuild`, `katex`, `mermaid`, `react-dom`, `react-markdown`, `react`, `rehype-katex`, `remark-gfm`, `remark-math`, `vite`, [Anime.js](site/assets/vendor/anime-LICENSE.md), [VSCode Icons](gui/public/vscode-icons/LICENSE.txt), [Cursor Agent protocol definitions and Go bindings](internal/auth/cursor/agentproto/NOTICE) |
 | MIT and Apache-2.0 (per file) | `gopkg.in/yaml.v3` |
-
-### npm packages
-
-| License | Package |
-| --- | --- |
-| Apache-2.0 | `@connectrpc/connect-node`, `pdfjs-dist`, `playwright-core`, `typescript` |
-| MIT | `@codemirror/autocomplete`, `@codemirror/commands`, `@codemirror/lang-go`, `@codemirror/language`, `@codemirror/legacy-modes`, `@codemirror/search`, `@codemirror/state`, `@codemirror/view`, `@lezer/highlight`, `@mermaid-js/mermaid-cli`, `@mermaid-js/mermaid-zenuml`, `@shikijs/core`, `@shikijs/engine-oniguruma`, `@shikijs/langs`, `@shikijs/types`, `@types/node`, `@types/react-dom`, `@types/react`, `@vitejs/plugin-react`, `@xterm/addon-fit`, `@xterm/xterm`, `esbuild`, `katex`, `mermaid`, `react-dom`, `react-markdown`, `react`, `rehype-katex`, `remark-gfm`, `remark-math`, `vite` |
+| MIT for the wrapper. See [CloakBrowser](https://github.com/CloakHQ/CloakBrowser) for binary terms. | [CloakBrowser](https://github.com/CloakHQ/CloakBrowser/blob/main/LICENSE) |
+| OFL-1.1 | [Inter](https://github.com/rsms/inter/blob/master/LICENSE.txt), [Instrument Serif](https://github.com/google/fonts/blob/main/ofl/instrumentserif/OFL.txt), and [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono/blob/master/OFL.txt) |
 | [Anthropic commercial terms](https://www.anthropic.com/legal/commercial-terms) | `@anthropic-ai/claude-agent-sdk` |
 | [Cursor SDK terms](https://cursor.com/terms-of-service) | `@cursor/sdk` |
-
-### Bundled assets and external projects
-
-| Project | License |
-| --- | --- |
-| [Anime.js](site/assets/vendor/anime-LICENSE.md) | MIT |
-| [VSCode Icons](gui/public/vscode-icons/LICENSE.txt) | MIT |
-| [Cursor Agent protocol definitions and Go bindings](internal/auth/cursor/agentproto/NOTICE) | MIT |
-| [Inter](https://github.com/rsms/inter/blob/master/LICENSE.txt), [Instrument Serif](https://github.com/google/fonts/blob/main/ofl/instrumentserif/OFL.txt), and [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono/blob/master/OFL.txt) | OFL-1.1 |
-| [CloakBrowser](https://github.com/CloakHQ/CloakBrowser/blob/main/LICENSE) | MIT for the wrapper. See [CloakBrowser](https://github.com/CloakHQ/CloakBrowser) for binary terms. |
-| [SQLite](https://www.sqlite.org/copyright.html) | Public domain for SQLite itself. The Go and WASM wrappers have separate licenses listed above. |
-| [PDFium](https://pdfium.googlesource.com/pdfium/+/refs/heads/main/LICENSE) | BSD-3-Clause, with separate notices for third-party code. |
-
-### Bundled syntax grammar sources
-
-| License | Project |
-| --- | --- |
-| Apache-2.0 | [moby/moby](https://github.com/moby/moby) |
-| BSD-3-Clause | [dart-lang/dart-syntax-highlight](https://github.com/dart-lang/dart-syntax-highlight) |
-| EPL-2.0 | [redhat-developer/vscode-java](https://github.com/redhat-developer/vscode-java) |
-| MIT | [daaain/Handlebars](https://github.com/daaain/Handlebars), [davidrios/pug-tmbundle](https://github.com/davidrios/pug-tmbundle), [dotenv-org/dotenv-vscode](https://github.com/dotenv-org/dotenv-vscode), [dotnet/csharp-tmLanguage](https://github.com/dotnet/csharp-tmLanguage), [dotnet/roslyn](https://github.com/dotnet/roslyn), [dustypomerleau/rust-syntax](https://github.com/dustypomerleau/rust-syntax), [emilast/vscode-logfile-highlighter](https://github.com/emilast/vscode-logfile-highlighter), [ionide/ionide-fsgrammar](https://github.com/ionide/ionide-fsgrammar), [James-Yu/LaTeX-Workshop](https://github.com/James-Yu/LaTeX-Workshop), [jeff-hykin/better-c-syntax](https://github.com/jeff-hykin/better-c-syntax), [jeff-hykin/better-cpp-syntax](https://github.com/jeff-hykin/better-cpp-syntax), [jeff-hykin/better-objc-syntax](https://github.com/jeff-hykin/better-objc-syntax) |
-| MIT | [jeff-hykin/better-objcpp-syntax](https://github.com/jeff-hykin/better-objcpp-syntax), [jeff-hykin/better-shell-syntax](https://github.com/jeff-hykin/better-shell-syntax), [jeff-hykin/better-snippet-syntax](https://github.com/jeff-hykin/better-snippet-syntax), [jlelong/vscode-latex-basics](https://github.com/jlelong/vscode-latex-basics), [jtbandes/swift-tmlanguage](https://github.com/jtbandes/swift-tmlanguage), [MagicStack/MagicPython](https://github.com/MagicStack/MagicPython), [microsoft/TypeScript-TmLanguage](https://github.com/microsoft/TypeScript-TmLanguage), [microsoft/vscode-markdown-tm-grammar](https://github.com/microsoft/vscode-markdown-tm-grammar), [mmims/language-batchfile](https://github.com/mmims/language-batchfile), [NVIDIA/cuda-cpp-grammar](https://github.com/NVIDIA/cuda-cpp-grammar), [PowerShell/EditorSyntax](https://github.com/PowerShell/EditorSyntax), [radium-v/Better-Less](https://github.com/radium-v/Better-Less) |
-| MIT | [RedCMD/YAML-Syntax-Highlighter](https://github.com/RedCMD/YAML-Syntax-Highlighter), [REditorSupport/vscode-R-syntax](https://github.com/REditorSupport/vscode-R-syntax), [Shopify/ruby-lsp](https://github.com/Shopify/ruby-lsp), [sumneko/lua.tmbundle](https://github.com/sumneko/lua.tmbundle), [textmate/git.tmbundle](https://github.com/textmate/git.tmbundle), [tgjones/shaders-tmLanguage](https://github.com/tgjones/shaders-tmLanguage) |
-| [MIT](https://github.com/JuliaEditorSupport/atom-language-julia/blob/HEAD/LICENSE.md) | [JuliaEditorSupport/atom-language-julia](https://github.com/JuliaEditorSupport/atom-language-julia) |
-| [TextMate Bundle License](https://github.com/KapitanOczywisty/language-php/blob/HEAD/LICENSE.md) | [KapitanOczywisty/language-php](https://github.com/KapitanOczywisty/language-php) |
-| [MIT](https://github.com/atom/language-clojure/blob/HEAD/LICENSE.md) | [atom/language-clojure](https://github.com/atom/language-clojure) |
-| [MIT](https://github.com/atom/language-coffee-script/blob/HEAD/LICENSE.md) | [atom/language-coffee-script](https://github.com/atom/language-coffee-script) |
-| [MIT](https://github.com/atom/language-sass/blob/HEAD/LICENSE.md) | [atom/language-sass](https://github.com/atom/language-sass) |
-| [TextMate Bundle License](https://github.com/atom/language-xml/blob/HEAD/LICENSE.md) | [atom/language-xml](https://github.com/atom/language-xml) |
-| [TextMate Bundle License](https://github.com/fadeevab/make.tmbundle/blob/HEAD/LICENSE.md) | [fadeevab/make.tmbundle](https://github.com/fadeevab/make.tmbundle) |
-| [Upstream license](https://github.com/kkos/oniguruma/blob/HEAD/COPYING) | [kkos/oniguruma](https://github.com/kkos/oniguruma) |
-| [MIT](https://github.com/microsoft/vscode-JSON.tmLanguage/blob/HEAD/LICENSE) | [microsoft/vscode-JSON.tmLanguage](https://github.com/microsoft/vscode-JSON.tmLanguage) |
-| [TextMate Bundle License](https://github.com/microsoft/vscode-css/blob/HEAD/LICENSE.txt) | [microsoft/vscode-css](https://github.com/microsoft/vscode-css) |
-| [MIT](https://github.com/microsoft/vscode-mssql/blob/HEAD/LICENSE.txt) | [microsoft/vscode-mssql](https://github.com/microsoft/vscode-mssql) |
-| [Upstream terms](https://github.com/textmate/asp.vb.net.tmbundle) | [textmate/asp.vb.net.tmbundle](https://github.com/textmate/asp.vb.net.tmbundle) |
-| [Upstream terms](https://github.com/textmate/c.tmbundle) | [textmate/c.tmbundle](https://github.com/textmate/c.tmbundle) |
-| [Upstream terms](https://github.com/textmate/diff.tmbundle) | [textmate/diff.tmbundle](https://github.com/textmate/diff.tmbundle) |
-| [Upstream terms](https://github.com/textmate/groovy.tmbundle) | [textmate/groovy.tmbundle](https://github.com/textmate/groovy.tmbundle) |
-| [Upstream terms](https://github.com/textmate/html.tmbundle) | [textmate/html.tmbundle](https://github.com/textmate/html.tmbundle) |
-| [Upstream terms](https://github.com/textmate/ini.tmbundle) | [textmate/ini.tmbundle](https://github.com/textmate/ini.tmbundle) |
-| [Upstream terms](https://github.com/textmate/perl.tmbundle) | [textmate/perl.tmbundle](https://github.com/textmate/perl.tmbundle) |
-| [MIT](https://github.com/trond-snekvik/vscode-rst/blob/HEAD/LICENSE.txt) | [trond-snekvik/vscode-rst](https://github.com/trond-snekvik/vscode-rst) |
-| [MIT](https://github.com/walles/git-commit-message-plus/blob/HEAD/LICENSE) | [walles/git-commit-message-plus](https://github.com/walles/git-commit-message-plus) |
-| [MIT](https://github.com/worlpaker/go-syntax/blob/HEAD/LICENSE) | [worlpaker/go-syntax](https://github.com/worlpaker/go-syntax) |
