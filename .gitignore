@@ -4,6 +4,9 @@
 /bin/
 /dist/
 *node_modules*
+/integrations/claude/.install.lock
+/integrations/claude/.installed
+/integrations/claude/.installed.tmp
 /gui/dist/
 /gui/desktop/dist/
 /gui/desktop/*.syso

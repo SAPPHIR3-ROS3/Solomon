@@ -33,16 +33,30 @@ func runtimeDir(ctx context.Context) (string, error) {
 		return "", err
 	}
 	// Another Solomon process may be running npm ci here; waiting must not outlive the caller.
+	err = withInstallLock(ctx, dir, func() error {
+		if err := extractSidecar(dir); err != nil {
+			return err
+		}
+		return installModules(ctx, dir)
+	})
+	return dir, err
+}
+
+func withInstallLock(ctx context.Context, dir string, install func() error) error {
 	lock := flock.New(filepath.Join(dir, ".install.lock"))
 	locked, err := lock.TryLockContext(ctx, 100*time.Millisecond)
 	if err != nil {
-		return "", err
+		return err
 	}
 	if !locked {
-		return "", ctx.Err()
+		return ctx.Err()
 	}
 	defer lock.Unlock()
-	err = fs.WalkDir(sidecarsrc.Files, ".", func(path string, entry fs.DirEntry, walkErr error) error {
+	return install()
+}
+
+func extractSidecar(dir string) error {
+	err := fs.WalkDir(sidecarsrc.Files, ".", func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil || path == "." {
 			return walkErr
 		}
@@ -60,34 +74,49 @@ func runtimeDir(ctx context.Context) (string, error) {
 		return os.WriteFile(target, data, 0o600)
 	})
 	if err != nil {
-		return "", fmt.Errorf("extract Claude sidecar: %w", err)
+		return fmt.Errorf("extract Claude sidecar: %w", err)
 	}
-	lockfile, err := sidecarsrc.Files.ReadFile("package-lock.json")
-	if err != nil {
-		return "", err
+	return nil
+}
+
+func installModules(ctx context.Context, dir string) error {
+	hash := sha256.New()
+	for _, name := range []string{"package.json", "package-lock.json"} {
+		data, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			return err
+		}
+		hash.Write(data)
+		hash.Write([]byte{0})
 	}
-	sum := sha256.Sum256(lockfile)
-	want := hex.EncodeToString(sum[:])
+	want := hex.EncodeToString(hash.Sum(nil))
 	stamp := filepath.Join(dir, ".installed")
 	// The stamp proves npm ci once succeeded; the SDK check catches node_modules removed since.
 	_, sdkErr := os.Stat(filepath.Join(dir, "node_modules", "@anthropic-ai", "claude-agent-sdk", "package.json"))
 	if current, err := os.ReadFile(stamp); err == nil && strings.TrimSpace(string(current)) == want && sdkErr == nil {
-		return dir, nil
+		return nil
 	}
 	// The stamp is written only after npm ci succeeds, so a failed or interrupted install is retried
 	// instead of leaving a partial node_modules that looks complete.
 	_ = os.Remove(stamp)
 	if err := npmCI(ctx, dir); err != nil {
-		return "", err
+		return err
 	}
 	tmp := stamp + ".tmp"
 	if err := os.WriteFile(tmp, []byte(want+"\n"), 0o600); err != nil {
-		return "", err
+		return err
 	}
-	if err := os.Rename(tmp, stamp); err != nil {
-		return "", err
+	return os.Rename(tmp, stamp)
+}
+
+// PrepareDependencies provisions both the active sidecar and the embedded
+// fallback used by installed binaries running outside the checkout.
+func PrepareDependencies(ctx context.Context) error {
+	if _, err := sourceDir(ctx); err != nil {
+		return err
 	}
-	return dir, nil
+	_, err := runtimeDir(ctx)
+	return err
 }
 
 // RuntimeDirForTest exposes runtime extraction to the external test package.

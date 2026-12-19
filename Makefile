@@ -231,6 +231,7 @@ install-prepare:
 	@$(FIX_TTY)
 	@$(PRINT_BLANK)
 	@$(call PRINT_LINE,=== Prepare Solomon installation ($(VERSION)) ===)
+	$(call INSTALL_STEP,Prepare Claude Sub dependencies,go run ./scripts/claude_deps)
 	$(call INSTALL_STEP,1/10 Build Cursor proxy,$(CURSOR_BUNDLER) build --force)
 	$(call INSTALL_STEP,2/10 Prepare embedded Cursor bundle,$(CURSOR_BUNDLER) bundle)
 	$(call INSTALL_STEP,3/10 Build production GUI and native desktop,$(MAKE) gui-build desktop-build)

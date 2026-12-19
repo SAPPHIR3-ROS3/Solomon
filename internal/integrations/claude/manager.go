@@ -335,10 +335,9 @@ func sourceDir(ctx context.Context) (string, error) {
 }
 
 func ensureModules(ctx context.Context, dir string) error {
-	if _, err := os.Stat(filepath.Join(dir, "node_modules", "@anthropic-ai", "claude-agent-sdk")); err == nil {
-		return nil
-	}
-	return npmCI(ctx, dir)
+	return withInstallLock(ctx, dir, func() error {
+		return installModules(ctx, dir)
+	})
 }
 
 // nodeExecutable also checks common install locations, since desktop apps
