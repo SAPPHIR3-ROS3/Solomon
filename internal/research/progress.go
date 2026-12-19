@@ -28,7 +28,11 @@ func FormatProgressLine(rec JobRecord, ev ProgressEvent) string {
 	case PhaseReading:
 		return fmt.Sprintf("research %s — round %d/%d — reading (%d sources)", title, ev.Round, rec.MaxRounds, ev.TotalSources)
 	case PhaseAnalyzing:
-		return fmt.Sprintf("research %s — round %d/%d — analyzing (%d findings)", title, ev.Round, rec.MaxRounds, ev.TotalFindings)
+		line := fmt.Sprintf("research %s — round %d/%d — analyzing (%d findings)", title, ev.Round, rec.MaxRounds, ev.TotalFindings)
+		if budget := formatBudget(ev.BudgetTokens, ev.TokenBudget); budget != "" {
+			line += " — " + budget
+		}
+		return line
 	case PhaseWriting:
 		return fmt.Sprintf("research %s — writing report", title)
 	default:
@@ -41,12 +45,18 @@ func FormatJobStatsLine(rec JobRecord) string {
 	if f == 0 && len(rec.Findings) > 0 {
 		f = len(rec.Findings)
 	}
-	if rec.Status != StatusRunning && rec.Status != StatusPaused && q == 0 && u == 0 && f == 0 && FormatURLFailureSummary(rec.Stats) == "" {
+	if rec.Status != StatusRunning && rec.Status != StatusPaused && q == 0 && u == 0 && f == 0 && rec.Stats.UsageCalls == 0 && FormatURLFailureSummary(rec.Stats) == "" {
 		return ""
 	}
 	line := fmt.Sprintf("%d queries · %d urls · %d findings", q, u, f)
 	if summary := FormatURLFailureSummary(rec.Stats); summary != "" {
 		line += " · " + summary
+	}
+	if rec.Stats.UsageCalls > 0 {
+		line += " · " + rec.Stats.formatUsage()
+	}
+	if budget := formatBudget(rec.Stats.BudgetTokens, rec.Stats.TokenBudget); budget != "" {
+		line += " · " + budget
 	}
 	return line
 }
@@ -87,12 +97,6 @@ func FormatDoneMessage(rec JobRecord) string {
 	if rec.Stats.DurationSecs > 0 {
 		msg += fmt.Sprintf("\n\t%.1fs · %d rounds · %d urls", rec.Stats.DurationSecs, rec.Stats.Rounds, rec.Stats.URLs)
 	}
-	if rec.Stats.TotalTokens > 0 || rec.Stats.EstimatedTokens > 0 {
-		tok := rec.Stats.TotalTokens
-		if tok == 0 {
-			tok = rec.Stats.EstimatedTokens
-		}
-		msg += fmt.Sprintf("\n\t~%d tokens (estimated)", tok)
-	}
+	msg += "\n\t" + rec.Stats.formatUsage()
 	return msg
 }

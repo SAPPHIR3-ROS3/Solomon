@@ -290,8 +290,9 @@ func (b *surfaceResearchBackend) StreamTurn(context.Context, llm.TurnRequest, io
 	return llm.AssistantTurnResult{}, errors.New("surface research backend does not stream turns")
 }
 
-func (b *surfaceResearchBackend) StreamText(context.Context, llm.SimpleCompletionRequest, io.Writer, llm.StreamOpts) (string, llm.UsageStats, error) {
-	return "", llm.UsageStats{}, errors.New("surface research backend does not stream text")
+func (b *surfaceResearchBackend) StreamText(ctx context.Context, req llm.SimpleCompletionRequest, _ io.Writer, _ llm.StreamOpts) (string, llm.UsageStats, error) {
+	text, err := b.CompleteText(ctx, req)
+	return text, llm.UsageStats{}, err
 }
 
 func (b *surfaceResearchBackend) CompleteText(_ context.Context, req llm.SimpleCompletionRequest) (string, error) {
@@ -305,8 +306,6 @@ func (b *surfaceResearchBackend) CompleteText(_ context.Context, req llm.SimpleC
 		return `["internal adapter query"]`, nil
 	case strings.Contains(req.User, "extracting research evidence"):
 		return `{"summary":"The source provides useful evidence.","evidence":"The adapter path was exercised successfully.","rational":"It directly tests the configured web surface."}`, nil
-	case strings.Contains(req.User, "updating an evolving research report"):
-		return "Evolving report with adapter-backed evidence.", nil
 	case strings.HasPrefix(req.User, "Write a **long"):
 		return "# Final report\n\nThe configured web adapters returned source-backed evidence.", nil
 	case strings.Contains(req.User, "executive TL;DR"):

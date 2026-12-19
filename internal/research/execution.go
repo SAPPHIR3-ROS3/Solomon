@@ -7,9 +7,7 @@ import (
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/apitype"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tokcount"
 )
 
 func (m *Manager) run(ctx context.Context, req StartRequest, jobID string, resume *EngineResumeState) {
@@ -18,16 +16,20 @@ func (m *Manager) run(ctx context.Context, req StartRequest, jobID string, resum
 	if !ok {
 		return
 	}
-	var usage apitype.UsageStats
+	var usage JobStats
+	if resume != nil {
+		usage.copyUsage(rec.Stats)
+	}
 	engine := NewEngine(EngineConfig{
 		Cfg:      req.Cfg,
 		Model:    req.Model,
 		Question: rec.Question,
 		Category: rec.Category,
 		Resume:   resume,
-		LLM:      NewBackendLLM(ctx, req.Backend, req.Cfg, req.Model, &usage),
+		LLM:      NewBackendLLM(req.Backend, req.Cfg, req.Model, usage.recordUsage),
 		Search:   req.Search,
 		Fetch:    req.Fetch,
+		Sources:  req.Sources,
 		IsCancelled: func() bool {
 			select {
 			case <-ctx.Done():
@@ -46,17 +48,18 @@ func (m *Manager) run(ctx context.Context, req StartRequest, jobID string, resum
 		},
 	})
 	if resume != nil {
-		engine.restoreURLStats(rec.Stats)
-		if len(rec.URLAttempts) > 0 {
-			engine.urlAttempts = append([]URLAttempt(nil), rec.URLAttempts...)
-		}
+		engine.restoreURLAttempts(rec.Stats, rec.URLAttempts)
+		m.mutateRecord(jobID, func(current *JobRecord) { copyURLStats(&current.Stats, engine.urlStats) })
 	}
 
 	markdown, findings, stats, meta, err := engine.Run(ctx)
+	stats.copyUsage(usage)
 	stats.Model = req.Model
 
 	if ctx.Err() != nil {
+		cp := engine.CheckpointState()
 		snapshot, ok := m.mutateRecord(jobID, func(current *JobRecord) {
+			applyCheckpoint(current, cp)
 			applyEngineResults(current, findings, meta, stats)
 			current.Status = StatusCancelled
 			current.Error = ctx.Err().Error()
@@ -166,15 +169,9 @@ func (m *Manager) run(ctx context.Context, req StartRequest, jobID string, resum
 		return
 	}
 
-	est := tokcount.TextTokens(markdown, req.Model)
-	stats.EstimatedTokens = est
-	stats.PromptTokens = usage.PromptTokens
-	stats.ResponseTokens = usage.ResponseTokens
-	stats.TotalTokens = usage.TotalTokens
-	if stats.TotalTokens == 0 {
-		stats.TotalTokens = est
-	}
+	cp := engine.CheckpointState()
 	snapshot, ok := m.mutateRecord(jobID, func(current *JobRecord) {
+		applyCheckpoint(current, cp)
 		applyEngineResults(current, findings, meta, stats)
 		current.HTMLPath = htmlPath
 		current.Status = StatusDone

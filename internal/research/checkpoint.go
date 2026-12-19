@@ -1,17 +1,8 @@
 package research
 
-import "strings"
-
-func fallbackQueries(question string, round int) []string {
-	q := strings.TrimSpace(question)
-	if q == "" {
-		return nil
-	}
-	if round == 1 {
-		return []string{q, q + " 2025", q + " guide recommendations", q + " comparison review"}
-	}
-	return []string{q + " additional sources", q + " latest update"}
-}
+import (
+	"slices"
+)
 
 func (e *Engine) applyResume(r *EngineResumeState) {
 	e.plan = r.Plan
@@ -25,11 +16,18 @@ func (e *Engine) applyResume(r *EngineResumeState) {
 	if r.Round > 0 {
 		e.roundCount = r.Round
 	}
+	e.tokenBudget = r.TokenBudget
+	e.tokensUsed.Store(r.TokensUsed)
 	for _, q := range r.QueriesUsed {
 		e.queriesUsed[q] = struct{}{}
 	}
+	e.pendingURLs = slices.Clone(r.PendingURLs)
 	for _, u := range r.URLsFetched {
 		e.urlsFetched[u] = struct{}{}
+		e.rememberURL(u)
+	}
+	for _, page := range e.pendingURLs {
+		e.rememberURL(page.URL)
 	}
 }
 
@@ -42,6 +40,9 @@ func (e *Engine) CheckpointState() EngineResumeState {
 	for u := range e.urlsFetched {
 		urls = append(urls, u)
 	}
+	pending := make([]pageCandidate, 0, len(e.retryURLs)+len(e.pendingURLs))
+	pending = append(pending, e.retryURLs...)
+	pending = append(pending, e.pendingURLs...)
 	return EngineResumeState{
 		Plan:        e.plan,
 		Category:    e.category,
@@ -50,6 +51,7 @@ func (e *Engine) CheckpointState() EngineResumeState {
 		Round:       e.roundCount,
 		QueriesUsed: queries,
 		URLsFetched: urls,
+		PendingURLs: pending,
 	}
 }
 
@@ -63,4 +65,26 @@ func applyCheckpoint(rec *JobRecord, cp EngineResumeState) {
 	rec.Round = cp.Round
 	rec.QueriesUsed = append([]string(nil), cp.QueriesUsed...)
 	rec.URLsFetched = append([]string(nil), cp.URLsFetched...)
+	rec.PendingURLs = slices.Clone(cp.PendingURLs)
+}
+
+func pendingFromRecord(rec *JobRecord) []pageCandidate {
+	if rec.PendingURLs != nil {
+		return rec.PendingURLs
+	}
+	outcomes := make(map[string]string, len(rec.URLAttempts)+len(rec.Findings))
+	for _, attempt := range rec.URLAttempts {
+		outcomes[attempt.URL] = attempt.Status
+	}
+	for _, finding := range rec.Findings {
+		outcomes[finding.URL] = URLAttemptOK
+	}
+	var pending []pageCandidate
+	for _, url := range rec.URLsFetched {
+		switch outcomes[url] {
+		case "", URLAttemptFetchFailed, URLAttemptLLMFailed, URLAttemptParseFailed:
+			pending = append(pending, pageCandidate{URL: url})
+		}
+	}
+	return pending
 }

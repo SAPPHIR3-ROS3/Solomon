@@ -3,15 +3,17 @@ import { timingSafeEqual } from "node:crypto";
 import { normalizeMessages, type ChatMessage } from "./history.ts";
 import { ClaudeRateLimitError } from "./rateLimit.ts";
 
+import type { Usage } from "./usage.ts";
+
 export type ToolDefinition = { type?: string; function?: { name?: string; description?: string; parameters?: unknown } };
-export type Completion = { content: string; toolCalls: Array<{ id: string; name: string; arguments: string }>; finishReason: string; usage: { promptTokens: number; completionTokens: number } };
+export type Completion = { content: string; toolCalls: Array<{ id: string; name: string; arguments: string }>; finishReason: string; usage?: Usage };
 export type Runner = {
   models(): Promise<string[]>;
   modelCatalog?(): Promise<Array<{ id: string; supported_reasoning_levels?: string[] }>>;
-  complete(input: { model: string; messages: ChatMessage[]; tools: ToolDefinition[]; reasoningEffort?: string }, onDelta: (text: string) => void, signal: AbortSignal): Promise<Completion>;
+  complete(input: { model: string; messages: ChatMessage[]; tools: ToolDefinition[]; reasoningEffort?: string; maxOutputTokens?: number }, onDelta: (text: string) => void, signal: AbortSignal): Promise<Completion>;
 };
 
-type CompletionRequest = { reasoning_effort?: string; model?: string; messages?: ChatMessage[]; tools?: ToolDefinition[]; stream?: boolean };
+type CompletionRequest = { reasoning_effort?: string; model?: string; messages?: ChatMessage[]; tools?: ToolDefinition[]; stream?: boolean; stream_options?: { include_usage?: boolean }; max_completion_tokens?: number };
 
 function authorized(header: string | undefined, token: string): boolean {
   const value = Buffer.from(header || "");
@@ -41,15 +43,23 @@ async function readBody(req: IncomingMessage): Promise<string> {
   return Buffer.concat(chunks).toString("utf8");
 }
 
+export type SidecarOptions = { keepaliveMs?: number };
+
+// The SDK yields whole assistant messages, so a long answer produces no delta for minutes;
+// streaming requests open early and send empty chunks to stay within client header and idle timeouts.
+const defaultKeepaliveMs = 10_000;
+
 // Requests run concurrently: the runner gives each conversation its own session, so a title or
 // subagent request never waits behind, or replaces, a chat that is mid tool call.
-export function createSidecar(token: string, runner: Runner) {
+export function createSidecar(token: string, runner: Runner, opts: SidecarOptions = {}) {
+  const keepaliveMs = opts.keepaliveMs ?? defaultKeepaliveMs;
   return createServer((req, res) => {
-    void handle(req, res, token, runner);
+    void handle(req, res, token, runner, keepaliveMs);
   });
 }
 
-async function handle(req: IncomingMessage, res: ServerResponse, token: string, runner: Runner) {
+async function handle(req: IncomingMessage, res: ServerResponse, token: string, runner: Runner, keepaliveMs: number) {
+  let keepalive: ReturnType<typeof setTimeout> | undefined;
   try {
     if (!authorized(req.headers.authorization, token)) return send(res, 401, { error: { message: "unauthorized" } });
     const url = new URL(req.url || "/", "http://127.0.0.1");
@@ -66,22 +76,47 @@ async function handle(req: IncomingMessage, res: ServerResponse, token: string, 
     });
     if (res.destroyed) return;
     let streamed = false;
-    const completion = await runner.complete({ model: request.model || "", reasoningEffort: request.reasoning_effort, messages: normalizeMessages(request.messages || []), tools: request.tools || [] }, (text) => {
+    const open = () => {
+      if (streamed) return;
+      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+      streamed = true;
+    };
+    const maxOutputTokens = request.max_completion_tokens;
+    if (maxOutputTokens !== undefined && (!Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 1)) return send(res, 400, { error: { message: "invalid max_completion_tokens" } });
+    if (request.stream && keepaliveMs > 0) {
+      const tick = () => {
+        if (controller.signal.aborted || res.writableEnded) return;
+        open();
+        writeDelta(res, request.model || "claude", {}, null);
+        keepalive = setTimeout(tick, keepaliveMs);
+      };
+      keepalive = setTimeout(tick, keepaliveMs);
+    }
+    const completion = await runner.complete({ model: request.model || "", reasoningEffort: request.reasoning_effort, maxOutputTokens, messages: normalizeMessages(request.messages || []), tools: request.tools || [] }, (text) => {
       if (controller.signal.aborted || !request.stream || !text) return;
-      if (!streamed) {
-        res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
-        streamed = true;
-      }
+      open();
       writeDelta(res, request.model || "claude", { content: text }, null);
     }, controller.signal);
+    clearTimeout(keepalive);
     if (controller.signal.aborted) return;
     const message = { role: "assistant", content: completion.content, tool_calls: completion.toolCalls.map((call) => ({ id: call.id, type: "function", function: { name: call.name, arguments: call.arguments } })) };
-    if (!request.stream) return send(res, 200, { id: "chatcmpl-claude", object: "chat.completion", model: request.model || "claude", choices: [{ index: 0, message, finish_reason: completion.finishReason }], usage: { prompt_tokens: completion.usage.promptTokens, completion_tokens: completion.usage.completionTokens, total_tokens: completion.usage.promptTokens + completion.usage.completionTokens } });
+    const usage = completion.usage && {
+      prompt_tokens: completion.usage.promptTokens,
+      completion_tokens: completion.usage.completionTokens,
+      total_tokens: completion.usage.completionTokens === undefined ? undefined : completion.usage.promptTokens + completion.usage.completionTokens,
+      prompt_tokens_details: { cached_tokens: completion.usage.cachedTokens, cache_write_tokens: completion.usage.cacheWriteTokens },
+      reference_cost_usd: completion.usage.referenceCostUSD,
+    };
+    if (!request.stream) return send(res, 200, { id: "chatcmpl-claude", object: "chat.completion", model: request.model || "claude", choices: [{ index: 0, message, finish_reason: completion.finishReason }], usage });
     if (!streamed) res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
     if (completion.toolCalls.length) writeDelta(res, request.model || "claude", { tool_calls: completion.toolCalls.map((call, index) => ({ index, id: call.id, type: "function", function: { name: call.name, arguments: call.arguments } })) }, null);
     writeDelta(res, request.model || "claude", {}, completion.finishReason);
+    if (request.stream_options?.include_usage && usage) {
+      res.write("data: " + JSON.stringify({ id: "chatcmpl-claude", object: "chat.completion.chunk", created: Math.floor(Date.now() / 1000), model: request.model || "claude", choices: [], usage }) + "\n\n");
+    }
     res.end("data: [DONE]\n\n");
   } catch (error) {
+    clearTimeout(keepalive);
     if (res.destroyed) return;
     if (error instanceof ClaudeRateLimitError) {
       const payload = { error: error.payload() };
@@ -92,6 +127,6 @@ async function handle(req: IncomingMessage, res: ServerResponse, token: string, 
     const message = error instanceof Error ? error.message : "Claude sidecar request failed";
     const status = message.includes("diverged") || message.includes("cannot import") || message.includes("unsupported content") ? 409 : message.includes("at capacity") ? 503 : 502;
     if (!res.headersSent) send(res, status, { error: { message } });
-    else res.end();
+    else res.end("data: " + JSON.stringify({ error: { message } }) + "\n\n");
   }
 }

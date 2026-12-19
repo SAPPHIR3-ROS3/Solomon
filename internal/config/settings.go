@@ -45,6 +45,7 @@ func SettingsSpecs() map[string]SettingSpec {
 		"subagent_timeout_minutes":            {Field: "SubagentTimeoutMinutes", Type: "integer", Min: 1, Max: 180},
 		"max_response_tokens":                 {Field: "MaxResponseTokens", Type: "integer", Min: 1, Max: 1048576},
 		"compaction_threshold_tokens":         {Field: "CompactionThresholdTokens", Type: "integer", Min: MinCompactionThresholdTokens, Max: 1048576},
+		"research_timeout_seconds":            {Field: "ResearchTimeoutSeconds", Type: "integer", Min: 0, Max: 10800},
 		"research_max_rounds":                 {Field: "ResearchMaxRounds", Type: "integer", Min: 1, Max: 100},
 		"research_max_urls_per_round":         {Field: "ResearchMaxURLsPerRound", Type: "integer", Min: 1, Max: 100},
 		"research_max_content_chars":          {Field: "ResearchMaxContentChars", Type: "integer", Min: 1, Max: 1000000},

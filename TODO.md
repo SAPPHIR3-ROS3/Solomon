@@ -6,8 +6,8 @@ Task ordinate con questa **priorità**: (1) **indipendenza** — prima le voci c
 
 ## 1 — Deep research (stile Odysseus)
 
-- **Stato:** MVP parziale; fonti attualmente solo web.
-- **Cosa manca:** integrazione **file progetto** e **MCP** oltre al web; budget **token/tempo** più esplicito in UX e config; stima costi vs `usage` API più chiara; qualità estrazione (readability, meno `low_quality`); retry URL fallite al resume; eventuale `robots.txt` / delay per host; polish report HTML; test end-to-end su job lunghi con LLM locale.
+- **Stato:** Ricerca web, file testuali tracciati del progetto e risorse testuali pubblicate dai server MCP configurati. Uso token e costi riportati dal provider, se presenti, con limite di output per chiamata sui backend compatibili.
+- **Cosa manca:** eventuale `robots.txt` / delay per host; polish report HTML; test end-to-end su job lunghi con LLM locale.
 - **Dipende da:** credenziali ricerca web più sane dopo **§2** vault, ma non bloccante per un MVP.
 
 ## 2 — Vault sicuro (informazioni sensibili)

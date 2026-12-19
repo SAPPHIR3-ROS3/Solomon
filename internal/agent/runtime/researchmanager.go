@@ -35,7 +35,7 @@ func (r *Runtime) runResearch(ctx context.Context, run func(context.Context, res
 		return research.JobRecord{}, fmt.Errorf("research persistence disabled for ephemeral parent session")
 	}
 	out := r.Out
-	webSearch, webFetch, release := r.researchWebResources()
+	webSearch, webFetch, sources, release := r.researchWebResources()
 	record, err := run(r.webContext(ctx), research.StartRequest{
 		ProjectHex: r.ProjHex,
 		Model:      r.Model,
@@ -43,6 +43,7 @@ func (r *Runtime) runResearch(ctx context.Context, run func(context.Context, res
 		Backend:    r.Backend,
 		Search:     webSearch,
 		Fetch:      webFetch,
+		Sources:    sources,
 		OnProgress: func(rec research.JobRecord, ev research.ProgressEvent) {
 			if !r.machineMode() {
 				turnloop.WriteSystemDeferred(out, research.FormatProgressLine(rec, ev))

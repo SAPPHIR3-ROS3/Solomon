@@ -24,7 +24,7 @@ type fetchDocument struct {
 	Errors      []string
 }
 
-func normalizeMCPFetchResponse(raw any, provider, requestedURL string) (Result, error) {
+func normalizeMCPFetchResponse(raw any, provider, requestedURL string, mainContent bool) (Result, error) {
 	provider = strings.TrimSpace(strings.ToLower(provider))
 	if provider == "" {
 		provider = "mcp"
@@ -44,6 +44,13 @@ func normalizeMCPFetchResponse(raw any, provider, requestedURL string) (Result, 
 	}
 	if doc.URL == "" {
 		doc.URL = requestedURL
+	}
+	if mainContent && (looksLikeHTMLSnippet(content) || (strings.Contains(strings.ToLower(doc.ContentType), "html") && startsWithHTML(content))) {
+		markdown, err := pageMarkdown(content, "text/html", doc.URL, true)
+		if err != nil {
+			return Result{}, err
+		}
+		content = markdown
 	}
 	if doc.Title == "" {
 		doc.Title = doc.URL

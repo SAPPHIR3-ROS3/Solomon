@@ -71,9 +71,13 @@ func (b *Backend) buildBody(req apitype.TurnRequest, stream bool) map[string]any
 }
 
 func (b *Backend) buildSimpleBody(req apitype.SimpleCompletionRequest, stream bool) map[string]any {
+	limit := maxTokens(req.Cfg)
+	if req.MaxOutputTokens > 0 {
+		limit = int64(req.MaxOutputTokens)
+	}
 	body := map[string]any{
 		"model":      req.Model,
-		"max_tokens": maxTokens(req.Cfg),
+		"max_tokens": limit,
 		"stream":     stream,
 		"messages": []messageParam{
 			{Role: "user", Content: []contentBlock{{"type": "text", "text": req.User}}},

@@ -72,7 +72,7 @@ func (f *ParallelFetcher) Fetch(ctx context.Context, req Request) (Result, error
 	if err != nil {
 		return Result{}, fmt.Errorf("parallel: %w", err)
 	}
-	result, err := normalizeMCPFetchResponse(raw, ParallelAdapterName, pageURL)
+	result, err := normalizeMCPFetchResponse(raw, ParallelAdapterName, pageURL, req.MainContent)
 	if err != nil {
 		return Result{}, err
 	}

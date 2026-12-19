@@ -95,6 +95,13 @@ func planFromJSON(obj map[string]any) string {
 		}
 		parts = append(parts, "Key topics: "+strings.Join(items, ", "))
 	}
+	if ps, ok := obj["perspectives"].([]any); ok && len(ps) > 0 {
+		items := make([]string, 0, len(ps))
+		for _, x := range ps {
+			items = append(items, stringifyJSON(x))
+		}
+		parts = append(parts, "Perspectives: "+strings.Join(items, "; "))
+	}
 	if sc, ok := obj["success_criteria"].(string); ok && sc != "" {
 		parts = append(parts, "Success: "+sc)
 	}

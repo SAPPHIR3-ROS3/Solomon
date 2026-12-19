@@ -2,6 +2,7 @@ package stream
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"strings"
 	"time"
@@ -347,24 +348,54 @@ func UsageTokensDisplayParts(system string, msgs []chatstore.Message, u apitype.
 	return
 }
 
-func usageFromAccumulator(acc openai.ChatCompletionAccumulator, reasoningTok int64, usageRaw string) apitype.UsageStats {
-	comp := acc.Usage.CompletionTokens
-	resp := comp - reasoningTok
-	if resp < 0 {
-		resp = 0
+func OpenAIUsage(usage openai.CompletionUsage) apitype.UsageStats {
+	reasoning := usage.CompletionTokensDetails.ReasoningTokens
+	if reasoning == 0 {
+		reasoning = parseLooseReasoningTokensFromUsageRawJSON(usage.RawJSON())
+	}
+	var flags struct {
+		ReasoningEstimated bool `json:"reasoning_tokens_estimated"`
+	}
+	_ = json.Unmarshal([]byte(usage.RawJSON()), &flags)
+	if flags.ReasoningEstimated {
+		reasoning = 0
+	}
+	return openAIUsage(usage, reasoning, usage.RawJSON())
+}
+
+func openAIUsage(usage openai.CompletionUsage, reasoning int64, raw string) apitype.UsageStats {
+	var costs struct {
+		Estimated        bool     `json:"estimated"`
+		PromptTokens     *int64   `json:"prompt_tokens"`
+		CompletionTokens *int64   `json:"completion_tokens"`
+		Cost             *float64 `json:"cost"`
+		CostUSD          *float64 `json:"cost_usd"`
+		ReferenceCost    *float64 `json:"reference_cost_usd"`
+	}
+	_ = json.Unmarshal([]byte(raw), &costs)
+	cost := costs.CostUSD
+	if cost == nil {
+		cost = costs.Cost
+	}
+	total := usage.TotalTokens
+	if total == 0 {
+		total = usage.PromptTokens + usage.CompletionTokens
 	}
 	return apitype.UsageStats{
-		PromptTokens:              acc.Usage.PromptTokens,
-		CachedPromptTokens:        parseCacheCounter(usageRaw, "cached_tokens", "cache_read_input_tokens", "cache_read_tokens", "prompt_cache_hit_tokens"),
-		CacheCreationPromptTokens: parseLooseCacheWriteTokensFromUsageRawJSON(usageRaw),
-		ReasoningTokens:           reasoningTok,
-		ResponseTokens:            resp,
-		TotalTokens:               acc.Usage.TotalTokens,
+		Reported:                  !costs.Estimated && costs.PromptTokens != nil && costs.CompletionTokens != nil,
+		CostUSD:                   cost,
+		ReferenceCostUSD:          costs.ReferenceCost,
+		PromptTokens:              usage.PromptTokens,
+		CachedPromptTokens:        parseCacheCounter(raw, "cached_tokens", "cache_read_input_tokens", "cache_read_tokens", "prompt_cache_hit_tokens"),
+		CacheCreationPromptTokens: parseLooseCacheWriteTokensFromUsageRawJSON(raw),
+		ReasoningTokens:           reasoning,
+		ResponseTokens:            max(0, usage.CompletionTokens-reasoning),
+		TotalTokens:               total,
 	}
 }
 
 func buildUsageStats(acc openai.ChatCompletionAccumulator, reasoningTok int64, tStart, tTTFT, tFirstVisible, tEnd time.Time, usageRaw string) apitype.UsageStats {
-	u := usageFromAccumulator(acc, reasoningTok, usageRaw)
+	u := openAIUsage(acc.Usage, reasoningTok, usageRaw)
 	u.TurnWallSecs = tEnd.Sub(tStart).Seconds()
 	if !tFirstVisible.IsZero() {
 		u.ThoughtSecs = tFirstVisible.Sub(tStart).Seconds()

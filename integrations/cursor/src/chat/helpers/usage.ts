@@ -108,6 +108,7 @@ export function buildOpenAIUsage(
   let prompt = sdkUsage?.inputTokens ?? 0;
   let completion = sdkUsage?.outputTokens ?? 0;
   const cached = sdkUsage?.cacheReadTokens;
+  const estimated = prompt <= 0 || completion <= 0;
   if (prompt <= 0) {
     prompt = estPrompt;
   }
@@ -127,6 +128,9 @@ export function buildOpenAIUsage(
     completion_tokens: completion,
     total_tokens: total > 0 ? total : prompt + completion,
   };
+  if (estimated) {
+    out.estimated = true;
+  }
   if (cached !== undefined && Number.isFinite(cached) && cached >= 0) {
     out.prompt_tokens_details = { cached_tokens: cached };
   }
@@ -135,6 +139,7 @@ export function buildOpenAIUsage(
     out.cache_creation_input_tokens = written;
   }
   if (reasoning > 0) {
+    out.reasoning_tokens_estimated = true;
     out.completion_tokens_details = { reasoning_tokens: reasoning };
   }
   return out;

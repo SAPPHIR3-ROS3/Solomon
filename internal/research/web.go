@@ -45,19 +45,20 @@ func fetchPage(ctx context.Context, cfg *config.Root, pageURL string, internalFe
 	var res webfetch.Result
 	var err error
 	if webaccess.Managed(ctx) {
-		res, err = webfetch.FetchURL(ctx, pageURL, webfetch.DefaultTimeoutS, cfg)
+		res, err = webfetch.FetchMainContentOnce(ctx, pageURL, webfetch.DefaultTimeoutS, cfg)
 	} else if cfg != nil && strings.EqualFold(cfg.EffectiveWebSearchEngine(), search.InternalEngineName) {
 		if internalFetcher == nil {
 			err = fmt.Errorf("internal web-fetch router unavailable")
 		} else {
 			res, err = internalFetcher.Fetch(ctx, webfetch.Request{
 				URL:            pageURL,
+				MainContent:    true,
 				TimeoutSeconds: webfetch.DefaultTimeoutS,
 				Intent:         "deep research page extraction: " + pageURL,
 			})
 		}
 	} else {
-		res, err = webfetch.FetchURL(ctx, pageURL, webfetch.DefaultTimeoutS, cfg)
+		res, err = webfetch.FetchMainContentOnce(ctx, pageURL, webfetch.DefaultTimeoutS, cfg)
 	}
 	if err != nil {
 		logging.Log(logging.WARNING_LOG_LEVEL, "research page fetch failed", logging.LogOptions{Params: map[string]any{"url": pageURL, "err": err.Error()}})

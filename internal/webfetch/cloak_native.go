@@ -69,7 +69,7 @@ func (f *NativeCloakFetcher) Fetch(ctx context.Context, req Request) (Result, er
 		return Result{}, f.Limits.Record(ctx, origin, navigation.RetryAfter)
 	}
 	if navigation.Status >= 400 {
-		return Result{}, fmt.Errorf("native cloak page returned HTTP %d", navigation.Status)
+		return Result{}, &fetchHTTPError{status: navigation.Status, err: fmt.Errorf("native cloak page returned HTTP %d", navigation.Status)}
 	}
 	snapshot, err := f.browser.Snapshot(requestCtx, tabID, intent, cloak.SnapshotOptions{
 		MaxCharacters: MaxBodyBytes,
@@ -93,7 +93,8 @@ func (f *NativeCloakFetcher) Fetch(ctx context.Context, req Request) (Result, er
 	if contentType == "" {
 		contentType = "text/html"
 	}
-	markdown, err := bytesToMarkdown(body, mimeFromContentType(contentType))
+	finalURL := firstNonEmpty(snapshot.URL, navigation.URL, rawURL)
+	markdown, err := pageMarkdown(body, mimeFromContentType(contentType), finalURL, req.MainContent)
 	if err != nil {
 		return Result{}, fmt.Errorf("native cloak markdown conversion: %w", err)
 	}
@@ -101,7 +102,6 @@ func (f *NativeCloakFetcher) Fetch(ctx context.Context, req Request) (Result, er
 		return Result{}, fmt.Errorf("native cloak: %w", ErrNoContent)
 	}
 
-	finalURL := firstNonEmpty(snapshot.URL, navigation.URL, rawURL)
 	title := firstNonEmpty(snapshot.Title, navigation.Title)
 	if title == "" && strings.Contains(strings.ToLower(contentType), "html") {
 		title = extractHTMLTitle(body)

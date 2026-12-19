@@ -14,7 +14,7 @@ function runner(): Runner {
         return { content: "", toolCalls: [{ id: "call-1", name: "search", arguments: "{}" }], finishReason: "tool_calls", usage: { promptTokens: 1, completionTokens: 1 } };
       }
       onDelta("ok");
-      return { content: "ok", toolCalls: [], finishReason: "stop", usage: { promptTokens: 2, completionTokens: 1 } };
+      return { content: "ok", toolCalls: [], finishReason: "stop", usage: { promptTokens: 2, completionTokens: 1, cachedTokens: 1, referenceCostUSD: 0.002 } };
     },
   };
 }
@@ -64,9 +64,15 @@ test("sidecar authenticates health, models and streaming completions", async () 
     assert.equal((await request(address.port, "wrong", "/health")).status, 401);
     assert.equal((await request(address.port, "secret", "/health")).text, JSON.stringify({ ok: true }));
     assert.match((await request(address.port, "secret", "/v1/models")).text, /claude-sonnet-5/);
-    const streamed = await request(address.port, "secret", "/v1/chat/completions", { model: "claude-sonnet-5", stream: true, messages: [{ role: "user", content: "Hi" }] });
+    const streamed = await request(address.port, "secret", "/v1/chat/completions", { model: "claude-sonnet-5", stream: true, stream_options: { include_usage: true }, messages: [{ role: "user", content: "Hi" }] });
     assert.equal(streamed.status, 200);
     assert.match(streamed.text, /ok/);
+    const usage = streamed.text.split("\n").filter((line) => line.startsWith("data: {")).map((line) => JSON.parse(line.slice(6))).find((chunk) => chunk.usage);
+    assert.deepEqual(usage?.choices, []);
+    assert.deepEqual(usage?.usage, {
+      prompt_tokens: 2, completion_tokens: 1, total_tokens: 3,
+      prompt_tokens_details: { cached_tokens: 1 }, reference_cost_usd: 0.002,
+    });
     assert.match(streamed.text, /\[DONE\]/);
   } finally {
     server.close();
@@ -131,6 +137,43 @@ test("disconnecting after the first delta aborts the active Claude request", { t
   } finally {
     controller.abort();
     server.closeAllConnections();
+    server.close();
+    await once(server, "close");
+  }
+});
+
+test("slow streaming completions open early with empty chunks and report late errors in the stream", { timeout: 5000 }, async () => {
+  const server = createSidecar("secret", {
+    async models() { return []; },
+    async complete(input, onDelta) {
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      if (input.model === "broken") throw new Error("upstream failed");
+      onDelta("late answer");
+      return { content: "late answer", toolCalls: [], finishReason: "stop" };
+    },
+  }, { keepaliveMs: 30 });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  try {
+    const address = server.address();
+    assert.ok(address && typeof address !== "string");
+    const started = Date.now();
+    const response = await fetch("http://127.0.0.1:" + address.port + "/v1/chat/completions", { method: "POST", headers: { authorization: "Bearer secret", "content-type": "application/json" }, body: JSON.stringify({ stream: true }) });
+    assert.equal(response.status, 200);
+    assert.ok(Date.now() - started < 110, "headers should arrive before the completion finishes");
+    const text = await response.text();
+    const chunks = text.split("\n").filter((line) => line.startsWith("data: {")).map((line) => JSON.parse(line.slice(6)));
+    assert.ok(chunks.some((chunk) => chunk.choices?.[0] && Object.keys(chunk.choices[0].delta).length === 0 && chunk.choices[0].finish_reason === null));
+    assert.match(text, /late answer/);
+    assert.ok(text.endsWith("data: [DONE]\n\n"));
+
+    const broken = await request(address.port, "secret", "/v1/chat/completions", { model: "broken", stream: true });
+    assert.equal(broken.status, 200);
+    assert.ok(broken.text.endsWith("data: " + JSON.stringify({ error: { message: "upstream failed" } }) + "\n\n"));
+
+    const plain = await request(address.port, "secret", "/v1/chat/completions", { model: "broken" });
+    assert.equal(plain.status, 502);
+  } finally {
     server.close();
     await once(server, "close");
   }

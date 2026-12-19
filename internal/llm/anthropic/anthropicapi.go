@@ -3,13 +3,13 @@ package anthropic
 import (
 	"context"
 	"encoding/json"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	"net/http"
 	"strings"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/anthropic/claude"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/apitype"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsapi"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	sdk "github.com/anthropics/anthropic-sdk-go"
 	"github.com/anthropics/anthropic-sdk-go/option"
 )
@@ -93,6 +93,12 @@ func (b *Backend) CompleteText(ctx context.Context, req apitype.SimpleCompletion
 	msg, err := client.Messages.New(ctx, params, opts...)
 	if err != nil {
 		return "", claude.SDKError(err)
+	}
+	if req.OnUsage != nil && msg.JSON.Usage.Valid() {
+		u := msg.Usage
+		usage := NormalizeUsage(UsagePayload{InputTokens: u.InputTokens, OutputTokens: u.OutputTokens, CacheReadInputTokens: u.CacheReadInputTokens, CacheCreationInputTokens: u.CacheCreationInputTokens})
+		usage.Reported = u.JSON.InputTokens.Valid() && u.JSON.OutputTokens.Valid()
+		req.OnUsage(usage)
 	}
 	var parts []string
 	for _, c := range msg.Content {

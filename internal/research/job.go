@@ -27,6 +27,7 @@ type StartRequest struct {
 	Backend      llm.CompletionBackend
 	Search       search.Engine
 	Fetch        webfetch.Fetcher
+	Sources      SourceLoader
 	OnProgress   func(JobRecord, ProgressEvent)
 	OnDone       func(JobRecord)
 }
@@ -127,9 +128,6 @@ func (m *Manager) Resume(parentCtx context.Context, projectHex, target string, r
 }
 
 func resumeStateFromRecord(rec *JobRecord) *EngineResumeState {
-	if rec.ResearchPlan == "" && len(rec.Findings) == 0 && rec.Round == 0 && len(rec.QueriesUsed) == 0 {
-		return &EngineResumeState{Round: rec.Round}
-	}
 	return &EngineResumeState{
 		Plan:        rec.ResearchPlan,
 		Category:    rec.Category,
@@ -138,6 +136,10 @@ func resumeStateFromRecord(rec *JobRecord) *EngineResumeState {
 		Round:       rec.Round,
 		QueriesUsed: rec.QueriesUsed,
 		URLsFetched: rec.URLsFetched,
+		PendingURLs: pendingFromRecord(rec),
+		Writing:     rec.Phase == PhaseWriting,
+		TokenBudget: rec.Stats.TokenBudget,
+		TokensUsed:  rec.Stats.BudgetTokens,
 	}
 }
 
@@ -210,6 +212,7 @@ func (m *Manager) updateProgress(jobID string, ev ProgressEvent, fn func(JobReco
 		if ev.Round > 0 {
 			next.Stats.Rounds = ev.Round
 		}
+		next.Stats.TokenBudget, next.Stats.BudgetTokens = ev.TokenBudget, ev.BudgetTokens
 	}
 	m.records[jobID] = &next
 	snapshot = cloneJobRecord(next)

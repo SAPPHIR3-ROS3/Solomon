@@ -73,6 +73,8 @@ export function chunkDelta(
 }
 
 export type OpenAIUsagePayload = {
+  estimated?: boolean;
+  reasoning_tokens_estimated?: boolean;
   prompt_tokens: number;
   completion_tokens: number;
   total_tokens: number;

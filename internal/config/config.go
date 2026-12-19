@@ -123,6 +123,7 @@ type Root struct {
 	WebSearchAPIKey              string                          `toml:"web_search_api_key,omitempty"`
 	WebSearchBaseURL             string                          `toml:"web_search_base_url,omitempty"`
 	WebSearchCX                  string                          `toml:"web_search_cx,omitempty"`
+	ResearchTimeoutSeconds       int                             `toml:"research_timeout_seconds,omitempty"`
 	ResearchMaxRounds            int                             `toml:"research_max_rounds,omitempty"`
 	ResearchMaxURLsPerRound      int                             `toml:"research_max_urls_per_round,omitempty"`
 	ResearchMaxContentChars      int                             `toml:"research_max_content_chars,omitempty"`
@@ -231,6 +232,12 @@ func EffectiveResearchMaxContentChars(r *Root) int {
 }
 
 func ResearchMaxTimeSeconds(r *Root) int {
+	if r == nil {
+		return DefaultSubagentTimeoutMinutes * 60
+	}
+	if r.ResearchTimeoutSeconds > 0 {
+		return r.ResearchTimeoutSeconds
+	}
 	return SubagentTimeout(r) * 60
 }
 

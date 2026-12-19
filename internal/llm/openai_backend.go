@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/stream"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/openai/openai-go/v2"
 	"github.com/openai/openai-go/v2/packages/param"
@@ -43,6 +44,9 @@ func (b *OpenAIBackend) StreamText(ctx context.Context, req SimpleCompletionRequ
 		},
 	}
 	ApplyProviderSimpleParams(ProtocolOpenAI, req.Cfg, &p, req.ForceDisableReasoning)
+	if req.MaxOutputTokens > 0 {
+		p.MaxCompletionTokens = param.NewOpt(int64(req.MaxOutputTokens))
+	}
 	ApplyPromptCache(&p, req.CacheKey)
 	return StreamText(ctx, b.Client, p, contentOut, opts)
 }
@@ -56,10 +60,16 @@ func (b *OpenAIBackend) CompleteText(ctx context.Context, req SimpleCompletionRe
 		},
 	}
 	ApplyProviderSimpleParams(ProtocolOpenAI, req.Cfg, &p, req.ForceDisableReasoning)
+	if req.MaxOutputTokens > 0 {
+		p.MaxCompletionTokens = param.NewOpt(int64(req.MaxOutputTokens))
+	}
 	ApplyPromptCache(&p, req.CacheKey)
 	resp, err := b.Client.Chat.Completions.New(ctx, p)
 	if err != nil {
 		return "", err
+	}
+	if req.OnUsage != nil && resp.JSON.Usage.Valid() {
+		req.OnUsage(stream.OpenAIUsage(resp.Usage))
 	}
 	if len(resp.Choices) == 0 {
 		return "", nil

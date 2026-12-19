@@ -37,6 +37,14 @@ type Result struct {
 }
 
 func FetchURL(ctx context.Context, rawURL string, timeoutSec int, cfg *config.Root) (Result, error) {
+	return fetchURL(ctx, rawURL, timeoutSec, cfg, maxFetchRetries, false)
+}
+
+func FetchMainContentOnce(ctx context.Context, rawURL string, timeoutSec int, cfg *config.Root) (Result, error) {
+	return fetchURL(ctx, rawURL, timeoutSec, cfg, 1, true)
+}
+
+func fetchURL(ctx context.Context, rawURL string, timeoutSec int, cfg *config.Root, attempts int, mainContent bool) (Result, error) {
 	configureRedirects(config.EffectiveWebFetchMaxRedirects(cfg))
 	rawURL = strings.TrimSpace(rawURL)
 	if rawURL == "" {
@@ -63,7 +71,7 @@ func FetchURL(ctx context.Context, rawURL string, timeoutSec int, cfg *config.Ro
 		}
 	}
 	var lastErr error
-	for attempt := 1; attempt <= maxFetchRetries; attempt++ {
+	for attempt := 1; attempt <= attempts; attempt++ {
 		if attempt > 1 {
 			wait := retryWait(attempt, lastErr)
 			if wait > 0 {
@@ -76,12 +84,12 @@ func FetchURL(ctx context.Context, rawURL string, timeoutSec int, cfg *config.Ro
 				}
 			}
 		}
-		res, err := fetchOnce(ctx, rawURL, sec, cfg)
+		res, err := fetchOnce(ctx, rawURL, sec, cfg, mainContent)
 		if err == nil {
 			return res, nil
 		}
 		lastErr = err
-		if attempt >= maxFetchRetries || !retryableFetchError(err) {
+		if attempt >= attempts || !retryableFetchError(err) {
 			return Result{}, err
 		}
 	}
@@ -91,7 +99,7 @@ func FetchURL(ctx context.Context, rawURL string, timeoutSec int, cfg *config.Ro
 	return Result{}, fmt.Errorf("fetch failed")
 }
 
-func fetchOnce(ctx context.Context, rawURL string, timeoutSec int, cfg *config.Root) (Result, error) {
+func fetchOnce(ctx context.Context, rawURL string, timeoutSec int, cfg *config.Root, mainContent bool) (Result, error) {
 	client := *sharedHTTPClient()
 	timeout := time.Duration(timeoutSec) * time.Second
 	if webaccess.Managed(ctx) {
@@ -141,13 +149,13 @@ func fetchOnce(ctx context.Context, rawURL string, timeoutSec int, cfg *config.R
 	}
 	rawStr := string(body)
 	ct := mimeFromContentType(resp.Header.Get("Content-Type"))
-	md, err := bytesToMarkdown(rawStr, ct)
-	if err != nil {
-		return Result{}, err
-	}
 	finalURL := rawURL
 	if resp.Request != nil && resp.Request.URL != nil {
 		finalURL = resp.Request.URL.String()
+	}
+	md, err := pageMarkdown(rawStr, ct, finalURL, mainContent)
+	if err != nil {
+		return Result{}, err
 	}
 	title := extractHTMLTitle(rawStr)
 	return Result{
@@ -250,6 +258,30 @@ func retryableFetchError(err error) bool {
 	}
 	var netErr net.Error
 	return errors.As(err, &netErr) && netErr.Timeout()
+}
+
+func FetchRetryDelay(err error) (time.Duration, bool) {
+	var direct *fetchHTTPError
+	var provider *transport.ProviderHTTPError
+	var status int
+	var delay time.Duration
+	switch {
+	case errors.As(err, &direct):
+		status, delay = direct.status, direct.retryAfter
+	case errors.As(err, &provider):
+		status, delay = provider.StatusCode, provider.RetryAfter
+	default:
+		return time.Second, retryableFetchError(err)
+	}
+	switch status {
+	case http.StatusRequestTimeout, http.StatusTooManyRequests, http.StatusInternalServerError, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+		if delay <= 0 {
+			delay = time.Second
+		}
+		return delay, true
+	default:
+		return 0, false
+	}
 }
 
 func retryWait(attempt int, err error) time.Duration {

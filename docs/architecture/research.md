@@ -86,19 +86,33 @@ aliases where applicable.
 
 Each run performs the following high-level work:
 
-1. Build a research plan and classify the question when the category was not
-   supplied.
-2. Generate fresh queries for each round, avoiding queries already used.
-3. Search, deduplicate URLs, fetch pages, and extract source-backed findings.
-4. Synthesize an evolving report and decide whether another round is useful.
-5. Render the final Markdown report as HTML and append a TL;DR section.
+1. Build a research plan, including the perspectives a vague question can be
+   read from, and classify the question when the category was not supplied.
+   The plan does not name products or vendors from model memory.
+2. Run a general discovery round first, with generic queries and twice the URL
+   budget. Later rounds target gaps: options that sources mention but nobody
+   has investigated yet (ranked by the data sources attach to them and by
+   mentions; the strongest get their own searches, up to two extra queries per
+   round), uncovered perspectives, single-source and disputed facts. Queries
+   stay short and repeats are skipped.
+3. Search, normalize and deduplicate URLs, cap sources per site or repository,
+   fetch pages, and extract findings with atomic claims and mentioned options.
+4. Build a claim ledger: a fact is verified when a primary source states it or
+   two independent sources agree, and disputed when sources disagree. The last
+   third of the time budget is reserved for writing.
+5. Token budget: the model estimates the gathering budget in the plan and
+   revises it after every round from what the rounds actually cost. Gathering
+   stops when it is spent; rounds and time limits still apply. Tokens are
+   counted from provider usage, or estimated when the provider reports none.
+6. Write the report once from the ledger and evidence, answer per perspective
+   when the question is vague, render it as HTML and ensure a TL;DR section.
 
 The user-facing limits are configured in `config.toml`:
 
 | Key | Default | Meaning |
 |-----|---------|---------|
-| `research_max_rounds` | `8` | Maximum search/synthesis rounds |
-| `research_max_urls_per_round` | `3` | Maximum new source URLs read per round |
+| `research_max_rounds` | `8` | Maximum search rounds |
+| `research_max_urls_per_round` | `3` | Maximum new source URLs read per round; the first discovery round reads twice as many |
 | `research_max_content_chars` | `15000` | Maximum page Markdown sent to extraction per URL |
 | `subagent_timeout_minutes` | `20` | Overall research time budget, in minutes |
 
@@ -156,7 +170,8 @@ detector failure that occurred when `ResearchStatus` read a `JobRecord` while
 | Area | Entry point |
 |------|-------------|
 | Job lifecycle | [`internal/research/job.go`](../../internal/research/job.go) |
-| Engine rounds and synthesis | [`internal/research/engine.go`](../../internal/research/engine.go) |
+| Engine rounds | [`internal/research/engine.go`](../../internal/research/engine.go), [`internal/research/round.go`](../../internal/research/round.go), [`internal/research/queries.go`](../../internal/research/queries.go) |
+| Claims, options and report | [`internal/research/ledger.go`](../../internal/research/ledger.go), [`internal/research/options.go`](../../internal/research/options.go), [`internal/research/report.go`](../../internal/research/report.go) |
 | Web routing | [`internal/research/web.go`](../../internal/research/web.go), [`internal/search/router.go`](../../internal/search/router.go), [`internal/webfetch/router.go`](../../internal/webfetch/router.go) |
 | Runtime callbacks | [`internal/agent/runtime/researchmanager.go`](../../internal/agent/runtime/researchmanager.go) |
 | Native tool handlers | [`internal/agent/tools/deep_research.go`](../../internal/agent/tools/deep_research.go), [`internal/agent/tools/research_status.go`](../../internal/agent/tools/research_status.go) |

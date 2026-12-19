@@ -3,6 +3,7 @@ import { createSdkMcpServer, query, tool } from "@anthropic-ai/claude-agent-sdk"
 import { z } from "zod";
 import { nextAction, plainText, type Action, type Block, type ChatMessage, type ToolCall } from "./history.ts";
 import { ClaudeRateLimitError, isClaudeLimitNotice } from "./rateLimit.ts";
+import { TurnUsage } from "./usage.ts";
 import type { Completion, ToolDefinition } from "./server.ts";
 
 type Query = AsyncIterable<Record<string, any>> & { supportedModels(): Promise<Array<{ value: string; resolvedModel?: string; supportsEffort?: boolean; supportedEffortLevels?: string[] }>>; return(value?: unknown): Promise<unknown> };
@@ -66,7 +67,7 @@ function schemaFor(parameters: unknown) {
   return z.object(shape).passthrough();
 }
 
-function options(executable: string, model: string, system: string, abort: AbortController, effort?: string) {
+function options(executable: string, model: string, system: string, abort: AbortController, effort?: string, maxOutputTokens?: number) {
   return {
     model: model || undefined,
     effort: ["low", "medium", "high", "xhigh", "max"].includes(effort ?? "") ? effort as "low" | "medium" | "high" | "xhigh" | "max" : undefined,
@@ -79,7 +80,7 @@ function options(executable: string, model: string, system: string, abort: Abort
     persistSession: false,
     pathToClaudeCodeExecutable: executable || undefined,
     systemPrompt: system ? { type: "preset" as const, preset: "claude_code" as const, append: system } : { type: "preset" as const, preset: "claude_code" as const },
-    env: childEnv(),
+    env: { ...childEnv(), ...(maxOutputTokens ? { CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(maxOutputTokens) } : {}) },
     disallowedTools: ["Bash", "Read", "Edit", "Write", "Grep", "Glob", "WebFetch", "WebSearch", "Task", "Skill", "NotebookEdit"],
     canUseTool: async (name: string) => name.startsWith("mcp__solomon__") ? { behavior: "allow" as const } : { behavior: "deny" as const, message: "Solomon executes this tool" },
   };
@@ -101,6 +102,7 @@ export function toolContent(output: Block[]) {
 export type PoolSession = {
   readonly model: string;
   readonly effort?: string;
+  readonly maxOutputTokens?: number;
   accepted: ChatMessage[];
   produced: { content: string; tools: ToolCall[] } | null;
   busy: boolean;
@@ -113,6 +115,7 @@ export type PoolSession = {
 class LiveSession implements PoolSession {
   readonly model: string;
   readonly effort?: string;
+  readonly maxOutputTokens?: number;
   accepted: ChatMessage[] = [];
   produced: { content: string; tools: ToolCall[] } | null = null;
   busy = false;
@@ -123,7 +126,9 @@ class LiveSession implements PoolSession {
   private abort = new AbortController();
   private events = new PushStream<Event>();
   private pending = new Map<string, (output: Block[]) => void>();
-  constructor(executable: string, model: string, effort?: string) {
+  private usage = new TurnUsage();
+  constructor(executable: string, model: string, effort?: string, maxOutputTokens?: number) {
+    this.maxOutputTokens = maxOutputTokens;
     this.effort = effort;
     this.executable = executable;
     this.model = model;
@@ -168,7 +173,7 @@ class LiveSession implements PoolSession {
         return toolContent(output);
       })];
     });
-    const live = query({ prompt: this.input as AsyncIterable<any>, options: { ...options(this.executable, this.model, system, this.abort, this.effort), mcpServers: { solomon: createSdkMcpServer({ name: "solomon", tools: definitions }) }, allowedTools: definitions.map((entry) => "mcp__solomon__" + entry.name) } }) as Query;
+    const live = query({ prompt: this.input as AsyncIterable<any>, options: { ...options(this.executable, this.model, system, this.abort, this.effort, this.maxOutputTokens), mcpServers: { solomon: createSdkMcpServer({ name: "solomon", tools: definitions }) }, allowedTools: definitions.map((entry) => "mcp__solomon__" + entry.name) } }) as Query;
     this.live = live;
     void this.pump(live);
     this.input.push(user(prompt));
@@ -197,7 +202,7 @@ class LiveSession implements PoolSession {
         await new Promise((resolve) => setTimeout(resolve, 100));
         if (signal.aborted) throw new Error("Claude sidecar request cancelled");
         for (const extra of this.events.drainTools()) calls.push(extra.call);
-        return { content, toolCalls: calls, finishReason: "tool_calls", usage: { promptTokens: 0, completionTokens: 0 } };
+        return { content, toolCalls: calls, finishReason: "tool_calls", usage: this.usage.take() };
       }
       const message = event.value.message;
       if (message.type === "rate_limit_event") {
@@ -211,6 +216,7 @@ class LiveSession implements PoolSession {
           limitNotice = assistantText;
           continue;
         }
+        this.usage.assistant(message.message?.id, message.message?.usage);
         for (const block of blocks) if (block.type === "text" && block.text) { content += block.text; onDelta(block.text); }
       }
       if (message.type === "result") {
@@ -222,7 +228,7 @@ class LiveSession implements PoolSession {
           const reason = result || "Claude sidecar request failed";
           throw new Error(/not logged in/i.test(reason) ? "Claude Sub is not logged in: run /connect and choose Claude Sub to sign in with the Claude CLI" : reason);
         }
-        return { content, toolCalls: [], finishReason: message.subtype === "success" && message.stop_reason === "max_tokens" ? "length" : "stop", usage: { promptTokens: Number(message.usage?.input_tokens || 0), completionTokens: Number(message.usage?.output_tokens || 0) } };
+        return { content, toolCalls: [], finishReason: message.subtype === "success" && message.stop_reason === "max_tokens" ? "length" : "stop", usage: this.usage.take(message) };
       }
     }
   }
@@ -236,7 +242,7 @@ class LiveSession implements PoolSession {
 }
 
 export type RunnerOptions = {
-  createSession?: (model: string, effort?: string) => PoolSession;
+  createSession?: (model: string, effort?: string, maxOutputTokens?: number) => PoolSession;
   admitTimeoutMs?: number;
 };
 
@@ -245,12 +251,12 @@ export class ClaudeRunner {
   private sessions: PoolSession[] = [];
   private modelNames: string[] | null = null;
  private modelEntries: Array<{ id: string; supported_reasoning_levels?: string[] }> = [];
-  private createSession: (model: string, effort?: string) => PoolSession;
+  private createSession: (model: string, effort?: string, maxOutputTokens?: number) => PoolSession;
   private admitTimeoutMs: number;
   private waiters: Array<() => void> = [];
   constructor(executable: string, opts: RunnerOptions = {}) {
     this.executable = executable;
-    this.createSession = opts.createSession || ((model, effort) => new LiveSession(executable, model, effort));
+    this.createSession = opts.createSession || ((model, effort, limit) => new LiveSession(executable, model, effort, limit));
     this.admitTimeoutMs = opts.admitTimeoutMs ?? admitTimeoutMs;
   }
   async models(): Promise<string[]> {
@@ -274,7 +280,7 @@ export class ClaudeRunner {
     await this.models();
     return this.modelEntries;
   }
-  async complete(input: { model: string; messages: ChatMessage[]; tools: ToolDefinition[]; reasoningEffort?: string }, onDelta: (text: string) => void, signal: AbortSignal): Promise<Completion> {
+  async complete(input: { model: string; messages: ChatMessage[]; tools: ToolDefinition[]; reasoningEffort?: string; maxOutputTokens?: number }, onDelta: (text: string) => void, signal: AbortSignal): Promise<Completion> {
     const deadline = Date.now() + this.admitTimeoutMs;
     if (signal.aborted) throw new Error("Claude sidecar request cancelled");
     let claim = this.claim(input);
@@ -306,11 +312,11 @@ export class ClaudeRunner {
   // and the pool never exceeds maxSessions. It reuses the session whose history the request
   // extends before evicting anything, and only evicts sessions that are neither running nor
   // waiting on tool results. It returns null when the request has to wait for a free slot.
-  private claim(input: { model: string; messages: ChatMessage[]; reasoningEffort?: string }): { session: PoolSession; action: Action } | null {
+  private claim(input: { model: string; messages: ChatMessage[]; reasoningEffort?: string; maxOutputTokens?: number }): { session: PoolSession; action: Action } | null {
     const now = Date.now();
     for (const session of this.sessions.filter((entry) => !entry.busy && !entry.awaitingTools && now - entry.used > idleMs)) void this.drop(session);
     for (const session of this.sessions) {
-      if (session.busy || session.model !== input.model || session.effort !== input.reasoningEffort) continue;
+      if (session.busy || session.model !== input.model || session.effort !== input.reasoningEffort || session.maxOutputTokens !== input.maxOutputTokens) continue;
       const action = nextAction(session.accepted, session.produced, input.messages);
       if (action.type !== "reject") {
         session.busy = true;
@@ -324,7 +330,7 @@ export class ClaudeRunner {
       if (!victim) return null;
       void this.drop(victim);
     }
-    const session = this.createSession(input.model, input.reasoningEffort);
+    const session = this.createSession(input.model, input.reasoningEffort, input.maxOutputTokens);
     session.busy = true;
     this.sessions.push(session);
     return { session, action };

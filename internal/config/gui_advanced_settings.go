@@ -12,7 +12,7 @@ import (
 func guiAdvancedSpecs() map[string]SettingSpec {
 	all := SettingsSpecs()
 	specs := map[string]SettingSpec{}
-	for _, key := range []string{"compaction_threshold_tokens", "subagent_timeout_minutes", "subagent_max_depth", "research_max_rounds", "research_max_urls_per_round", "research_max_content_chars"} {
+	for _, key := range []string{"compaction_threshold_tokens", "subagent_timeout_minutes", "subagent_max_depth", "research_timeout_seconds", "research_max_rounds", "research_max_urls_per_round", "research_max_content_chars"} {
 		specs[key] = all[key]
 	}
 	specs["server_port"] = SettingSpec{Type: "integer", Min: 1, Max: 65535}
@@ -125,6 +125,7 @@ func guiAdvancedValues(root *Root) map[string]any {
 		"server.dev_mode":             root.Server.DevMode != nil && *root.Server.DevMode,
 		"server.dev_directory":        root.Server.DevDirectory,
 		"show_file_changes":           root.FileChangesEnabled(),
+		"research_timeout_seconds":    root.ResearchTimeoutSeconds,
 		"research_max_rounds":         EffectiveResearchMaxRounds(root),
 		"research_max_urls_per_round": EffectiveResearchMaxURLsPerRound(root),
 		"research_max_content_chars":  EffectiveResearchMaxContentChars(root),

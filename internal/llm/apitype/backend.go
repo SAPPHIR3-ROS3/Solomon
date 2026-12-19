@@ -52,6 +52,8 @@ type SimpleCompletionRequest struct {
 	User                  string
 	ForceDisableReasoning bool
 	CacheKey              string
+	MaxOutputTokens       int
+	OnUsage               func(UsageStats)
 }
 
 type AssistantToolCall struct {
@@ -62,6 +64,9 @@ type AssistantToolCall struct {
 
 // Cache counters use -1 when the provider does not report a value. Zero is explicit.
 type UsageStats struct {
+	Reported                  bool
+	CostUSD                   *float64
+	ReferenceCostUSD          *float64
 	PromptTokens              int64
 	CachedPromptTokens        int64
 	CacheCreationPromptTokens int64

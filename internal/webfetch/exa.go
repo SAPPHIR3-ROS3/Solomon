@@ -55,7 +55,7 @@ func (f *ExaFetcher) Fetch(ctx context.Context, req Request) (Result, error) {
 	if err != nil {
 		return Result{}, fmt.Errorf("exa: %w", err)
 	}
-	result, err := normalizeMCPFetchResponse(raw, ExaAdapterName, pageURL)
+	result, err := normalizeMCPFetchResponse(raw, ExaAdapterName, pageURL, req.MainContent)
 	if err != nil {
 		return Result{}, err
 	}

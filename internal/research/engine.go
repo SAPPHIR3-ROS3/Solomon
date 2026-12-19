@@ -2,8 +2,10 @@ package research
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
@@ -13,11 +15,6 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webfetch"
 )
 
-type pageCandidate struct {
-	URL   string
-	Title string
-}
-
 type EngineConfig struct {
 	Cfg         *config.Root
 	Model       string
@@ -26,6 +23,7 @@ type EngineConfig struct {
 	LLM         LLMCaller
 	Search      search.Engine
 	Fetch       webfetch.Fetcher
+	Sources     SourceLoader
 	Resume      *EngineResumeState
 	OnProgress  ProgressFn
 	IsCancelled CancelFn
@@ -40,43 +38,33 @@ type Engine struct {
 	maxContentChars int
 	maxTime         time.Duration
 	maxEmptyRounds  int
-	synthesisWindow int
 
-	queriesUsed     map[string]struct{}
-	urlsFetched     map[string]struct{}
-	findings        []Finding
-	plan            string
-	report          string
-	category        string
-	roundCount      int
-	startTime       time.Time
-	searchEngine    string
-	lastSearchErr   string
-	lastLLMErr      string
-	urlAttempts     []URLAttempt
-	urlReadOK       int
-	urlFetchFailed  int
-	urlEmptyContent int
-	urlLLMFailed    int
-	urlLowQuality   int
-	urlParseFailed  int
-	searchFailures  int
-}
-
-func (e *Engine) restoreURLStats(st JobStats) {
-	e.urlReadOK = st.URLReadOK
-	e.urlFetchFailed = st.URLFetchFailed
-	e.urlEmptyContent = st.URLEmptyContent
-	e.urlLLMFailed = st.URLLLMFailed
-	e.urlLowQuality = st.URLLowQuality
-	e.urlParseFailed = st.URLParseFailed
-	e.searchFailures = st.SearchFailures
+	queriesUsed   map[string]struct{}
+	urlsFetched   map[string]struct{}
+	pendingURLs   []pageCandidate
+	retryURLs     []pageCandidate
+	findings      []Finding
+	plan          string
+	report        string
+	category      string
+	roundCount    int
+	startTime     time.Time
+	searchEngine  string
+	lastSearchErr string
+	lastLLMErr    string
+	urlAttempts   []URLAttempt
+	urlStatus     map[string]string
+	urlStats      JobStats
+	urlKeys       map[string]struct{}
+	groupUse      map[string]int
+	tokenBudget   int64
+	tokensUsed    atomic.Int64
 }
 
 func NewEngine(cfg EngineConfig) *Engine {
 	root := cfg.Cfg
 	maxSec := config.ResearchMaxTimeSeconds(root)
-	return &Engine{
+	e := &Engine{
 		cfg:             cfg,
 		maxRounds:       config.EffectiveResearchMaxRounds(root),
 		minRounds:       config.DefaultResearchMinRounds,
@@ -84,11 +72,17 @@ func NewEngine(cfg EngineConfig) *Engine {
 		maxContentChars: config.EffectiveResearchMaxContentChars(root),
 		maxTime:         time.Duration(maxSec) * time.Second,
 		maxEmptyRounds:  2,
-		synthesisWindow: 10,
 		queriesUsed:     map[string]struct{}{},
 		urlsFetched:     map[string]struct{}{},
+		urlStatus:       map[string]string{},
+		urlKeys:         map[string]struct{}{},
+		groupUse:        map[string]int{},
 		category:        strings.TrimSpace(cfg.Category),
 	}
+	if cfg.LLM != nil {
+		e.cfg.LLM = countingLLM{inner: cfg.LLM, used: &e.tokensUsed}
+	}
+	return e
 }
 
 type RunMeta struct {
@@ -97,6 +91,8 @@ type RunMeta struct {
 	Report   string
 }
 
+var errResearchTimeout = errors.New("research time limit reached")
+
 func (e *Engine) Run(ctx context.Context) (markdown string, findings []Finding, stats JobStats, meta RunMeta, err error) {
 	e.startTime = time.Now()
 	question := strings.TrimSpace(e.cfg.Question)
@@ -104,113 +100,174 @@ func (e *Engine) Run(ctx context.Context) (markdown string, findings []Finding, 
 		return "", nil, JobStats{}, RunMeta{}, fmt.Errorf("empty research question")
 	}
 
+	ctx, cancel := context.WithTimeoutCause(ctx, e.maxTime, errResearchTimeout)
+	defer cancel()
+	defer func() {
+		if context.Cause(ctx) != errResearchTimeout {
+			return
+		}
+		findings, stats = e.findings, e.buildStats()
+		meta = RunMeta{Plan: e.plan, Category: e.category, Report: e.report}
+		if len(findings) == 0 && strings.TrimSpace(e.report) == "" {
+			err = errResearchTimeout
+			return
+		}
+		report := e.report
+		if markdown != "" {
+			report = strings.TrimPrefix(markdown, timeLimitNotice)
+		} else if len(findings) > 0 {
+			report = e.fallbackReport(question)
+		}
+		markdown = "> Research time limit reached. This report contains the results collected before the deadline.\n\n" + report
+		err = nil
+	}()
+	// Gathering stops early enough to leave a third of the budget for writing the final report.
+	gctx, gcancel := context.WithTimeout(ctx, e.maxTime-e.maxTime/3)
+	defer gcancel()
+
 	startRound := 1
 	if r := e.cfg.Resume; r != nil {
 		e.applyResume(r)
 		if r.Round > 0 {
 			startRound = r.Round
 		}
+		if r.Writing {
+			startRound = e.maxRounds + 1
+		}
 	} else {
 		e.emit(ProgressEvent{Phase: PhasePlanning})
-		planRaw, _, planErr := e.cfg.LLM.Complete(fmt.Sprintf(researchPlanPrompt, question), 1024)
+		planRaw, _, planErr := e.cfg.LLM.Complete(gctx, fmt.Sprintf(researchPlanPrompt, question), 4096)
 		e.noteLLMErr(planErr)
 		if planErr == nil {
-			e.plan = planFromJSON(parseJSONObject(planRaw))
+			obj := parseJSONObject(planRaw)
+			e.setTokenBudget(parseTokenBudget(obj["token_budget"]), "plan")
+			e.plan = planFromJSON(obj)
 			if e.plan == "" {
 				e.plan = planRaw
 			}
 		}
 	}
 
-	if e.category == "" {
-		catRaw, _, catErr := e.cfg.LLM.Complete(fmt.Sprintf(classifyCategoryPrompt, question), 32)
+	if gctx.Err() == nil && e.category == "" {
+		catRaw, _, catErr := e.cfg.LLM.Complete(gctx, fmt.Sprintf(classifyCategoryPrompt, question), 256)
 		e.noteLLMErr(catErr)
 		e.category = normalizeCategory(catRaw)
 	}
 
-	consecutiveEmpty := 0
-	for round := startRound; round <= e.maxRounds; round++ {
-		e.roundCount = round
-		if e.cancelled() {
-			meta := RunMeta{Plan: e.plan, Category: e.category, Report: e.report}
-			logging.Log(logging.INFO_LOG_LEVEL, "research engine cancelled")
-			return e.report, e.findings, e.buildStats(), meta, context.Canceled
-		}
-		if e.timeExceeded() {
-			break
-		}
-
-		queries := e.generateQueries(ctx, question, round)
-		if len(queries) == 0 {
-			if e.lastLLMErr != "" {
-				meta := RunMeta{Plan: e.plan, Category: e.category, Report: e.report}
-				return "", nil, e.buildStats(), meta, pauseLLMError(e.lastLLMErr)
-			}
-			break
-		}
-		preview := ""
-		if len(queries) > 0 {
-			preview = queries[0]
-		}
-		e.emit(ProgressEvent{Phase: PhaseSearching, Round: round, MaxRounds: e.maxRounds, QueryPreview: preview})
-
-		roundFindings, newURLs := e.searchAndExtract(ctx, question, queries, round)
-		if len(roundFindings) > 0 {
-			e.findings = append(e.findings, roundFindings...)
-			consecutiveEmpty = 0
-		} else if newURLs == 0 {
-			consecutiveEmpty++
-			if consecutiveEmpty >= e.maxEmptyRounds {
-				if len(e.findings) == 0 {
-					meta := RunMeta{Plan: e.plan, Category: e.category, Report: e.report}
-					errMsg := "web search returned no results"
-					if e.lastSearchErr != "" {
-						errMsg += ": " + e.lastSearchErr
-					}
-					logging.Log(logging.WARNING_LOG_LEVEL, "research engine no search results", logging.LogOptions{Params: map[string]any{"err": errMsg}})
-					return "", nil, e.buildStats(), meta, fmt.Errorf("%s", errMsg)
-				}
-				break
-			}
-		}
-
-		if len(e.findings) > 0 {
-			e.emit(ProgressEvent{Phase: PhaseAnalyzing, Round: round, MaxRounds: e.maxRounds})
-			report, synErr := e.synthesize(question)
-			if synErr == nil && strings.TrimSpace(report) != "" {
-				e.report = report
-			}
-		}
-
-		if round >= e.minRounds && strings.TrimSpace(e.report) != "" {
-			stopRaw, _, _ := e.cfg.LLM.Complete(fmt.Sprintf(stopPrompt, question, e.report, round), 128)
-			if shouldStopFromLLM(stopRaw) {
-				break
-			}
-		}
+	if startRound <= e.maxRounds {
+		e.findings = append(e.findings, e.collectSources(gctx, question)...)
+	}
+	if result, done := e.gather(gctx, question, startRound); done {
+		return result.markdown, result.findings, e.buildStats(), RunMeta{Plan: e.plan, Category: e.category, Report: e.report}, result.err
 	}
 
-	if strings.TrimSpace(e.report) == "" {
-		if len(e.findings) > 0 {
-			e.report = e.fallbackReport(question)
-		} else {
-			meta := RunMeta{Plan: e.plan, Category: e.category, Report: e.report}
-			if e.lastLLMErr != "" {
-				return "", nil, e.buildStats(), meta, pauseLLMError(e.lastLLMErr)
-			}
+	if ctx.Err() != nil {
+		return e.report, e.findings, e.buildStats(), RunMeta{Plan: e.plan, Category: e.category, Report: e.report}, ctx.Err()
+	}
+	gatherTimedOut := gctx.Err() != nil
+	meta = RunMeta{Plan: e.plan, Category: e.category, Report: e.report}
+	if len(e.findings) == 0 && strings.TrimSpace(e.report) == "" {
+		switch {
+		case gatherTimedOut:
+			return "", nil, e.buildStats(), meta, errResearchTimeout
+		case e.lastLLMErr != "":
+			return "", e.findings, e.buildStats(), meta, pauseLLMError(e.lastLLMErr)
+		default:
 			return "", nil, e.buildStats(), meta, fmt.Errorf("%s", e.gatherFailureMessage())
 		}
 	}
 
 	e.emit(ProgressEvent{Phase: PhaseWriting})
-	final, err := e.finalReport(question, e.report)
-	if err != nil {
-		final = e.report
+	final, err := e.finalReport(ctx, question)
+	if err != nil && ctx.Err() == nil && !e.cancelled() {
+		e.roundCount = max(e.roundCount, e.maxRounds)
+		return "", e.findings, e.buildStats(), meta, pauseLLMError(err.Error())
 	}
-	tldr, _, _ := e.cfg.LLM.Complete(fmt.Sprintf(tldrPrompt, question, final), 1024)
-	markdown = AppendTLDRSection(final, tldr)
-	meta = RunMeta{Plan: e.plan, Category: e.category, Report: e.report}
+	if err != nil || strings.TrimSpace(final) == "" {
+		final = e.fallbackReport(question)
+	}
+	if gatherTimedOut {
+		final = timeLimitNotice + final
+	}
+	markdown = final
 	return markdown, e.findings, e.buildStats(), meta, nil
+}
+
+type gatherResult struct {
+	markdown string
+	findings []Finding
+	err      error
+}
+
+// gather runs the search rounds. It returns done=true when the job must end without a final report.
+func (e *Engine) gather(ctx context.Context, question string, startRound int) (gatherResult, bool) {
+	consecutiveEmpty := 0
+	for round := startRound; round <= e.maxRounds; round++ {
+		e.roundCount = round
+		if e.cancelled() {
+			logging.Log(logging.INFO_LOG_LEVEL, "research engine cancelled")
+			return gatherResult{markdown: e.report, findings: e.findings, err: context.Canceled}, true
+		}
+		if ctx.Err() != nil {
+			return gatherResult{}, false
+		}
+
+		var queries []string
+		if len(e.pendingURLs) == 0 || (e.cfg.Resume == nil && len(e.pendingURLs) < e.roundBudget(round)) {
+			queries = e.generateQueries(ctx, question, round)
+		}
+		if ctx.Err() != nil {
+			return gatherResult{}, false
+		}
+		if len(queries) == 0 && len(e.pendingURLs) == 0 {
+			if e.lastLLMErr != "" {
+				return gatherResult{findings: e.findings, err: pauseLLMError(e.lastLLMErr)}, true
+			}
+			return gatherResult{}, false
+		}
+		if len(queries) > 0 {
+			e.emit(ProgressEvent{Phase: PhaseSearching, Round: round, MaxRounds: e.maxRounds, QueryPreview: queries[0]})
+		}
+
+		roundFindings, newURLs, llmDown := e.searchAndExtract(ctx, question, queries, round)
+		e.findings = append(e.findings, roundFindings...)
+		if ctx.Err() != nil {
+			return gatherResult{}, false
+		}
+		if llmDown && len(roundFindings) == 0 {
+			return gatherResult{findings: e.findings, err: pauseLLMError(e.lastLLMErr)}, true
+		}
+		if len(roundFindings) > 0 {
+			consecutiveEmpty = 0
+		} else if newURLs == 0 {
+			consecutiveEmpty++
+			if consecutiveEmpty >= e.maxEmptyRounds {
+				if len(e.findings) == 0 {
+					errMsg := "web search returned no results"
+					if e.lastSearchErr != "" {
+						errMsg += ": " + e.lastSearchErr
+					}
+					logging.Log(logging.WARNING_LOG_LEVEL, "research engine no search results", logging.LogOptions{Params: map[string]any{"err": errMsg}})
+					return gatherResult{err: fmt.Errorf("%s", errMsg)}, true
+				}
+				return gatherResult{}, false
+			}
+		}
+		if len(e.findings) > 0 {
+			e.emit(ProgressEvent{Phase: PhaseAnalyzing, Round: round, MaxRounds: e.maxRounds})
+		}
+		if round < e.maxRounds {
+			stop := e.reviewRound(ctx, question, round)
+			if e.budgetSpent() {
+				logging.Log(logging.INFO_LOG_LEVEL, "research token budget reached", logging.LogOptions{Params: map[string]any{"status": e.budgetStatus(), "round": round}})
+				return gatherResult{}, false
+			}
+			if round >= e.minRounds && len(e.pendingURLs) == 0 && stop {
+				return gatherResult{}, false
+			}
+		}
+	}
+	return gatherResult{}, false
 }
 
 func (e *Engine) RenderHTML(title, markdown string, stats JobStats) (string, error) {
@@ -242,6 +299,7 @@ func toHTMLFindings(in []Finding) []researchhtml.Source {
 func toHTMLStats(s JobStats) researchhtml.Stats {
 	return researchhtml.Stats{
 		DurationSecs: s.DurationSecs,
+		Usage:        s.formatUsage(),
 		Rounds:       s.Rounds,
 		Queries:      s.Queries,
 		URLs:         s.URLs,
@@ -251,222 +309,28 @@ func toHTMLStats(s JobStats) researchhtml.Stats {
 	}
 }
 
-func (e *Engine) generateQueries(_ context.Context, question string, round int) []string {
-	num := 3
-	instruction := "We already have partial findings. Generate targeted follow-up queries to fill gaps, verify claims, or explore specific aspects that the report doesn't yet cover well."
-	if round == 1 {
-		num = 4
-		instruction = "This is the first round — generate broad, diverse queries that explore the key facets of the question."
-	}
-	plan := e.plan
-	if plan == "" {
-		plan = "(No plan — search broadly.)"
-	}
-	report := e.report
-	if report == "" {
-		report = "(No findings yet.)"
-	}
-	prompt := fmt.Sprintf(queryGenPrompt, question, plan, report, round, num, instruction)
-	raw, _, err := e.cfg.LLM.Complete(prompt, 4096)
-	e.noteLLMErr(err)
-	queries := parseJSONArray(raw)
-	var out []string
-	for _, q := range queries {
-		q = strings.TrimSpace(q)
-		if q == "" {
-			continue
-		}
-		if _, ok := e.queriesUsed[q]; ok {
-			continue
-		}
-		e.queriesUsed[q] = struct{}{}
-		out = append(out, q)
-	}
-	if len(out) == 0 {
-		for _, q := range fallbackQueries(question, round) {
-			if _, ok := e.queriesUsed[q]; ok {
-				continue
-			}
-			e.queriesUsed[q] = struct{}{}
-			out = append(out, q)
-		}
-	}
-	return out
-}
-
-func (e *Engine) searchAndExtract(ctx context.Context, question string, queries []string, round int) ([]Finding, int) {
-	engine := e.cfg.Cfg.EffectiveWebSearchEngine()
-	e.searchEngine = engine
-	limit := e.maxURLsPerRound * len(queries)
-	if limit < e.maxURLsPerRound {
-		limit = e.maxURLsPerRound
-	}
-
-	var urls []pageCandidate
-
-	for _, query := range queries {
-		if e.cancelled() || e.timeExceeded() {
-			break
-		}
-		resp, err := runSearch(ctx, e.cfg.Cfg, engine, query, 10, e.cfg.Search)
-		if err != nil {
-			e.lastSearchErr = err.Error()
-			e.recordSearchFailure(query, err)
-			continue
-		}
-		if len(resp.Hits) == 0 {
-			continue
-		}
-		for _, hit := range resp.Hits {
-			if len(urls) >= limit {
-				break
-			}
-			url := strings.TrimSpace(hit.URL)
-			if url == "" {
-				continue
-			}
-			if _, ok := e.urlsFetched[url]; ok {
-				continue
-			}
-			e.urlsFetched[url] = struct{}{}
-			urls = append(urls, pageCandidate{URL: url, Title: hit.Title})
-		}
-		if len(urls) >= limit {
-			break
-		}
-	}
-
-	newURLs := len(urls)
-	if newURLs > 0 {
-		e.emit(ProgressEvent{Phase: PhaseReading, Round: round, MaxRounds: e.maxRounds})
-	}
-
-	if newURLs == 0 || e.cancelled() || e.timeExceeded() {
-		return nil, newURLs
-	}
-
-	var out []Finding
-	for _, u := range urls {
-		if e.cancelled() || e.timeExceeded() {
-			break
-		}
-		f, ok := e.fetchAndExtract(ctx, question, u.URL, u.Title)
-		if ok {
-			out = append(out, f)
-		}
-	}
-	return out, newURLs
-}
-
-func (e *Engine) fetchAndExtract(ctx context.Context, question, pageURL, title string) (Finding, bool) {
-	page, err := fetchPage(ctx, e.cfg.Cfg, pageURL, e.cfg.Fetch)
-	if err != nil {
-		e.recordURLAttempt(pageURL, URLAttemptFetchFailed, err.Error())
-		return Finding{}, false
-	}
-	if strings.TrimSpace(page.Markdown) == "" {
-		e.recordURLAttempt(pageURL, URLEmptyContent, "empty markdown after fetch")
-		return Finding{}, false
-	}
-	content := truncateContent(page.Markdown, e.maxContentChars)
-	prompt := fmt.Sprintf(extractorPrompt, question, content)
-	raw, _, err := e.cfg.LLM.Complete(prompt, 2048)
-	e.noteLLMErr(err)
-	if err != nil {
-		e.recordURLAttempt(pageURL, URLAttemptLLMFailed, err.Error())
-		return Finding{}, false
-	}
-	obj := parseJSONObject(raw)
-	if obj != nil {
-		summary, _ := obj["summary"].(string)
-		if isLowQuality(summary) {
-			detail := strings.TrimSpace(summary)
-			if detail == "" {
-				detail = "insufficient or irrelevant content"
-			}
-			e.recordURLAttempt(pageURL, URLAttemptLowQuality, detail)
-			return Finding{}, false
-		}
-		evidence, _ := obj["evidence"].(string)
-		rational, _ := obj["rational"].(string)
-		t := title
-		if t == "" {
-			t = page.Title
-		}
-		e.recordURLAttempt(pageURL, URLAttemptOK, "")
-		return Finding{URL: pageURL, Title: t, Summary: summary, Evidence: evidence, Rational: rational}, true
-	}
-	if strings.TrimSpace(raw) == "" {
-		e.recordURLAttempt(pageURL, URLAttemptParseFailed, "empty LLM response")
-		return Finding{}, false
-	}
-	t := title
-	if t == "" {
-		t = page.Title
-	}
-	ev := raw
-	if len(ev) > 3000 {
-		ev = ev[:3000]
-	}
-	sum := raw
-	if len(sum) > 500 {
-		sum = sum[:500]
-	}
-	e.recordURLAttempt(pageURL, URLAttemptOK, "raw extraction fallback")
-	return Finding{URL: pageURL, Title: t, Evidence: ev, Summary: sum, Rational: "LLM extraction (raw)"}, true
-}
-
-func (e *Engine) synthesize(question string) (string, error) {
-	window := e.findings
-	if len(window) > e.synthesisWindow {
-		window = window[len(window)-e.synthesisWindow:]
-	}
-	report := e.report
-	if report == "" {
-		report = "(First round — no report yet.)"
-	}
-	prompt := fmt.Sprintf(synthesizePrompt, question, report, formatFindings(window))
-	text, _, err := e.cfg.LLM.Complete(prompt, 8192)
-	return text, err
-}
-
-func (e *Engine) finalReport(question, report string) (string, error) {
-	prompt := fmt.Sprintf(finalReportPrompt, question, report)
-	if extra, ok := categoryOverrides[e.category]; ok {
-		prompt += "\n\n" + extra
-	}
-	text, _, err := e.cfg.LLM.Complete(prompt, 8192)
-	return text, err
-}
-
-func (e *Engine) fallbackReport(question string) string {
-	return "# Research findings\n\n**Question:** " + question + "\n\n" + formatFindings(e.findings)
-}
-
 func (e *Engine) buildStats() JobStats {
 	elapsed := time.Since(e.startTime).Seconds()
-	return JobStats{
-		DurationSecs:    elapsed,
-		Rounds:          e.roundCount,
-		Queries:         len(e.queriesUsed),
-		URLs:            len(e.urlsFetched),
-		Findings:        len(e.findings),
-		URLReadOK:       e.urlReadOK,
-		URLFetchFailed:  e.urlFetchFailed,
-		URLEmptyContent: e.urlEmptyContent,
-		URLLLMFailed:    e.urlLLMFailed,
-		URLLowQuality:   e.urlLowQuality,
-		URLParseFailed:  e.urlParseFailed,
-		SearchFailures:  e.searchFailures,
-		SearchEngine:    e.searchEngine,
-		Model:           e.cfg.Model,
-		Category:        e.category,
+	stats := JobStats{
+		DurationSecs: elapsed,
+		Rounds:       e.roundCount,
+		Queries:      len(e.queriesUsed),
+		URLs:         len(e.urlsFetched),
+		Findings:     len(e.findings),
+		SearchEngine: e.searchEngine,
+		Model:        e.cfg.Model,
+		Category:     e.category,
+		TokenBudget:  e.tokenBudget,
+		BudgetTokens: e.tokensUsed.Load(),
 	}
+	copyURLStats(&stats, e.urlStats)
+	return stats
 }
 
 func (e *Engine) emit(ev ProgressEvent) {
 	ev.TotalQueries = len(e.queriesUsed)
 	ev.TotalSources = len(e.urlsFetched)
+	ev.TokenBudget, ev.BudgetTokens = e.tokenBudget, e.tokensUsed.Load()
 	if ev.Phase == PhaseAnalyzing || ev.Phase == PhaseWriting {
 		ev.TotalFindings = len(e.findings)
 	}
@@ -477,10 +341,6 @@ func (e *Engine) emit(ev ProgressEvent) {
 
 func (e *Engine) cancelled() bool {
 	return e.cfg.IsCancelled != nil && e.cfg.IsCancelled()
-}
-
-func (e *Engine) timeExceeded() bool {
-	return time.Since(e.startTime) > e.maxTime
 }
 
 func (e *Engine) noteLLMErr(err error) {

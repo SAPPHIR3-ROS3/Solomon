@@ -193,8 +193,12 @@ func (b *cursorSubBackend) StreamText(ctx context.Context, req SimpleCompletionR
 }
 
 func (b *cursorSubBackend) CompleteText(ctx context.Context, req SimpleCompletionRequest) (string, error) {
-	result, err := b.detached().streamAgent(ctx, req.Model, req.System, []chatstore.Message{{Role: "user", Content: req.User}}, nil, nil, io.Discard, cursorSimpleEffort(req), StreamOpts{}, "")
-	return result.Content, err
+	text, usage, err := b.StreamText(ctx, req, io.Discard, StreamOpts{})
+	if req.OnUsage != nil && err == nil {
+		usage.Reported = usage.TotalTokens > 0
+		req.OnUsage(usage)
+	}
+	return text, err
 }
 
 func (b *cursorSubBackend) detached() *cursorSubBackend {

@@ -35,20 +35,10 @@ func (e *Engine) recordURLAttempt(pageURL, status, detail string) {
 			At:     time.Now().UTC(),
 		})
 	}
-	switch status {
-	case URLAttemptOK:
-		e.urlReadOK++
-	case URLAttemptFetchFailed:
-		e.urlFetchFailed++
-	case URLEmptyContent:
-		e.urlEmptyContent++
-	case URLAttemptLLMFailed:
-		e.urlLLMFailed++
-	case URLAttemptLowQuality:
-		e.urlLowQuality++
-	case URLAttemptParseFailed:
-		e.urlParseFailed++
-	}
+	previous := e.urlStatus[pageURL]
+	e.urlStatus[pageURL] = status
+	adjustURLStat(&e.urlStats, previous, -1)
+	adjustURLStat(&e.urlStats, status, 1)
 	logging.Log(logging.WARNING_LOG_LEVEL, "research url "+status, logging.LogOptions{Params: map[string]any{
 		"url":    pageURL,
 		"detail": detail,
@@ -62,6 +52,7 @@ func (e *Engine) recordURLAttempt(pageURL, status, detail string) {
 			URL:       pageURL,
 			Message:   status,
 			Title:     detail,
+			Previous:  previous,
 		})
 	}
 }
@@ -71,7 +62,7 @@ func (e *Engine) recordSearchFailure(query string, err error) {
 	if err != nil {
 		detail = err.Error()
 	}
-	e.searchFailures++
+	e.urlStats.SearchFailures++
 	logging.Log(logging.WARNING_LOG_LEVEL, "research search failed", logging.LogOptions{Params: map[string]any{
 		"query": query,
 		"err":   detail,
@@ -103,21 +94,52 @@ func applyURLAttempt(rec *JobRecord, ev ProgressEvent) {
 			})
 		}
 	}
-	switch ev.Message {
+	adjustURLStat(&rec.Stats, ev.Previous, -1)
+	adjustURLStat(&rec.Stats, ev.Message, 1)
+}
+
+// restoreURLAttempts rebuilds per-URL outcomes so retried URLs count once, by their latest status.
+func (e *Engine) restoreURLAttempts(stats JobStats, attempts []URLAttempt) {
+	e.urlAttempts = append([]URLAttempt(nil), attempts...)
+	e.urlStats.SearchFailures = stats.SearchFailures
+	for _, attempt := range attempts {
+		e.urlStatus[attempt.URL] = attempt.Status
+	}
+	if len(attempts) < 300 {
+		for _, status := range e.urlStatus {
+			adjustURLStat(&e.urlStats, status, 1)
+		}
+		return
+	}
+	copyURLStats(&e.urlStats, stats)
+}
+
+func copyURLStats(dst *JobStats, src JobStats) {
+	dst.URLReadOK = src.URLReadOK
+	dst.URLFetchFailed = src.URLFetchFailed
+	dst.URLEmptyContent = src.URLEmptyContent
+	dst.URLLLMFailed = src.URLLLMFailed
+	dst.URLLowQuality = src.URLLowQuality
+	dst.URLParseFailed = src.URLParseFailed
+	dst.SearchFailures = src.SearchFailures
+}
+
+func adjustURLStat(st *JobStats, status string, delta int) {
+	switch status {
 	case URLAttemptOK:
-		rec.Stats.URLReadOK++
+		st.URLReadOK += delta
 	case URLAttemptFetchFailed:
-		rec.Stats.URLFetchFailed++
+		st.URLFetchFailed += delta
 	case URLEmptyContent:
-		rec.Stats.URLEmptyContent++
+		st.URLEmptyContent += delta
 	case URLAttemptLLMFailed:
-		rec.Stats.URLLLMFailed++
+		st.URLLLMFailed += delta
 	case URLAttemptLowQuality:
-		rec.Stats.URLLowQuality++
+		st.URLLowQuality += delta
 	case URLAttemptParseFailed:
-		rec.Stats.URLParseFailed++
+		st.URLParseFailed += delta
 	case URLAttemptSearchFailed:
-		rec.Stats.SearchFailures++
+		st.SearchFailures += delta
 	}
 }
 

@@ -67,13 +67,19 @@ func TestShouldStopFromLLM(t *testing.T) {
 
 func TestFallbackQueries(t *testing.T) {
 	t.Parallel()
-	got := research.FallbackQueriesForTest("best GGUF 8GB VRAM", 1)
+	got := research.FallbackQueriesForTest("best GGUF 8GB VRAM", "", 1)
 	if len(got) < 2 || got[0] != "best GGUF 8GB VRAM" {
 		t.Fatalf("round 1: %#v", got)
 	}
-	got = research.FallbackQueriesForTest("best GGUF 8GB VRAM", 2)
-	if len(got) != 2 {
+	long := "Quali sono, a dicembre 2026, i migliori modelli open-weight scaricabili per fare Deep Research testuale basata su fonti web su una workstation con due GPU e molta RAM?"
+	got = research.FallbackQueriesForTest(long, "Sub-questions: Which runtimes support multi GPU offload?; How much KV cache does 128k need?", 2)
+	if len(got) != 3 {
 		t.Fatalf("round 2: %#v", got)
+	}
+	for _, q := range got {
+		if q == long || len(strings.Fields(q)) > 14 || strings.Contains(q, "additional sources") {
+			t.Fatalf("fallback query reuses the question or is too long: %q", q)
+		}
 	}
 }
 

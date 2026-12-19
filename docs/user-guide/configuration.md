@@ -473,7 +473,7 @@ jobs are managed with `/research`; see [Usage — `/research`](usage-and-command
 | Key | Default | Role |
 |-----|---------|------|
 | `research_max_rounds` | `8` | Maximum search/synthesis rounds |
-| `research_max_urls_per_round` | `3` | Maximum new URLs read per round |
+| `research_max_urls_per_round` | `3` | Maximum new URLs read per round; the first discovery round reads twice as many |
 | `research_max_content_chars` | `15000` | Maximum extracted Markdown sent to the LLM per URL |
 | `subagent_timeout_minutes` | `20` | Overall research time budget; the same limit used for nested subagent work |
 

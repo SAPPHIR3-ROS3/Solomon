@@ -8,7 +8,14 @@ func IsLowQualityForTest(s string) bool { return isLowQuality(s) }
 
 func ShouldStopFromLLMForTest(s string) bool { return shouldStopFromLLM(s) }
 
-func FallbackQueriesForTest(question string, round int) []string { return fallbackQueries(question, round) }
+func FallbackQueriesForTest(question, plan string, round int) []string {
+	return fallbackQueries(question, plan, round)
+}
+
+func DescribeURLForTest(raw string) (fetch, key, group string) {
+	info := describeURL(raw)
+	return info.fetch, info.key, info.group
+}
 
 func PauseLLMErrorForTest(detail string) error { return pauseLLMError(detail) }
 
@@ -17,3 +24,13 @@ func IsPausedLLMForTest(err error) bool { return errors.Is(err, ErrPausedLLM) }
 func FormatResearchErrorForTest(msg string) string { return FormatResearchError(msg) }
 
 func ApplyURLAttemptForTest(rec *JobRecord, ev ProgressEvent) { applyURLAttempt(rec, ev) }
+
+func UninvestigatedOptionsForTest(findings []Finding, queries []string) []string {
+	used := make(map[string]struct{}, len(queries))
+	for _, q := range queries {
+		used[q] = struct{}{}
+	}
+	return uninvestigatedOptions(findings, used)
+}
+
+func BudgetFromReviewForTest(raw string) int64 { return budgetFromReview(raw) }

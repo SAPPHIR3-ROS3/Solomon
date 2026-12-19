@@ -15,6 +15,7 @@ var ErrNoContent = errors.New("fetch returned no content")
 // standard intent-aware logging path.
 type Request struct {
 	URL            string
+	MainContent    bool
 	TimeoutSeconds int
 	Intent         string
 	Extras         map[string]any

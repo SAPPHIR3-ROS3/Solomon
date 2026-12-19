@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"html"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -20,6 +21,7 @@ type Source struct {
 }
 
 type Stats struct {
+	Usage        string
 	DurationSecs float64
 	Rounds       int
 	Queries      int
@@ -114,6 +116,11 @@ func renderSources(sources []Source) string {
 		if title == "" {
 			title = s.URL
 		}
+		location, err := url.Parse(s.URL)
+		if err != nil || (location.Scheme != "https" && location.Scheme != "http") {
+			b.WriteString("<li>" + html.EscapeString(title) + " <code>" + html.EscapeString(s.URL) + "</code></li>")
+			continue
+		}
 		b.WriteString(`<li><a href="` + html.EscapeString(s.URL) + `" target="_blank" rel="noopener">` + html.EscapeString(title) + `</a></li>`)
 	}
 	b.WriteString(`</ol></details></section>`)
@@ -142,6 +149,9 @@ func renderStats(s Stats) string {
 	}
 	if s.Model != "" {
 		parts = append(parts, "Model: "+html.EscapeString(s.Model))
+	}
+	if s.Usage != "" {
+		parts = append(parts, html.EscapeString(s.Usage))
 	}
 	if len(parts) == 0 {
 		return ""
