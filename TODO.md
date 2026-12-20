@@ -8,6 +8,7 @@ Task ordinate con questa **priorità**: (1) **indipendenza** — prima le voci c
 
 - **Stato:** API key e altri segreti rilevanti sono principalmente nel **TOML** di configurazione in chiaro; nessun **vault** dedicato né uso sistematico di **Keychain** (macOS), **Credential Manager** (Windows), **libsecret** (Linux), o equivalente unificato.
 - **Cosa manca:** progettare e implementare un **vault sicuro** centralizzato per tutte le info sensibili (chiavi provider, token OAuth ChatGPT Sub / Claude Sub, credenziali per ricerca web o MCP dove applicabile); API di lettura a runtime senza esporre plaintext su disco oltre il necessario; **migrazione** guidata da config legacy; chiarezza su headless/CI e backup/ripristino senza falle.
+- **CA del proxy web nello store di Windows:** il proxy gestito ispeziona l'HTTPS con una CA effimera che curl, git, npm e pip accettano tramite `SSL_CERT_FILE`/`CURL_HOME`, ma che `Invoke-WebRequest`, i client .NET e `winget` rifiutano (`UntrustedRoot`) perché leggono solo lo store certificati di Windows. Serve una CA **persistente** registrata nello store (CurrentUser o LocalMachine tramite `solomonh`), con la chiave privata custodita nel vault e protetta dalla sandbox, rotazione e rimozione alla disinstallazione. Dopo l'implementazione, `make windows-smoke` deve passare con `SOLOMON_SMOKE_STRICT=1`.
 
 ## 2 — LSP
 
