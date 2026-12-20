@@ -149,7 +149,24 @@ if ($LASTEXITCODE) { throw "curl exit $LASTEXITCODE" }`), "smoke-ok /curl")
 				local("git", func(t *testing.T) {
 					tool(t, "git.exe")
 					expect(t, run(t, time.Minute, `
-git init -q repo; if ($LASTEXITCODE) { throw 'git init' }
+$solomonInit = git init -q repo 2>&1
+if ($LASTEXITCODE) {
+	# Explain a sandbox-only failure: what git sees as its directory and
+	# which ancestors the sandbox cannot inspect.
+	$solomonInit
+	"net-cwd=$([Environment]::CurrentDirectory) ps-cwd=$($PWD.ProviderPath) cmd-cwd=$(cmd.exe /c cd)"
+	"TEMP=$env:TEMP USERPROFILE=$env:USERPROFILE HOME=$env:HOME"
+	$solomonDir = [IO.DirectoryInfo]::new([Environment]::CurrentDirectory)
+	while ($solomonDir) {
+		try { $null = $solomonDir.Attributes; $attributes = 'attributes-ok' } catch { $attributes = $_.Exception.GetType().Name }
+		try { $null = $solomonDir.GetFileSystemInfos() | Select-Object -First 1; $list = 'list-ok' } catch { $list = $_.Exception.GetType().Name }
+		"$($solomonDir.FullName): $attributes $list"
+		$solomonDir = $solomonDir.Parent
+	}
+	$env:GIT_TRACE_SETUP = 1; $env:GIT_TRACE = 1
+	git rev-parse --git-dir 2>&1
+	throw 'git init'
+}
 Set-Content -LiteralPath 'repo\x.txt' -Value 'x'
 git -C repo add x.txt; if ($LASTEXITCODE) { throw 'git add' }
 git -C repo -c user.name=Smoke -c user.email=smoke@example.invalid commit -q -m smoke-commit; if ($LASTEXITCODE) { throw 'git commit' }
