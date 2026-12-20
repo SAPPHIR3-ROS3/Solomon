@@ -71,7 +71,12 @@ const (
 )
 
 func resolveHistoryFile() (string, historyKind) {
-	sh := strings.ToLower(shellutils.Effective())
+	// History follows the user's interactive shell, which SHELL still names
+	// even when command execution ignores it (Git Bash on Windows).
+	sh := strings.ToLower(strings.TrimSpace(os.Getenv("SHELL")))
+	if sh == "" {
+		sh = strings.ToLower(shellutils.Effective())
+	}
 	if runtime.GOOS != "windows" && strings.Contains(sh, "fish") {
 		dir, _ := os.UserHomeDir()
 		if dir == "" {
