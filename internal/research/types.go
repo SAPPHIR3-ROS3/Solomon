@@ -48,6 +48,7 @@ type JobStats struct {
 	URLLLMFailed       int     `json:"url_llm_failed,omitempty"`
 	URLLowQuality      int     `json:"url_low_quality,omitempty"`
 	URLParseFailed     int     `json:"url_parse_failed,omitempty"`
+	URLRobotsBlocked   int     `json:"url_robots_blocked,omitempty"`
 	SearchFailures     int     `json:"search_failures,omitempty"`
 	SearchEngine       string  `json:"search_engine,omitempty"`
 	Model              string  `json:"model,omitempty"`

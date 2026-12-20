@@ -11,6 +11,10 @@ import (
 )
 
 func (e *Engine) fetchAndExtract(ctx context.Context, question, pageURL, title string, canRetry bool) (Finding, int, bool) {
+	if !e.politeFetch(ctx, pageURL) {
+		e.recordURLAttempt(pageURL, URLAttemptRobotsBlocked, "disallowed by robots.txt")
+		return Finding{}, 0, false
+	}
 	page, err := fetchPage(ctx, e.cfg.Cfg, pageURL, e.cfg.Fetch)
 	attempts := 1
 	if err != nil {

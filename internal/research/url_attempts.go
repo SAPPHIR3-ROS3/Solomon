@@ -16,6 +16,8 @@ const (
 	URLAttemptLowQuality   = "low_quality"
 	URLAttemptParseFailed  = "parse_failed"
 	URLAttemptSearchFailed = "search_failed"
+
+	URLAttemptRobotsBlocked = "robots_blocked"
 )
 
 type URLAttempt struct {
@@ -121,6 +123,7 @@ func copyURLStats(dst *JobStats, src JobStats) {
 	dst.URLLLMFailed = src.URLLLMFailed
 	dst.URLLowQuality = src.URLLowQuality
 	dst.URLParseFailed = src.URLParseFailed
+	dst.URLRobotsBlocked = src.URLRobotsBlocked
 	dst.SearchFailures = src.SearchFailures
 }
 
@@ -140,6 +143,8 @@ func adjustURLStat(st *JobStats, status string, delta int) {
 		st.URLParseFailed += delta
 	case URLAttemptSearchFailed:
 		st.SearchFailures += delta
+	case URLAttemptRobotsBlocked:
+		st.URLRobotsBlocked += delta
 	}
 }
 
@@ -178,6 +183,8 @@ func urlAttemptLabel(status string) string {
 		return "low quality"
 	case URLAttemptParseFailed:
 		return "parse failed"
+	case URLAttemptRobotsBlocked:
+		return "blocked by robots.txt"
 	case URLAttemptOK:
 		return "read ok"
 	default:
@@ -205,10 +212,17 @@ func FormatURLFailureSummary(st JobStats) string {
 	if st.SearchFailures > 0 {
 		parts = append(parts, fmt.Sprintf("%d search", st.SearchFailures))
 	}
-	if len(parts) == 0 {
-		return ""
+	summary := ""
+	if len(parts) > 0 {
+		summary = strings.Join(parts, ", ") + " failed"
 	}
-	return strings.Join(parts, ", ") + " failed"
+	if st.URLRobotsBlocked > 0 {
+		if summary != "" {
+			summary += ", "
+		}
+		summary += fmt.Sprintf("%d blocked by robots.txt", st.URLRobotsBlocked)
+	}
+	return summary
 }
 
 func isURLFailureEvent(ev ProgressEvent) bool {

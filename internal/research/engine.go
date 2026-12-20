@@ -59,6 +59,7 @@ type Engine struct {
 	groupUse      map[string]int
 	tokenBudget   int64
 	tokensUsed    atomic.Int64
+	hosts         hostPolicy
 }
 
 func NewEngine(cfg EngineConfig) *Engine {

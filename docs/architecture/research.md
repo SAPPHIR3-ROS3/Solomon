@@ -106,6 +106,9 @@ Each run performs the following high-level work:
    counted from provider usage, or estimated when the provider reports none.
 6. Write the report once from the ledger and evidence, answer per perspective
    when the question is vague, render it as HTML and ensure a TL;DR section.
+   The HTML uses the report heading as page title, adds a contents list for
+   longer reports, highlights the TL;DR, and lists sources with their domain
+   and how often the report cites them.
 
 The user-facing limits are configured in `config.toml`:
 
@@ -142,7 +145,15 @@ the current process.
 Every normalized result carries provider/adapter, fallback, and attempt
 metadata where the backend supports it. The research engine also stores URL
 attempt outcomes such as fetch failure, empty content, extraction failure,
-low-quality content, and successful extraction.
+low-quality content, robots.txt blocks, and successful extraction.
+
+Pages fetched directly by Solomon follow the host's `robots.txt` (the
+`solomon` group, otherwise `*`; longest match wins, `*` and `$` supported) and
+wait at least one second between requests to the same host, or the declared
+`Crawl-delay` up to ten seconds. A missing or unreadable `robots.txt` allows
+the fetch. Under per-link web approval the check is skipped, since every page
+is approved by the user. Pages fetched through the `internal` routers are left
+to the providers.
 
 ## Persistence and concurrency
 
@@ -172,7 +183,7 @@ detector failure that occurred when `ResearchStatus` read a `JobRecord` while
 | Job lifecycle | [`internal/research/job.go`](../../internal/research/job.go) |
 | Engine rounds | [`internal/research/engine.go`](../../internal/research/engine.go), [`internal/research/round.go`](../../internal/research/round.go), [`internal/research/queries.go`](../../internal/research/queries.go) |
 | Claims, options and report | [`internal/research/ledger.go`](../../internal/research/ledger.go), [`internal/research/options.go`](../../internal/research/options.go), [`internal/research/report.go`](../../internal/research/report.go) |
-| Web routing | [`internal/research/web.go`](../../internal/research/web.go), [`internal/search/router.go`](../../internal/search/router.go), [`internal/webfetch/router.go`](../../internal/webfetch/router.go) |
+| Web routing | [`internal/research/web.go`](../../internal/research/web.go), [`internal/research/politeness.go`](../../internal/research/politeness.go), [`internal/webfetch/robots.go`](../../internal/webfetch/robots.go), [`internal/search/router.go`](../../internal/search/router.go), [`internal/webfetch/router.go`](../../internal/webfetch/router.go) |
 | Runtime callbacks | [`internal/agent/runtime/researchmanager.go`](../../internal/agent/runtime/researchmanager.go) |
 | Native tool handlers | [`internal/agent/tools/deep_research.go`](../../internal/agent/tools/deep_research.go), [`internal/agent/tools/research_status.go`](../../internal/agent/tools/research_status.go) |
 | Slash command | [`internal/agent/commands/research.go`](../../internal/agent/commands/research.go) |

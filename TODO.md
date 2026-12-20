@@ -4,24 +4,18 @@ Task ordinate con questa **priorità**: (1) **indipendenza** — prima le voci c
 
 ---
 
-## 1 — Deep research (stile Odysseus)
-
-- **Stato:** Ricerca web, file testuali tracciati del progetto e risorse testuali pubblicate dai server MCP configurati. Uso token e costi riportati dal provider, se presenti, con limite di output per chiamata sui backend compatibili.
-- **Cosa manca:** eventuale `robots.txt` / delay per host; polish report HTML; test end-to-end su job lunghi con LLM locale.
-- **Dipende da:** credenziali ricerca web più sane dopo **§2** vault, ma non bloccante per un MVP.
-
-## 2 — Vault sicuro (informazioni sensibili)
+## 1 — Vault sicuro (informazioni sensibili)
 
 - **Stato:** API key e altri segreti rilevanti sono principalmente nel **TOML** di configurazione in chiaro; nessun **vault** dedicato né uso sistematico di **Keychain** (macOS), **Credential Manager** (Windows), **libsecret** (Linux), o equivalente unificato.
 - **Cosa manca:** progettare e implementare un **vault sicuro** centralizzato per tutte le info sensibili (chiavi provider, token OAuth ChatGPT Sub / Claude Sub, credenziali per ricerca web o MCP dove applicabile); API di lettura a runtime senza esporre plaintext su disco oltre il necessario; **migrazione** guidata da config legacy; chiarezza su headless/CI e backup/ripristino senza falle.
 
-## 3 — LSP
+## 2 — LSP
 
 - **Stato:** supporto iniziale nell'editor GUI: rilevamento dei server già installati, selezione e configurazione per linguaggio in `config.toml`, sincronizzazione dei documenti, diagnostiche, completamento, hover e fallback interno. Le preferenze sono disponibili in **Programming Languages** e il server si seleziona anche dalla barra dell'editor.
 - **Cosa manca:** rendere le informazioni LSP disponibili al **contesto dell'agente** anche senza editor GUI aperto; aggiungere simboli, "go to definition", riferimenti e refactoring; condividere e mantenere le sessioni per workspace con caching e validazione multipiattaforma.
 - **Nota:** la voce resta aperta: il supporto iniziale GUI è implementato, ma non copre ancora l'obiettivo di assistenza e navigazione nel contesto dell'agente. Vedi [Programming Languages](docs/user-guide/programming-languages.md).
 
-## 4 — Memoria (MemPalace + Cortex) e Obsidian
+## 3 — Memoria (MemPalace + Cortex) e Obsidian
 
 - **Stato:** non integrato; sessioni e contesto restano chat + file progetto come oggi.
 - **Cosa manca:** layer di **memoria esterna** con **MemPalace** come struttura mnemonica e **Cortex** ([LifeOS](https://github.com/danielmiessler/LifeOS) di Daniel Miessler) come gestione in tandem (memoria tipizzata, cattura, richiamo e digestione degli apprendimenti), con regole di lettura/scrittura; **integrazione Obsidian** (vault path, note come artefatti, sync convenzioni link/path) e confini tra memoria di progetto vs memoria personale.
@@ -30,8 +24,6 @@ Task ordinate con questa **priorità**: (1) **indipendenza** — prima le voci c
 
 ## LOW PRIORITY
 
-- **`chzyer/readline` su Windows — sequenze ANSI estese nel prompt:** il parser ANSI di readline v1.5.1 (`ansi_windows.go`) tratta erroneamente i codici SGR `38`/`48` (true color / 256 color) come indici colore base 30–37 e va in panic (`index out of range [8]`). Workaround attuale: `termcolor.WrapUserReadline` usa solo sequenze basic (`\033[96m`) nei prompt passati a readline su Windows. **Cosa manca (opzionale):** patch upstream o fork di readline con supporto `38;2;…` / `38;5;…`, oppure sostituire readline con una libreria TTY cross-platform che gestisca il true color; finché resta readline, evitare lipgloss/true color su qualsiasi stringa che passa da `SetPrompt` / `Readline` su Windows.
-
 - **Anthropic / extended thinking (dopo adapter Messages API v1):** oggi il piano Anthropic nativo prevede extended thinking **disattivato** e reasoning in API solo sull'ultimo messaggio `assistant`; in sessione resta `ReasoningText` per display. **Cosa manca:** abilitare `thinking` in request (`budget_tokens` / adaptive da config); persistere **`ThinkingBlocks`** (blocchi `thinking` + `signature` immutabile) su messaggi assistant in `chatstore`; mapper Anthropic che reinserisce i blocchi in history; rivalutare se la policy "solo ultimo assistant" basta per tool/multi-turn o serve history thinking completa; stream/usage per thinking tokens; documentare impatto token (prompt gonfio se si reinvia tutta la history). Dipende da: layer `CompletionBackend` + provider `api_protocol = anthropic`.
 
 - **Ricerca semantica nel codice:** oggi `find` copre solo **glob + regexp** su file; nel bridge Cursor `SemanticSearch` → `find` con `pattern=query` è un **fallback testuale**, non semantica vera. **Cosa manca (opzionale):** tool dedicato (es. `semanticFind` / `codeSearch`), separato da `find`; indice del workspace (embeddings locali o API) con aggiornamento incrementale, rispetto `.gitignore`, limiti su file binari/segreti; query per concetti ("dove si gestisce l'auth?") con chunk + path/righe; integrazione build mode + dump/help + alias bridge Cursor verso il tool reale. **Approccio preferito:** provare prima via **MCP opzionale** o comando `/index` on-demand; nativizzare in core solo se diventa uso quotidiano. `find` resta il percorso deterministico per simboli/stringhe note.
@@ -39,8 +31,6 @@ Task ordinate con questa **priorità**: (1) **indipendenza** — prima le voci c
 - **Allineamento esperienza Windows con Linux/macOS:** oggi Solomon gira su Windows ma con compromessi e fork per OS (es. `termcolor.WrapUserReadline` e limiti ANSI readline, `/clear` assente in cmd.exe, input console/multiline, clipboard via PowerShell, rilevamento shell, banner e test spesso saltati su `GOOS=windows`). **Cosa manca:** audit delle divergenze UX tra piattaforme; parità per terminale interattivo (colori, pulizia schermo, paste immagini, hotkey REPL) su Windows Terminal e PowerShell; riduzione dei percorsi `*_windows.go` / `*_unix.go` dove fattibile; test e documentazione setup Windows allineati al flusso macOS/Linux.
 
 - **Lifecycle server/Vite — validazione cross-platform:** su macOS il runtime persiste il PID del leader del process group Vite e i reclaim da `start`/`stop` chiudono sia il gruppo del server sia quello di Vite, inclusi i figli `npm`/Vite. **Cosa manca:** validazione reale su Linux e Windows dei force-stop dopo crash/interruzione (in particolare semantica dei process group Unix, `taskkill /T` su Windows e casi di PID riutilizzato), più eventuale copertura CI dedicata.
-
-- **REPL input multilinea — parità scroll con shell normale:** oggi l'editor custom in [`internal/agent/runtime/repl/editor`](internal/agent/runtime/repl/editor) è **usabile** (paste multilinea, wrap visivo, commit su Invio) ma non replica l'UX di una shell/readline nativa: con input più alto dello schermo il messaggio dovrebbe restare **intero nello scrollback del terminale** e lo scroll (rotella / freccia su) dovrebbe far scorrere la vista del terminale, non ridisegnare una "finestra" interna né corrompere la history (righe duplicate/sovrascritte quando si naviga oltre le ultime righe visibili). **Cosa manca (opzionale):** modello render che non faccia full-redraw oltre l'altezza del TTY; scroll naturale del buffer già stampato; niente scrollbar interna al blocco input; invariante "dopo Invio il testo inviato è immutabile". Stato attuale accettato come sufficiente; riprendere solo se serve parità totale con Ghostty/zsh su paste lunghi.
 
 - **Shell async + `Await` (parità Cursor / Composer):** oggi `shell` in Solomon è **sincrono**; `subagent` e `deepResearch` hanno già `run_in_background`. Cursor espone `Shell` con `block_until_ms: 0` + tool `Await` per poll su `task_id`. Il sidecar parsa già `run_in_background` dagli argomenti shell Cursor ma Go non lo esegue. **Cosa manca:** registry task shell in background, API poll (equivalente `Await`), integrazione orchestrate/SDK se serve; fino ad allora il proxy Cursor blocca `Await` e redirige a orchestrate sincrono o `subagent` async. Vedi [Cursor integration](docs/architecture/cursor-integration.md).
 

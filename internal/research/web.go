@@ -9,7 +9,6 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/search"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webfetch"
 )
 
@@ -44,9 +43,9 @@ func runSearch(ctx context.Context, cfg *config.Root, engine, query string, maxR
 func fetchPage(ctx context.Context, cfg *config.Root, pageURL string, internalFetcher webfetch.Fetcher) (webfetch.Result, error) {
 	var res webfetch.Result
 	var err error
-	if webaccess.Managed(ctx) {
+	if directFetch(ctx, cfg) {
 		res, err = webfetch.FetchMainContentOnce(ctx, pageURL, webfetch.DefaultTimeoutS, cfg)
-	} else if cfg != nil && strings.EqualFold(cfg.EffectiveWebSearchEngine(), search.InternalEngineName) {
+	} else {
 		if internalFetcher == nil {
 			err = fmt.Errorf("internal web-fetch router unavailable")
 		} else {
@@ -57,8 +56,6 @@ func fetchPage(ctx context.Context, cfg *config.Root, pageURL string, internalFe
 				Intent:         "deep research page extraction: " + pageURL,
 			})
 		}
-	} else {
-		res, err = webfetch.FetchMainContentOnce(ctx, pageURL, webfetch.DefaultTimeoutS, cfg)
 	}
 	if err != nil {
 		logging.Log(logging.WARNING_LOG_LEVEL, "research page fetch failed", logging.LogOptions{Params: map[string]any{"url": pageURL, "err": err.Error()}})

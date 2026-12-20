@@ -264,7 +264,7 @@ Modern shells show ghost-text suggestions from local history; coding-agent REPLs
 
 The GUI editor connects to installed language servers for document synchronization, diagnostics, completion, and hover. **Programming Languages** settings persist per-language server selection and options in `config.toml`; the editor status bar also offers server selection. Internal syntax highlighting remains available when no server is installed or a connection fails. See [Programming Languages](user-guide/programming-languages.md).
 
-Agent-context integration without an open GUI editor, symbols, definitions, references, refactoring, and shared workspace sessions/caching remain future work. The LSP item in [TODO](../TODO.md#3--lsp) therefore remains open.
+Agent-context integration without an open GUI editor, symbols, definitions, references, refactoring, and shared workspace sessions/caching remain future work. The LSP item in [TODO](../TODO.md#2--lsp) therefore remains open.
 
 ### macOS Cmd+V image paste **(in the future)**
 

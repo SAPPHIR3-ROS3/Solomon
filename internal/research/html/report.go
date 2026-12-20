@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"html"
 	"net/url"
-	"regexp"
 	"strings"
 	"time"
 
@@ -50,7 +49,10 @@ func Render(in Input) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	title := strings.TrimSpace(in.Title)
+	title, bodyHTML := splitLeadTitle(bodyHTML)
+	if title == "" {
+		title = strings.TrimSpace(in.Title)
+	}
 	if title == "" {
 		title = strings.TrimSpace(in.Question)
 	}
@@ -58,7 +60,8 @@ func Render(in Input) (string, error) {
 		title = "Research Report"
 	}
 	toc := buildTOC(bodyHTML)
-	sources := renderSources(in.Findings)
+	sources := renderSources(in.Findings, citationCounts(bodyHTML))
+	bodyHTML = decorateBody(bodyHTML)
 	stats := renderStats(in.Stats)
 	date := time.Now().UTC().Format("January 2, 2006")
 	return fmt.Sprintf(pageTemplate,
@@ -82,46 +85,29 @@ func markdownToHTML(md string) (string, error) {
 	return sanitizeHTML(buf.String()), nil
 }
 
-var headingRe = regexp.MustCompile(`<h([2-4]) id="([^"]+)">([^<]+)</h[2-4]>`)
-
-func buildTOC(body string) string {
-	matches := headingRe.FindAllStringSubmatch(body, -1)
-	if len(matches) == 0 {
-		return ""
-	}
-	var b strings.Builder
-	b.WriteString(`<nav class="toc"><h2>Contents</h2><ul>`)
-	for _, m := range matches {
-		if len(m) < 4 {
-			continue
-		}
-		level := m[1]
-		id := m[2]
-		text := m[3]
-		cls := "toc-l" + level
-		b.WriteString(`<li class="` + cls + `"><a href="#` + html.EscapeString(id) + `">` + text + `</a></li>`)
-	}
-	b.WriteString(`</ul></nav>`)
-	return b.String()
-}
-
-func renderSources(sources []Source) string {
+func renderSources(sources []Source, cited map[string]int) string {
 	if len(sources) == 0 {
 		return ""
 	}
 	var b strings.Builder
 	b.WriteString(`<section class="sources"><details open><summary>Sources (` + fmt.Sprint(len(sources)) + `)</summary><ol>`)
-	for _, s := range sources {
+	for i, s := range sources {
 		title := strings.TrimSpace(s.Title)
 		if title == "" {
 			title = s.URL
 		}
+		b.WriteString(fmt.Sprintf(`<li id="source-%d">`, i+1))
 		location, err := url.Parse(s.URL)
 		if err != nil || (location.Scheme != "https" && location.Scheme != "http") {
-			b.WriteString("<li>" + html.EscapeString(title) + " <code>" + html.EscapeString(s.URL) + "</code></li>")
+			b.WriteString(html.EscapeString(title) + " <code>" + html.EscapeString(s.URL) + "</code></li>")
 			continue
 		}
-		b.WriteString(`<li><a href="` + html.EscapeString(s.URL) + `" target="_blank" rel="noopener">` + html.EscapeString(title) + `</a></li>`)
+		b.WriteString(`<a href="` + html.EscapeString(s.URL) + `" target="_blank" rel="noopener noreferrer">` + html.EscapeString(title) + `</a>`)
+		b.WriteString(` <span class="domain">` + html.EscapeString(strings.TrimPrefix(location.Hostname(), "www.")) + `</span>`)
+		if n := cited[s.URL]; n > 0 {
+			b.WriteString(fmt.Sprintf(` <span class="cited">cited %d×</span>`, n))
+		}
+		b.WriteString(`</li>`)
 	}
 	b.WriteString(`</ol></details></section>`)
 	return b.String()
@@ -130,7 +116,7 @@ func renderSources(sources []Source) string {
 func renderStats(s Stats) string {
 	parts := []string{}
 	if s.DurationSecs > 0 {
-		parts = append(parts, fmt.Sprintf("Duration: %.1fs", s.DurationSecs))
+		parts = append(parts, "Duration: "+formatDuration(s.DurationSecs))
 	}
 	if s.Rounds > 0 {
 		parts = append(parts, fmt.Sprintf("Rounds: %d", s.Rounds))
@@ -159,6 +145,17 @@ func renderStats(s Stats) string {
 	return `<footer class="stats"><p>` + strings.Join(parts, " · ") + `</p></footer>`
 }
 
+func formatDuration(secs float64) string {
+	d := time.Duration(secs * float64(time.Second)).Round(time.Second)
+	if d < time.Minute {
+		return fmt.Sprintf("%.1fs", secs)
+	}
+	if d < time.Hour {
+		return fmt.Sprintf("%dm %02ds", int(d.Minutes()), int(d.Seconds())%60)
+	}
+	return fmt.Sprintf("%dh %02dm", int(d.Hours()), int(d.Minutes())%60)
+}
+
 const pageTemplate = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -171,7 +168,7 @@ const pageTemplate = `<!DOCTYPE html>
 <header class="hero">
 <h1>%s</h1>
 <p class="question">%s</p>
-<p class="date">%s</p>
+<p class="date"><time>%s</time></p>
 </header>
 <main>
 %s
