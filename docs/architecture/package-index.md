@@ -130,6 +130,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 
 | Path | Role | Article |
 |------|------|---------|
+| `internal/processconsole/` | Hidden Windows consoles for background rebuild commands and their subprocesses | [Building and releases](../development/building-and-releases.md) |
 | `internal/processidentity/` | Process creation identity for safe lifecycle cleanup on Linux, macOS and Windows | [Building and releases](../development/building-and-releases.md) |
 | `internal/lifecycle/` | Linux, Windows and macOS daemon/client update coordination and recovery | [Building and releases](../development/building-and-releases.md) |
 | `internal/sourcebuild/` | Detached `make hot-install` coordinator for rebuilding a running Solomon from a source checkout | [Building and releases](../development/building-and-releases.md#rebuild-from-inside-solomon) |
