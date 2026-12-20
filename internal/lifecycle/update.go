@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
-	"github.com/gofrs/flock"
 	"net"
 	"net/http"
 	"net/url"
@@ -17,9 +15,12 @@ import (
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processconsole"
 	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"github.com/gofrs/flock"
 )
 
 func RunUpdateCommand(args []string) bool {
@@ -219,6 +220,7 @@ func platformRuntimeUpdateOps(ctx context.Context, tag string, defaults ...serve
 			args = append(args, "dev", oldState.DevDir)
 		}
 		command := exec.CommandContext(startCtx, target, args...)
+		processconsole.ConfigureBackground(command)
 		if daemonPort != "" {
 			command.Env = append(os.Environ(), "SOLOMON_SERVER_PORT="+daemonPort)
 		}

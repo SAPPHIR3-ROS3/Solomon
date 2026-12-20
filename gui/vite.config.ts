@@ -107,6 +107,8 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             ...largeVendorGroups,
+            // Keep the embedded manual in bounded chunks loaded with DocsViewer.
+            { name: "docs", test: id => /[\\/]docs[\\/].*\.md\?raw$/.test(id), maxSize: 200_000, priority: 10, entriesAware: true, includeDependenciesRecursively: false },
             // Let Vite preserve stylesheet import order (responsive overrides
             // must follow the base styles) independently of JavaScript groups.
             { name: "vendor", test: id => /node_modules/.test(id) && !/\.css(?:\?|$)/.test(id), minSize: 50_000, maxSize: 250_000, entriesAware: true, includeDependenciesRecursively: false },

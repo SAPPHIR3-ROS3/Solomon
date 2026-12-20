@@ -241,11 +241,18 @@ func (m *Manager) callToolBinding(ctx context.Context, name string, binding *rem
 		}
 	}
 	start := time.Now()
-	logFailure := func(err error) (any, error) {
-		params := map[string]any{"server": binding.server.cfg.Name, "tool": binding.tool.ToolName, "openai_tool": name, "elapsed_ms": time.Since(start).Milliseconds(), "err": err.Error()}
-		if intent != "" {
-			params["intent"] = intent
+	params := map[string]any{"server": binding.server.cfg.Name, "tool": binding.tool.ToolName, "openai_tool": name}
+	if intent != "" {
+		params["intent"] = intent
+	}
+	if binding.server.cfg.Internal {
+		if targets := fetchTargetOrigins(args); len(targets) != 0 {
+			params["requested_target_origins"] = targets
 		}
+	}
+	logFailure := func(err error) (any, error) {
+		params["elapsed_ms"] = time.Since(start).Milliseconds()
+		params["err"] = err.Error()
 		logging.Log(logging.WARNING_LOG_LEVEL, "MCP tools/call failed", logging.LogOptions{Params: params})
 		return nil, err
 	}
@@ -284,16 +291,10 @@ func (m *Manager) callToolBinding(ctx context.Context, name string, binding *rem
 			return logFailure(unknownOutcomeError(name, err))
 		}
 	}
-	elapsed := time.Since(start)
-	params := map[string]any{"server": binding.server.cfg.Name, "tool": binding.tool.ToolName, "openai_tool": name, "elapsed_ms": elapsed.Milliseconds()}
-	if intent != "" {
-		params["intent"] = intent
-	}
 	if err != nil {
-		params["err"] = err.Error()
-		logging.Log(logging.WARNING_LOG_LEVEL, "MCP tools/call failed", logging.LogOptions{Params: params})
-		return nil, err
+		return logFailure(err)
 	}
+	params["elapsed_ms"] = time.Since(start).Milliseconds()
 	logging.Log(logging.INFO_LOG_LEVEL, "MCP tools/call completed", logging.LogOptions{Params: params})
 	return convertResult(res)
 }

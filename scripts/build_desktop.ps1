@@ -46,7 +46,7 @@ if ($Install) {
         if ($LASTEXITCODE -ne 0) { throw 'Source identity calculation failed' }
         $commitTree = (git rev-parse 'HEAD^{tree}').Trim()
         $metadata = "-s -w -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.version=$Version -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.commit=$commit -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.commitTime=$commitTime -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.sourceTree=$sourceTree -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.commitTree=$commitTree"
-        & go build -trimpath -ldflags $metadata -o $cliBuild ./cmd/solomon
+        & go build -ldflags $metadata -o $cliBuild ./cmd/solomon
         if ($LASTEXITCODE -ne 0) { throw 'CLI build failed' }
         & go run ./scripts/install_local $cliBuild (Join-Path $root 'gui\desktop\build\bin\solomon-desktop.exe') (Join-Path $BinDir 'solomon.exe') $Version
         if ($LASTEXITCODE -ne 0) { throw 'Coordinated desktop installation failed; inspect Solomon server logs' }

@@ -15,6 +15,27 @@ import (
 
 var remoteLinkPattern = regexp.MustCompile(`(?i)(?:(?:https?|wss?|hxxps?)://|www\.)[^\s<>"'\x60\\]+`)
 
+// fetchTargetOrigins records the destinations requested from the adapter,
+// excluding credentials, paths, query strings, and fragments.
+func fetchTargetOrigins(args map[string]any) []string {
+	values, _ := args["urls"].([]any)
+	seen := make(map[string]bool)
+	var origins []string
+	for _, value := range values {
+		raw, _ := value.(string)
+		u, err := url.Parse(raw)
+		if err != nil || u.Hostname() == "" || (u.Scheme != "https" && u.Scheme != "http") {
+			continue
+		}
+		origin := u.Scheme + "://" + u.Host
+		if !seen[origin] {
+			seen[origin] = true
+			origins = append(origins, origin)
+		}
+	}
+	return origins
+}
+
 func approveRemoteRequest(req *http.Request, policy context.Context) error {
 	cfg, err := config.LoadOptional()
 	if err != nil {

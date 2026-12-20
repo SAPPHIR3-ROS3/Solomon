@@ -32,7 +32,7 @@ func ModuleDir() (string, error) {
 	if stubErr == nil {
 		return stubRoot, nil
 	}
-	return "", fmt.Errorf("resolve module dir: %s not found (caller: %v; stub: %v)", SolomonModulePath, callerErr, stubErr)
+	return "", fmt.Errorf("resolve module dir: %s not found (caller: %v; stub: %w); for a local build, set SOLOMON_MODULE_ROOT to its source checkout", SolomonModulePath, callerErr, stubErr)
 }
 
 func validateModuleRoot(dir string) (string, error) {

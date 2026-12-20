@@ -29,9 +29,9 @@ ifeq ($(GOOS),darwin)
 STANDALONE_CGO := CGO_LDFLAGS="-framework UniformTypeIdentifiers"
 endif
 ifeq ($(GOOS),windows)
-STANDALONE_BUILD = set CGO_ENABLED=1&& go build -tags $(DESKTOP_TAGS) $(BUILD_FLAGS) -o "$(dir $(OUT))$(STANDALONE_NAME)" ./cmd/solomon
+STANDALONE_BUILD = set CGO_ENABLED=1&& go build -tags $(DESKTOP_TAGS) $(LOCAL_BUILD_FLAGS) -o "$(dir $(OUT))$(STANDALONE_NAME)" ./cmd/solomon
 else
-STANDALONE_BUILD = CGO_ENABLED=1 $(STANDALONE_CGO) go build -tags $(DESKTOP_TAGS) $(BUILD_FLAGS) -o "$(dir $(OUT))$(STANDALONE_NAME)" ./cmd/solomon
+STANDALONE_BUILD = CGO_ENABLED=1 $(STANDALONE_CGO) go build -tags $(DESKTOP_TAGS) $(LOCAL_BUILD_FLAGS) -o "$(dir $(OUT))$(STANDALONE_NAME)" ./cmd/solomon
 endif
 
 ifeq ($(GOOS),windows)
@@ -62,7 +62,9 @@ SOURCE_TREE = $(eval SOURCE_TREE := $(strip $(shell go run ./scripts/source_iden
 COMMIT_TREE = $(eval COMMIT_TREE := $(strip $(shell git rev-parse "HEAD^{tree}")))$(COMMIT_TREE)
 LDFLAGS = -s -w -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.version=$(VERSION) -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.commit=$(COMMIT) -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.commitTime=$(COMMIT_TIME) -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.sourceTree=$(SOURCE_TREE) -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.commitTree=$(COMMIT_TREE)
 
-BUILD_FLAGS = -trimpath -ldflags="$(LDFLAGS)"
+# Locally installed binaries use caller paths to find the orchestrate sources.
+LOCAL_BUILD_FLAGS = -ldflags="$(LDFLAGS)"
+BUILD_FLAGS = -trimpath $(LOCAL_BUILD_FLAGS)
 
 CURSOR_BUNDLER := go run scripts/cursor_bundler.go
 CURSOR_PROXY_DIR := integrations/cursor
@@ -224,7 +226,7 @@ endif
 
 # The dotenv export must not evaluate build expressions for every child process.
 # Recursive Make calls derive their own flags when they actually compile.
-unexport SOURCE_TREE COMMIT_TREE LDFLAGS BUILD_FLAGS
+unexport SOURCE_TREE COMMIT_TREE LDFLAGS LOCAL_BUILD_FLAGS BUILD_FLAGS
 
 # Prepare every artifact and dependency before interrupting the installed runtime.
 install-prepare:
@@ -235,7 +237,7 @@ install-prepare:
 	$(call INSTALL_STEP,1/10 Build Cursor proxy,$(CURSOR_BUNDLER) build --force)
 	$(call INSTALL_STEP,2/10 Prepare embedded Cursor bundle,$(CURSOR_BUNDLER) bundle)
 	$(call INSTALL_STEP,3/10 Build production GUI and native desktop,$(MAKE) gui-build desktop-build)
-	$(call INSTALL_STEP,Build Solomon CLI,go build $(BUILD_FLAGS) -o "$(OUT)" ./cmd/solomon)
+	$(call INSTALL_STEP,Build Solomon CLI,go build $(LOCAL_BUILD_FLAGS) -o "$(OUT)" ./cmd/solomon)
 	$(call INSTALL_STEP,Build Solomon standalone,$(STANDALONE_BUILD))
 ifneq ($(CLOAK_BROWSER_READY),1)
 	$(call INSTALL_STEP,4/10 Provision CloakBrowser,$(MAKE) cloak-install)

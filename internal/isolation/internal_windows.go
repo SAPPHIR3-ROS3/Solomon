@@ -298,12 +298,16 @@ func windowsWebRequestShim(scratch string, grant func(string, windows.ACCESS_MOD
 
 func addWindowsGrant(ctx context.Context, sid *windows.SID, grants *[]aclGrant, path string, mode windows.ACCESS_MODE, access windows.ACCESS_MASK) error {
 	if err := ctx.Err(); err != nil {
-		return err
+		return fmt.Errorf("before ACL change for %q after %d completed changes: %w", path, len(*grants), err)
 	}
+	start := time.Now()
 	if err := containerACL(path, sid, mode, access, true); err != nil {
-		return err
+		return fmt.Errorf("ACL change for %q after %s: %w", path, time.Since(start).Round(time.Millisecond), err)
 	}
 	*grants = append(*grants, aclGrant{path: path, inherit: true})
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("after ACL change for %q took %s (%d completed changes): %w", path, time.Since(start).Round(time.Millisecond), len(*grants), err)
+	}
 	return nil
 }
 

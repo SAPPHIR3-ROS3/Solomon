@@ -225,15 +225,21 @@ func AllowedLocal(ip net.IP) bool {
 	if err != nil {
 		return false
 	}
+	// A bare IP cannot identify an interface. Shared addresses must be
+	// enabled on every matching interface to avoid an order-dependent result.
+	matched := false
 	for _, row := range rows {
 		for _, address := range row.Addresses {
 			value, _, err := net.ParseCIDR(address)
 			if err == nil && value.Equal(ip) {
-				return row.Enabled
+				if !row.Enabled {
+					return false
+				}
+				matched = true
 			}
 		}
 	}
-	return false
+	return matched
 }
 
 // AllowedHostname controls Solomon access via the saved MagicDNS aliases.

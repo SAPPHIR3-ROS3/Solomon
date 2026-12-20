@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processconsole"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 	"github.com/gofrs/flock"
@@ -193,6 +194,7 @@ func coordinate(root string, waitIdle bool) (err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Hour)
 	defer cancel()
 	command := exec.CommandContext(ctx, makeCommand, "hot-install")
+	processconsole.ConfigureBackground(command)
 	command.Dir = root
 	command.Env = buildEnvironment(os.Environ(), waitIdle)
 	command.Stdout, command.Stderr = os.Stdout, os.Stderr
@@ -213,6 +215,7 @@ func gitRevision(root string) (commit, branch string, changes int) {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		command := exec.CommandContext(ctx, "git", append([]string{"-C", root}, args...)...)
+		processconsole.ConfigureBackground(command)
 		output, err := command.Output()
 		if err != nil {
 			return ""

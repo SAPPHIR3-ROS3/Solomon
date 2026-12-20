@@ -2,12 +2,14 @@ package isolation
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
 	"time"
 	"unsafe"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/gofrs/flock"
 	"golang.org/x/sys/windows"
 )
@@ -15,15 +17,28 @@ import (
 var aclMutex sync.Mutex
 
 func containerACL(path string, sid *windows.SID, mode windows.ACCESS_MODE, access windows.ACCESS_MASK, inherit bool) error {
+	start := time.Now()
 	aclMutex.Lock()
-	defer aclMutex.Unlock()
+	locked := time.Now()
+	stageStart := locked
+	stage := "read security descriptor"
+	defer func() {
+		aclMutex.Unlock()
+		if elapsed := time.Since(start); elapsed >= 2*time.Second {
+			logging.Log(logging.WARNING_LOG_LEVEL, "slow AppContainer ACL operation", logging.LogOptions{Params: map[string]any{
+				"path": path, "mode": mode, "stage": stage,
+				"lock_wait_ms": locked.Sub(start).Milliseconds(), "stage_ms": time.Since(stageStart).Milliseconds(),
+				"elapsed_ms": elapsed.Milliseconds(),
+			}})
+		}
+	}()
 	descriptor, err := windows.GetNamedSecurityInfo(path, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION)
 	if err != nil {
-		return err
+		return fmt.Errorf("read security descriptor: %w", err)
 	}
 	acl, _, err := descriptor.DACL()
 	if err != nil {
-		return err
+		return fmt.Errorf("read DACL: %w", err)
 	}
 	inheritance := uint32(windows.NO_INHERITANCE)
 	if inherit {
@@ -31,9 +46,14 @@ func containerACL(path string, sid *windows.SID, mode windows.ACCESS_MODE, acces
 	}
 	updated, err := aclWithContainerEntry(acl, sid, mode, access, inheritance)
 	if err != nil {
-		return err
+		return fmt.Errorf("build DACL: %w", err)
 	}
-	return windows.SetNamedSecurityInfo(path, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION, nil, nil, updated, nil)
+	stage = "write DACL"
+	stageStart = time.Now()
+	if err := windows.SetNamedSecurityInfo(path, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION, nil, nil, updated, nil); err != nil {
+		return fmt.Errorf("write DACL: %w", err)
+	}
+	return nil
 }
 
 func aclWithContainerEntry(acl *windows.ACL, sid *windows.SID, mode windows.ACCESS_MODE, access windows.ACCESS_MASK, inheritance uint32) (*windows.ACL, error) {

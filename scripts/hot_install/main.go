@@ -23,6 +23,7 @@ import (
 	helperinstall "github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/lifecycle"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processconsole"
 	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sourcebuild"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
@@ -82,6 +83,7 @@ func main() {
 	state, _ := serverruntime.LoadState()
 	p.StopBeforePrepare = lifecycle.SourceInstallNeedsStoppedPreparation(runtime.GOOS, filepath.Join(root, "gui"), state, func() bool {
 		command := exec.CommandContext(ctx, "npm", "ls", "--depth=0", "--silent")
+		processconsole.ConfigureBackground(command)
 		command.Dir = filepath.Join(root, "gui")
 		command.Stdout, command.Stderr = io.Discard, io.Discard
 		return command.Run() == nil
@@ -229,6 +231,7 @@ func (p plan) cleanup() {
 func (p plan) runner(ctx context.Context, out io.Writer) func(string, ...string) error {
 	return func(name string, args ...string) error {
 		command := exec.CommandContext(ctx, name, args...)
+		processconsole.ConfigureBackground(command)
 		command.Dir = p.Root
 		command.Stdin, command.Stdout, command.Stderr = os.Stdin, out, out
 		if file, ok := out.(*os.File); ok {

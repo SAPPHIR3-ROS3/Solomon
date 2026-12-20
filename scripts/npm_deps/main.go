@@ -7,6 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processconsole"
 )
 
 func main() {
@@ -38,6 +40,7 @@ func main() {
 	fmt.Printf("npm dependencies missing or incomplete: %s\n", dir)
 	fmt.Println("  → installing from package-lock.json")
 	cmd := exec.Command(npm, "ci", "--no-audit", "--no-fund")
+	processconsole.ConfigureBackground(cmd)
 	cmd.Dir = dir
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
@@ -49,6 +52,7 @@ func main() {
 
 func npmDependenciesReady(npm, dir string) bool {
 	cmd := exec.Command(npm, "ls", "--depth=0", "--silent")
+	processconsole.ConfigureBackground(cmd)
 	cmd.Dir = dir
 	cmd.Stdout = io.Discard
 	cmd.Stderr = io.Discard
