@@ -143,6 +143,15 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 	if commandSID != profile.sid {
 		tokenCapabilities = append(tokenCapabilities, windows.SIDAndAttributes{Sid: commandSID, Attributes: windows.SE_GROUP_ENABLED})
 	}
+	traverse, err := traverseCapabilitySID()
+	if err != nil {
+		return fail(err)
+	}
+	tools, err := toolsCapabilitySID()
+	if err != nil {
+		return fail(err)
+	}
+	tokenCapabilities = append(tokenCapabilities, windows.SIDAndAttributes{Sid: traverse, Attributes: windows.SE_GROUP_ENABLED}, windows.SIDAndAttributes{Sid: tools, Attributes: windows.SE_GROUP_ENABLED})
 	if privateSID == nil {
 		privateSID = profile.privateSID
 	}
@@ -340,6 +349,8 @@ func grantWindowsPaths(ctx context.Context, roots []string, sid *windows.SID, gr
 			return nil, fmt.Errorf("authorize AppContainer filesystem: %w", err)
 		}
 	}
+	grantWindowsAncestors(roots, privateHome)
+	grantWindowsToolDirs(filepath.SplitList(windowsSandboxPath()))
 	for _, path := range hiddenRoots() {
 		real, err := filepath.EvalSymlinks(path)
 		if os.IsNotExist(err) {

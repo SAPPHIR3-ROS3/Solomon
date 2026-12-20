@@ -18,6 +18,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -33,6 +34,10 @@ type proxyCA struct {
 	leafKey    *ecdsa.PrivateKey
 	certPath   string
 	bundlePath string
+	// curlHome holds a curl configuration that points curl at bundlePath.
+	// The Schannel curl.exe shipped with Windows ignores CURL_CA_BUNDLE and
+	// SSL_CERT_FILE but reads its configuration file from CURL_HOME.
+	curlHome string
 
 	mu    sync.Mutex
 	certs map[string]*tls.Certificate
@@ -85,7 +90,39 @@ func createProxyCA(parentDir string) (*proxyCA, error) {
 		_ = os.RemoveAll(dir)
 		return nil, err
 	}
-	return &proxyCA{cert: cert, key: caKey, leafKey: leafKey, certPath: certPath, bundlePath: bundlePath, certs: make(map[string]*tls.Certificate)}, nil
+	ca := &proxyCA{cert: cert, key: caKey, leafKey: leafKey, certPath: certPath, bundlePath: bundlePath, certs: make(map[string]*tls.Certificate)}
+	if runtime.GOOS == "windows" {
+		if err := writeCurlConfig(dir, bundlePath); err != nil {
+			_ = os.RemoveAll(dir)
+			return nil, err
+		}
+		ca.curlHome = dir
+	}
+	return ca, nil
+}
+
+// writeCurlConfig keeps the user's own curl configuration and appends the
+// managed proxy CA bundle, which the proxy needs to inspect HTTPS requests.
+func writeCurlConfig(dir, bundlePath string) error {
+	var config []byte
+	for _, base := range []string{os.Getenv("CURL_HOME"), os.Getenv("USERPROFILE"), os.Getenv("APPDATA")} {
+		if base == "" {
+			continue
+		}
+		for _, name := range []string{".curlrc", "_curlrc"} {
+			if data, err := os.ReadFile(filepath.Join(base, name)); err == nil {
+				config = append(data, '\n')
+				break
+			}
+		}
+		if config != nil {
+			break
+		}
+	}
+	// The proxy leaf certificates have no revocation endpoints; the proxy
+	// itself verifies the upstream certificate before relaying the request.
+	config = append(config, fmt.Sprintf("cacert = \"%s\"\nssl-revoke-best-effort\n", filepath.ToSlash(bundlePath))...)
+	return os.WriteFile(filepath.Join(dir, ".curlrc"), config, 0o600)
 }
 
 func findSystemCABundle() []byte {

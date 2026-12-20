@@ -99,20 +99,60 @@ func windowsShellRoots(policy usage.Policy, requested []string) ([]string, error
 	return roots, nil
 }
 
+// windowsSandboxPath keeps user-writable host PATH entries out of the
+// sandbox. It exposes System32, Git for Windows and every host PATH directory
+// inside the administrator-protected system locations (Program Files and the
+// Windows directory), which AppContainers can already read and execute, so
+// tools such as node, npm and python installed for all users keep working.
 func windowsSandboxPath() string {
 	system := filepath.Join(os.Getenv("SystemRoot"), "System32")
-	// Keep the host PATH out of the sandbox. Git for Windows exposes its CLI in cmd.
-	for _, key := range []string{"ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"} {
+	entries := []string{system}
+	var protected []string
+	for _, key := range []string{"ProgramW6432", "ProgramFiles", "ProgramFiles(x86)", "SystemRoot"} {
 		root := os.Getenv(key)
 		if !filepath.IsAbs(root) || strings.ContainsRune(root, filepath.ListSeparator) {
 			continue
 		}
+		protected = append(protected, filepath.Clean(root))
+		if key == "SystemRoot" {
+			continue
+		}
 		bin := filepath.Join(root, "Git", "cmd")
 		if info, err := os.Stat(filepath.Join(bin, "git.exe")); err == nil && info.Mode().IsRegular() {
-			return system + string(filepath.ListSeparator) + bin
+			entries = append(entries, bin)
 		}
 	}
-	return system
+	for _, entry := range filepath.SplitList(os.Getenv("PATH")) {
+		entry = strings.Trim(strings.TrimSpace(entry), `"`)
+		if !filepath.IsAbs(entry) || strings.Contains(entry, "%") {
+			continue
+		}
+		entry = filepath.Clean(entry)
+		inside := false
+		for _, root := range protected {
+			if windowsPathWithin(root, entry) {
+				inside = true
+				break
+			}
+		}
+		if !inside {
+			continue
+		}
+		if info, err := os.Stat(entry); err != nil || !info.IsDir() {
+			continue
+		}
+		duplicate := false
+		for _, existing := range entries {
+			if strings.EqualFold(existing, entry) {
+				duplicate = true
+				break
+			}
+		}
+		if !duplicate {
+			entries = append(entries, entry)
+		}
+	}
+	return strings.Join(entries, string(filepath.ListSeparator))
 }
 
 func setPowerShellDirectory(cmd *exec.Cmd, directory string) {

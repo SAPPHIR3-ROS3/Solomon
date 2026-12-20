@@ -22,6 +22,9 @@ func configureProxyEnv(cmd *exec.Cmd, proxyURL string, ca *proxyCA) {
 	for _, k := range []string{"NODE_EXTRA_CA_CERTS", "DENO_CERT"} {
 		env = setEnvVar(env, k, ca.certPath)
 	}
+	if ca.curlHome != "" {
+		env = setEnvVar(env, "CURL_HOME", ca.curlHome)
+	}
 	env = appendGitProxyConfig(env, proxyURL, ca.bundlePath)
 	cmd.Env = env
 }

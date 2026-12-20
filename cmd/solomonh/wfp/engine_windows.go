@@ -144,11 +144,16 @@ func (e *engine) close() {
 }
 
 func (e *engine) addPermits(sids []string) ([]uint64, error) {
+	// Order matters: exempt groups and other restricted tokens are granted
+	// before the managed users are denied, everyone else is granted after.
 	sddl := "O:SYG:SYD:"
+	for _, group := range append(append([]string{}, ExemptGroups...), "RC") {
+		sddl += "(A;;" + matchFilterAccess + ";;;" + group + ")"
+	}
 	for _, sid := range sids {
 		sddl += "(D;;" + matchFilterAccess + ";;;" + sid + ")"
 	}
-	for _, trustee := range []string{"WD", "AC", "S-1-15-2-2", "RC", "S-1-0-0"} {
+	for _, trustee := range []string{"WD", "AC", "S-1-15-2-2", "S-1-0-0"} {
 		sddl += "(A;;" + matchFilterAccess + ";;;" + trustee + ")"
 	}
 	descriptor, err := windows.SecurityDescriptorFromString(sddl)

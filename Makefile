@@ -1,4 +1,4 @@
-.PHONY: tui-dev solomon build install hot-install unsigned-hot-install install-prepare install-deploy test check-docs loc-chart server-stop desktop-dev desktop-build desktop-install gui-build gui-deps cursor-stop cursor-build cursor-bundle cursor-proxy-deps cursor-proxy-build cursor-proxy-test cursor-proxy-test-clean cloak-install clean-cursor-proxy clean-cursor-bundle clean-temp-exe
+.PHONY: tui-dev solomon build install hot-install unsigned-hot-install install-prepare install-deploy test windows-smoke check-docs loc-chart server-stop desktop-dev desktop-build desktop-install gui-build gui-deps cursor-stop cursor-build cursor-bundle cursor-proxy-deps cursor-proxy-build cursor-proxy-test cursor-proxy-test-clean cloak-install clean-cursor-proxy clean-cursor-bundle clean-temp-exe
 
 GOOS := $(shell go env GOOS)
 ifeq ($(GOOS),windows)
@@ -211,6 +211,13 @@ solomon build: cursor-bundle gui-build
 
 test: cursor-bundle
 	go test ./... -count=1
+
+# Ordinary developer commands (files, PowerShell modules, curl, Invoke-WebRequest,
+# git, npm, pip) in the managed host shell and the AppContainer sandbox, with
+# Windows PowerShell 5.1 and PowerShell 7. Needs an elevated terminal.
+# SOLOMON_SMOKE_OFFLINE=1 skips the Internet checks.
+windows-smoke:
+	go test ./test/windows -run '^TestWindowsSmoke$$' -count=1 -v -timeout 20m
 
 check-docs:
 	go run scripts/check_doc_paths.go

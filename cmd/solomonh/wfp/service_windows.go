@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"runtime"
 	"strings"
 	"sync"
 	"unsafe"
@@ -21,8 +22,14 @@ const (
 	defaultPipe      = `\\.\pipe\solomon-wfp`
 	pipeSDDL         = "D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x12019b;;;AU)"
 	pipeRejectRemote = 0x00000008
-	managedSIDPrefix = "S-1-9-"
 )
+
+// ExemptGroups are the token groups that keep a process of a managed user on
+// the network. Managed commands run with these groups converted to deny-only,
+// so they fall through to the user's deny entry while every other process of
+// that user keeps direct access. The token is deliberately not restricted:
+// Schannel refuses credentials to tokens that carry restricting SIDs.
+var ExemptGroups = []string{"S-1-5-15", "S-1-2-0"}
 
 func pipeName() string {
 	if name := os.Getenv("SOLOMON_WFP_PIPE"); strings.HasPrefix(name, defaultPipe+"-") {
@@ -52,13 +59,15 @@ type guard struct {
 	blocks  []uint64
 }
 
-func (g *guard) apply(sid string) (uint64, error) {
-	if !strings.HasPrefix(sid, managedSIDPrefix) {
-		return 0, fmt.Errorf("unsupported command identity")
-	}
-	if _, err := windows.StringToSid(sid); err != nil {
+func (g *guard) apply(sid, client string) (uint64, error) {
+	parsed, err := windows.StringToSid(sid)
+	if err != nil {
 		return 0, err
 	}
+	if !strings.EqualFold(parsed.String(), client) {
+		return 0, fmt.Errorf("the command identity %s does not match the caller %s", sid, client)
+	}
+	sid = parsed.String()
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.next++
@@ -89,9 +98,13 @@ func (g *guard) rebuild() error {
 		g.blocks, g.permits = nil, nil
 		return nil
 	}
+	seen := map[string]bool{}
 	sids := make([]string, 0, len(g.active))
 	for _, sid := range g.active {
-		sids = append(sids, sid)
+		if !seen[sid] {
+			seen[sid] = true
+			sids = append(sids, sid)
+		}
 	}
 	permits, err := g.engine.addPermits(sids)
 	if err != nil {
@@ -201,7 +214,11 @@ func handle(h windows.Handle, state *guard) {
 	} else {
 		switch req.Action {
 		case "apply":
-			id, err := state.apply(req.SID)
+			client, err := pipeClientUser(h)
+			var id uint64
+			if err == nil {
+				id, err = state.apply(req.SID, client)
+			}
 			result = response{OK: err == nil, ID: id}
 			if err != nil {
 				result.Error = err.Error()
@@ -216,6 +233,31 @@ func handle(h windows.Handle, state *guard) {
 	}
 	data, _ := json.Marshal(result)
 	_, _ = conn.Write(append(data, '\n'))
+}
+
+var procImpersonateNamedPipeClient = windows.NewLazySystemDLL("advapi32.dll").NewProc("ImpersonateNamedPipeClient")
+
+// pipeClientUser returns the user SID of the process on the other end of the pipe.
+func pipeClientUser(h windows.Handle) (string, error) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	if ok, _, err := procImpersonateNamedPipeClient.Call(uintptr(h)); ok == 0 {
+		return "", fmt.Errorf("identify WFP client: %w", err)
+	}
+	var token windows.Token
+	err := windows.OpenThreadToken(windows.CurrentThread(), windows.TOKEN_QUERY, true, &token)
+	if revertErr := windows.RevertToSelf(); revertErr != nil {
+		panic(revertErr)
+	}
+	if err != nil {
+		return "", fmt.Errorf("identify WFP client: %w", err)
+	}
+	defer token.Close()
+	user, err := token.GetTokenUser()
+	if err != nil {
+		return "", fmt.Errorf("identify WFP client: %w", err)
+	}
+	return user.User.Sid.String(), nil
 }
 
 type pipeConn struct {

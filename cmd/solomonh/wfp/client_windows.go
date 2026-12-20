@@ -41,7 +41,7 @@ func Apply(sid string) (func(), error) {
 		return nil, fmt.Errorf("the %s service is unavailable; run the installed `solomonh wfp-install` from an elevated terminal: %w", serviceName, err)
 	}
 	if !result.OK {
-		return nil, fmt.Errorf("%s service rejected the network filter: %s", serviceName, result.Error)
+		return nil, fmt.Errorf("%s service rejected the network filter (if it predates this Solomon build, rerun the installed `solomonh wfp-install` from an elevated terminal): %s", serviceName, result.Error)
 	}
 	id := result.ID
 	return func() { _, _ = send(request{Action: "remove", ID: id}) }, nil

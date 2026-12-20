@@ -64,6 +64,9 @@ func ConfigureSandboxProxy(ctx context.Context, cmd *exec.Cmd, gatewaySocket str
 	cmd.Env = setEnvVar(cmd.Env, "SSL_CERT_FILE", ca.bundlePath)
 	cmd.Env = setEnvVar(cmd.Env, "GIT_SSL_CAINFO", ca.bundlePath)
 	cmd.Env = setEnvVar(cmd.Env, "NODE_EXTRA_CA_CERTS", ca.certPath)
+	if ca.curlHome != "" {
+		cmd.Env = setEnvVar(cmd.Env, "CURL_HOME", ca.curlHome)
+	}
 	return func() {
 		forwarding.Close()
 		cancel()

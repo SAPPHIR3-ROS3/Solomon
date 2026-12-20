@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -121,8 +122,58 @@ func runElevated(ctx context.Context, script string, output io.Writer) error {
 		}
 		return base64.StdEncoding.EncodeToString(data)
 	}
-	launch := fmt.Sprintf("$ErrorActionPreference='Stop'; $p=Start-Process -FilePath %s -ArgumentList '-NoProfile -NonInteractive -EncodedCommand %s' -Verb RunAs -Wait -PassThru; exit $p.ExitCode", quote(powershell), encode(script))
+	// The elevated process runs in its own window, so its output would be
+	// lost. Its streams and any terminating error go to a log that is copied
+	// to output when the script fails. The script stays inline: a file the
+	// unelevated user can write could be swapped before it runs elevated.
+	logFile, err := os.CreateTemp("", "solomonh-elevated-*.log")
+	if err != nil {
+		return err
+	}
+	logPath := logFile.Name()
+	_ = logFile.Close()
+	defer os.Remove(logPath)
+	elevated := fmt.Sprintf("$solomonLog = %s\ntry {\n& {\n%s\n} *> $solomonLog\n} catch {\n$_ | Out-String | Out-File -LiteralPath $solomonLog -Append\nexit 1\n}\nexit 0\n", quote(logPath), script)
+	launch := fmt.Sprintf("$ErrorActionPreference='Stop'; $p=Start-Process -FilePath %s -ArgumentList '-NoProfile -NonInteractive -EncodedCommand %s' -Verb RunAs -Wait -PassThru; exit $p.ExitCode", quote(powershell), encode(elevated))
 	command := exec.CommandContext(ctx, powershell, "-NoProfile", "-NonInteractive", "-EncodedCommand", encode(launch))
-	command.Stdout, command.Stderr = output, output
-	return command.Run()
+	// Started from PowerShell 7, PSModulePath lists PowerShell 7 modules that
+	// Windows PowerShell 5.1 cannot load (Get-Acl fails to autoload). Without
+	// the variable, 5.1 and its elevated child use their default module path.
+	command.Env = windowsPowerShellEnv(os.Environ())
+	var launcher strings.Builder
+	command.Stdout, command.Stderr = &launcher, &launcher
+	runErr := command.Run()
+	if runErr != nil {
+		if data, err := os.ReadFile(logPath); err == nil && len(strings.TrimSpace(decodeLog(data))) > 0 {
+			fmt.Fprintln(output, "Elevated script output:")
+			fmt.Fprintln(output, strings.TrimSpace(decodeLog(data)))
+		} else if text := strings.TrimSpace(launcher.String()); text != "" && !strings.HasPrefix(text, "#< CLIXML") {
+			fmt.Fprintln(output, text)
+		}
+		return fmt.Errorf("elevated helper script failed: %w", runErr)
+	}
+	return nil
+}
+
+func windowsPowerShellEnv(env []string) []string {
+	clean := make([]string, 0, len(env))
+	for _, entry := range env {
+		if !strings.HasPrefix(strings.ToUpper(entry), "PSMODULEPATH=") {
+			clean = append(clean, entry)
+		}
+	}
+	return clean
+}
+
+// decodeLog reads the UTF-16 file that Windows PowerShell writes for *>.
+func decodeLog(data []byte) string {
+	if len(data) >= 2 && data[0] == 0xff && data[1] == 0xfe {
+		data = data[2:]
+		units := make([]uint16, len(data)/2)
+		for index := range units {
+			units[index] = binary.LittleEndian.Uint16(data[index*2:])
+		}
+		return string(utf16.Decode(units))
+	}
+	return string(data)
 }

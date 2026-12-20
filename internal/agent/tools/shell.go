@@ -141,6 +141,7 @@ func runShell(ctx context.Context, env *Env, rawMap map[string]json.RawMessage, 
 		}
 	}
 	output := string(out)
+	webbridge.LogSchannelFailure(cctx, c, output)
 	if policy, managed := usage.FromContext(cctx); managed && !trueShell &&
 		(policy.Level != "full" || runtime.GOOS == "windows" && len(requested) > 0) {
 		if hint := gitHubCLIAuthHint(output, policy); hint != "" {

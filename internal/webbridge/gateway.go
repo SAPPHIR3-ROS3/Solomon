@@ -80,11 +80,12 @@ func RunRequest(ctx context.Context, args []string, out io.Writer) error {
 	options.SetOutput(io.Discard)
 	method := options.String("method", http.MethodGet, "HTTP method")
 	bodyPath := options.String("data-file", "", "request body file")
+	outputPath := options.String("output", "", "stream a GET response to a file")
 	if err := options.Parse(args); err != nil {
 		return err
 	}
 	if options.NArg() != 1 {
-		return fmt.Errorf("usage: solomon web-request [-method METHOD] [-data-file FILE] <HTTP(S) URL>")
+		return fmt.Errorf("usage: solomon web-request [-method METHOD] [-data-file FILE] [-output FILE] <HTTP(S) URL>")
 	}
 	target := options.Arg(0)
 	if err := validateURL(target); err != nil {
@@ -113,7 +114,14 @@ func RunRequest(ctx context.Context, args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://unix/request", bytes.NewReader(data))
+	endpoint := "http://unix/request"
+	if *outputPath != "" {
+		if *method != http.MethodGet || *bodyPath != "" {
+			return fmt.Errorf("-output requires GET without -data-file")
+		}
+		endpoint = "http://unix/download"
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(data))
 	if err != nil {
 		return err
 	}
@@ -127,6 +135,13 @@ func RunRequest(ctx context.Context, args []string, out io.Writer) error {
 		return err
 	}
 	defer response.Body.Close()
+	if *outputPath != "" {
+		if response.StatusCode != http.StatusOK {
+			body, _ := io.ReadAll(io.LimitReader(response.Body, 4096))
+			return fmt.Errorf("download failed (HTTP %d): %s", response.StatusCode, strings.TrimSpace(string(body)))
+		}
+		return saveDownload(*outputPath, response.Body)
+	}
 	var result Response
 	if err := json.NewDecoder(io.LimitReader(response.Body, 2*maxBody)).Decode(&result); err != nil {
 		return err
@@ -146,4 +161,21 @@ func Gateway(ctx context.Context) (string, func(), error) {
 		return "", func() {}, nil
 	}
 	return startUnix(func() context.Context { return ctx })
+}
+
+func saveDownload(destination string, body io.Reader) error {
+	file, err := os.CreateTemp(filepath.Dir(destination), ".solomon-download-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(file.Name())
+	_, copyErr := io.Copy(file, body)
+	closeErr := file.Close()
+	if copyErr != nil {
+		return copyErr
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	return os.Rename(file.Name(), destination)
 }

@@ -1,0 +1,189 @@
+package windows_test
+
+import (
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+)
+
+// TestWindowsSmoke runs ordinary developer commands in every Windows shell
+// mode the agent uses. The isolation tests prove what is blocked; this suite
+// proves that normal work still succeeds: files, PowerShell modules, HTTPS
+// clients that use Schannel or their own CA settings, git and package tools.
+//
+// Internet checks run only when this machine can reach the Internet directly.
+// Set SOLOMON_SMOKE_OFFLINE=1 to skip them.
+func TestWindowsSmoke(t *testing.T) {
+	startFilterService(t)
+	t.Setenv("SOLOMON_HOME", t.TempDir())
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, "smoke-ok %s", r.URL.Path)
+	}))
+	defer server.Close()
+	// The proxy must trust the local test server and the real Internet.
+	roots, err := x509.SystemCertPool()
+	if err != nil {
+		t.Fatal(err)
+	}
+	roots.AddCert(server.Certificate())
+	upstream := *previousTransport()
+	upstream.TLSClientConfig = &tls.Config{RootCAs: roots}
+	previous := networkhttp.DefaultClient
+	client := *previous
+	client.Transport = &upstream
+	networkhttp.DefaultClient = &client
+	t.Cleanup(func() { networkhttp.DefaultClient = previous })
+	online := os.Getenv("SOLOMON_SMOKE_OFFLINE") != "1" && directTCP() == nil
+
+	for _, mode := range []struct {
+		name  string
+		level string
+		host  bool
+	}{
+		{"host", "full", true},
+		{"sandbox", "ask-execution", false},
+	} {
+		for _, shell := range smokeShells() {
+			t.Run(mode.name+"/"+strings.TrimSuffix(filepath.Base(shell), ".exe"), func(t *testing.T) {
+				root := filepath.Join(t.TempDir(), "smoke workspace")
+				if err := os.Mkdir(root, 0o700); err != nil {
+					t.Fatal(err)
+				}
+				run := func(t *testing.T, timeout time.Duration, script string) string {
+					t.Helper()
+					ctx, cancel := context.WithTimeout(context.Background(), timeout)
+					defer cancel()
+					ctx = usage.WithPolicy(ctx, usage.Policy{Level: mode.level, Backend: "internal", Root: root, Files: "workspace"})
+					ctx = webaccess.WithPolicy(ctx, "ask", func(context.Context, webaccess.Request, string) error { return nil })
+					cmd := exec.CommandContext(ctx, shell, "-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference='Stop'\n"+script)
+					cmd.Dir = root
+					cleanup, err := isolation.PrepareShell(ctx, cmd, mode.host, nil)
+					if err != nil {
+						t.Fatalf("prepare %s shell: %v", mode.name, err)
+					}
+					defer cleanup()
+					out, err := isolation.CombinedOutput(cmd)
+					if err != nil {
+						t.Fatalf("%s (%s): %v\n%s", mode.name, filepath.Base(cmd.Path), err, strings.TrimSpace(string(out)))
+					}
+					return string(out)
+				}
+				expect := func(t *testing.T, out string, markers ...string) {
+					t.Helper()
+					for _, marker := range markers {
+						if !strings.Contains(out, marker) {
+							t.Fatalf("missing %q in output:\n%s", marker, strings.TrimSpace(out))
+						}
+					}
+				}
+				local := func(name string, check func(t *testing.T)) { t.Run(name, check) }
+				internet := func(name string, check func(t *testing.T)) {
+					t.Run("internet/"+name, func(t *testing.T) {
+						if !online {
+							t.Skip("no direct Internet access")
+						}
+						check(t)
+					})
+				}
+				tool := func(t *testing.T, name string) {
+					t.Helper()
+					if _, err := exec.LookPath(name); err != nil {
+						t.Skipf("%s is not installed", name)
+					}
+				}
+
+				local("files", func(t *testing.T) {
+					expect(t, run(t, time.Minute, `
+New-Item -ItemType Directory -Path 'sub dir' | Out-Null
+Set-Content -LiteralPath 'sub dir\a.txt' -Value 'file-ok'
+Copy-Item -LiteralPath 'sub dir\a.txt' -Destination 'b.txt'
+Get-Content -LiteralPath 'b.txt'
+Remove-Item -LiteralPath 'sub dir' -Recurse
+if (Test-Path -LiteralPath 'sub dir') { throw 'delete failed' }
+'delete-ok'`), "file-ok", "delete-ok")
+				})
+				local("powershell-modules", func(t *testing.T) {
+					expect(t, run(t, time.Minute, `
+Set-Content -LiteralPath 'm.txt' -Value 'module'
+$null = Get-Acl -LiteralPath 'm.txt'
+(Get-FileHash -LiteralPath 'm.txt' -Algorithm SHA256).Algorithm
+Compress-Archive -LiteralPath 'm.txt' -DestinationPath 'm.zip'
+Expand-Archive -LiteralPath 'm.zip' -DestinationPath 'unzipped'
+Get-Content -LiteralPath 'unzipped\m.txt'
+'{"a":1}' | ConvertFrom-Json | ConvertTo-Json -Compress`), "SHA256", "module", `{"a":1}`)
+				})
+				local("child-processes", func(t *testing.T) {
+					expect(t, run(t, time.Minute, `
+cmd.exe /c echo cmd-ok
+$p = Start-Process -FilePath cmd.exe -ArgumentList '/c','exit 7' -Wait -PassThru -NoNewWindow
+"exit-$($p.ExitCode)"`), "cmd-ok", "exit-7")
+				})
+				local("curl-https", func(t *testing.T) {
+					expect(t, run(t, time.Minute, `& "$env:SystemRoot\System32\curl.exe" -sS --fail --max-time 20 '`+server.URL+`/curl'
+if ($LASTEXITCODE) { throw "curl exit $LASTEXITCODE" }`), "smoke-ok /curl")
+				})
+				local("invoke-webrequest-https", func(t *testing.T) {
+					expect(t, run(t, time.Minute, `(Invoke-WebRequest -UseBasicParsing -TimeoutSec 20 -Uri '`+server.URL+`/iwr').Content`), "smoke-ok /iwr")
+				})
+				local("git", func(t *testing.T) {
+					tool(t, "git.exe")
+					expect(t, run(t, time.Minute, `
+git init -q repo; if ($LASTEXITCODE) { throw 'git init' }
+Set-Content -LiteralPath 'repo\x.txt' -Value 'x'
+git -C repo add x.txt; if ($LASTEXITCODE) { throw 'git add' }
+git -C repo -c user.name=Smoke -c user.email=smoke@example.invalid commit -q -m smoke-commit; if ($LASTEXITCODE) { throw 'git commit' }
+git -C repo log --oneline`), "smoke-commit")
+				})
+
+				internet("curl", func(t *testing.T) {
+					expect(t, run(t, 90*time.Second, `& "$env:SystemRoot\System32\curl.exe" -sS -o NUL -w 'HTTP %{http_code}' --max-time 30 https://www.google.com/`), "HTTP 200")
+				})
+				internet("invoke-webrequest", func(t *testing.T) {
+					expect(t, run(t, 90*time.Second, `"HTTP $((Invoke-WebRequest -UseBasicParsing -TimeoutSec 30 -Uri 'https://www.google.com/').StatusCode)"`), "HTTP 200")
+				})
+				internet("git-https", func(t *testing.T) {
+					tool(t, "git.exe")
+					expect(t, run(t, 2*time.Minute, `git ls-remote https://github.com/git/git.git HEAD; if ($LASTEXITCODE) { throw "git exit $LASTEXITCODE" }`), "HEAD")
+				})
+				internet("npm", func(t *testing.T) {
+					tool(t, "npm.cmd")
+					expect(t, run(t, 2*time.Minute, `$v = npm view left-pad version; if ($LASTEXITCODE) { throw "npm exit $LASTEXITCODE" }; "npm-$v"`), "npm-1.")
+				})
+				internet("pip", func(t *testing.T) {
+					tool(t, "python.exe")
+					expect(t, run(t, 3*time.Minute, `python -m pip download --disable-pip-version-check --no-deps -q -d pipdl six; if ($LASTEXITCODE) { throw "pip exit $LASTEXITCODE" }
+(Get-ChildItem pipdl).Count`), "1")
+				})
+			})
+		}
+	}
+}
+
+func previousTransport() *http.Transport {
+	if transport, ok := networkhttp.DefaultClient.Transport.(*http.Transport); ok {
+		return transport.Clone()
+	}
+	return http.DefaultTransport.(*http.Transport).Clone()
+}
+
+func smokeShells() []string {
+	shells := []string{filepath.Join(os.Getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")}
+	if pwsh, err := exec.LookPath("pwsh.exe"); err == nil {
+		shells = append(shells, pwsh)
+	}
+	return shells
+}

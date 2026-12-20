@@ -55,7 +55,10 @@ func TestWindowsFilesNoneAndAttachments(t *testing.T) {
 }
 
 func TestWindowsWorkspaceLeavesUnrelatedPrivateACLUnchanged(t *testing.T) {
-	root, private := t.TempDir(), t.TempDir()
+	// Separate temporary directories: t.TempDir would give both the same new
+	// parent, which receives the sandbox's ancestor traverse entry. Some
+	// security tools react to that change by restamping sibling ACLs.
+	root, private := separateTempDir(t), separateTempDir(t)
 	t.Setenv("SOLOMON_HOME", private)
 	target := filepath.Join(private, "private.txt")
 	if err := os.WriteFile(target, []byte("private fixture"), 0600); err != nil {
@@ -314,4 +317,14 @@ func TestWindowsShellBatchReusesWorkspaceGrant(t *testing.T) {
 	if strings.Contains(released, "S-1-15-2-") || !strings.Contains(sharedACL, "S-1-15-2-") {
 		t.Fatalf("batch did not release its workspace grant\nbefore:\n%s\nduring:\n%s\nafter:\n%s", before, sharedACL, released)
 	}
+}
+
+func separateTempDir(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "solomon-scope-test-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	return dir
 }

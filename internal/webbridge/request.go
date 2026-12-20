@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -34,13 +35,13 @@ type Response struct {
 	Error   string      `json:"error,omitempty"`
 }
 
-func execute(ctx context.Context, input Request) (Response, error) {
+func openResponse(ctx context.Context, input Request, timeout time.Duration) (*http.Response, error) {
 	if !webaccess.Managed(ctx) {
-		return Response{}, fmt.Errorf("no active Web permission policy")
+		return nil, fmt.Errorf("no active Web permission policy")
 	}
 	cfg, err := config.LoadOptional()
 	if err != nil {
-		return Response{}, err
+		return nil, err
 	}
 	blocked := config.EffectiveWebFetchBlockedDomains(cfg)
 	check := func(req *http.Request, via []*http.Request) error {
@@ -58,23 +59,29 @@ func execute(ctx context.Context, input Request) (Response, error) {
 	}
 	request, err := http.NewRequestWithContext(ctx, input.Method, input.URL, bytes.NewReader(input.Body))
 	if err != nil {
-		return Response{}, err
+		return nil, err
 	}
 	request = webaccess.TrackRedirects(request)
 	request.Header = cleanHeaders(input.Headers)
 	if err := check(request, nil); err != nil {
-		return Response{}, err
+		return nil, err
 	}
 	transport := *networkhttp.DefaultClient
 	transport.Timeout = 0
-	transport.Transport = webaccess.RequestTimeout(transport.Transport, 2*time.Minute)
+	if timeout > 0 {
+		transport.Transport = webaccess.RequestTimeout(transport.Transport, timeout)
+	}
 	transport.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if !input.Follow {
 			return http.ErrUseLastResponse
 		}
 		return check(req, via)
 	}
-	response, err := transport.Do(request)
+	return transport.Do(request)
+}
+
+func execute(ctx context.Context, input Request) (Response, error) {
+	response, err := openResponse(ctx, input, 2*time.Minute)
 	if err != nil {
 		return Response{}, err
 	}
@@ -121,7 +128,7 @@ func handler(lifetime context.Context, policy func() context.Context, token stri
 		case r.Method == http.MethodGet && r.URL.Path == "/websocket":
 			bridgeWebSocket(lifetime, policy(), w, r)
 			return
-		case r.Method == http.MethodPost && r.URL.Path == "/request":
+		case r.Method == http.MethodPost && (r.URL.Path == "/request" || r.URL.Path == "/download"):
 		default:
 			w.WriteHeader(http.StatusForbidden)
 			return
@@ -139,6 +146,10 @@ func handler(lifetime context.Context, policy func() context.Context, token stri
 			stop := context.AfterFunc(r.Context(), cancel)
 			defer stop()
 			defer cancel()
+			if r.URL.Path == "/download" {
+				streamDownload(requestCtx, w, input)
+				return
+			}
 			result, err = execute(requestCtx, input)
 		}
 		if err != nil {
@@ -154,4 +165,29 @@ func validateURL(raw string) error {
 		return fmt.Errorf("a valid HTTP(S) URL is required")
 	}
 	return nil
+}
+
+func streamDownload(ctx context.Context, w http.ResponseWriter, input Request) {
+	if input.Method != http.MethodGet || len(input.Body) != 0 {
+		http.Error(w, "download requires GET without a request body", http.StatusBadRequest)
+		return
+	}
+	response, err := openResponse(ctx, input, 0)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		http.Error(w, fmt.Sprintf("upstream returned HTTP %d", response.StatusCode), http.StatusBadGateway)
+		return
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	if response.ContentLength >= 0 {
+		w.Header().Set("Content-Length", strconv.FormatInt(response.ContentLength, 10))
+	}
+	w.WriteHeader(http.StatusOK)
+	if _, err := io.Copy(w, response.Body); err != nil {
+		panic(http.ErrAbortHandler)
+	}
 }
