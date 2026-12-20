@@ -5,7 +5,9 @@ const TruncatedMarker = "---TRUNCATED---"
 func FormatTruncatedMessage(spillPath string) string {
 	line := "full output unavailable"
 	if spillPath != "" {
-		line = "full output at " + spillPath
+		// The shell sandbox cannot open Solomon's private state, where spills
+		// live; readFile can.
+		line = "full output at " + spillPath + " (open it with readFile, not the shell)"
 	}
 	return TruncatedMarker + "\n" + line + "\n" + TruncatedMarker
 }

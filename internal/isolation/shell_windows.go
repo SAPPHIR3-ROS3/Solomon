@@ -104,17 +104,17 @@ func windowsShellRoots(policy usage.Policy, requested []string) ([]string, error
 // inside the administrator-protected system locations (Program Files and the
 // Windows directory), which AppContainers can already read and execute, so
 // tools such as node, npm and python installed for all users keep working.
+// windowsSandboxPath keeps the host PATH order for every directory the sandbox
+// can use: system-wide installations and per-user tool directories (WinGet,
+// npm, Go, Cargo, ...). It leaves out entries that would expose more than
+// tools: drive roots, the profile itself or its ancestors, private state
+// hidden from the sandbox, and MSYS directories, whose binaries cannot start
+// in an AppContainer and would shadow the Windows commands.
 func windowsSandboxPath() string {
-	system := filepath.Join(os.Getenv("SystemRoot"), "System32")
-	entries := []string{system}
-	var protected []string
-	for _, key := range []string{"ProgramW6432", "ProgramFiles", "ProgramFiles(x86)", "SystemRoot"} {
+	entries := []string{filepath.Join(os.Getenv("SystemRoot"), "System32")}
+	for _, key := range []string{"ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"} {
 		root := os.Getenv(key)
 		if !filepath.IsAbs(root) || strings.ContainsRune(root, filepath.ListSeparator) {
-			continue
-		}
-		protected = append(protected, filepath.Clean(root))
-		if key == "SystemRoot" {
 			continue
 		}
 		bin := filepath.Join(root, "Git", "cmd")
@@ -122,23 +122,17 @@ func windowsSandboxPath() string {
 			entries = append(entries, bin)
 		}
 	}
+	allowed := windowsToolDirFilter()
 	for _, entry := range filepath.SplitList(os.Getenv("PATH")) {
 		entry = strings.Trim(strings.TrimSpace(entry), `"`)
 		if !filepath.IsAbs(entry) || strings.Contains(entry, "%") {
 			continue
 		}
 		entry = filepath.Clean(entry)
-		inside := false
-		for _, root := range protected {
-			if windowsPathWithin(root, entry) {
-				inside = true
-				break
-			}
-		}
-		if !inside {
+		if !allowed(entry) {
 			continue
 		}
-		if info, err := os.Stat(entry); err != nil || !info.IsDir() {
+		if _, err := os.Stat(filepath.Join(entry, "msys-2.0.dll")); err == nil {
 			continue
 		}
 		duplicate := false
@@ -153,6 +147,25 @@ func windowsSandboxPath() string {
 		}
 	}
 	return strings.Join(entries, string(filepath.ListSeparator))
+}
+
+// windowsToolDirFilter reports whether a directory may be exposed to the
+// sandbox read-only as a tool directory.
+func windowsToolDirFilter() func(string) bool {
+	home, _ := os.UserHomeDir()
+	hidden := hiddenRoots()
+	return func(dir string) bool {
+		if filepath.Dir(dir) == dir || home != "" && windowsPathWithin(dir, home) {
+			return false
+		}
+		for _, root := range hidden {
+			if windowsPathWithin(root, dir) || windowsPathWithin(dir, root) {
+				return false
+			}
+		}
+		info, err := os.Stat(dir)
+		return err == nil && info.IsDir()
+	}
 }
 
 func setPowerShellDirectory(cmd *exec.Cmd, directory string) {
@@ -198,7 +211,12 @@ func setPowerShellDirectory(cmd *exec.Cmd, directory string) {
 			directory + "', '', $null); " + trace("mounting drive") + "$null = $ExecutionContext.SessionState.Drive.New($solomonDrive, 'global'); " +
 			trace("setting location") + "$null = $ExecutionContext.SessionState.Path.SetLocation('Solomon:\\') }; " + trace("running command")
 	} else {
-		mount += "; Set-Location -LiteralPath 'Solomon:\\' -ErrorAction Stop"
+		// Use the real directory when the sandbox can resolve it: a location on
+		// the Solomon: drive is not inherited by Start-Job or runspaces. The
+		// drive remains the fallback for directories whose ancestors it cannot
+		// read.
+		mount = "if ($PWD.ProviderPath -ine '" + directory + "') { try { Set-Location -LiteralPath '" + directory +
+			"' -ErrorAction Stop } catch { " + mount + "; Set-Location -LiteralPath 'Solomon:\\' -ErrorAction Stop } }"
 	}
 	cmd.Args[commandAt+1] = "try { " + mount +
 		" } catch { [Console]::Error.WriteLine('sandbox working directory: ' + $_.Exception.ToString()); exit 1 }; " +

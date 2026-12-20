@@ -15,6 +15,10 @@ import (
 
 type MapFile map[string]string
 
+// OnRegister, when set, runs in the background for every newly registered
+// project root; the server uses it to prepare the sandbox for the project.
+var OnRegister func(root string)
+
 func CanonicalRoot(abs string) (string, error) {
 	clean := filepath.Clean(abs)
 	real, err := filepath.EvalSymlinks(clean)
@@ -123,6 +127,9 @@ func Resolve(absCwd string) (rootPath string, idHex string, err error) {
 	logging.Log(logging.INFO_LOG_LEVEL, "registered new project", logging.LogOptions{Params: map[string]any{"id": idHex, "root": root}})
 	if err := registerProject(mapPath, root, idHex); err != nil {
 		return "", "", err
+	}
+	if hook := OnRegister; hook != nil {
+		go hook(root)
 	}
 	if err := EnsureDirs(idHex); err != nil {
 		return "", "", err

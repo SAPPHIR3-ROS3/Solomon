@@ -25,7 +25,7 @@ type windowsShellBatch struct {
 type windowsSandboxProfile struct {
 	name         *uint16
 	sid          *windows.SID
-	privateSID   *windows.SID
+	capabilities []*windows.SID
 	grants       []aclGrant
 	closeDesktop func()
 }
@@ -102,7 +102,7 @@ func (b *windowsShellBatch) acquire(ctx context.Context, policy usage.Policy) (*
 		if err != nil {
 			return nil, nil, err
 		}
-		profile.privateSID, err = grantWindowsPaths(ctx, roots, profile.sid, &profile.grants)
+		profile.capabilities, err = grantWindowsPaths(ctx, roots, windowsWorkspaceRoot(policy), profile.sid, &profile.grants)
 		if err != nil {
 			profile.close()
 			return nil, nil, err

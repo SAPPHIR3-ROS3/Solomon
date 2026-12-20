@@ -48,6 +48,15 @@ func TestWindowsSmoke(t *testing.T) {
 	networkhttp.DefaultClient = &client
 	t.Cleanup(func() { networkhttp.DefaultClient = previous })
 	online := os.Getenv("SOLOMON_SMOKE_OFFLINE") != "1" && directTCP() == nil
+	// Solomon started from PowerShell 7 passes its module path on; Windows
+	// PowerShell 5.1 must still load its own modules.
+	t.Setenv("PSModulePath", strings.Join([]string{
+		filepath.Join(os.Getenv("USERPROFILE"), "Documents", "PowerShell", "Modules"),
+		filepath.Join(os.Getenv("ProgramFiles"), "PowerShell", "Modules"),
+		filepath.Join(os.Getenv("ProgramFiles"), "PowerShell", "7", "Modules"),
+		filepath.Join(os.Getenv("ProgramFiles"), "WindowsPowerShell", "Modules"),
+		filepath.Join(os.Getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "Modules"),
+	}, string(filepath.ListSeparator)))
 
 	for _, mode := range []struct {
 		name  string
@@ -101,14 +110,8 @@ func TestWindowsSmoke(t *testing.T) {
 				}
 				tool := func(t *testing.T, name string) {
 					t.Helper()
-					path, err := exec.LookPath(name)
-					if err != nil {
+					if _, err := exec.LookPath(name); err != nil {
 						t.Skipf("%s is not installed", name)
-					}
-					// The sandbox PATH keeps only system-wide installations, so a
-					// tool in a per-user or toolcache directory is not expected there.
-					if !mode.host && !systemWideTool(path) {
-						t.Skipf("%s is not installed system-wide (%s)", name, path)
 					}
 				}
 
@@ -137,6 +140,11 @@ Get-Content -LiteralPath 'unzipped\m.txt'
 cmd.exe /c echo cmd-ok
 $p = Start-Process -FilePath cmd.exe -ArgumentList '/c','exit 7' -Wait -PassThru -NoNewWindow
 "exit-$($p.ExitCode)"`), "cmd-ok", "exit-7")
+				})
+				local("background-jobs", func(t *testing.T) {
+					expect(t, run(t, time.Minute, `$j = Start-Job -ScriptBlock { "job-$($PWD.ProviderPath -ne '')" }
+if (-not (Wait-Job $j -Timeout 40)) { throw 'job timed out' }
+Receive-Job $j`), "job-True")
 				})
 				local("curl-https", func(t *testing.T) {
 					expect(t, run(t, time.Minute, `& "$env:SystemRoot\System32\curl.exe" -sS --fail --max-time 20 '`+server.URL+`/curl'
@@ -184,6 +192,10 @@ git -C repo log --oneline`), "smoke-commit")
 					tool(t, "git.exe")
 					expect(t, run(t, 2*time.Minute, `git ls-remote https://github.com/git/git.git HEAD; if ($LASTEXITCODE) { throw "git exit $LASTEXITCODE" }`), "HEAD")
 				})
+				internet("git-https-schannel", func(t *testing.T) {
+					tool(t, "git.exe")
+					expect(t, run(t, 2*time.Minute, `git -c http.sslBackend=schannel ls-remote https://github.com/git/git.git HEAD; if ($LASTEXITCODE) { throw "git exit $LASTEXITCODE" }`), "HEAD")
+				})
 				internet("npm", func(t *testing.T) {
 					tool(t, "npm.cmd")
 					expect(t, run(t, 2*time.Minute, `$v = npm view left-pad version; if ($LASTEXITCODE) { throw "npm exit $LASTEXITCODE" }; "npm-$v"`), "npm-1.")
@@ -207,19 +219,6 @@ func knownCertificateStoreGap(t *testing.T) {
 	if os.Getenv("SOLOMON_SMOKE_STRICT") != "1" {
 		t.Skip("known gap: the managed proxy CA is not in the Windows certificate store, so .NET HTTPS clients reject it")
 	}
-}
-
-func systemWideTool(path string) bool {
-	for _, key := range []string{"ProgramW6432", "ProgramFiles", "ProgramFiles(x86)", "SystemRoot"} {
-		root := os.Getenv(key)
-		if root == "" {
-			continue
-		}
-		if rel, err := filepath.Rel(root, path); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-			return true
-		}
-	}
-	return false
 }
 
 func previousTransport() *http.Transport {

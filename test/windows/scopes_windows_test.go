@@ -313,9 +313,24 @@ func TestWindowsShellBatchReusesWorkspaceGrant(t *testing.T) {
 		}
 	}
 	closeBatch()
+	// The workspace grant is persistent and belongs to a capability derived
+	// from the workspace, not to the batch's AppContainer, so the next batch
+	// reuses it without rewriting the ACL of the whole tree.
 	released := acl()
-	if strings.Contains(released, "S-1-15-2-") || !strings.Contains(sharedACL, "S-1-15-2-") {
-		t.Fatalf("batch did not release its workspace grant\nbefore:\n%s\nduring:\n%s\nafter:\n%s", before, sharedACL, released)
+	if strings.Contains(released, "S-1-15-2-") || !strings.Contains(sharedACL, "S-1-15-3-1024-") || released != sharedACL {
+		t.Fatalf("batch did not keep only its persistent workspace grant\nbefore:\n%s\nduring:\n%s\nafter:\n%s", before, sharedACL, released)
+	}
+	ctx, closeNext := isolation.BeginShellBatch(usage.WithPolicy(context.Background(), usage.Policy{Level: "ask-execution", Backend: "internal", Root: workspace, Files: "workspace"}))
+	defer closeNext()
+	cmd := exec.CommandContext(ctx, executable, "-test.run=^TestWindowsProcessChild$", "--", "--sleep-child")
+	cmd.Dir = workspace
+	closeCommand, err := isolation.PrepareShell(ctx, cmd, false, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	closeCommand()
+	if again := acl(); again != sharedACL {
+		t.Fatalf("a later batch changed the workspace ACL\nbefore:\n%s\nafter:\n%s", sharedACL, again)
 	}
 }
 

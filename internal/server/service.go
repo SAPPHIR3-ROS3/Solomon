@@ -252,6 +252,7 @@ func Run(ctx context.Context, options Options) error {
 	}()
 
 	serviceCtx, cancelService := context.WithCancelCause(ctx)
+	prepareProjectSandboxes()
 	defer cancelService(nil)
 	go chatstore.RunChatMigration(serviceCtx)
 	go database.RunArtifactCollection(serviceCtx, home)

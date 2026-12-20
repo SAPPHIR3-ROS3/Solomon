@@ -60,7 +60,14 @@ func appendGitProxyConfig(env []string, proxyURL, caBundle string) []string {
 		{"http.proxy", proxyURL},
 	}
 	if runtime.GOOS == "windows" {
-		pairs = append(pairs, [2]string{"http.sslBackend", "openssl"})
+		// OpenSSL honors sslCAInfo. A command that still selects Schannel
+		// (-c http.sslBackend=schannel) must use the same bundle; the proxy
+		// certificate has no revocation endpoint to check.
+		pairs = append(pairs,
+			[2]string{"http.sslBackend", "openssl"},
+			[2]string{"http.schannelUseSSLCAInfo", "true"},
+			[2]string{"http.schannelCheckRevoke", "false"},
+		)
 	}
 	for _, kv := range pairs {
 		env = setEnvVar(env, fmt.Sprintf("GIT_CONFIG_KEY_%d", count), kv[0])

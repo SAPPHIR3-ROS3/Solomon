@@ -63,6 +63,25 @@ func LoadMap(path string) (MapFile, error) {
 	return queryRegistry(db.DB)
 }
 
+// RegisteredRoots lists the registered project roots without importing the
+// legacy map, which must stay pending until the registry is first used.
+func RegisteredRoots(path string) ([]string, error) {
+	db, err := database.BorrowData(context.Background(), filepath.Dir(path))
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	projects, err := queryRegistry(db.DB)
+	if err != nil {
+		return nil, err
+	}
+	roots := make([]string, 0, len(projects))
+	for root := range projects {
+		roots = append(roots, root)
+	}
+	return roots, nil
+}
+
 func queryRegistry(db *sql.DB) (MapFile, error) {
 	result := make(MapFile)
 	rows, err := db.Query("SELECT root_path, project_id FROM project_registration")

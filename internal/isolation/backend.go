@@ -38,8 +38,36 @@ func PrepareShell(ctx context.Context, cmd *exec.Cmd, host bool, paths []string)
 			}
 		}
 		ctx = context.WithValue(ctx, shellPathsKey{}, paths)
+		windowsPowerShellModulePath(cmd)
 	}
 	return Prepare(ctx, cmd, host)
+}
+
+// windowsPowerShellModulePath removes PowerShell 7 module directories from the
+// environment of Windows PowerShell 5.1. When Solomon starts from pwsh they are
+// inherited first in PSModulePath, and 5.1 then loads the 7.x builds of its
+// own modules and loses cmdlets such as Get-FileHash and Get-Acl.
+func windowsPowerShellModulePath(cmd *exec.Cmd) {
+	if !strings.EqualFold(filepath.Base(cmd.Path), "powershell.exe") {
+		return
+	}
+	env := cmd.Environ()
+	for i, entry := range env {
+		name, value, ok := strings.Cut(entry, "=")
+		if !ok || !strings.EqualFold(name, "PSModulePath") {
+			continue
+		}
+		var kept []string
+		for _, dir := range filepath.SplitList(value) {
+			lower := strings.ToLower(filepath.Clean(dir))
+			if strings.Contains(lower, `\powershell\`) {
+				continue
+			}
+			kept = append(kept, dir)
+		}
+		env[i] = name + "=" + strings.Join(kept, string(filepath.ListSeparator))
+	}
+	cmd.Env = env
 }
 
 func Available(ctx context.Context) []Backend {

@@ -121,7 +121,7 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 	if socket != "" {
 		roots = append(roots, filepath.Dir(socket))
 	}
-	privateSID, err := grantWindowsPaths(ctx, roots, commandSID, &changed)
+	pathCapabilities, err := grantWindowsPaths(ctx, roots, windowsWorkspaceRoot(policy), commandSID, &changed)
 	if err != nil {
 		return fail(err)
 	}
@@ -152,11 +152,14 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 		return fail(err)
 	}
 	tokenCapabilities = append(tokenCapabilities, windows.SIDAndAttributes{Sid: traverse, Attributes: windows.SE_GROUP_ENABLED}, windows.SIDAndAttributes{Sid: tools, Attributes: windows.SE_GROUP_ENABLED})
-	if privateSID == nil {
-		privateSID = profile.privateSID
-	}
-	if privateSID != nil {
-		tokenCapabilities = append(tokenCapabilities, windows.SIDAndAttributes{Sid: privateSID, Attributes: windows.SE_GROUP_ENABLED})
+	for _, capability := range append(profile.capabilities, pathCapabilities...) {
+		duplicate := false
+		for _, existing := range tokenCapabilities {
+			duplicate = duplicate || windows.EqualSid(existing.Sid, capability)
+		}
+		if !duplicate {
+			tokenCapabilities = append(tokenCapabilities, windows.SIDAndAttributes{Sid: capability, Attributes: windows.SE_GROUP_ENABLED})
+		}
 	}
 	if webbridge.DirectApproved(ctx) {
 		for _, value := range []string{"S-1-15-3-1", "S-1-15-3-2", "S-1-15-3-3"} {
@@ -326,7 +329,14 @@ func revokeWindowsGrants(sid *windows.SID, grants []aclGrant) {
 	}
 }
 
-func grantWindowsPaths(ctx context.Context, roots []string, sid *windows.SID, grants *[]aclGrant) (*windows.SID, error) {
+// grantWindowsPaths authorizes the sandbox paths and returns the capabilities
+// the token needs. The workspace root is authorized once and permanently for
+// a capability derived from its path, so later commands in the same workspace
+// need no ACL change: a temporary grant would rewrite the ACL of every file in
+// the tree twice per command, which takes minutes for a large workspace such
+// as a user profile. Other paths (attachments, scratch, sockets) are granted
+// to sid and recorded in grants for revocation.
+func grantWindowsPaths(ctx context.Context, roots []string, workspace string, sid *windows.SID, grants *[]aclGrant) ([]*windows.SID, error) {
 	privateHome, err := paths.SolomonHome()
 	if err != nil {
 		return nil, err
@@ -335,16 +345,32 @@ func grantWindowsPaths(ctx context.Context, roots []string, sid *windows.SID, gr
 	if err != nil && !os.IsNotExist(err) {
 		return nil, err
 	}
-	var privateSID *windows.SID
-	if err == nil && windowsGrantsOverlap(privateHome, roots) {
-		privateSID, err = protectWindowsSolomonHome(ctx, privateHome)
-		if err != nil {
+	homeExists := err == nil
+	privateSID, err := windows.StringToSid(windowsPrivateCapability)
+	if err != nil {
+		return nil, err
+	}
+	capabilities := []*windows.SID{privateSID}
+	protectedHome := false
+	if homeExists && windowsGrantsOverlap(privateHome, roots) {
+		if _, err := protectWindowsSolomonHome(ctx, privateHome); err != nil {
 			return nil, fmt.Errorf("protect private Solomon state: %w", err)
 		}
+		protectedHome = true
 	}
 	const access = windows.FILE_GENERIC_READ | windows.FILE_GENERIC_WRITE | windows.FILE_GENERIC_EXECUTE | windows.DELETE
-	_ = addWindowsGrant(ctx, sid, grants, `\\.\NUL`, windows.GRANT_ACCESS, windows.FILE_GENERIC_READ|windows.FILE_GENERIC_WRITE)
+	if sid != nil {
+		_ = addWindowsGrant(ctx, sid, grants, `\\.\NUL`, windows.GRANT_ACCESS, windows.FILE_GENERIC_READ|windows.FILE_GENERIC_WRITE)
+	}
 	for _, root := range roots {
+		if workspace != "" && strings.EqualFold(root, workspace) {
+			capability, err := grantWindowsWorkspace(root, access)
+			if err != nil {
+				return nil, fmt.Errorf("authorize AppContainer workspace: %w", err)
+			}
+			capabilities = append(capabilities, capability)
+			continue
+		}
 		if err := addWindowsGrant(ctx, sid, grants, root, windows.GRANT_ACCESS, access); err != nil {
 			return nil, fmt.Errorf("authorize AppContainer filesystem: %w", err)
 		}
@@ -359,16 +385,19 @@ func grantWindowsPaths(ctx context.Context, roots []string, sid *windows.SID, gr
 		if err != nil {
 			return nil, fmt.Errorf("resolve private AppContainer path: %w", err)
 		}
-		if privateSID != nil && strings.EqualFold(real, privateHome) {
+		if protectedHome && strings.EqualFold(real, privateHome) {
 			continue
 		}
 		if windowsGrantsOverlap(real, roots) {
-			if err := addWindowsGrant(ctx, sid, grants, real, windows.DENY_ACCESS, privateFilesDeny); err != nil {
+			if err := denyWindowsPrivate(real, privateSID); err != nil {
 				return nil, fmt.Errorf("protect private AppContainer path: %w", err)
 			}
 		}
 	}
-	return privateSID, nil
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return capabilities, nil
 }
 
 func windowsGrantsOverlap(private string, roots []string) bool {

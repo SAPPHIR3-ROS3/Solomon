@@ -1,7 +1,9 @@
 package isolation
 
 import (
+	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"unsafe"
 
@@ -171,6 +173,7 @@ func grantWindowsToolDirs(dirs []string) {
 		return
 	}
 	read := windows.ACCESS_MASK(windows.FILE_GENERIC_READ | windows.FILE_GENERIC_EXECUTE)
+	dirs = append(dirs, windowsLinkTargetDirs(dirs)...)
 	for _, dir := range dirs {
 		key := filepath.Clean(dir)
 		if _, done := toolsGranted.Load(key); done {
@@ -189,6 +192,39 @@ func grantWindowsToolDirs(dirs []string) {
 			logging.Diagnostic("sandbox tool directory grant skipped", map[string]any{"path": key, "error": err.Error()})
 		}
 	}
+}
+
+// windowsLinkTargetDirs returns the directories that symbolic links in the
+// tool directories point to, such as WinGet Links into WinGet Packages: the
+// sandbox needs to read the target to run it.
+func windowsLinkTargetDirs(dirs []string) []string {
+	allowed := windowsToolDirFilter()
+	var targets []string
+	seen := map[string]bool{}
+	for _, dir := range dirs {
+		if _, done := toolsGranted.Load(filepath.Clean(dir)); done {
+			continue
+		}
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			continue
+		}
+		for _, entry := range entries {
+			if entry.Type()&os.ModeSymlink == 0 {
+				continue
+			}
+			target, err := filepath.EvalSymlinks(filepath.Join(dir, entry.Name()))
+			if err != nil {
+				continue
+			}
+			parent := filepath.Dir(target)
+			if key := strings.ToLower(parent); !seen[key] && allowed(parent) {
+				seen[key] = true
+				targets = append(targets, parent)
+			}
+		}
+	}
+	return targets
 }
 
 func aclAllows(acl *windows.ACL, sid *windows.SID, access windows.ACCESS_MASK) bool {

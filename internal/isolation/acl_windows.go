@@ -76,7 +76,7 @@ const privateFilesDeny = 0x1f01ff &^ windows.FILE_TRAVERSE
 
 // This capability is used only for denial. No Solomon ACL grants it access.
 func protectWindowsSolomonHome(ctx context.Context, path string) (*windows.SID, error) {
-	sid, err := windows.StringToSid("S-1-15-3-1024-1069717802-3771164763-3703366666-1070556821-1411306676-1916118109-3824884787-284483527")
+	sid, err := windows.StringToSid(windowsPrivateCapability)
 	if err != nil {
 		return nil, err
 	}
