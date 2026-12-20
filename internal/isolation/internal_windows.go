@@ -249,7 +249,18 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 	if socket != "" {
 		cmd.Env = append(cmd.Env, "SOLOMON_WEB_SOCKET="+socket)
 	}
+	pythonPath, err := windowsPythonShim(scratch)
+	if err != nil {
+		return fail(err)
+	}
+	if extra := policy.Environment["PYTHONPATH"]; extra != "" {
+		pythonPath += string(filepath.ListSeparator) + extra
+	}
+	cmd.Env = append(cmd.Env, "PYTHONPATH="+pythonPath)
 	for key, value := range policy.Environment {
+		if strings.EqualFold(key, "PYTHONPATH") {
+			continue
+		}
 		cmd.Env = append(cmd.Env, key+"="+value)
 	}
 	if socket != "" {

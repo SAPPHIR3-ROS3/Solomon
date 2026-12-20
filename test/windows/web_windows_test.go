@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"slices"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -36,6 +37,11 @@ func TestMain(m *testing.M) {
 			os.Exit(1)
 		}
 		os.Exit(0)
+	}
+	if !slices.Contains(os.Args, "--") {
+		// The Solomon server prepares the sandbox tool directories at startup;
+		// do the same so the first test does not pay for it within its timeout.
+		isolation.PrepareTools()
 	}
 	os.Exit(m.Run())
 }

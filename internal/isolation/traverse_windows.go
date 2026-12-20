@@ -174,6 +174,9 @@ func grantWindowsToolDirs(dirs []string) {
 	}
 	read := windows.ACCESS_MASK(windows.FILE_GENERIC_READ | windows.FILE_GENERIC_EXECUTE)
 	dirs = append(dirs, windowsLinkTargetDirs(dirs)...)
+	// Runtimes resolve their own location (node realpath, Python sys.prefix)
+	// and need to inspect every directory above the installation.
+	grantWindowsAncestors(dirs, "")
 	for _, dir := range dirs {
 		key := filepath.Clean(dir)
 		if _, done := toolsGranted.Load(key); done {

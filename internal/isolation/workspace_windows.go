@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"sync"
 	"unsafe"
@@ -43,6 +44,14 @@ func PrepareWorkspace(root string) error {
 	}
 	_, err := grantWindowsPaths(context.Background(), []string{workspace}, workspace, nil, nil)
 	return err
+}
+
+// PrepareTools applies the one-time grants for the sandbox PATH: tool
+// directories, their link targets and their ancestors. On a CI runner or a
+// machine with large tool installations this takes longer than a command's
+// timeout, so the server runs it at startup.
+func PrepareTools() {
+	grantWindowsToolDirs(filepath.SplitList(windowsSandboxPath()))
 }
 
 // workspaceCapabilitySID derives a stable capability for one workspace root.

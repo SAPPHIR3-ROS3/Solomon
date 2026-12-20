@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/database"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	sandboxworker "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/worker"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
@@ -60,6 +61,9 @@ func TestMain(m *testing.M) {
 			os.Exit(1)
 		}
 	}
+	// The Solomon server prepares the sandbox tool directories at startup;
+	// do the same so the first sandboxed test does not pay for it.
+	isolation.PrepareTools()
 	code := m.Run()
 	cancel()
 	os.Exit(code)

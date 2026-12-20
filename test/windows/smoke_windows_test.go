@@ -146,6 +146,12 @@ $p = Start-Process -FilePath cmd.exe -ArgumentList '/c','exit 7' -Wait -PassThru
 if (-not (Wait-Job $j -Timeout 40)) { throw 'job timed out' }
 Receive-Job $j`), "job-True")
 				})
+				local("python-tempfile", func(t *testing.T) {
+					tool(t, "python.exe")
+					// Python 3.12.4+ creates 0o700 directories with a DACL the
+					// AppContainer cannot use unless Solomon's sitecustomize applies.
+					expect(t, run(t, time.Minute, `python -c "import tempfile, pathlib; d = pathlib.Path(tempfile.mkdtemp()); (d / 'x').write_text('tmp-ok'); print((d / 'x').read_text())"`), "tmp-ok")
+				})
 				local("curl-https", func(t *testing.T) {
 					expect(t, run(t, time.Minute, `& "$env:SystemRoot\System32\curl.exe" -sS --fail --max-time 20 '`+server.URL+`/curl'
 if ($LASTEXITCODE) { throw "curl exit $LASTEXITCODE" }`), "smoke-ok /curl")
