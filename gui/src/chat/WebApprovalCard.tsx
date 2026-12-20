@@ -77,7 +77,7 @@ function usageIntent(request: WebRequest) {
 function usageLine(request: WebRequest) {
   const tool = request.tool ?? "shell";
   const command = request.command || argumentText(request, ["command"]);
-  if (request.url) return [tool, request.program || command, linkLabel(request.url)].filter(Boolean).join(" → ");
+  if (request.url) return [tool, command || request.program, linkLabel(request.url)].filter(Boolean).join(" → ");
   const summary = request.summary || command || argumentText(request, ["path", "url", "name", "query", "destination", "target"]);
   return [tool, summary].filter(Boolean).join(" → ");
 }
@@ -113,18 +113,17 @@ function ApprovalPrompt({ request, onDecision }: { request: WebRequest; onDecisi
   }
   return (
     <section className="chat-rate-limit-resume-card web-approval" aria-label={request.kind === "usage" ? "Usage approval request" : "Web access request"}>
+      <span className="web-approval-intent">{usageIntent(request) || (isUsage ? `Run ${request.tool ?? "tool"}` : "Request web access")}</span>
       {redirects.length > 0 && <details className="web-approval-redirects">
         <summary>{redirects.length} {redirects.length === 1 ? "redirect" : "redirects"} · {redirectLabel(redirects[redirects.length - 1])}</summary>
         <ol>{redirects.map((hop, index) => <li key={index}>{redirectLabel(hop)} · {hop.from} → {hop.to}</li>)}</ol>
       </details>}
       {isUsage ? <>
         <pre className="web-approval-section web-approval-command">{usageLine(request)}</pre>
-        {usageIntent(request) && <span className="web-approval-intent">{usageIntent(request)}</span>}
       </> : <div className="chat-rate-limit-resume-info web-approval-info">
-        <span className="chat-rate-limit-resume-text">Web access</span>
         {request.method && request.method !== "GET" && <span className="chat-rate-limit-resume-text">{request.method}</span>}
         <div className="web-approval-target">
-          <span className="chat-rate-limit-resume-models" tabIndex={0} aria-describedby={urlID}>{request.url}</span>
+          <span className="chat-rate-limit-resume-models web-approval-path" tabIndex={0} aria-describedby={urlID}>{request.url}</span>
           <span className="web-approval-tooltip" id={urlID} role="tooltip">{request.url}</span>
         </div>
       </div>}

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
@@ -56,6 +57,15 @@ func (b *Broker) approve(ctx context.Context, chat string, req Request, mode str
 		if allowed {
 			b.mu.Unlock()
 			return nil
+		}
+	}
+	if strings.TrimSpace(req.Intent) == "" {
+		req.Intent, _ = ctx.Value(intentKey{}).(string)
+	}
+	if req.Intent == "" {
+		req.Intent = "Request web access"
+		if req.Kind == "usage" {
+			req.Intent = "Run " + req.Tool
 		}
 	}
 	pending := Pending{Request: req, ID: rand.Text(), Mode: mode, reply: make(chan bool, 1), done: make(chan struct{}), ctx: ctx}

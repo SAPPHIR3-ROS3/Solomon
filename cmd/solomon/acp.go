@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"os"
 	"path/filepath"
 	"strings"
@@ -148,7 +149,7 @@ func (r *acpRunner) Prompt(ctx context.Context, text string, emit func(acp.Updat
 			allow = acp.PermissionOption{ID: "link", Name: "Allow this URL", Kind: "allow_always"}
 		}
 		return acp.RequestPermission(ctx, acp.Update{
-			"toolCallId": "web-" + pending.ID, "title": pending.Method + " " + pending.URL,
+			"toolCallId": "web-" + pending.ID, "title": pending.Intent,
 			"kind": "other", "status": "pending", "rawInput": pending.Request,
 		}, []acp.PermissionOption{allow, {ID: "deny", Name: "Deny", Kind: "reject_once"}})
 	})
@@ -156,6 +157,9 @@ func (r *acpRunner) Prompt(ctx context.Context, text string, emit func(acp.Updat
 		title := "Allow sandbox action: " + req.Tool
 		if req.Host {
 			title = "Allow host execution: " + req.Tool
+		}
+		if intent, ok := tooling.ToolIntent(req.Arguments); ok {
+			title = intent
 		}
 		action, err := acp.RequestPermission(ctx, acp.Update{
 			"toolCallId": req.ToolCallID, "title": title, "kind": "other",

@@ -103,6 +103,9 @@ func TestWebPermissionWaitDoesNotConsumeRequestTimeout(t *testing.T) {
 			}()
 			for hop := range 2 {
 				pending := waitForWebApproval(t, &broker, "chat")
+				if pending.Intent != "verify approval timing" {
+					t.Fatalf("hop %d: unexpected approval intent %q", hop, pending.Intent)
+				}
 				time.Sleep(1100 * time.Millisecond)
 				if got := visited.Load(); got != int32(hop) {
 					t.Fatalf("hop %d: server visited %d times before approval", hop, got)

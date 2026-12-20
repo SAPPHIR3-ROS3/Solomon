@@ -1,10 +1,15 @@
 package tools
 
 import (
+	"context"
 	"github.com/openai/openai-go/v2"
 )
 
 func NativeToolParams(mode string) ([]openai.ChatCompletionToolUnionParam, error) {
+	return NativeToolParamsWithPermissions(context.Background(), mode)
+}
+
+func NativeToolParamsWithPermissions(ctx context.Context, mode string) ([]openai.ChatCompletionToolUnionParam, error) {
 	var tools []openai.ChatCompletionToolUnionParam
 	switch normalizeMode(mode) {
 	case "chat":
@@ -23,7 +28,7 @@ func NativeToolParams(mode string) ([]openai.ChatCompletionToolUnionParam, error
 			loadSkillOpenAI(),
 			installSkillOpenAI(),
 			searchToolsOpenAI(),
-			orchestrateOpenAI(),
+			orchestrateOpenAI(PermissionDescription(ctx)),
 			subagentOpenAI(),
 			listSubAgentsOpenAI(),
 			switchModeOpenAI(),

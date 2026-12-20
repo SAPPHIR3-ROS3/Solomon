@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"regexp"
@@ -38,7 +39,7 @@ func deferredCatalog() []deferredTool {
 		{Name: "removeTodo", Description: "Remove a todo line by SHA1", SDKCall: "RemoveTodo(sha1, intent string) (map[string]any, error)", Mode: "agent", SearchTerms: "plan todo remove delete"},
 		{Name: "checkPlan", Description: "Inspect plan status and remaining todos or full body", SDKCall: "CheckPlan(name string, full bool, intent string) (map[string]any, error)", Mode: "agent", SearchTerms: "plan status inspect"},
 		{Name: "deletePlan", Description: "Delete a plan file", SDKCall: "DeletePlan(name, intent string) (map[string]any, error)", Mode: "agent", SearchTerms: "plan delete remove"},
-		{Name: "shell", Description: "Run a command using the selected isolation backend. Use sdk.HTTPRequest for local and remote HTTP APIs. On Windows, a restrictive Web policy requires AppContainer even with Full access and excludes privileged host services. ShellWithPaths declares additional paths within the Files policy. Files attached to this chat are mounted in the sandbox at their absolute paths. HOME points to the real home directory, with its user configuration such as git, gh and ssh, only when Files is user or system; otherwise HOME is an empty temporary directory. Optional trueshell=true requests explicit user approval for host execution where the policy supports it. Print the result to include it in orchestrate output. " + shellAuthDiagnostics, SDKCall: "Shell(command, intent string, trueshell ...bool) (string, error); ShellWithTimeout(command, intent string, secs int, trueshell ...bool) (string, error); ShellWithPaths(command, intent string, filePaths []string, timeoutSeconds ...int) (string, error); ShellResult(command, intent string, trueshell ...bool) (ShellOutput, error); ShellResultWithTimeout(command, intent string, secs int, trueshell ...bool) (ShellOutput, error)", Mode: "deferred", SearchTerms: "shell command bash zsh exec terminal run"},
+		{Name: "shell", Description: "Run a command using the selected isolation backend. Use sdk.HTTPRequest for local and remote HTTP APIs. On Windows, a restrictive Web policy requires AppContainer even with Full access and excludes privileged host services. ShellWithPaths declares additional paths within the Files policy. Files attached to this chat are mounted in the sandbox at their absolute paths. HOME points to the real home directory, with its user configuration such as git, gh and ssh, only when Files is user or system; otherwise HOME is an empty temporary directory. Optional trueshell=true selects the host execution path where permitted. Print the result to include it in orchestrate output. " + shellAuthDiagnostics, SDKCall: "Shell(command, intent string, trueshell ...bool) (string, error); ShellWithTimeout(command, intent string, secs int, trueshell ...bool) (string, error); ShellWithPaths(command, intent string, filePaths []string, timeoutSeconds ...int) (string, error); ShellResult(command, intent string, trueshell ...bool) (ShellOutput, error); ShellResultWithTimeout(command, intent string, secs int, trueshell ...bool) (ShellOutput, error)", Mode: "deferred", SearchTerms: "shell command bash zsh exec terminal run"},
 		{Name: "analyzePDFFast", Description: analyzePDFFastDescription, SDKCall: "AnalyzePDFFast(path, intent string) (json.RawMessage, error)", Mode: "deferred", SearchTerms: "pdf inspect analyze scan security malware javascript attachments statistics pages"},
 		{Name: "analyzePDFFull", Description: analyzePDFFullDescription, SDKCall: "AnalyzePDFFull(path, intent string) (json.RawMessage, error)", Mode: "deferred", SearchTerms: "pdf inspect analyze scan security malware javascript attachments statistics pages"},
 		{Name: "readPDFPage", Description: readPDFPageDescription, SDKCall: "ReadPDFPage(path string, page int, includeImage bool, intent string) (json.RawMessage, error)", Mode: "deferred", SearchTerms: "read PDF page native text render image vision"},
@@ -139,7 +140,7 @@ func searchToolsOpenAI() openai.ChatCompletionToolUnionParam {
 
 var searchToolsDump = toolDump{"searchTools", "Discover deferred tools, SDK signatures for orchestrate scripts, and connected MCP schemas (MCP.<server>.<tool>). Invoke MCP tools from orchestrate with sdk.mcp.<tool>(intent, args); intent is separate from the remote argument dictionary.", signatureSearchTools}
 
-func execSearchTools(env *Env, raw json.RawMessage) (any, error) {
+func execSearchTools(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
 	var a searchToolsArgs
 	if err := json.Unmarshal(raw, &a); err != nil {
 		return nil, err
@@ -153,6 +154,9 @@ func execSearchTools(env *Env, raw json.RawMessage) (any, error) {
 	var hits []deferredTool
 	for _, t := range cat {
 		if matchDeferred(qLower, t) {
+			if t.Name == "shell" {
+				t.Description += PermissionDescription(ctx)
+			}
 			hits = append(hits, t)
 		}
 	}

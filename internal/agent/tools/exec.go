@@ -7,6 +7,7 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 )
 
 func Exec(ctx context.Context, env *Env, mode string, inv tooling.Invocation) (result any, err error) {
@@ -46,7 +47,8 @@ func Exec(ctx context.Context, env *Env, mode string, inv tooling.Invocation) (r
 	if err := checkUsage(ctx, env, inv); err != nil {
 		return nil, err
 	}
-	return resolveToolInvocation(ctx, env, mode, inv)
+	intent, _ := tooling.ToolIntent(inv.Args)
+	return resolveToolInvocation(webaccess.WithIntent(ctx, intent), env, mode, inv)
 }
 
 // toolCallLogParams deliberately records call metadata instead of raw
@@ -254,7 +256,7 @@ func dispatchInternal(ctx context.Context, env *Env, mode string, inv tooling.In
 	case "researchStatus":
 		return execResearchStatus(env, inv.Args)
 	case "searchTools":
-		return execSearchTools(env, inv.Args)
+		return execSearchTools(ctx, env, inv.Args)
 	case "orchestrate":
 		return execOrchestrate(ctx, env, inv.Args)
 	case "settings":

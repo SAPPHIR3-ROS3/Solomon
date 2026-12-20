@@ -28,7 +28,9 @@ func (r *Runtime) runNested(ctx context.Context, task string) (string, error) {
 const nestedFullSystemMarker = "## Available tools"
 
 func (r *Runtime) buildNestedToolDump() (string, error) {
-	return agenttools.BuildDeferredToolDump()
+	dump, err := agenttools.BuildDeferredToolDump()
+	ctx := r.usageContext(r.webContext(context.Background()))
+	return dump + "\n\n" + strings.TrimSpace(agenttools.PermissionDescription(ctx)), err
 }
 
 func (r *Runtime) AugmentNestedCustomSystem(system string) (string, error) {
@@ -74,7 +76,7 @@ func (r *Runtime) runNestedWithSystem(ctx context.Context, system, task string) 
 func (r *Runtime) streamNestedAssistant(ctx context.Context, out io.Writer, system string, msgs []chatstore.Message, imageFiles map[int]string, forceDisableReasoning bool, effort string, cfg NestedRunConfig, cacheKey string, fastMode bool) (llm.AssistantTurnResult, *tooling.LegacyStreamWriter, error) {
 	var toolDefs []llm.ToolDef
 	if !r.legacyToolsForced() {
-		toolParams, err := agenttools.NativeToolParams("agent")
+		toolParams, err := agenttools.NativeToolParamsWithPermissions(r.usageContext(r.webContext(ctx)), "agent")
 		if err != nil {
 			return llm.AssistantTurnResult{}, nil, err
 		}

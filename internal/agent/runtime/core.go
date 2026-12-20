@@ -244,6 +244,10 @@ func (r *Runtime) systemPrompt(disableThinking bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if legacyForced && agenttools.NormalizeMode(r.Mode) == "agent" {
+		ctx := r.usageContext(r.webContext(context.Background()))
+		dump += "\n\n" + strings.TrimSpace(agenttools.PermissionDescription(ctx))
+	}
 	if r.MCP != nil && agenttools.NormalizeMode(r.Mode) == "agent" {
 		if mcpDump := strings.TrimSpace(r.MCP.ToolDump()); mcpDump != "" {
 			section := "Connected MCP tools (discover schemas with searchTools; invoke from orchestrate as sdk.mcp.<tool>(intent, args); names MCP.<server>.<tool>):\n" + mcpDump

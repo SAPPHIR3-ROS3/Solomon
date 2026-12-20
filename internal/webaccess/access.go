@@ -45,6 +45,19 @@ type policy struct {
 }
 
 type contextKey struct{}
+type intentKey struct{}
+
+func WithIntent(ctx context.Context, intent string) context.Context {
+	if intent = strings.TrimSpace(intent); intent != "" {
+		return context.WithValue(ctx, intentKey{}, intent)
+	}
+	return ctx
+}
+
+func Level(ctx context.Context) string {
+	access, _ := ctx.Value(contextKey{}).(policy)
+	return access.level
+}
 
 func WithPolicy(ctx context.Context, level string, approve Approver) context.Context {
 	if _, ok := ctx.Value(contextKey{}).(policy); ok {

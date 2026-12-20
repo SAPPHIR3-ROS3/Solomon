@@ -192,7 +192,7 @@ func (r *Runtime) Close() error {
 }
 
 func (r *Runtime) toolParams() ([]openai.ChatCompletionToolUnionParam, error) {
-	tools, err := agenttools.NativeToolParams(r.Mode)
+	tools, err := agenttools.NativeToolParamsWithPermissions(r.usageContext(r.webContext(context.Background())), r.Mode)
 	if err != nil {
 		return nil, err
 	}
