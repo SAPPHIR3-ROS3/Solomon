@@ -95,7 +95,14 @@ func StartDetachedHelper(args, env []string, log *os.File) (int, error) {
 	command.Env = append(os.Environ(), env...)
 	command.Stdout, command.Stderr = log, log
 	configureCoordinator(command)
-	if err := command.Start(); err != nil {
+	err = command.Start()
+	if err != nil && retryWithoutBreakaway(command, err) {
+		retry := exec.Command(executable, args...)
+		retry.Env, retry.Stdout, retry.Stderr, retry.SysProcAttr = command.Env, log, log, command.SysProcAttr
+		command = retry
+		err = command.Start()
+	}
+	if err != nil {
 		if runtime.GOOS == "windows" {
 			_ = os.Remove(executable)
 		}
