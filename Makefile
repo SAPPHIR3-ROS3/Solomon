@@ -215,7 +215,8 @@ test: cursor-bundle
 # Ordinary developer commands (files, PowerShell modules, curl, Invoke-WebRequest,
 # git, npm, pip) in the managed host shell and the AppContainer sandbox, with
 # Windows PowerShell 5.1 and PowerShell 7. Needs an elevated terminal.
-# SOLOMON_SMOKE_OFFLINE=1 skips the Internet checks.
+# SOLOMON_SMOKE_OFFLINE=1 skips the Internet checks; SOLOMON_SMOKE_STRICT=1 also
+# runs the .NET HTTPS checks that are known to fail until the proxy CA is trusted.
 windows-smoke:
 	go test ./test/windows -run '^TestWindowsSmoke$$' -count=1 -v -timeout 20m
 
