@@ -11,13 +11,16 @@ import (
 
 // windowsTraverseCapability is in every sandbox token. Solomon grants it only
 // windowsTraverseAccess on the directories above sandbox roots: enough for
-// tools that read the attributes of every path component (PowerShell 7
-// relative path normalization, git repository discovery and directory
-// creation) without listing or reading those directories. The entries are
+// tools that inspect every path component (PowerShell 7 relative path
+// normalization, git working directory resolution, repository discovery and
+// directory creation) without reading the files those directories contain. The entries are
 // permanent and idempotent, so each ancestor is written at most once.
 const windowsTraverseCapability = "S-1-15-3-1024-1717150709-2413068925-3843325434-2741620144-2822647749-1882552975-1886988002-2605088309"
 
-const windowsTraverseAccess = windows.FILE_READ_ATTRIBUTES | windows.FILE_TRAVERSE | windows.SYNCHRONIZE
+// FILE_LIST_DIRECTORY is needed by GetLongPathName, which recent Git for
+// Windows uses to read its working directory. It reveals entry names only:
+// the entry is not inherited, so files and subdirectories stay closed.
+const windowsTraverseAccess = windows.FILE_LIST_DIRECTORY | windows.FILE_READ_ATTRIBUTES | windows.FILE_TRAVERSE | windows.SYNCHRONIZE
 
 var (
 	procSetSecurityDescriptorDacl = windows.NewLazySystemDLL("advapi32.dll").NewProc("SetSecurityDescriptorDacl")
