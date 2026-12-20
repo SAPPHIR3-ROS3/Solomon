@@ -28,10 +28,12 @@ endif
 ifeq ($(GOOS),darwin)
 STANDALONE_CGO := CGO_LDFLAGS="-framework UniformTypeIdentifiers"
 endif
+# $(dir) splits paths with spaces: hot_install passes STANDALONE_OUT explicitly.
+STANDALONE_OUT ?= $(dir $(OUT))$(STANDALONE_NAME)
 ifeq ($(GOOS),windows)
-STANDALONE_BUILD = set CGO_ENABLED=1&& go build -tags $(DESKTOP_TAGS) $(LOCAL_BUILD_FLAGS) -o "$(dir $(OUT))$(STANDALONE_NAME)" ./cmd/solomon
+STANDALONE_BUILD = set CGO_ENABLED=1&& go build -tags $(DESKTOP_TAGS) $(LOCAL_BUILD_FLAGS) -o "$(STANDALONE_OUT)" ./cmd/solomon
 else
-STANDALONE_BUILD = CGO_ENABLED=1 $(STANDALONE_CGO) go build -tags $(DESKTOP_TAGS) $(LOCAL_BUILD_FLAGS) -o "$(dir $(OUT))$(STANDALONE_NAME)" ./cmd/solomon
+STANDALONE_BUILD = CGO_ENABLED=1 $(STANDALONE_CGO) go build -tags $(DESKTOP_TAGS) $(LOCAL_BUILD_FLAGS) -o "$(STANDALONE_OUT)" ./cmd/solomon
 endif
 
 ifeq ($(GOOS),windows)
@@ -118,7 +120,7 @@ server-stop:
 
 # Run Wails against the URL advertised by the running Solomon dev server.
 desktop-dev:
-	$(MAKE) gui-deps
+	"$(MAKE)" gui-deps
 	go run scripts/desktop_dev.go
 
 # Build and register the native Windows application and its CLI launcher.
@@ -172,7 +174,7 @@ cursor-proxy-test: cursor-proxy-deps
 # Run the Cursor proxy tests and clean up generated artifacts afterwards.
 # Cleanup runs even if tests fail, while preserving the test exit code.
 cursor-proxy-test-clean:
-	@$(MAKE) cursor-proxy-test; status=$$?; $(MAKE) clean-cursor-proxy; exit $$status
+	@"$(MAKE)" cursor-proxy-test; status=$$?; "$(MAKE)" clean-cursor-proxy; exit $$status
 
 # Remove generated Cursor proxy artifacts (test bundle dir + runtime guard dir).
 clean-cursor-proxy:
@@ -244,11 +246,11 @@ install-prepare:
 	$(call INSTALL_STEP,Prepare Claude Sub dependencies,go run ./scripts/claude_deps)
 	$(call INSTALL_STEP,1/10 Build Cursor proxy,$(CURSOR_BUNDLER) build --force)
 	$(call INSTALL_STEP,2/10 Prepare embedded Cursor bundle,$(CURSOR_BUNDLER) bundle)
-	$(call INSTALL_STEP,3/10 Build production GUI and native desktop,$(MAKE) gui-build desktop-build)
+	$(call INSTALL_STEP,3/10 Build production GUI and native desktop,"$(MAKE)" gui-build desktop-build)
 	$(call INSTALL_STEP,Build Solomon CLI,go build $(LOCAL_BUILD_FLAGS) -o "$(OUT)" ./cmd/solomon)
 	$(call INSTALL_STEP,Build Solomon standalone,$(STANDALONE_BUILD))
 ifneq ($(CLOAK_BROWSER_READY),1)
-	$(call INSTALL_STEP,4/10 Provision CloakBrowser,$(MAKE) cloak-install)
+	$(call INSTALL_STEP,4/10 Provision CloakBrowser,"$(MAKE)" cloak-install)
 else
 	$(call INSTALL_STEP_SKIPPED,4/10 Provision CloakBrowser)
 	@bash -c 'source scripts/install.sh; configure_runtime_defaults' >/dev/null

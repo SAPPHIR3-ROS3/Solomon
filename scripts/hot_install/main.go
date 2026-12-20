@@ -245,7 +245,8 @@ func (p plan) runner(ctx context.Context, out io.Writer) func(string, ...string)
 func (p plan) prepare(ctx context.Context, out io.Writer) error {
 	run := p.runner(ctx, out)
 	stagedCLI := filepath.Join(p.Stage, filepath.Base(p.Target))
-	if err := run(p.Make, "install-prepare", "OUT="+stagedCLI); err != nil {
+	stagedStandalone := filepath.Join(p.Stage, standaloneBinary())
+	if err := run(p.Make, "install-prepare", "OUT="+stagedCLI, "STANDALONE_OUT="+stagedStandalone); err != nil {
 		return fmt.Errorf("prepare installation: %w", err)
 	}
 	if err := ctx.Err(); err != nil {
@@ -269,10 +270,7 @@ func (p plan) install(ctx context.Context, out io.Writer) error {
 	} else if runtime.GOOS == "darwin" {
 		desktop = filepath.Join(filepath.Dir(desktop), "Solomon.app")
 	}
-	standaloneName := "solomon-standalone"
-	if runtime.GOOS == "windows" {
-		standaloneName += ".exe"
-	}
+	standaloneName := standaloneBinary()
 	version := os.Getenv("VERSION")
 	if version == "" {
 		version = "dev"
@@ -371,4 +369,12 @@ func step(out io.Writer, number int, label string) {
 func fail(err error) {
 	fmt.Fprintln(os.Stderr, "hot-install failed:", err)
 	os.Exit(1)
+}
+
+// standaloneBinary is the standalone executable's file name on this platform.
+func standaloneBinary() string {
+	if runtime.GOOS == "windows" {
+		return "solomon-standalone.exe"
+	}
+	return "solomon-standalone"
 }
