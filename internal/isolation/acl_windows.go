@@ -25,11 +25,13 @@ func containerACL(path string, sid *windows.SID, mode windows.ACCESS_MODE, acces
 	defer func() {
 		aclMutex.Unlock()
 		if elapsed := time.Since(start); elapsed >= 2*time.Second {
-			logging.Log(logging.WARNING_LOG_LEVEL, "slow AppContainer ACL operation", logging.LogOptions{Params: map[string]any{
+			// Diagnostic is a no-op before logging is configured, unlike Log,
+			// which panics; ACL changes also run from tests and helpers.
+			logging.Diagnostic("slow AppContainer ACL operation", map[string]any{
 				"path": path, "mode": mode, "stage": stage,
 				"lock_wait_ms": locked.Sub(start).Milliseconds(), "stage_ms": time.Since(stageStart).Milliseconds(),
 				"elapsed_ms": elapsed.Milliseconds(),
-			}})
+			})
 		}
 	}()
 	descriptor, err := windows.GetNamedSecurityInfo(path, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION)
