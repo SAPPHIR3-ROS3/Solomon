@@ -1,8 +1,10 @@
 package server
 
 import (
+	"fmt"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"net"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -13,11 +15,18 @@ func resolveListenAddr(options Options) (string, error) {
 		return options.ListenAddr, nil
 	}
 
+	host := config.DefaultServerHost
+	if raw := strings.TrimSpace(os.Getenv(config.ServerHostEnv)); raw != "" {
+		if ip := net.ParseIP(raw); ip == nil || ip.To4() == nil {
+			return "", fmt.Errorf("%s: %q is not an IPv4 address", config.ServerHostEnv, raw)
+		}
+		host = raw
+	}
 	port, err := config.ResolveServerPort()
 	if err != nil {
 		return "", err
 	}
-	return net.JoinHostPort("0.0.0.0", strconv.Itoa(port)), nil
+	return net.JoinHostPort(host, strconv.Itoa(port)), nil
 }
 
 func reachableAddresses(listenerAddr *net.TCPAddr, port int) []ReachableAddress {

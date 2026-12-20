@@ -3,6 +3,7 @@ package test
 import (
 	"net"
 	"net/url"
+	"os"
 	"strconv"
 	"testing"
 
@@ -56,7 +57,12 @@ func startServerWithRuntimeDefaultAddressForTest(t *testing.T, options serverrun
 
 func occupyConfiguredServerPortForTest(t *testing.T) int {
 	t.Helper()
-	listener, err := net.Listen("tcp4", "0.0.0.0:0")
+	// Occupy the port on the host the server under test will use.
+	host := os.Getenv(config.ServerHostEnv)
+	if host == "" {
+		host = config.DefaultServerHost
+	}
+	listener, err := net.Listen("tcp4", net.JoinHostPort(host, "0"))
 	if err != nil {
 		t.Fatal(err)
 	}

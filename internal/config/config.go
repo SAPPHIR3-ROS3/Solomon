@@ -39,6 +39,12 @@ const DefaultServerPort = 64000
 
 const ServerPortEnv = "SOLOMON_SERVER_PORT"
 
+// ServerHostEnv overrides the IPv4 address the server listens on. The default
+// listens on every interface so LAN and Tailscale clients can connect.
+const ServerHostEnv = "SOLOMON_SERVER_HOST"
+
+const DefaultServerHost = "0.0.0.0"
+
 const DefaultToolOutputMaxBytes = 65536
 
 const DefaultToolOutputMaxLines = 2048

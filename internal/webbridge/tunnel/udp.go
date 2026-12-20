@@ -19,8 +19,11 @@ type session struct {
 	closed    bool
 }
 
+// udpRelayAddr is where relay sessions bind; nil means every interface.
+var udpRelayAddr *net.UDPAddr
+
 func newSession(policy context.Context, deliver func([]byte)) (*session, error) {
-	conn, err := net.ListenUDP("udp", nil)
+	conn, err := net.ListenUDP("udp", udpRelayAddr)
 	if err != nil {
 		return nil, err
 	}

@@ -46,7 +46,7 @@ func RegisterClient(ctx context.Context, kind string, args []string) (<-chan str
 	if record.Identity == "" {
 		return nil, nil, fmt.Errorf("cannot identify Solomon client process")
 	}
-	for _, name := range []string{"DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "SOLOMON_HOME", "SOLOMON_BINARY", "SOLOMON_SERVER_PORT"} {
+	for _, name := range []string{"DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "SOLOMON_HOME", "SOLOMON_BINARY", "SOLOMON_SERVER_PORT", "SOLOMON_SERVER_HOST"} {
 		if value, ok := os.LookupEnv(name); ok {
 			record.Env = append(record.Env, name+"="+value)
 		}

@@ -20,6 +20,7 @@ import (
 
 	servercli "github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomon/server"
 	guibundle "github.com/SAPPHIR3-ROS3/Solomon/v2026/gui"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	cursorint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/cursor"
 	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
 )
@@ -87,6 +88,12 @@ func TestServerRuntime_defaultAdvertisesReachableIPv4Addresses(t *testing.T) {
 	if !hasNonLoopbackIPv4Interface(t) {
 		t.Skip("no non-loopback IPv4 interface available")
 	}
+	// Each go test build is a new executable to Windows Firewall, so a
+	// wildcard listener prompts for administrator approval on every local run.
+	if runtime.GOOS == "windows" && os.Getenv("CI") == "" && os.Getenv("SOLOMON_TEST_WILDCARD_LISTEN") != "1" {
+		t.Skip("wildcard listener triggers a Windows Firewall prompt; runs in CI or with SOLOMON_TEST_WILDCARD_LISTEN=1")
+	}
+	t.Setenv(config.ServerHostEnv, config.DefaultServerHost)
 
 	server, stop := startServerWithRuntimeDefaultAddressForTest(t, serverruntime.Options{})
 	defer stop()

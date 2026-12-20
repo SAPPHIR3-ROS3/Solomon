@@ -6,6 +6,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/database"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
@@ -29,6 +30,8 @@ func setSolomonHome(t *testing.T, home string) {
 }
 
 func TestMain(m *testing.M) {
+	// Also applies to the helper children dispatched below.
+	tunnel.UseLoopbackUDPRelayForTest()
 	if len(os.Args) >= 2 && os.Args[1] == "web-proxy-child" {
 		os.Exit(webbridge.RunProxyChild(os.Args[2:]))
 	}
@@ -52,6 +55,13 @@ func TestMain(m *testing.M) {
 	if len(os.Args) >= 2 && os.Args[1] == "sandbox-worker" {
 		sandboxworker.Main()
 		return
+	}
+	// Servers started by tests, in process or as spawned solomon binaries,
+	// listen on loopback only. A wildcard listener from a freshly built
+	// executable makes Windows Firewall ask for administrator approval on
+	// every run, because each build lives at a new temporary path.
+	if _, ok := os.LookupEnv(config.ServerHostEnv); !ok {
+		_ = os.Setenv(config.ServerHostEnv, "127.0.0.1")
 	}
 	logging.LogInit(logging.INFO_LOG_LEVEL)
 	ctx, cancel := context.WithCancel(context.Background())
