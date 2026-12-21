@@ -214,7 +214,8 @@ func gitRevision(root string) (commit, branch string, changes int) {
 	run := func(args ...string) string {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		command := exec.CommandContext(ctx, "git", append([]string{"-C", root}, args...)...)
+		// The checkout may belong to another account; the rebuild trusts it.
+		command := exec.CommandContext(ctx, "git", append([]string{"-c", "safe.directory=" + filepath.ToSlash(root), "-C", root}, args...)...)
 		processconsole.ConfigureBackground(command)
 		output, err := command.Output()
 		if err != nil {

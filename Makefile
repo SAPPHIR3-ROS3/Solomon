@@ -11,6 +11,16 @@ OUT ?= solomon
 INSTALL_NAME := solomon
 endif
 
+# Another account's checkout (e.g. a second Windows user building this tree)
+# trips Git's "dubious ownership" check, which breaks the version stamp, VCS
+# stamping in go build and the source snapshot. Running this Makefile already
+# trusts the checkout, so let Git and every recipe started from here trust it.
+ifndef GIT_CONFIG_COUNT
+export GIT_CONFIG_COUNT := 1
+export GIT_CONFIG_KEY_0 := safe.directory
+export GIT_CONFIG_VALUE_0 := $(CURDIR)
+endif
+
 GO_BIN_DIR := $(strip $(shell go run ./scripts/install_path))
 BIN_DIR ?= $(GO_BIN_DIR)
 INSTALL_BIN := $(BIN_DIR)/$(INSTALL_NAME)
