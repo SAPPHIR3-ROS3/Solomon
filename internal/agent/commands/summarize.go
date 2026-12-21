@@ -56,12 +56,28 @@ func FormatChatTranscript(msgs []chatstore.Message) string {
 				fmt.Fprintf(&b, "\n")
 			}
 		case "tool":
-			fmt.Fprintf(&b, "Tool[%s]:\n%s\n\n", m.ToolCallID, m.Content)
+			fmt.Fprintf(&b, "Tool[%s]:\n%s\n\n", m.ToolCallID, summaryToolContent(m.Content))
 		default:
 			fmt.Fprintf(&b, "%s:\n%s\n\n", m.Role, m.Content)
 		}
 	}
 	return b.String()
+}
+
+// maxSummaryToolRunes bounds one tool result in the summary transcript.
+const maxSummaryToolRunes = 24000
+
+// summaryToolContent is what the model saw of a tool result, without the
+// nested orchestrate records (which can reach megabytes), and with any single
+// result bounded so one oversized output cannot make compaction itself fail.
+func summaryToolContent(content string) string {
+	content = chatstore.ModelToolContent(content)
+	runes := []rune(content)
+	if len(runes) <= maxSummaryToolRunes {
+		return content
+	}
+	half := maxSummaryToolRunes / 2
+	return string(runes[:half]) + fmt.Sprintf("\n…[%d characters omitted]…\n", len(runes)-maxSummaryToolRunes) + string(runes[len(runes)-half:])
 }
 
 func summarizePromptFromTemplate(transcript string, language string, disableThinking bool) (string, string) {

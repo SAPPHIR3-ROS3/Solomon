@@ -1,6 +1,7 @@
 package test
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -58,5 +59,27 @@ func TestFormatRetainedMessages_OmitsReasoning(t *testing.T) {
 	}
 	if !strings.Contains(out, "done") {
 		t.Fatalf("retained should include visible content")
+	}
+}
+
+// Compaction must send the model what it saw of a tool result: the nested
+// orchestrate records can reach megabytes and made /summarize itself fail
+// with "Prompt is too long", leaving the chat unable to continue.
+func TestFormatChatTranscriptBoundsToolResults(t *testing.T) {
+	nested := strings.Repeat("nested-record ", 200000)
+	orchestrate, err := json.Marshal(map[string]any{"ok": true, "output": "visible output", "sdk_tool_calls": []map[string]any{{"name": "shell", "result": nested}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	huge := strings.Repeat("x", 500000)
+	transcript := commands.FormatChatTranscript([]chatstore.Message{
+		{Role: "tool", ToolCallID: "orchestrate", Content: string(orchestrate)},
+		{Role: "tool", ToolCallID: "shell", Content: "head" + huge + "tail"},
+	})
+	if strings.Contains(transcript, "nested-record") || !strings.Contains(transcript, "visible output") {
+		t.Fatal("orchestrate result keeps its nested SDK records or loses its output")
+	}
+	if len(transcript) > 60000 || !strings.Contains(transcript, "head") || !strings.Contains(transcript, "tail") || !strings.Contains(transcript, "characters omitted") {
+		t.Fatalf("oversized tool result not bounded: %d bytes", len(transcript))
 	}
 }
