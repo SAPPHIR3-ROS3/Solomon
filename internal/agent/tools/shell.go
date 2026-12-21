@@ -130,6 +130,11 @@ func runShell(ctx context.Context, env *Env, rawMap map[string]json.RawMessage, 
 	started := time.Now()
 	out, err := isolation.CombinedOutput(c)
 	logging.ProcessFinished(cctx, c, "tool.shell", started, err)
+	backgroundOutput := false
+	if errors.Is(err, exec.ErrWaitDelay) && c.ProcessState != nil && c.ProcessState.Success() {
+		// The command finished; only a process it left running holds the output.
+		err, backgroundOutput = nil, true
+	}
 	if err != nil && c.Process == nil && webaccess.Managed(cctx) {
 		return nil, fmt.Errorf("start Web-isolated shell: %w", err)
 	}
@@ -149,6 +154,9 @@ func runShell(ctx context.Context, env *Env, rawMap map[string]json.RawMessage, 
 		}
 	}
 	m := map[string]any{"exit": exit, "output": output, "intent": intent}
+	if backgroundOutput {
+		m["shell_note"] = "The command finished, but a process it started in the background still holds its output; output written after the command ended is not captured."
+	}
 	if err != nil && errors.Is(cctx.Err(), context.DeadlineExceeded) {
 		m["shell_error"] = fmt.Sprintf("Command timed out after %s.", timeout)
 	} else if err != nil && !errors.As(err, new(*exec.ExitError)) {
@@ -190,7 +198,19 @@ func NewShellCommand(ctx context.Context, dir, script string) *exec.Cmd {
 	return newShellCommand(ctx, dir, script, shellutils.Effective())
 }
 
+// shellWaitDelay bounds Wait once the shell has exited or been cancelled: a
+// process it started in the background (a server) inherits the output pipes
+// and would otherwise keep the tool call, and its file change lock, open
+// until that process exits.
+const shellWaitDelay = 5 * time.Second
+
 func newShellCommand(ctx context.Context, dir, script, shell string) *exec.Cmd {
+	c := newShellProcess(ctx, dir, script, shell)
+	c.WaitDelay = shellWaitDelay
+	return c
+}
+
+func newShellProcess(ctx context.Context, dir, script, shell string) *exec.Cmd {
 	if runtime.GOOS == "windows" {
 		if shell == "unknown" {
 			systemRoot := strings.TrimSpace(os.Getenv("SystemRoot"))
