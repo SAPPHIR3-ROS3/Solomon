@@ -195,3 +195,53 @@ func TestFileChangesXDGDesktopVariableCommand(t *testing.T) {
 		}
 	}
 }
+
+// A long tool (a test suite, a shell sleep while subagents work) must not stall
+// every other chat and subagent until it ends: past the bounded wait the next
+// tool runs alongside it.
+func TestFileChangesLongToolDoesNotStallOthers(t *testing.T) {
+	root := t.TempDir()
+	if err := exec.Command("git", "init", "--quiet", root).Run(); err != nil {
+		t.Skip(err)
+	}
+	t.Cleanup(SetFileChangeLockWaitForTest(50 * time.Millisecond))
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	var holder sync.WaitGroup
+	holder.Add(1)
+	go func() {
+		defer holder.Done()
+		_, err := WithFileChangeTracking(context.Background(), &Env{ProjRoot: root, RecordFileChanges: func([]filechanges.Change, []filechanges.Commit) {}}, func() (any, error) {
+			close(entered)
+			<-release
+			return nil, nil
+		})
+		if err != nil {
+			t.Error(err)
+		}
+	}()
+	<-entered
+	defer func() {
+		close(release)
+		holder.Wait()
+	}()
+	var changes []filechanges.Change
+	done := make(chan error, 1)
+	go func() {
+		_, err := WithFileChangeTracking(context.Background(), &Env{ProjRoot: root, RecordFileChanges: func(c []filechanges.Change, _ []filechanges.Commit) { changes = append(changes, c...) }}, func() (any, error) {
+			return nil, os.WriteFile(filepath.Join(root, "other.txt"), []byte("other chat\n"), 0600)
+		})
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("second tool stayed blocked behind the long-running one")
+	}
+	if len(changes) != 1 || changes[0].Name != "other.txt" {
+		t.Fatalf("changes=%+v", changes)
+	}
+}

@@ -28,26 +28,50 @@ func WithFileChangeTracking(ctx context.Context, env *Env, run func() (any, erro
 	return WithFileChangeTrackingPaths(ctx, env, nil, run)
 }
 
+// fileChangeLockWait bounds how long a tool waits for exclusive tracking. The
+// lock is held for the whole tool, so a long shell command (a test suite, a
+// sleep while subagents work) would otherwise stall every other chat and
+// subagent until it ends. Past the wait the tool runs alongside it; the
+// change summaries of overlapping tools may then include each other's edits.
+var fileChangeLockWait = 3 * time.Second
+
+// lockFileChanges serializes Solomon writers across chats, project roots
+// (absolute targets may overlap) and processes, for at most fileChangeLockWait.
+func lockFileChanges(ctx context.Context) (func(), error) {
+	wait, cancel := context.WithTimeout(ctx, fileChangeLockWait)
+	defer cancel()
+	if err := fileChangeQueue.Lock(wait); err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return func() {}, nil
+	}
+	lock := flock.New(filepath.Join(os.TempDir(), fmt.Sprintf("solomon-file-changes-%x.lock", sha256.Sum256([]byte(os.Getenv("USER"))))))
+	ok, err := lock.TryLockContext(wait, 25*time.Millisecond)
+	if ctx.Err() != nil {
+		fileChangeQueue.Unlock()
+		return nil, ctx.Err()
+	}
+	if err != nil || !ok {
+		// Another Solomon process holds it: keep only this process's queue.
+		return fileChangeQueue.Unlock, nil
+	}
+	return func() {
+		_ = lock.Unlock()
+		fileChangeQueue.Unlock()
+	}, nil
+}
+
 func WithFileChangeTrackingPaths(ctx context.Context, env *Env, paths []string, run func() (any, error)) (any, error) {
 	if env == nil || env.ProjRoot == "" {
 		return run()
 	}
 	var err error
-	// Absolute tool targets may overlap even when the chats have different
-	// project roots. Serialize Solomon writers across roots, too.
-	if err := fileChangeQueue.Lock(ctx); err != nil {
-		return nil, err
-	}
-	defer fileChangeQueue.Unlock()
-	lock := flock.New(filepath.Join(os.TempDir(), fmt.Sprintf("solomon-file-changes-%x.lock", sha256.Sum256([]byte(os.Getenv("USER"))))))
-	ok, err := lock.TryLockContext(ctx, 25*time.Millisecond)
+	release, err := lockFileChanges(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if !ok {
-		return nil, fmt.Errorf("project file change lock unavailable")
-	}
-	defer lock.Unlock()
+	defer release()
 	if env.RecordFileChanges == nil {
 		return run()
 	}
