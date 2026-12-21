@@ -8,8 +8,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/compile"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/parent"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
@@ -309,5 +311,37 @@ func TestReadChatSDKRoundTrip(t *testing.T) {
 	}
 	if done.Error != "" || !strings.Contains(done.Output, `"tool output"`) || !strings.Contains(done.Output, `"stats"`) {
 		t.Fatalf("SDK result=%+v", done)
+	}
+}
+
+// Chats and subagents saved in the chat database, not as legacy JSON files,
+// must be readable: agents read running subagents' transcripts by subchatId.
+func TestReadChatFindsDatabaseChatsAndSubagents(t *testing.T) {
+	home := t.TempDir()
+	setSolomonHome(t, home)
+	if err := os.MkdirAll(filepath.Join(home, "projects", "db-project"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	created := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)
+	if err := chatstore.WriteSession("db-project", &chatstore.Session{ID: "db-chat", Title: "Stored chat", CreatedAt: created, Messages: []chatstore.Message{
+		{Role: "user", Content: "stored question", CreatedAt: created},
+		{Role: "assistant", Content: "stored answer", CreatedAt: created},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := chatstore.WriteSubSession("db-project", &chatstore.SubSession{ID: "db-subagent", Title: "Stored subagent", Origin: chatstore.SubOriginParent, ParentChatID: "db-chat", CreatedAt: created, Messages: []chatstore.Message{
+		{Role: "user", Content: "subagent task", CreatedAt: created},
+		{Role: "assistant", Content: "subagent progress", CreatedAt: created},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]string{"db-chat": "stored answer", "db-subagent": "subagent progress"} {
+		result, err := runReadChat(t, "agent", map[string]any{"chatId": id})
+		if err != nil {
+			t.Fatalf("readChat %s: %v", id, err)
+		}
+		if !strings.Contains(string(result["messages"]), want) || !strings.Contains(string(result["projectId"]), "db-project") {
+			t.Fatalf("readChat %s = %s", id, result["messages"])
+		}
 	}
 }

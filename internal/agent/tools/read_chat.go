@@ -116,6 +116,21 @@ func findSavedChat(ctx context.Context, chatID string) ([]byte, string, error) {
 		if !entry.IsDir() {
 			continue
 		}
+		// Chats and subagents live in the chat database; JSON files are the
+		// legacy layout that has not been converted yet.
+		if stored, found, err := chatstore.StoredTranscript(entry.Name(), chatID); err != nil {
+			return nil, "", fmt.Errorf("read chat: %w", err)
+		} else if found {
+			data, err := json.Marshal(stored)
+			if err != nil {
+				return nil, "", fmt.Errorf("read chat: %w", err)
+			}
+			if saved != nil {
+				return nil, "", fmt.Errorf("ambiguous chatId %q (multiple saved chats)", chatID)
+			}
+			saved, projectID = data, entry.Name()
+			continue
+		}
 		for _, subdir := range []string{"chats", filepath.Join("chats", "subchats")} {
 			p := filepath.Join(dir, entry.Name(), subdir, chatID+".json")
 			data, err := os.ReadFile(p)
