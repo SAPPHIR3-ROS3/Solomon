@@ -65,7 +65,7 @@ Solomon Desktop uses the same helper from **Settings → Access → Permissions*
 | `show_thinking`, `show_usage_stats` | Streams / footer |
 | `[tools].legacy`, `[tools].legacy_force` | Legacy XML tool calling (global); see below |
 | `[tools].cursor_internal_tools` | **Deprecated** — always normalized to `false`; `/cursortools off` confirms; see [Cursor integration](#cursor-integration-tool-execution) |
-| `response_language` | Default reply language |
+| `response_language` | Reply language; when empty, follows the system language (English if it cannot be detected) |
 | `compaction_threshold_tokens` | Auto compaction threshold |
 | `tool_output.max_bytes`, `tool_output.max_lines` | Tool result truncation before LLM (defaults 65536 / 2048) |
 | `web_search_engine` | Default engine for the **`webSearch`** tool and native `fetchWeb` backend selection (omit for `duckduckgo`) |
@@ -357,7 +357,7 @@ Many slash commands write back to `config.toml` on save:
 | Slash command | Config field | Notes |
 |---------------|--------------|-------|
 | `/name` | `user_name` | `/name clear` removes |
-| `/language` | `response_language` | `/language clear` resets to English; custom rules and instruction files may stay in another language — see [Project instructions](project-instructions.md) |
+| `/language` | `response_language` | `/language clear` resets to the system language; custom rules and instruction files may stay in another language — see [Project instructions](project-instructions.md) |
 | `/reasoning` | `reasoning_effort` | Main chat default |
 | `/reasoning subagent [level\|reset]` | `subagent_reasoning_effort` | Show or save the subagent default, or reset it to the built-in default (`none`); a per-run `reasoningEffort` takes precedence |
 | `/thinking` | `show_thinking` | Streamed reasoning preview |

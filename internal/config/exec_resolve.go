@@ -81,7 +81,7 @@ func syntheticExecConfig(baseURL, apiKey, model string) (*Root, *Provider, error
 		Current:                   Current{Provider: ciProviderName, Model: model},
 		SubagentTimeoutMinutes:    DefaultSubagentTimeoutMinutes,
 		CompactionThresholdTokens: DefaultCompactionThresholdTokens,
-		ResponseLanguage:          DefaultResponseLanguage,
+		ResponseLanguage:          DefaultResponseLanguage(),
 	}
 	setProviderOnRoot(cfg, ciProviderName, p)
 	return cfg, ProviderByName(cfg, ciProviderName), nil

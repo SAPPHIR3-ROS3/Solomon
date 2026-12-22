@@ -184,7 +184,7 @@ func TestGUIResponseLanguageDefaultsAndUsesRuntimeConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if gui.General.ResponseLanguage != config.DefaultResponseLanguage {
+	if gui.General.ResponseLanguage != config.DefaultResponseLanguage() {
 		t.Fatalf("unexpected default: %q", gui.General.ResponseLanguage)
 	}
 	_, err = config.UpdateGUIPreferences(config.GUISettingsPatch{General: &config.GUIGeneralPatch{ResponseLanguage: stringPointer("Italian")}})

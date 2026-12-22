@@ -21,8 +21,6 @@ const DefaultResearchMaxContentChars = 15000
 
 const DefaultResearchMinRounds = 2
 
-const DefaultResponseLanguage = "English"
-
 const DefaultCompactionThresholdTokens int64 = 131072
 
 const MinCompactionThresholdTokens int64 = 32768
@@ -188,17 +186,6 @@ func (r *Root) EffectiveWebSearchEngine() string {
 		return DefaultWebSearchEngine
 	}
 	return v
-}
-
-func (r *Root) EffectiveResponseLanguage() string {
-	if r == nil {
-		return DefaultResponseLanguage
-	}
-	s := strings.TrimSpace(r.ResponseLanguage)
-	if s == "" {
-		return DefaultResponseLanguage
-	}
-	return s
 }
 
 func (r *Root) UsageStatsEnabled() bool {

@@ -160,7 +160,7 @@ func PrintConfigSkipHint(out io.Writer, topic string) {
 		fmt.Fprintln(out, "  provider = \"...\"")
 		fmt.Fprintln(out, "  model = \"...\"")
 	case "response_language":
-		fmt.Fprintf(out, "Skipped. Configure later: /language <language>  —  or in ~/.solomon/config.toml: response_language = \"%s\"\n", DefaultResponseLanguage)
+		fmt.Fprintf(out, "Skipped. Configure later: /language <language>  —  or in ~/.solomon/config.toml: response_language = \"%s\"\n", DefaultResponseLanguage())
 	case "current_model":
 		fmt.Fprintln(out, "Skipped. Configure later: /models  —  or in ~/.solomon/config.toml under [current]: provider = \"...\" and model = \"...\"")
 	default:
@@ -256,7 +256,6 @@ func RunOnboardWizard(pio PromptIO, existing *Root, opts OnboardOpts) (*OnboardR
 	res := &OnboardResult{
 		SubagentTimeoutMinutes:    DefaultSubagentTimeoutMinutes,
 		CompactionThresholdTokens: DefaultCompactionThresholdTokens,
-		ResponseLanguage:          DefaultResponseLanguage,
 	}
 	nameLine, err := readOnboardLine(pio, "Your name (skip for default): ")
 	if err != nil {
@@ -267,7 +266,7 @@ func RunOnboardWizard(pio PromptIO, existing *Root, opts OnboardOpts) (*OnboardR
 	} else {
 		res.UserName = nameLine
 	}
-	langLine, err := readOnboardLine(pio, fmt.Sprintf("Assistant response language [%s] (skip for default): ", DefaultResponseLanguage))
+	langLine, err := readOnboardLine(pio, fmt.Sprintf("Assistant response language [%s] (skip for default): ", DefaultResponseLanguage()))
 	if err != nil {
 		return nil, err
 	}

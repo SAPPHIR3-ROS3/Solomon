@@ -98,7 +98,7 @@ func getSlashBuiltins() []slashBuiltin {
 			return ErrBuiltinExitChat
 		}},
 		{[]string{"name"}, "/name", "/name | /name <name> | /name clear — user name (saved; system prompt)", nil, func(d Deps, parts []string) error { return Name(d, parts) }},
-		{[]string{"language"}, "/language", "/language | /language <language> | /language clear — reply language (default English; saved; system prompt)", nil, func(d Deps, parts []string) error { return Language(d, parts) }},
+		{[]string{"language"}, "/language", "/language | /language <language> | /language clear — reply language (default system language; saved; system prompt)", nil, func(d Deps, parts []string) error { return Language(d, parts) }},
 		{[]string{"legacytools", "legacy"}, "/legacytools", "/legacytools on|off | /legacytools force on|off — legacy XML tools (saved)", nil, func(d Deps, parts []string) error { return LegacyTools(d, parts) }},
 		{[]string{"add"}, "/add", "/add rule <phrase> | /add projectrule <phrase> | /add subagent | skills.sh URL | npx skills add ... | skill <.md> [name] [global|project|local] — scope default global", nil, func(d Deps, parts []string) error {
 			if len(parts) < 2 {

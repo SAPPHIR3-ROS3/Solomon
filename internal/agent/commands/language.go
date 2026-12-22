@@ -35,7 +35,7 @@ func Language(d Deps, parts []string) error {
 	if strings.TrimSpace(d.Cfg.ResponseLanguage) != "" {
 		PrintSystemf(d.Out, "response_language=%s (saved; injected into system prompt)", strings.TrimSpace(d.Cfg.ResponseLanguage))
 	} else {
-		PrintSystemf(d.Out, "response_language reset to default %s (saved)", config.DefaultResponseLanguage)
+		PrintSystemf(d.Out, "response_language reset to default %s (saved)", config.DefaultResponseLanguage())
 	}
 	return nil
 }
