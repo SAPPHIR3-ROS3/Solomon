@@ -138,6 +138,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/fifolock/` | Context-aware mutexes that serve waiters in arrival order | [Agent turn pipeline](agent-turn-pipeline.md#tool-call-batches) |
 | `internal/support/` | Daemon-independent anonymous diagnostic report for `solomon support`; `launcher/` runs it as a separate process | [Local server](server.md#lifecycle) |
 | `internal/memoryprofile/` | Bounded anonymous memory metrics for the daemon and verified Solomon desktop processes | [Memory diagnostics](../development/memory-diagnostics.md) |
+| `internal/systemlanguage/` | Detects the operating system language used as the default reply language | [Configuration](../user-guide/configuration.md) |
 | `internal/termcolor/` | Lipgloss palette, usage line, `NO_COLOR` | [Supporting packages](supporting-packages.md) |
 | `internal/clipboard/` | Cross-platform image paste in REPL | [Supporting packages](supporting-packages.md) |
 | `internal/programming/` | Language server command discovery, automatic server catalog and protocol message framing | [Local server](server.md) |
@@ -284,6 +285,7 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/sandbox/worker/` | Feature |
 | `internal/skills/` | Feature |
 | `internal/sourcebuild/` | Support |
+| `internal/systemlanguage/` | Support |
 | `internal/termcolor/` | Support |
 | `internal/title/` | Support |
 | `internal/tokcount/` | Core |
