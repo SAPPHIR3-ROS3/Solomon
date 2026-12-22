@@ -19,7 +19,7 @@ import (
 
 func imageToolEnv(t *testing.T, baseURL string, imageModel config.Current) *tools.Env {
 	t.Helper()
-	t.Setenv("SOLOMON_HOME", t.TempDir())
+	setSolomonHome(t, t.TempDir())
 	root := config.EmptyRoot()
 	root.Providers = map[string]*config.Provider{"Images": {Name: "Images", BaseURL: baseURL, APIKey: "test", APIProtocol: config.APIProtocolOpenAI}}
 	root.Current = config.Current{Provider: "Images", Model: "gpt-5.4"}
