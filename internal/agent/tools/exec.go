@@ -94,7 +94,7 @@ func isInternalToolName(name string) bool {
 	switch name {
 	case "docsRetrieval", "readChat", "searchCompaction",
 		"createPlan", "editPlan", "buildPlan", "addTodo", "todoList", "checkTodo", "removeTodo", "checkPlan", "deletePlan",
-		"shell", "readFile", "readBigMedia", "generateImage", "listImageModels", "cropImage", "createWidget", "listWidgets", "analyzePDFFast", "analyzePDFFull", "readPDFPage", "readPDFPages", "searchInPDF", "extractPDFImages", "annotatePDF", "editPDFPages", "mergePDFs", "deletePDFPages", "editFile", "find", "listDir", "tree", "subagent", "fetchWeb", "webSearch",
+		"shell", "readFile", "readBigMedia", "generateImage", "listImageModels", "generateVideo", "listVideoModels", "cropImage", "createWidget", "listWidgets", "exportMedia", "analyzePDFFast", "analyzePDFFull", "readPDFPage", "readPDFPages", "searchInPDF", "extractPDFImages", "annotatePDF", "editPDFPages", "mergePDFs", "deletePDFPages", "editFile", "find", "listDir", "tree", "subagent", "fetchWeb", "webSearch",
 		"deepResearch", "researchStatus", "cloakBrowser", "httpRequest", "stat", "copyFile", "createDir",
 		"searchTools", "orchestrate", "settings", "customizeUI", "switchMode", "listSubAgents":
 		return true
@@ -209,6 +209,10 @@ func dispatchInternal(ctx context.Context, env *Env, mode string, inv tooling.In
 		return execReadBigMedia(ctx, env, inv.Args)
 	case "generateImage":
 		return execGenerateImage(ctx, env, inv.Args)
+	case "generateVideo":
+		return execGenerateVideo(ctx, env, inv.Args)
+	case "listVideoModels":
+		return execListVideoModels(ctx, env, inv.Args)
 	case "listImageModels":
 		return execListImageModels(ctx, env, inv.Args)
 	case "cropImage":
@@ -217,6 +221,8 @@ func dispatchInternal(ctx context.Context, env *Env, mode string, inv tooling.In
 		return execCreateWidget(ctx, env, inv.Args)
 	case "listWidgets":
 		return execListWidgets(ctx, env, inv.Args)
+	case "exportMedia":
+		return execExportMedia(ctx, env, inv.Args)
 	case "readFile":
 		return execReadFile(env, inv.Args)
 	case "find":

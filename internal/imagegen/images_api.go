@@ -71,7 +71,7 @@ func (a *imagesAPI) Generate(ctx context.Context, req Request) (Image, error) {
 	case a.jsonEdits:
 		refs := make([]imageURL, 0, len(req.References))
 		for _, ref := range req.References {
-			refs = append(refs, imageURL{ImageURL: ref.dataURL()})
+			refs = append(refs, imageURL{ImageURL: ref.DataURL()})
 		}
 		body := a.jsonBody(req)
 		body["images"] = refs

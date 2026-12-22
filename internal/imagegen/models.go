@@ -6,12 +6,17 @@ import (
 	"strings"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsapi"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsdev"
 )
 
 // AutoModel lets the provider pick the image model. The ChatGPT subscription
 // routes always choose it server-side and report it in the response.
 const AutoModel = "auto"
+
+// CursorModel stands for the image tool of the Cursor subscription, which
+// chooses the model and names it only in the provenance of the image.
+const CursorModel = "cursor-image"
 
 var imageModelPrefixes = []string{"gpt-image", "dall-e", "chatgpt-image"}
 
@@ -29,11 +34,15 @@ func IsImageModelID(id string) bool {
 	return strings.Contains(id, "-image")
 }
 
-// OutputModalities returns the catalog output modalities, adding the image
+// OutputModalities returns the output modalities declared by the provider or,
+// failing that, by the catalog, adding the image
 // output for models recognized by name.
 func OutputModalities(p *config.Provider, id string, model modelsdev.Model, found bool) []string {
 	var outputs []string
-	if found {
+	if p != nil {
+		outputs = modelsapi.Outputs(p.BaseURL, id)
+	}
+	if len(outputs) == 0 && found {
 		outputs = model.Modalities.Output
 	}
 	if (IsImageModelID(id) || isProviderAutoModel(p, id)) && !containsFold(outputs, "image") {

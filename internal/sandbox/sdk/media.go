@@ -19,7 +19,6 @@ type ImageRequest struct {
 	Provider    string   `json:"provider,omitempty"`
 	Model       string   `json:"model,omitempty"`
 	References  []string `json:"references,omitempty"`
-	OutputPath  string   `json:"outputPath,omitempty"`
 	AspectRatio string   `json:"aspectRatio,omitempty"`
 	Quality     string   `json:"quality,omitempty"`
 }
@@ -49,7 +48,7 @@ func GenerateImage(req ImageRequest, intent string) (ImageResult, error) {
 	var result ImageResult
 	raw, err := callTool("generateImage", map[string]any{
 		"prompt": req.Prompt, "provider": req.Provider, "model": req.Model, "references": req.References,
-		"outputPath": req.OutputPath, "aspectRatio": req.AspectRatio, "quality": req.Quality, "intent": intent,
+		"aspectRatio": req.AspectRatio, "quality": req.Quality, "intent": intent,
 	})
 	if err == nil {
 		err = json.Unmarshal(raw, &result)
@@ -71,7 +70,6 @@ type CropRequest struct {
 	AspectRatio string    `json:"aspectRatio"`
 	Center      []float64 `json:"center,omitempty"`
 	Width       int       `json:"width,omitempty"`
-	OutputPath  string    `json:"outputPath,omitempty"`
 }
 
 type CropResult struct {
@@ -88,8 +86,33 @@ func CropImage(req CropRequest, intent string) (CropResult, error) {
 	var result CropResult
 	raw, err := callTool("cropImage", map[string]any{
 		"path": req.Path, "aspectRatio": req.AspectRatio, "center": req.Center,
-		"width": req.Width, "outputPath": req.OutputPath, "intent": intent,
+		"width": req.Width, "intent": intent,
 	})
+	if err == nil {
+		err = json.Unmarshal(raw, &result)
+	}
+	return result, err
+}
+
+type ExportRequest struct {
+	Widget      string   `json:"widget,omitempty"`
+	Paths       []string `json:"paths,omitempty"`
+	Destination string   `json:"destination,omitempty"`
+}
+
+type ExportedFile struct {
+	Path      string `json:"path"`
+	SizeBytes int    `json:"size_bytes"`
+}
+
+type ExportResult struct {
+	Files []ExportedFile `json:"files"`
+	Count int            `json:"count"`
+}
+
+func ExportMedia(req ExportRequest, intent string) (ExportResult, error) {
+	var result ExportResult
+	raw, err := callTool("exportMedia", map[string]any{"widget": req.Widget, "paths": req.Paths, "destination": req.Destination, "intent": intent})
 	if err == nil {
 		err = json.Unmarshal(raw, &result)
 	}

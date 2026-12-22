@@ -1,6 +1,10 @@
 import { useContext, useEffect, useState } from "react";
 import { ChatImageAttachments } from "../ChatMessageParts";
+import { ChatVideos } from "../ChatVideos";
 import { isWidgetID, loadWidget, type WidgetLookup } from "./client";
+import { WidgetNotice } from "./Notice";
+import { PageWidget } from "./PageWidget";
+import { formatCreated } from "./format";
 import { WidgetScopeContext } from "./scope";
 import "./widgets.css";
 
@@ -28,33 +32,27 @@ export function WidgetBlock({ id, isStreaming = false }: { id: string; isStreami
   if (current.result.state === "missing") return <WidgetNotice text={`Widget ${id} does not exist in this chat.`} />;
   const widget = current.result.widget;
   if (!widget.valid) return <WidgetNotice text={`Widget ${id} is no longer valid${widget.error ? `: ${widget.error}` : ""}. It must be created again.`} />;
+  if (widget.type === "html") return <PageWidget key={widget.id} widget={widget} />;
   const count = widget.items.length;
+  const isVideo = widget.type === "video";
+  const noun = isVideo ? "video" : "image";
   return (
     <section aria-label={widget.title ?? `Widget ${id}`} className={`chat-widget is-${widget.type}`}>
       <header className="chat-widget-header">
-        <GalleryIcon />
+        {isVideo ? <VideoIcon /> : <GalleryIcon />}
         {widget.title ? <b>{widget.title}</b> : null}
-        <span>{count} {count === 1 ? "image" : "images"}</span>
+        <span>{count} {count === 1 ? noun : `${noun}s`}</span>
         {widget.createdAt ? <span>{formatCreated(widget.createdAt)}</span> : null}
       </header>
-      <ChatImageAttachments fit images={widget.items.map(item => ({ name: item.name, url: item.url }))} />
+      {isVideo ? <ChatVideos videos={widget.items} /> : <ChatImageAttachments fit images={widget.items.map(item => ({ name: item.name, url: item.url }))} />}
     </section>
   );
 }
 
-function WidgetNotice({ text }: { text: string }) {
-  return (
-    <div className="chat-widget-notice" role="note">
-      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3Z" /><path d="M12 9v4M12 17h.01" /></svg>
-      <span>{text}</span>
-    </div>
-  );
+function VideoIcon() {
+  return <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" /><rect height="12" rx="2" width="14" x="2" y="6" /></svg>;
 }
 
 function GalleryIcon() {
   return <svg aria-hidden="true" viewBox="0 0 24 24"><rect height="18" rx="2" width="18" x="3" y="3" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" /></svg>;
-}
-
-function formatCreated(value: number): string {
-  return new Date(value).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }

@@ -7,3 +7,10 @@
 .chat-widget-header svg { fill: none; flex: none; height: 14px; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; width: 14px; }
 .chat-widget-notice { align-items: center; border: 1px dashed color-mix(in srgb, var(--color-border) 90%, transparent); border-radius: 12px; box-sizing: border-box; color: var(--color-text-muted); display: flex; font: 550 12px/1.4 "Geist Mono", ui-monospace, monospace; gap: 9px; margin: 4px 0 12px; max-width: 460px; padding: 11px 13px; }
 .chat-widget-notice svg { fill: none; flex: none; height: 16px; stroke: var(--color-crown-gold); stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; width: 16px; }
+.chat-widget-expand { appearance: none; background: transparent; border: 0; border-radius: 6px; color: inherit; cursor: pointer; display: grid; flex: none; margin-left: auto; padding: 4px; place-items: center; }
+.chat-widget-expand:hover, .chat-widget-expand:focus-visible { background: color-mix(in srgb, var(--color-surface-raised) 70%, transparent); color: var(--color-text); }
+.chat-widget-page { border-radius: 12px; color-scheme: dark; overflow: hidden; }
+.chat-widget-page iframe { background: transparent; border: 0; color-scheme: dark; display: block; height: 100%; width: 100%; }
+.chat-widget.is-html { width: 100%; }
+.chat-widget.is-html.is-expanded { background: var(--color-canvas); border: 0; box-sizing: border-box; color: inherit; display: flex; flex-direction: column; height: 100%; inset: 0; margin: 0; max-height: none; max-width: none; padding: 14px; position: fixed; width: 100%; z-index: 50; }
+.chat-widget.is-html.is-expanded .chat-widget-page { flex: 1; min-height: 0; }

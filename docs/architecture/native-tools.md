@@ -18,7 +18,9 @@ Built-in OpenAI function tools implemented in Go (plan and build sets), plus rou
 | `deep_research.go`, `research_status.go` | Background deep research and job status |
 | `docs_retrieval.go` | Embedded docs BM25 search (`docsRetrieval`) |
 | `generate_image.go`, `list_image_models.go`, `crop_image.go` | Image generation (`generateImage`), image model listing (`listImageModels`) and aspect ratio cropping (`cropImage`) |
+| `generate_video.go`, `list_video_models.go` | Video generation (`generateVideo`) and video model listing with limits and prices (`listVideoModels`) |
 | `create_widget.go` | Chat widgets (`createWidget`, `listWidgets`) backed by [`internal/widgets/`](../../internal/widgets/) |
+| `chat_media.go`, `export_media.go` | `chat://` paths of conversation media and saving copies as files (`exportMedia`) |
 | `exec.go` | `Exec`, `resolveToolInvocation`, dispatch |
 | `env.go` | Type alias to [`internal/agent/toolenv/Env`](../../internal/agent/toolenv/env.go) |
 | `internal/agent/toolenv/` | Canonical `Env` definition (avoids import cycles) |
@@ -44,7 +46,9 @@ Built-in OpenAI function tools implemented in Go (plan and build sets), plus rou
 | `listSubAgents` | agent (lists configured subagent role pool) |
 | `shell`, `readFile`, `editFile`, `find`, `fetchWeb`, `webSearch`, `httpRequest`, `stat`, `copyFile`, `createDir`, skills | deferred (orchestrate / legacy XML) |
 | `generateImage`, `listImageModels`, `cropImage` | deferred (orchestrate / legacy XML); one image per call, default model from `image_model` in config |
+| `generateVideo`, `listVideoModels` | deferred (orchestrate / legacy XML); one video per call, waits for the job, default model from `video_model` in config |
 | `createWidget`, `listWidgets` | deferred (orchestrate / legacy XML); the agent shows a widget by writing its ```` ```widget ```` block in the reply |
+| `exportMedia` | deferred (orchestrate / legacy XML); copies widgets or `chat://` images to the project folder, or wherever the Files access level allows |
 | `deepResearch`, `researchStatus` | chat native; deferred in agent mode (orchestrate / legacy XML) |
 | `searchTools`, `orchestrate`, `switchMode` | agent |
 | `parallel`, `shared` (catalog entries for `sdk.Parallel` and `sdk.Shared*`) | orchestrate SDK only; see [Parallel branches](plan-vs-build.md#parallel-branches) |

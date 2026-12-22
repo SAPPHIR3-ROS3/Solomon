@@ -45,6 +45,12 @@ async function fetchWidget(scope: WidgetScope, id: string): Promise<WidgetLookup
   return { state: "ready", widget: widgetFromPayload(await response.json(), originOf(endpoint)) };
 }
 
+export async function loadWidgetPage(url: string): Promise<string> {
+  const response = await chatRequest("Unable to load widget page", url);
+  if (!response.ok) throw new Error(`Unable to load widget page: HTTP ${response.status}`);
+  return response.text();
+}
+
 export function widgetFromPayload(payload: unknown, origin: string): Widget {
   const record = payload && typeof payload === "object" ? payload as Record<string, unknown> : {};
   const items = Array.isArray(record.items) ? record.items : [];

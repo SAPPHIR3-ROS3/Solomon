@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"net/http"
@@ -61,13 +62,10 @@ func (a *chatAPI) handleChatWidgetRoute(w http.ResponseWriter, r *http.Request, 
 	}
 	w.Header().Set("Content-Type", item.MIME)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Security-Policy", "sandbox")
 	w.Header().Set("Cache-Control", "private, no-cache")
 	w.Header().Set("ETag", strconv.Quote(item.SHA256))
-	if r.Header.Get("If-None-Match") == strconv.Quote(item.SHA256) {
-		w.WriteHeader(http.StatusNotModified)
-		return
-	}
-	_, _ = w.Write(data)
+	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(data))
 }
 
 func widgetForAPI(projectID, root, chatID string, widget widgets.Widget) apiWidget {

@@ -10,13 +10,13 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands/connect"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagegen"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsdev"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/videogen"
 )
 
 const listImageModelsDescription = "List image generation models available from the configured providers, the chat model's provider first, marking the default chosen in the model picker's Image tab (or the first listed when unset). Pass a listed provider and model to generateImage to use a different model. ImageModels fields: Models []ImageModel{Provider, Model, Default}, Count, Default *ImageModel."
 
-type imageModelEntry struct {
+type mediaModelEntry struct {
 	Provider string `json:"provider"`
 	Model    string `json:"model"`
 	Default  bool   `json:"default,omitempty"`
@@ -27,10 +27,10 @@ func execListImageModels(ctx context.Context, env *Env, _ json.RawMessage) (any,
 	if cfg == nil {
 		return nil, fmt.Errorf("listImageModels: configuration is not loaded")
 	}
-	models := availableImageModels(ctx, cfg)
+	models := availableMediaModels(ctx, cfg, "image", cfg.ImageModel)
 	result := map[string]any{"models": models, "count": len(models)}
 	if cfg.ImageModel.Model != "" {
-		result["default"] = imageModelEntry{Provider: cfg.ImageModel.Provider, Model: cfg.ImageModel.Model, Default: true}
+		result["default"] = mediaModelEntry{Provider: cfg.ImageModel.Provider, Model: cfg.ImageModel.Model, Default: true}
 	} else if len(models) > 0 {
 		models[0].Default = true
 		result["default"] = models[0]
@@ -38,17 +38,17 @@ func execListImageModels(ctx context.Context, env *Env, _ json.RawMessage) (any,
 	return result, nil
 }
 
-func firstImageModel(models []imageModelEntry, providerName string) (imageModelEntry, bool) {
+func firstImageModel(models []mediaModelEntry, providerName string) (mediaModelEntry, bool) {
 	for _, entry := range models {
 		if providerName == "" || entry.Provider == providerName {
 			return entry, true
 		}
 	}
-	return imageModelEntry{}, false
+	return mediaModelEntry{}, false
 }
 
-// availableImageModels lists image models of all providers, the chat model's provider first.
-func availableImageModels(ctx context.Context, cfg *config.Root) []imageModelEntry {
+// availableMediaModels lists the models of all providers that produce output, the chat model's provider first.
+func availableMediaModels(ctx context.Context, cfg *config.Root, output string, chosen config.Current) []mediaModelEntry {
 	ctx, cancel := context.WithTimeout(ctx, 55*time.Second)
 	defer cancel()
 	catalog, _ := modelsdev.Load(ctx)
@@ -56,11 +56,11 @@ func availableImageModels(ctx context.Context, cfg *config.Root) []imageModelEnt
 	slices.SortStableFunc(providers, func(a, b config.Provider) int {
 		return boolRank(a.Name != cfg.Current.Provider) - boolRank(b.Name != cfg.Current.Provider)
 	})
-	found := make([][]imageModelEntry, len(providers))
+	found := make([][]mediaModelEntry, len(providers))
 	var wg sync.WaitGroup
 	for i := range providers {
 		provider := providers[i]
-		if provider.IsCursorSub() || provider.IsClaudeSub() || provider.EffectiveAPIProtocol() == config.APIProtocolAnthropic {
+		if provider.IsClaudeSub() || provider.EffectiveAPIProtocol() == config.APIProtocolAnthropic {
 			continue
 		}
 		wg.Add(1)
@@ -76,16 +76,16 @@ func availableImageModels(ctx context.Context, cfg *config.Root) []imageModelEnt
 					continue
 				}
 				model, ok := catalog.Lookup(provider.Name, provider.BaseURL, id)
-				if !slices.Contains(imagegen.OutputModalities(&provider, id, model, ok), "image") {
+				if !slices.Contains(videogen.OutputModalities(&provider, id, model, ok), output) {
 					continue
 				}
-				isDefault := provider.Name == cfg.ImageModel.Provider && id == cfg.ImageModel.Model
-				found[i] = append(found[i], imageModelEntry{Provider: provider.Name, Model: id, Default: isDefault})
+				isDefault := provider.Name == chosen.Provider && id == chosen.Model
+				found[i] = append(found[i], mediaModelEntry{Provider: provider.Name, Model: id, Default: isDefault})
 			}
 		}(i)
 	}
 	wg.Wait()
-	models := []imageModelEntry{}
+	models := []mediaModelEntry{}
 	for _, entries := range found {
 		models = append(models, entries...)
 	}

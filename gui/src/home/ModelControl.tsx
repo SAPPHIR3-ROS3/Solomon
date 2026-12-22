@@ -1,5 +1,5 @@
 import type { ReasoningCapability } from "../projects/reasoning";
-import { invalidateModelCatalogCache } from "../projects/models";
+import { invalidateModelCatalogCache, type MediaModelType } from "../projects/models";
 import "./logos.css";
 import { ProviderIcon } from "./ProviderIcon";
 export { ProviderIcon } from "./ProviderIcon";
@@ -12,7 +12,7 @@ import {
   getCachedModelCatalog,
   getCachedCurrentModel,
   saveCurrentModel,
-  saveImageModel,
+  saveMediaModel,
   type ModelCatalog,
   type ModelChoice,
 } from "../projects/projects";
@@ -55,8 +55,8 @@ function modelSupportsFast(provider: { fastModels?: string[]; supportsFastMode: 
   return provider.fastModels.some((id) => id.trim().toLowerCase() === needle);
 }
 
-function modelMatchesQuery(provider: string, model: string, needle: string): boolean {
-  const haystack = (provider + " " + model + " " + modelLabel(model)).toLowerCase();
+function modelMatchesQuery(provider: string, model: string, needle: string, name?: string): boolean {
+  const haystack = (provider + " " + model + " " + modelLabel(model, name)).toLowerCase();
   if (haystack.includes(needle)) return true;
   const compactNeedle = needle.replace(/[.-]/g, "");
   const compactHaystack = haystack.replace(/[.-]/g, "");
@@ -170,7 +170,7 @@ export function ModelControl({ onReasoningCapabilityChange, onFastModeAvailableC
       .map((model): ModelChoice => ({ provider: group.provider, model, info: group.metadata[model] })),
   })), [catalog.providers]);
   const availableTypes = useMemo(() => new Set(
-    [...recentChoices, ...providerChoices.flatMap((group) => group.choices)].map((choice) => modelType(choice.info)),
+    [...recentChoices, ...providerChoices.flatMap((group) => group.choices)].map((choice) => modelType(choice.info)).filter((id) => !modelTypes.find((type) => type.id === id)?.upcoming),
   ), [providerChoices, recentChoices]);
   const shownType = availableTypes.has(activeType) ? activeType : modelTypes.find((type) => availableTypes.has(type.id))?.id ?? activeType;
   const ofType = (choices: ModelChoice[]) => choices.filter((choice) => modelType(choice.info) === shownType);
@@ -187,7 +187,7 @@ export function ModelControl({ onReasoningCapabilityChange, onFastModeAvailableC
   const activeLabel = showingRecents ? "Recent" : shownProvider;
   const needle = query.trim().toLowerCase();
   const visibleModels = (showingRecents ? recentOfType : ofType(providerChoices.find((group) => group.provider === shownProvider)?.choices ?? []))
-    .filter((choice) => !needle || modelMatchesQuery(choice.provider, choice.model, needle));
+    .filter((choice) => !needle || modelMatchesQuery(choice.provider, choice.model, needle, choice.info?.name));
 
   const noProviders = catalogLoaded && !catalogLoading && catalog.providers.length === 0;
 
@@ -204,20 +204,20 @@ export function ModelControl({ onReasoningCapabilityChange, onFastModeAvailableC
     }
   }
 
-  async function selectImageModel(choice: ModelChoice) {
-    const previous = catalog.image;
-    setCatalog((current) => ({ ...current, image: choice }));
+  async function selectMediaModel(type: MediaModelType, choice: ModelChoice) {
+    const previous = catalog[type];
+    setCatalog((current) => ({ ...current, [type]: choice }));
     try {
-      await saveImageModel(choice.provider, choice.model);
+      await saveMediaModel(type, choice.provider, choice.model);
       setCatalog(await fetchModelCatalog());
     } catch {
-      setCatalog((current) => ({ ...current, image: previous }));
+      setCatalog((current) => ({ ...current, [type]: previous }));
     }
   }
 
   async function selectModel(choice: ModelChoice) {
-    if (shownType === "image") {
-      await selectImageModel(choice);
+    if (shownType === "image" || shownType === "video") {
+      await selectMediaModel(shownType, choice);
       return;
     }
     const previous = selected;
@@ -315,7 +315,7 @@ export function ModelControl({ onReasoningCapabilityChange, onFastModeAvailableC
             </label>
             <div aria-label={`${activeLabel} models`} className="welcome-model-list" role="listbox">
               {catalogLoading && !catalog.providers.length && !catalog.recent.length ? <p>Loading models…</p> : visibleModels.length ? visibleModels.map((choice) => {
-                const target = shownType === "image" ? catalog.image : selected;
+                const target = shownType === "image" || shownType === "video" ? catalog[shownType] : selected;
                 const isSelected = target?.provider === choice.provider && target.model === choice.model;
                 return (
                   <button
@@ -328,7 +328,7 @@ export function ModelControl({ onReasoningCapabilityChange, onFastModeAvailableC
                   >
                     <span className="welcome-model-copy">
                       <span className="welcome-model-title">
-                        <strong title={modelLabel(choice.model)}>{modelLabel(choice.model)}</strong>
+                        <strong title={modelLabel(choice.model, choice.info?.name)}>{modelLabel(choice.model, choice.info?.name)}</strong>
                         <InputModeIcons modes={choice.info?.input ?? []} />
                       </span>
                       <small>{choice.provider}</small>

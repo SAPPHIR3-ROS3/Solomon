@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
 	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets"
 )
 
 func TestServerRuntime_chatDisplayServesGeneratedToolImages(t *testing.T) {
@@ -38,6 +41,7 @@ func TestServerRuntime_chatDisplayServesGeneratedToolImages(t *testing.T) {
 		{Role: "assistant", ToolCalls: []chatstore.ToolCall{{ID: "call-1", Name: "orchestrate", Arguments: "{}"}}},
 		{Role: "tool", ToolCallID: "call-1", Content: "{}", ToolImages: []images.Attachment{
 			{Path: "/project/notes.png", MediaType: "image", PresentationOnly: true, MIMEType: "image/png", Data: data},
+			{Path: "chat://fox.mp4", MediaType: "video", PresentationOnly: true, Generated: true, MIMEType: "video/mp4"},
 			{Path: "/project/images/fox.png", MediaType: "image", PresentationOnly: true, Generated: true, MIMEType: "image/png", Data: data},
 		}},
 		{Role: "assistant", Content: "Here is your fox."},
@@ -56,6 +60,7 @@ func TestServerRuntime_chatDisplayServesGeneratedToolImages(t *testing.T) {
 			Role      string     `json:"role"`
 			ToolCalls []struct {
 				Images []struct {
+					MIME string `json:"mime"`
 					Name string `json:"name"`
 					URL  string `json:"url"`
 				} `json:"images"`
@@ -67,10 +72,33 @@ func TestServerRuntime_chatDisplayServesGeneratedToolImages(t *testing.T) {
 		t.Fatalf("unexpected messages %+v", payload.Messages)
 	}
 	toolImages := payload.Messages[1].ToolCalls[0].Images
-	if len(toolImages) != 1 || toolImages[0].Name != "fox.png" {
+	if len(toolImages) != 2 || toolImages[0].Name != "fox.mp4" || toolImages[0].MIME != "video/mp4" || toolImages[1].Name != "fox.png" {
 		t.Fatalf("unexpected tool images %+v", toolImages)
 	}
-	image, err := http.Get(server.URL + toolImages[0].URL)
+	if missing, err := http.Get(server.URL + toolImages[0].URL); err != nil || missing.StatusCode != http.StatusNotFound {
+		t.Fatalf("expected a missing video, got %v %v", missing, err)
+	}
+	media, err := widgets.MediaDir(created.Project.ID, createdChat.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(media, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(media, "fox.mp4"), testMP4(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	request, _ := http.NewRequest(http.MethodGet, server.URL+toolImages[0].URL, nil)
+	request.Header.Set("Range", "bytes=4-7")
+	video, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer video.Body.Close()
+	if part, _ := io.ReadAll(video.Body); video.StatusCode != http.StatusPartialContent || string(part) != "ftyp" || video.Header.Get("Content-Type") != "video/mp4" {
+		t.Fatalf("unexpected video part %d %q", video.StatusCode, part)
+	}
+	image, err := http.Get(server.URL + toolImages[1].URL)
 	if err != nil {
 		t.Fatal(err)
 	}

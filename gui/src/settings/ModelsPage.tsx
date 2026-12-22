@@ -1,8 +1,8 @@
 import { reportGUIError } from "../diagnostics";
-import { SearchIcon, PlusIcon, RefreshIcon, CheckIcon, CloseIcon, DisclosureIcon } from "./ModelIcons";
+import { PlusIcon, RefreshIcon, CloseIcon } from "./ModelIcons";
 import { ProviderRow } from "./ProviderRow";
 import { disconnectProvider } from "../projects/disconnect";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Select } from "../Select";
 import {
   cacheModelVisibility,
@@ -12,13 +12,12 @@ import {
   getCachedModelCatalog,
   getCachedProviderQuotas,
   saveCurrentModel,
+  saveMediaModel,
   setModelEnabled,
   type ModelCatalog,
-  type ProviderCatalog,
   type ProviderQuota,
 } from "../projects/projects";
-import { InputModeIcons, ProviderIcon } from "../home/ModelControl";
-import { modelLabel } from "../projects/modelLabels";
+import { TaskModels, type SavingModel, type SelectableType } from "./models/TaskModels";
 
 type ProviderKind = 1 | 2 | 3 | 4 | 5 | 6;
 
@@ -44,14 +43,6 @@ const emptyCatalog: ModelCatalog = {
   recent: [],
 };
 
-function modelMatchesQuery(provider: string, model: string, needle: string): boolean {
-  const haystack = (provider + " " + model + " " + modelLabel(model)).toLocaleLowerCase();
-  if (haystack.includes(needle)) return true;
-  const compactNeedle = needle.replace(/[.-]/g, "");
-  const compactHaystack = haystack.replace(/[.-]/g, "");
-  return compactNeedle.length > 0 && compactHaystack.includes(compactNeedle);
-}
-
 function catalogWithModelVisibility(catalog: ModelCatalog, provider: string, model: string, enabled: boolean): ModelCatalog {
   return {
     ...catalog,
@@ -70,11 +61,10 @@ function catalogWithModelVisibility(catalog: ModelCatalog, provider: string, mod
 
 export function ModelsPage() {
   const [state, setState] = useState<ModelsPageState>(() => ({ catalog: getCachedModelCatalog() ?? emptyCatalog, error: "", loading: true, quotas: getCachedProviderQuotas() ?? [] }));
-  const [query, setQuery] = useState("");
   const [connectedProvider, setConnectedProvider] = useState("");
   const [isAddingProvider, setIsAddingProvider] = useState(false);
   const [refreshedAt, setRefreshedAt] = useState("");
-  const [isSavingModel, setIsSavingModel] = useState("");
+  const [savingModel, setSavingModel] = useState<SavingModel>();
   const [reloginProvider, setReloginProvider] = useState("");
   const [quotaNow, setQuotaNow] = useState(Date.now);
 
@@ -120,29 +110,17 @@ export function ModelsPage() {
     void loadCatalog();
   }, []);
 
-  const visibleProviders = useMemo(() => {
-    const needle = query.trim().toLocaleLowerCase();
-    return (needle
-      ? state.catalog.providers.map((provider) => ({
-        ...provider,
-        models: provider.models.filter((model) => modelMatchesQuery(provider.provider, model, needle)),
-      }))
-      : state.catalog.providers).filter((provider) => provider.models.length > 0);
-  }, [query, state.catalog.providers]);
-
-  const currentKey = state.catalog.current.provider + ":" + state.catalog.current.model;
-
-  async function selectModel(provider: string, model: string) {
-    const key = provider + ":" + model;
-    if (key === currentKey) return;
-    setIsSavingModel(key);
+  async function selectModel(type: SelectableType, provider: string, model: string) {
+    const slot = type === "text" ? "current" : type;
+    if (type === "text" && state.catalog.current.provider === provider && state.catalog.current.model === model) return;
+    setSavingModel({ type, provider, model });
     try {
-      const current = await saveCurrentModel(provider, model);
-      setState((previous) => ({ ...previous, catalog: { ...previous.catalog, current } }));
+      const saved = type === "text" ? await saveCurrentModel(provider, model) : await saveMediaModel(type, provider, model);
+      setState((previous) => ({ ...previous, error: "", catalog: { ...previous.catalog, [slot]: saved } }));
     } catch (error) {
       setState((previous) => ({ ...previous, error: error instanceof Error ? error.message : "Unable to save model." }));
     } finally {
-      setIsSavingModel("");
+      setSavingModel(undefined);
     }
   }
 
@@ -251,122 +229,20 @@ export function ModelsPage() {
           </div>
         </section>
 
-        <section aria-labelledby="settings-task-models-title" className="settings-models-panel settings-task-models-panel">
-          <div className="settings-models-panel-heading">
-            <div>
-              <h2 id="settings-task-models-title">Task models</h2>
-              <p>Choose the model Solomon uses for tasks.</p>
-              <p role="status" aria-live="polite">
-                {state.loading ? "Refreshing models…" : refreshedAt ? `Models updated at ${refreshedAt}` : ""}
-              </p>
-            </div>
-            <button aria-label="Refresh models" className="settings-models-refresh" disabled={state.loading} onClick={() => void loadCatalog(true)} type="button">
-              <RefreshIcon />
-            </button>
-          </div>
-
-          <label className="settings-models-search">
-            <SearchIcon />
-            <input aria-label="Search models" onChange={(event) => setQuery(event.target.value)} placeholder="Add or search model" type="search" value={query} />
-          </label>
-
-          <div className="settings-model-list">
-            {visibleProviders.map((provider) => (
-              <ProviderModelGroup
-                currentKey={currentKey}
-                isSavingModel={isSavingModel}
-                key={provider.provider}
-                onSelectModel={selectModel}
-                onToggleModel={toggleModel}
-                provider={provider}
-                query={query}
-              />
-            ))}
-            {!visibleProviders.length && !state.loading ? <p className="settings-models-empty">No models match your search.</p> : null}
-            {state.loading ? <p className="settings-models-empty">Loading models…</p> : null}
-          </div>
-        </section>
+        <TaskModels
+          catalog={state.catalog}
+          loading={state.loading}
+          onRefresh={() => void loadCatalog(true)}
+          onSelect={(type, provider, model) => void selectModel(type, provider, model)}
+          onToggle={toggleModel}
+          refreshedAt={refreshedAt}
+          saving={savingModel}
+        />
 
         {state.error ? <p className="settings-models-error" role="alert">{state.error}</p> : null}
       </div>
 
       {isAddingProvider ? <AddProviderModal error={state.error} onClose={() => setIsAddingProvider(false)} onSubmit={addProvider} /> : null}
-    </section>
-  );
-}
-
-function ProviderModelGroup({
-  currentKey,
-  isSavingModel,
-  onSelectModel,
-  onToggleModel,
-  provider,
-  query,
-}: {
-  currentKey: string;
-  isSavingModel: string;
-  onSelectModel: (provider: string, model: string) => Promise<void>;
-  onToggleModel: (provider: string, model: string, enabled: boolean) => void;
-  provider: ProviderCatalog;
-  query: string;
-}) {
-  const [isOpen, setIsOpen] = useState(true);
-  const listId = useId();
-
-  useEffect(() => {
-    if (query.trim()) setIsOpen(true);
-  }, [query]);
-
-  return (
-    <section aria-label={provider.provider} className="settings-model-provider-group">
-      <h3 className="settings-model-provider-heading">
-        <button
-          aria-controls={listId}
-          aria-expanded={isOpen}
-          onClick={() => setIsOpen((open) => !open)}
-          type="button"
-        >
-          <span className="settings-model-provider-heading-main">
-            <span className="settings-model-provider-heading-icon"><ProviderIcon provider={provider.provider} /></span>
-            <span className="settings-model-provider-heading-name">{provider.provider}</span>
-          </span>
-          <span className="settings-model-provider-heading-meta">
-            <small>{provider.models.length} {provider.models.length === 1 ? "model" : "models"}</small>
-            <DisclosureIcon open={isOpen} />
-          </span>
-        </button>
-      </h3>
-      <div className="settings-model-provider-list" hidden={!isOpen} id={listId}>
-        {provider.models.filter((model) => !(provider.disabled ?? []).includes(model)).map((model) => (
-          <ModelCatalogRow
-            currentKey={currentKey}
-            enabled
-            isSavingModel={isSavingModel}
-            key={provider.provider + ":" + model}
-            model={model}
-            onSelectModel={onSelectModel}
-            onToggleModel={onToggleModel}
-            provider={provider}
-          />
-        ))}
-        {(provider.disabled ?? []).some((model) => provider.models.includes(model)) ? (
-          <section aria-label={`Disabled ${provider.provider} models`} className="settings-model-disabled-group">
-            <h4 className="settings-model-disabled-heading">Disabled</h4>
-            {provider.models.filter((model) => (provider.disabled ?? []).includes(model)).map((model) => (
-              <ModelCatalogRow
-                currentKey={currentKey}
-                enabled={false}
-                isSavingModel={isSavingModel}
-                key={provider.provider + ":" + model}
-                model={model}
-                onSelectModel={onSelectModel}
-                onToggleModel={onToggleModel}
-                provider={provider}
-              />
-            ))}
-          </section>
-        ) : null}
-      </div>
     </section>
   );
 }
@@ -394,50 +270,6 @@ export function AddProviderModal({ error, onClose, onSubmit }: { error?: string;
         <ProviderForm onCancel={onClose} onSubmit={onSubmit} />
         {error ? <p className="settings-models-error" role="alert">{error}</p> : null}
       </section>
-    </div>
-  );
-}
-
-function ModelCatalogRow({
-  currentKey,
-  enabled,
-  isSavingModel,
-  model,
-  onSelectModel,
-  onToggleModel,
-  provider,
-}: {
-  currentKey: string;
-  enabled: boolean;
-  isSavingModel: string;
-  model: string;
-  onSelectModel: (provider: string, model: string) => Promise<void>;
-  onToggleModel: (provider: string, model: string, enabled: boolean) => void;
-  provider: ProviderCatalog;
-}) {
-  const key = provider.provider + ":" + model;
-  const selected = key === currentKey;
-  return (
-    <div className={"settings-model-row" + (selected ? " is-current" : "")}>
-      <button aria-current={selected ? "true" : undefined} className="settings-model-select" disabled={Boolean(isSavingModel)} onClick={() => void onSelectModel(provider.provider, model)} type="button">
-        <span className="settings-model-row-copy">
-          <span className="settings-model-row-title">
-            <strong>{modelLabel(model)}</strong>
-            <InputModeIcons modes={provider.metadata[model]?.input ?? []} />
-          </span>
-        </span>
-        {isSavingModel === key ? <span className="settings-model-saving">Saving…</span> : selected ? <CheckIcon /> : null}
-      </button>
-      <button
-        aria-checked={enabled}
-        aria-label={`${enabled ? "Hide" : "Show"} ${modelLabel(model)} in the chat model selector`}
-        className={`settings-model-toggle${enabled ? " is-enabled" : ""}`}
-        onClick={() => void onToggleModel(provider.provider, model, !enabled)}
-        role="switch"
-        type="button"
-      >
-        <span aria-hidden="true" />
-      </button>
     </div>
   );
 }

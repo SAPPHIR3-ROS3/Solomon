@@ -171,7 +171,34 @@ func TestOpenAIEditsSendMultipartImages(t *testing.T) {
 	}
 }
 
-func TestOpenRouterGeneratesThroughChatCompletions(t *testing.T) {
+func TestOpenRouterGeneratesThroughImageRoute(t *testing.T) {
+	data := testPNG(t)
+	var body map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/images" {
+			t.Errorf("unexpected path %s", r.URL.Path)
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"data": []map[string]string{{"b64_json": base64.StdEncoding.EncodeToString(data), "media_type": "image/png"}}})
+	}))
+	defer srv.Close()
+	gen, err := imagegen.NewGenerator(&config.Provider{Name: "OpenRouter", BaseURL: "https://openrouter.ai/api/v1"}, imageTestClient(srv.URL), srv.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := imagegen.Reference{Data: data, MIME: "image/png", Name: "ref.png"}
+	out, err := gen.Generate(context.Background(), imagegen.Request{Model: "black-forest-labs/flux-3-image", Prompt: "a fox", Aspect: imagegen.Aspect{W: 9, H: 21}, Quality: "high", References: []imagegen.Reference{ref}})
+	if err != nil || !bytes.Equal(out.Data, data) || out.Model != "black-forest-labs/flux-3-image" {
+		t.Fatalf("unexpected result %+v, err %v", out.Model, err)
+	}
+	references, _ := body["input_references"].([]any)
+	if body["aspect_ratio"] != "9:21" || body["quality"] != "high" || len(references) != 1 {
+		t.Fatalf("unexpected body %v", body)
+	}
+}
+
+func TestOpenRouterRoutersGenerateThroughChatCompletions(t *testing.T) {
 	data := testPNG(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
@@ -188,7 +215,7 @@ func TestOpenRouterGeneratesThroughChatCompletions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := gen.Generate(context.Background(), imagegen.Request{Model: "google/gemini-2.5-flash-image", Prompt: "a fox", Aspect: imagegen.Aspect{W: 9, H: 21}})
+	out, err := gen.Generate(context.Background(), imagegen.Request{Model: "openrouter/auto", Prompt: "a fox", Aspect: imagegen.Aspect{W: 9, H: 21}})
 	if err != nil || !bytes.Equal(out.Data, data) {
 		t.Fatalf("unexpected result %d bytes, err %v", len(out.Data), err)
 	}

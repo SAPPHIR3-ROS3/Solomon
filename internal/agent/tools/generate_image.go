@@ -13,9 +13,11 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagegen"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets"
 )
 
-const generateImageDescription = "Generate one image from a prompt, optionally editing or guided by local reference images. Uses the default image model chosen in the model picker's Image tab (or, when unset, the first available image model, preferring the chat model's provider) unless provider/model are given; call listImageModels to see alternatives. Saves to images/ in the project unless outputPath is set (a folder, or a file path that must not exist). Optional aspectRatio (one of 1:1, 16:9, 9:16, 4:3, 3:4, 3:2, 2:3, 21:9, 9:21, 2:1, 1:2, 5:4, 4:5; omit to let the provider decide; some providers only approximate it, compare the returned width and height) and quality (low, medium, high, auto). The image is previewed in the tool call; to show images inside your reply, pass their paths to createWidget. ImageRequest fields: Prompt, Provider, Model, References []string, OutputPath, AspectRatio, Quality. ImageResult fields: Path, Provider, Model, SizeBytes, Width, Height."
+const generateImageDescription = "Generate one image from a prompt, optionally editing or guided by local reference images. Uses the default image model chosen in the model picker's Image tab (or, when unset, the first available image model, preferring the chat model's provider) unless provider/model are given; call listImageModels to see alternatives. The image is kept in this conversation, not in the project, and Path is a chat:// path that only readFile, copyFile, cropImage, createWidget, exportMedia and References understand. Use exportMedia only when the user or the task needs the file in the project or elsewhere. Optional aspectRatio (one of 1:1, 16:9, 9:16, 4:3, 3:4, 3:2, 2:3, 21:9, 9:21, 2:1, 1:2, 5:4, 4:5; omit to let the provider decide; some providers only approximate it, compare the returned width and height) and quality (low, medium, high, auto). The image is previewed in the tool call; to show images inside your reply, pass their paths to createWidget. ImageRequest fields: Prompt, Provider, Model, References []string, AspectRatio, Quality. ImageResult fields: Path, Provider, Model, SizeBytes, Width, Height."
 
 type generateImageArgs struct {
 	Prompt      string   `json:"prompt"`
@@ -35,6 +37,9 @@ func execGenerateImage(ctx context.Context, env *Env, raw json.RawMessage) (any,
 	args.Prompt = strings.TrimSpace(args.Prompt)
 	if args.Prompt == "" {
 		return nil, fmt.Errorf("generateImage: prompt is required")
+	}
+	if args.OutputPath != "" {
+		return nil, fmt.Errorf("generateImage: %w", errMediaOutputPath)
 	}
 	aspect, err := imagegen.ParseAspect(args.AspectRatio)
 	if err != nil {
@@ -57,12 +62,8 @@ func execGenerateImage(ctx context.Context, env *Env, raw json.RawMessage) (any,
 		}
 		refs = append(refs, loaded)
 	}
-	target, exact, err := imageOutputTarget(env, args.OutputPath)
-	if err != nil {
-		return nil, err
-	}
-	if err := currentProtectedConfig().check(target, true); err != nil {
-		return nil, err
+	if _, err := chatMediaDir(env); err != nil {
+		return nil, fmt.Errorf("generateImage: %w", err)
 	}
 	generator, err := llm.NewImageGenerator(ctx, cfg, provider)
 	if err != nil {
@@ -77,42 +78,39 @@ func execGenerateImage(ctx context.Context, env *Env, raw json.RawMessage) (any,
 	}
 	data := image.Data
 	if image.Model != "" {
+		if err := imagegen.RememberModel(model, image.Model); err != nil {
+			logging.Diagnostic("could not remember the reported image model", map[string]any{"error": err.Error()})
+		}
 		model = image.Model
 	}
-	return WithFileChangeTrackingPaths(ctx, env, []string{target}, func() (any, error) {
-		path := target
-		stageBeforeEdit(env, target)
-		if exact {
-			if err := imagegen.WriteNew(path, data); err != nil {
-				return nil, fmt.Errorf("generateImage: %w", err)
-			}
-		} else {
-			saved, err := imagegen.Save(target, args.Prompt, data, time.Now())
-			if err != nil {
-				return nil, fmt.Errorf("generateImage: %w", err)
-			}
-			path = saved
-		}
-		stageAfterEdit(env, "create", path, "")
-		stageProjectPath(env, path)
-		mime := http.DetectContentType(data)
-		attachment := images.Attachment{Path: path, MediaType: "image", PresentationOnly: true, Generated: true, MIMEType: mime, Data: data}
-		result := map[string]any{
-			"path":                    displayPath(env, path),
-			"provider":                provider.Name,
-			"model":                   model,
-			"size_bytes":              len(data),
-			"content":                 fmt.Sprintf("Image generated with %s (%s) and saved to %s. It is shown to the user; use readFile to inspect it.", model, provider.Name, displayPath(env, path)),
-			images.ToolAttachmentsKey: []images.Attachment{attachment},
-		}
-		if width, height, ok := imagegen.Dimensions(data); ok {
-			result["width"], result["height"] = width, height
-		}
-		if !aspect.IsZero() {
-			result["requested_aspect_ratio"] = aspect.String()
-		}
-		return result, nil
-	})
+	dir, err := chatMediaDir(env)
+	if err != nil {
+		return nil, fmt.Errorf("generateImage: %w", err)
+	}
+	saved, err := imagegen.Save(dir, args.Prompt, data, time.Now())
+	if err != nil {
+		return nil, fmt.Errorf("generateImage: %w", err)
+	}
+	path := displayPath(env, saved)
+	result := map[string]any{
+		"path":                    path,
+		"provider":                provider.Name,
+		"model":                   model,
+		"size_bytes":              len(data),
+		"content":                 fmt.Sprintf("Image generated with %s (%s) and kept in this conversation as %s. It is shown to the user; use readFile to inspect it and exportMedia to save it elsewhere.", model, provider.Name, path),
+		images.ToolAttachmentsKey: []images.Attachment{generatedAttachment(saved, data)},
+	}
+	if width, height, ok := imagegen.Dimensions(data); ok {
+		result["width"], result["height"] = width, height
+	}
+	if !aspect.IsZero() {
+		result["requested_aspect_ratio"] = aspect.String()
+	}
+	return result, nil
+}
+
+func generatedAttachment(path string, data []byte) images.Attachment {
+	return images.Attachment{Path: path, MediaType: "image", PresentationOnly: true, Generated: true, MIMEType: http.DetectContentType(data), Data: data}
 }
 
 func latestConfig(env *Env) *config.Root {
@@ -134,7 +132,7 @@ func imageModelChoice(ctx context.Context, cfg *config.Root, providerName, model
 	if model == "" {
 		if cfg.ImageModel.Model != "" && (providerName == "" || providerName == cfg.ImageModel.Provider) {
 			providerName, model = cfg.ImageModel.Provider, cfg.ImageModel.Model
-		} else if entry, ok := firstImageModel(availableImageModels(ctx, cfg), providerName); ok {
+		} else if entry, ok := firstImageModel(availableMediaModels(ctx, cfg, "image", cfg.ImageModel), providerName); ok {
 			providerName, model = entry.Provider, entry.Model
 		} else {
 			return nil, "", fmt.Errorf("generateImage: no image model available; ask the user to connect a provider with image models, or pass provider and model from listImageModels")
@@ -153,20 +151,10 @@ func imageModelChoice(ctx context.Context, cfg *config.Root, providerName, model
 	return provider, model, nil
 }
 
-func imageOutputTarget(env *Env, output string) (string, bool, error) {
-	output = strings.TrimSpace(output)
-	if output == "" {
-		output = imagegen.Dir
-	}
-	path, err := jailedPath(env, output)
-	if err != nil {
-		return "", false, err
-	}
-	exact := filepath.Ext(path) != "" && !strings.HasSuffix(output, "/")
-	return path, exact, nil
-}
-
 func displayPath(env *Env, path string) string {
+	if dir, err := chatMediaDir(env); err == nil && filepath.Dir(path) == dir {
+		return widgets.MediaScheme + filepath.Base(path)
+	}
 	if env == nil || env.ProjRoot == "" {
 		return path
 	}

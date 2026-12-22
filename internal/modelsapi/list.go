@@ -19,12 +19,8 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 )
 
-type ListEntry struct {
-	ID string `json:"id"`
-}
-
 type listResp struct {
-	Data []ListEntry `json:"data"`
+	Data []outputEntry `json:"data"`
 }
 
 type ListOpts struct {
@@ -51,7 +47,7 @@ func ListWithOpts(baseURL, bearer string, opts ListOpts) (out []string, err erro
 		query.Set("all", "1")
 	}
 	if strings.Contains(strings.ToLower(baseURL), "openrouter.ai") {
-		query.Set("output_modalities", "text,image")
+		query.Set("output_modalities", "text,image,video")
 	}
 	if len(query) > 0 {
 		u += "?" + query.Encode()
@@ -94,9 +90,11 @@ func ListWithOpts(baseURL, bearer string, opts ListOpts) (out []string, err erro
 	if err := json.Unmarshal(b, &lr); err != nil {
 		return nil, err
 	}
-	for _, e := range lr.Data {
-		if e.ID != "" {
-			out = append(out, e.ID)
+	for i := range lr.Data {
+		entry := &lr.Data[i]
+		if entry.ID != "" && !entry.batchOnly() {
+			recordOutputs(baseURL, entry)
+			out = append(out, entry.ID)
 		}
 	}
 	return out, nil

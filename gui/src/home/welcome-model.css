@@ -114,7 +114,9 @@
   width: 2px;
 }
 
-.welcome-type-rail > button:hover:not(:disabled) {
+.welcome-type-rail > button[aria-disabled="true"] { cursor: default; opacity: .45; }
+
+.welcome-type-rail > button:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--color-surface-raised);
   color: var(--color-text);
 }

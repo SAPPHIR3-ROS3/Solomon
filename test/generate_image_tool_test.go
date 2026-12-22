@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -15,6 +14,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets"
 )
 
 func imageToolEnv(t *testing.T, baseURL string, imageModel config.Current) *tools.Env {
@@ -27,7 +27,7 @@ func imageToolEnv(t *testing.T, baseURL string, imageModel config.Current) *tool
 	if err := config.Save(root); err != nil {
 		t.Fatal(err)
 	}
-	return &tools.Env{Cfg: root, ProjRoot: t.TempDir(), AllowDeferredTools: true, ParentToolName: "orchestrate"}
+	return &tools.Env{Cfg: root, ProjRoot: t.TempDir(), ProjHex: widgetTestProject, ChatID: "chat-1", AllowDeferredTools: true, ParentToolName: "orchestrate"}
 }
 
 func runImageTool(t *testing.T, env *tools.Env, name string, args map[string]any) (map[string]any, error) {
@@ -68,10 +68,10 @@ func TestGenerateImageToolSavesOneImageWithDefaultModel(t *testing.T) {
 		t.Fatalf("model = %q", gotModel)
 	}
 	path, _ := result["path"].(string)
-	if !strings.HasPrefix(path, "images/") || !strings.HasSuffix(path, "-a-fox.png") {
+	if !strings.HasPrefix(path, widgets.MediaScheme) || !strings.HasSuffix(path, "-a-fox.png") {
 		t.Fatalf("unexpected path %q", path)
 	}
-	saved, err := os.ReadFile(filepath.Join(env.ProjRoot, path))
+	saved, err := os.ReadFile(chatMediaTestPath(t, "chat-1", path))
 	if err != nil || !bytes.Equal(saved, data) {
 		t.Fatalf("saved image mismatch: %v", err)
 	}
@@ -83,17 +83,17 @@ func TestGenerateImageToolSavesOneImageWithDefaultModel(t *testing.T) {
 		t.Fatalf("unexpected attachments %+v", attachments)
 	}
 
-	if _, err := runImageTool(t, env, "generateImage", map[string]any{"prompt": "A fox", "model": "dall-e-3", "outputPath": "art/fox.png", "intent": "draw"}); err != nil {
+	if _, err := runImageTool(t, env, "generateImage", map[string]any{"prompt": "A fox", "model": "dall-e-3", "intent": "draw"}); err != nil {
 		t.Fatal(err)
 	}
 	if gotModel != "dall-e-3" {
 		t.Fatalf("override model = %q", gotModel)
 	}
-	if _, err := os.Stat(filepath.Join(env.ProjRoot, "art", "fox.png")); err != nil {
-		t.Fatal(err)
+	if entries, err := os.ReadDir(env.ProjRoot); err != nil || len(entries) != 0 {
+		t.Fatalf("the project must stay untouched, got %v %v", entries, err)
 	}
-	if _, err := runImageTool(t, env, "generateImage", map[string]any{"prompt": "A fox", "outputPath": "art/fox.png", "intent": "draw"}); err == nil {
-		t.Fatal("expected an existing output file to be refused")
+	if _, err := runImageTool(t, env, "generateImage", map[string]any{"prompt": "A fox", "outputPath": "art/fox.png", "intent": "draw"}); err == nil || !strings.Contains(err.Error(), "exportMedia") {
+		t.Fatalf("expected a hint to exportMedia, got %v", err)
 	}
 }
 

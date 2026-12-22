@@ -7,6 +7,7 @@ import { cursorEditorHighlighting } from "../syntax/cursorEditorHighlighting";
 import { cursorForeground } from "../syntax/cursorSyntax";
 import type { ChatToolCall, ChatToolResult } from "./chatTypes";
 import { ChatImageAttachments, CheckpointLabel } from "./ChatMessageParts";
+import { ChatVideos } from "./ChatVideos";
 import { HammerIcon } from "./ChatIcons";
 import "./tool-activity.css";
 import { EditFileDiffCard, ToolResultCard } from "./ChatToolResults";
@@ -281,6 +282,8 @@ function OrchestrateResult({ images, result, status }: { images?: ChatToolCall["
   const repeatsDiagnostic = error === `shell: ${shellOutput}`;
   const detail = output === error || repeatsDiagnostic ? "" : repeatedExit && repeatedExit[1] === exitCode
     ? output.slice(repeatedExit[0].length).trimStart() : output;
+  const videos = images?.filter(image => image.kind === "video") ?? [];
+  const stills = images?.filter(image => image.kind !== "video") ?? [];
   const body = detail || (error ? "" : result.summary || (status === "success" ? "Script completed without printed output." : "No result output."));
 
   return (
@@ -290,7 +293,8 @@ function OrchestrateResult({ images, result, status }: { images?: ChatToolCall["
         {result.truncated ? <span className="chat-code-mode-result-truncated">truncated</span> : null}
       </div>
       <pre>{error ? <span className="chat-code-mode-result-error">{error}</span> : null}{error && body ? "\n" : null}{body}</pre>
-      {images?.length ? <div className="chat-code-mode-result-images"><ChatImageAttachments fit images={images} /></div> : null}
+      {stills.length ? <div className="chat-code-mode-result-images"><ChatImageAttachments fit images={stills} /></div> : null}
+      {videos.length ? <div className="chat-code-mode-result-images"><ChatVideos videos={videos} /></div> : null}
     </div>
   );
 }

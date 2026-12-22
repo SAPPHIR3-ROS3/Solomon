@@ -8,6 +8,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets"
 	"net/http"
 	"net/url"
 	"os"
@@ -44,10 +45,11 @@ func (a *chatAPI) handleChatImage(w http.ResponseWriter, _ *http.Request, projec
 func generatedImagesForAPI(projectID, ownerID string, source []chatstore.Message, toolIndex int) []apiImage {
 	var out []apiImage
 	for mediaIndex, item := range source[toolIndex].ToolImages {
-		if !isGeneratedImage(item) {
+		if !isGeneratedMedia(item) {
 			continue
 		}
 		out = append(out, apiImage{
+			MIME: item.MIMEType,
 			Name: filepath.Base(item.Path),
 			URL:  fmt.Sprintf("%s/%s/chats/%s/media/%d/%d", chatAPIPath, url.PathEscape(projectID), url.PathEscape(ownerID), toolIndex, mediaIndex),
 		})
@@ -55,22 +57,55 @@ func generatedImagesForAPI(projectID, ownerID string, source []chatstore.Message
 	return out
 }
 
-func isGeneratedImage(item images.Attachment) bool {
-	return item.Generated && len(item.Data) > 0 && strings.HasPrefix(item.MIMEType, "image/")
+func isGeneratedMedia(item images.Attachment) bool {
+	return item.Generated && ((len(item.Data) > 0 && strings.HasPrefix(item.MIMEType, "image/")) || isStoredVideo(item))
 }
 
-func (a *chatAPI) handleChatMedia(w http.ResponseWriter, projectID, chatID string, messageIndex, mediaIndex int) {
+func isStoredVideo(item images.Attachment) bool {
+	name, ok := widgets.MediaName(item.Path)
+	return ok && name != "" && strings.HasPrefix(item.MIMEType, "video/")
+}
+
+func serveStoredVideo(w http.ResponseWriter, r *http.Request, projectID, chatID string, item images.Attachment) {
+	name, _ := widgets.MediaName(item.Path)
+	dir, err := widgets.MediaDir(projectID, widgets.RootChat(projectID, chatID))
+	if err != nil {
+		writeAPIError(w, http.StatusNotFound, err)
+		return
+	}
+	file, err := os.Open(filepath.Join(dir, name))
+	if err != nil {
+		writeAPIError(w, http.StatusNotFound, os.ErrNotExist)
+		return
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		writeAPIError(w, http.StatusNotFound, os.ErrNotExist)
+		return
+	}
+	w.Header().Set("Content-Type", item.MIMEType)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "private, max-age=3600")
+	http.ServeContent(w, r, "", info.ModTime(), file)
+}
+
+func (a *chatAPI) handleChatMedia(w http.ResponseWriter, r *http.Request, projectID, chatID string, messageIndex, mediaIndex int) {
 	var messages []chatstore.Message
 	if sess, err := chatstore.ReadSession(projectID, chatID); err == nil {
 		messages = sess.Messages
 	} else if sub, subErr := chatstore.FindSubSessionByID(projectID, chatID); subErr == nil {
 		messages = sub.Messages
 	}
-	if messageIndex >= len(messages) || mediaIndex >= len(messages[messageIndex].ToolImages) || !isGeneratedImage(messages[messageIndex].ToolImages[mediaIndex]) {
+	if messageIndex >= len(messages) || mediaIndex >= len(messages[messageIndex].ToolImages) || !isGeneratedMedia(messages[messageIndex].ToolImages[mediaIndex]) {
 		writeAPIError(w, http.StatusNotFound, os.ErrNotExist)
 		return
 	}
 	item := messages[messageIndex].ToolImages[mediaIndex]
+	if isStoredVideo(item) {
+		serveStoredVideo(w, r, projectID, chatID, item)
+		return
+	}
 	w.Header().Set("Content-Type", item.MIMEType)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "private, max-age=3600")

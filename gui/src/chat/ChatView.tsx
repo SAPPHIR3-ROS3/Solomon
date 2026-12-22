@@ -3,7 +3,8 @@ import type { LiveChat } from "./chatClient";
 import { ScrollToBottom } from "./scroll/Bottom";
 import { SubchatNavigator } from "./subagents/Navigator";
 import { DiagramUnitContext, useDiagramUnit } from "./diagramSizing";
-import { WidgetScopeContext } from "./widgets/scope";
+import { WidgetScopeContext, type WidgetScope } from "./widgets/scope";
+import { mergeReply } from "./widgets/reply";
 import "./subagents/style.css";
 import { getCachedCurrentModel } from "../projects/models";
 import { ProviderQuotaControl } from "../home/ProviderQuotaControl";
@@ -13,7 +14,7 @@ import { useChatHistoryWindow } from "./useChatHistoryWindow";
 import { FloatingLetters } from "./FloatingLetters";
 import { AsciiBanner } from "../home/Welcome";
 import { useGUIChatPreferencesState } from "../settings/chatPreferences";
-import { composerDraftKey } from "./composerDrafts";
+import { composerDraftKey, updateComposerText } from "./composerDrafts";
 import { NotificationControl } from "../notifications/Notifications";
 import { type CSSProperties, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { markNavigationCommit, navigationForChat } from "./navigationPerformance";
@@ -90,7 +91,14 @@ export function ChatView({ bottomInset = 0, branch, chat, isStreaming = false, l
   const composerDockRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLFormElement>(null);
   const diagramUnit = useDiagramUnit(viewRef, composerRef);
-  const widgetScope = useMemo(() => chat.projectID ? { projectID: chat.projectID, chatID: chat.id } : null, [chat.projectID, chat.id]);
+  const widgetScope = useMemo<WidgetScope | null>(() => chat.projectID ? {
+    projectID: chat.projectID,
+    chatID: chat.id,
+    reply: (text, previous) => {
+      updateComposerText(composerDraftKey(chat.projectID, chat.id), draft => mergeReply(draft, previous, text));
+      requestAnimationFrame(() => composerRef.current?.querySelector("textarea")?.focus());
+    },
+  } : null, [chat.projectID, chat.id]);
   const deleteCancelRef = useRef<HTMLButtonElement>(null);
   const isChatWorking = chat.status === "running" || (isStreaming && chat.status === undefined)
     || chat.messages.some(message => message.toolCalls?.some(tool => tool.name === "subagent" && subagentIsActive(subagentStatus(tool))));

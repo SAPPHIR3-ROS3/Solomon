@@ -46,7 +46,7 @@ func LoadWidget(scope WidgetScope, id string) (widgets.Widget, [][]byte, error) 
 	if err != nil {
 		return widgets.Widget{}, nil, fmt.Errorf("widget %s does not exist in this chat", id)
 	}
-	if widget.Type != widgets.TypeGallery {
+	if widget.Type != widgets.TypeGallery && widget.Type != widgets.TypeVideo && widget.Type != widgets.TypeHTML {
 		return widget, nil, fmt.Errorf("widget %s has unsupported type %s", id, widget.Type)
 	}
 	contents := make([][]byte, 0, len(widget.Items))
@@ -58,6 +58,11 @@ func LoadWidget(scope WidgetScope, id string) (widgets.Widget, [][]byte, error) 
 		contents = append(contents, data)
 	}
 	return widget, contents, nil
+}
+
+// ItemPath is the stored file of a widget item, to open in another application.
+func ItemPath(scope WidgetScope, widget widgets.Widget, index int) (string, error) {
+	return widgets.ItemPath(scope.ProjectHex, scope.root(), widget.Items[index])
 }
 
 // DecodeItem decodes one widget image for preview.
@@ -74,6 +79,18 @@ func WriteWidget(ctx context.Context, w io.Writer, term io.Writer, scope WidgetS
 		return
 	}
 	fmt.Fprintf(w, "%s%s\n", stripIndent, safe(WidgetHeader(widget)))
+	if widget.Type != widgets.TypeGallery {
+		label := "Open in a browser"
+		if widget.Type == widgets.TypeVideo {
+			label = "Open in a player"
+		}
+		for index := range widget.Items {
+			if path, err := ItemPath(scope, widget, index); err == nil {
+				fmt.Fprintf(w, "%s%s: %s\n", stripIndent, label, safe(path))
+			}
+		}
+		return
+	}
 	if enabled(term) {
 		opts := Options(term)
 		writeStrip(ctx, w, contents, opts, stripWidth(term))
@@ -91,11 +108,19 @@ func WidgetHeader(widget widgets.Widget) string {
 	if widget.Title != "" {
 		parts = append(parts, widget.Title, "·")
 	}
-	noun := "images"
-	if len(widget.Items) == 1 {
-		noun = "image"
+	switch {
+	case widget.Type == widgets.TypeHTML:
+		parts = append(parts, "HTML page")
+	default:
+		noun := "image"
+		if widget.Type == widgets.TypeVideo {
+			noun = "video"
+		}
+		if len(widget.Items) != 1 {
+			noun += "s"
+		}
+		parts = append(parts, fmt.Sprintf("%d %s", len(widget.Items), noun))
 	}
-	parts = append(parts, fmt.Sprintf("%d %s", len(widget.Items), noun))
 	if !widget.CreatedAt.IsZero() {
 		parts = append(parts, "·", widget.CreatedAt.Local().Format("2 Jan 15:04"))
 	}

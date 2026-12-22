@@ -1,0 +1,3 @@
+.chat-videos { display: flex; flex-direction: column; gap: 10px; max-width: 100%; min-width: 0; }
+.chat-videos video { background: #000; border-radius: 12px; display: block; max-height: min(60vh, 560px); max-width: 100%; }
+.chat-code-mode-result-images .chat-videos { margin: 10px 0 0; }

@@ -237,7 +237,7 @@ export async function snapshotComposerImages(images: ComposerImageAttachment[]):
 }
 
 export function chatImageInputs(images: ChatImage[] | undefined): ChatImageInput[] {
-  return (images ?? []).map((image) => ({ data: image.url, name: image.name, tag: image.tag, kind: image.kind }));
+  return (images ?? []).map((image) => ({ data: image.url, name: image.name, tag: image.tag, kind: image.kind === "video" ? undefined : image.kind }));
 }
 
 export function liveChatFromPayload(payload: unknown, projectID: string, imageOrigin = ""): LiveChat {

@@ -115,6 +115,8 @@ The detached local server writes lifecycle state to `~/.solomon/run/server/state
 
 Widgets created by the agent live under `projects/<project-id>/chats/<chat-id>/widgets/`: `widgets.json` holds their metadata and `files/` holds copies of their media named by SHA-256. They are moved when a new chat gets its final id and deleted with the chat. See [Widgets](../architecture/sessions-and-storage.md#widgets).
 
+Images and videos the agent generates, and images it crops, live in `projects/<project-id>/chats/<chat-id>/media/` and follow the chat in the same way, so ask the agent to export the ones you want to keep as files. By default they go to the project folder; other places need Files access `user` (home directory) or `system` (anywhere). See [Chat media](../architecture/sessions-and-storage.md#chat-media).
+
 Project subagent transcripts live under `projects/<project-id>/chats/subchats/<subchat-id>.json`. Scheduled subagents use `~/.solomon/subagents/<subchat-id>.json`. Both contain the nested messages and lifecycle metadata such as title, parent linkage, status, selected role, and reasoning effort. `~/.solomon/subagents/activeSubagents.json` is a small active-run registry used for background cancellation and startup reconciliation; it does not contain the transcript. See [Subagent persistence and lifecycle](../architecture/sessions-and-storage.md#subagent-persistence-and-lifecycle).
 
 ## Exported chats (`/export`)

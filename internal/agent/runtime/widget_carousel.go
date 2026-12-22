@@ -10,6 +10,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/multiline"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/repl/editor"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/terminalmedia"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets"
 	"golang.org/x/term"
 )
 
@@ -22,6 +23,23 @@ func (r *Runtime) browseWidget(ctx context.Context, out io.Writer, id string, st
 	widget, contents, err := terminalmedia.LoadWidget(r.widgetScope(), id)
 	if err != nil {
 		return err
+	}
+	if widget.Type == widgets.TypeHTML {
+		path, err := terminalmedia.ItemPath(r.widgetScope(), widget, 0)
+		if err != nil {
+			return err
+		}
+		return fmt.Errorf("widget %s is an HTML page: open %s in a browser", id, path)
+	}
+	if widget.Type == widgets.TypeVideo {
+		if start < 1 || start > len(widget.Items) {
+			return fmt.Errorf("widget %s has %d item(s)", id, len(widget.Items))
+		}
+		path, err := terminalmedia.ItemPath(r.widgetScope(), widget, start-1)
+		if err != nil {
+			return err
+		}
+		return fmt.Errorf("widget %s is a video: open %s in a player", id, path)
 	}
 	if !terminalmedia.IsTerminal(out) || !term.IsTerminal(int(os.Stdin.Fd())) {
 		return fmt.Errorf("/widget needs an interactive terminal")

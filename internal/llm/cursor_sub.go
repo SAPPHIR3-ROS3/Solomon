@@ -36,6 +36,22 @@ func (b *cursorSubBackend) renewCursorAgentKey(ctx context.Context) (string, err
 	return b.mintCursorAgentKey(ctx)
 }
 
+func (b *cursorSubBackend) openCursorAgent(ctx context.Context, open func(key string) (*cursorauth.AgentSession, error)) (*cursorauth.AgentSession, error) {
+	key, err := b.cursorAgentKey(ctx)
+	if err != nil {
+		return nil, err
+	}
+	session, err := open(key)
+	if err != nil && strings.Contains(err.Error(), "token exchange") && (strings.Contains(err.Error(), "status 401") || strings.Contains(err.Error(), "status 403")) {
+		key, err = b.renewCursorAgentKey(ctx)
+		if err != nil {
+			return nil, err
+		}
+		session, err = open(key)
+	}
+	return session, err
+}
+
 func (b *cursorSubBackend) mintCursorAgentKey(ctx context.Context) (string, error) {
 	session, err := config.ResolveCursorSessionBearer(ctx, b.cfg, b.provider)
 	if err != nil {
@@ -337,20 +353,9 @@ func (b *cursorSubBackend) streamAgent(ctx context.Context, model, system string
 			b.closeAgent(b.live.session)
 		}
 		if session == nil {
-			key, err := b.cursorAgentKey(ctx)
-			if err != nil {
-				return cursorauth.ChatResult{}, err
-			}
-			params := cursorAgentParams(effort, fast)
-			packed := packHistoryForRun(history)
-			session, err = cursorauth.OpenAgentSession(ctx, key, model, system, user, params, tools, packed, media)
-			if err != nil && strings.Contains(err.Error(), "token exchange") && (strings.Contains(err.Error(), "status 401") || strings.Contains(err.Error(), "status 403")) {
-				key, err = b.renewCursorAgentKey(ctx)
-				if err != nil {
-					return cursorauth.ChatResult{}, err
-				}
-				session, err = cursorauth.OpenAgentSession(ctx, key, model, system, user, params, tools, packed, media)
-			}
+			session, err = b.openCursorAgent(ctx, func(key string) (*cursorauth.AgentSession, error) {
+				return cursorauth.OpenAgentSession(ctx, key, model, system, user, cursorAgentParams(effort, fast), tools, packHistoryForRun(history), media)
+			})
 			if err != nil {
 				return cursorauth.ChatResult{}, err
 			}

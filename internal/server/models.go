@@ -100,6 +100,7 @@ type apiRetainedMessage struct {
 }
 
 type apiImage struct {
+	MIME string `json:"mime,omitempty"`
 	Name string `json:"name"`
 	URL  string `json:"url"`
 }

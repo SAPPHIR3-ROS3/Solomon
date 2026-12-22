@@ -34,6 +34,9 @@ func BuildDeferredToolDump() (string, error) {
 	b.addBlock("cropImage", cropImageDescription, "CropImage(req CropRequest, intent string) (CropResult, error)")
 	b.addBlock("createWidget", createWidgetDescription, "CreateWidget(req WidgetRequest, intent string) (Widget, error)")
 	b.addBlock("listWidgets", listWidgetsDescription, "ListWidgets(intent string) (Widgets, error)")
+	b.addBlock("exportMedia", exportMediaDescription, "ExportMedia(req ExportRequest, intent string) (ExportResult, error)")
+	b.addBlock("generateVideo", generateVideoDescription, "GenerateVideo(req VideoRequest, intent string) (VideoResult, error)")
+	b.addBlock("listVideoModels", listVideoModelsDescription, "ListVideoModels(intent string) (VideoModels, error)")
 	b.addBlock("listImageModels", listImageModelsDescription, "ListImageModels(intent string) (ImageModels, error)")
 	if err := b.add(readFileDump, findDump, listDirDump, treeDump); err != nil {
 		return "", err

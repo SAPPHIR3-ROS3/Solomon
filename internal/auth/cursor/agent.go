@@ -42,6 +42,7 @@ type AgentEvent struct {
 	KV             *AgentKVRequest
 	Native         *AgentNativeRequest
 	Query          *AgentQueryRequest
+	Image          *AgentImageResult
 	Usage          ChatUsage
 	Err            error
 }
@@ -54,10 +55,13 @@ type AgentNativeRequest struct {
 	AgentExecRequest
 	Kind                                    string
 	ResultField, RejectedField, ReasonField int
+	Path                                    string
+	Data                                    []byte
 }
 type AgentQueryRequest struct {
-	ID   uint32
-	Kind int
+	ID          uint32
+	Kind        int
+	Description string
 }
 type AgentKVRequest struct {
 	ID               uint32

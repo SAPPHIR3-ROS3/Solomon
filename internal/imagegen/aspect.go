@@ -13,6 +13,8 @@ var AspectRatios = []string{"1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "
 
 var openRouterAspectRatios = []string{"1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"}
 
+var cursorAspectRatios = []string{"1:1", "4:3", "3:4", "16:9", "9:16"}
+
 var (
 	gptImagePresets = []string{"1024x1024", "1536x1024", "1024x1536"}
 	dallE3Presets   = []string{"1024x1024", "1792x1024", "1024x1792"}
@@ -87,6 +89,14 @@ func (a Aspect) Nearest(options []string) string {
 		}
 	}
 	return best
+}
+
+// CursorRatio is the closest ratio accepted by Cursor's image tool, or empty without a preference.
+func (a Aspect) CursorRatio() string {
+	if a.IsZero() {
+		return ""
+	}
+	return a.Nearest(cursorAspectRatios)
 }
 
 func (a Aspect) preferTied(option, current string, towardSquare bool) bool {

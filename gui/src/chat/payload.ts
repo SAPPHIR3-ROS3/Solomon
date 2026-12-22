@@ -191,7 +191,8 @@ function imagesFromPayload(payload: unknown, imageOrigin: string): ChatImage[] {
     const record = objectValue(image);
     const rawURL = stringValue(record.url);
     if (!rawURL) return [];
-    return [{ name: stringValue(record.name) || "image", url: absoluteAssetURL(rawURL, imageOrigin) }];
+    const isVideo = stringValue(record.mime).startsWith("video/");
+    return [{ ...(isVideo ? { kind: "video" as const } : {}), name: stringValue(record.name) || "image", url: absoluteAssetURL(rawURL, imageOrigin) }];
   });
 }
 

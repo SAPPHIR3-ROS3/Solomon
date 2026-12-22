@@ -22,6 +22,9 @@ func checkedPath(env *Env, p string, checkLinkTarget bool) (string, error) {
 	if env == nil {
 		return "", boundaryError(p, "")
 	}
+	if isChatMedia(p) {
+		return chatMediaPath(env, p)
+	}
 	abs, err := absoluteProjectPath(env.ProjRoot, p)
 	if err != nil {
 		return "", err

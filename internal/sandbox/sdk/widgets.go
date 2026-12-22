@@ -4,6 +4,7 @@ import "encoding/json"
 
 type WidgetRequest struct {
 	Items []string `json:"items"`
+	HTML  string   `json:"html,omitempty"`
 	Title string   `json:"title,omitempty"`
 }
 
@@ -35,7 +36,7 @@ type Widgets struct {
 
 func CreateWidget(req WidgetRequest, intent string) (Widget, error) {
 	var result Widget
-	raw, err := callTool("createWidget", map[string]any{"items": req.Items, "title": req.Title, "intent": intent})
+	raw, err := callTool("createWidget", map[string]any{"items": req.Items, "html": req.HTML, "title": req.Title, "intent": intent})
 	if err == nil {
 		err = json.Unmarshal(raw, &result)
 		result.Valid = err == nil

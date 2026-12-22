@@ -127,6 +127,10 @@ delle modifiche; nel terminale `/changes` alterna la stessa preferenza persisten
 Le impostazioni della GUI vengono lette dai nuovi processi CLI; `/changes`
 aggiorna direttamente il terminale corrente.
 
+I file oltre 16 MiB compaiono nel riepilogo come binari, senza conteggio delle
+righe. Le cartelle fuori da Git con più di 10.000 elementi o 256 MiB di file
+da confrontare vengono escluse, per non rallentare i comandi.
+
 Dopo i turni che modificano file, la GUI mostra un riquadro con cartelle
 espandibili e un pulsante Open diff per i contributi della chat. Nel terminale
 Solomon mostra cartelle e file senza sezioni collassate, con aggiunte in verde e rimozioni in rosso. Il riepilogo accumula

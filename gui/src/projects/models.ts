@@ -70,6 +70,7 @@ export type ModelInfo = {
   input: string[];
   output: number;
   outputs?: string[];
+  name?: string;
 };
 
 export type ProviderCatalog = {
@@ -88,6 +89,7 @@ export type ProviderCatalog = {
 export type ModelCatalog = {
   current: ModelChoice;
   image?: ModelChoice;
+  video?: ModelChoice;
   providers: ProviderCatalog[];
   recent: ModelChoice[];
 };
@@ -300,13 +302,15 @@ export async function saveCurrentModel(provider: string, model: string): Promise
   return saved;
 }
 
-export async function saveImageModel(provider: string, model: string): Promise<ModelChoice> {
-  const response = await sendJSON("/__solomon/image-model", { provider, model }, { method: "PUT" });
+export type MediaModelType = "image" | "video";
+
+export async function saveMediaModel(type: MediaModelType, provider: string, model: string): Promise<ModelChoice> {
+  const response = await sendJSON(`/__solomon/${type}-model`, { provider, model }, { method: "PUT" });
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
-    throw new Error(detail || `Unable to save image model: ${response.status}`);
+    throw new Error(detail || `Unable to save ${type} model: ${response.status}`);
   }
-  const saved = modelChoiceFromPayload(await readJSON(response, "Unable to save image model"));
+  const saved = modelChoiceFromPayload(await readJSON(response, `Unable to save ${type} model`));
   invalidateModelCatalogCache();
   return saved;
 }
@@ -404,8 +408,13 @@ function modelCatalogFromPayload(payload: unknown): ModelCatalog {
   const recent = "recent" in payload && Array.isArray(payload.recent)
     ? payload.recent.map(modelChoiceFromPayload).filter((entry) => entry.provider && entry.model)
     : [];
-  const image = "image" in payload ? modelChoiceFromPayload(payload.image) : undefined;
-  return { current, image: image?.provider && image.model ? image : undefined, providers, recent };
+  const mediaChoice = (value: unknown): ModelChoice | undefined => {
+    const choice = value ? modelChoiceFromPayload(value) : undefined;
+    return choice?.provider && choice.model ? choice : undefined;
+  };
+  const image = "image" in payload ? mediaChoice(payload.image) : undefined;
+  const video = "video" in payload ? mediaChoice(payload.video) : undefined;
+  return { current, image, video, providers, recent };
 }
 
 function modelInfoFromPayload(payload: unknown): ModelInfo | undefined {
@@ -419,7 +428,8 @@ function modelInfoFromPayload(payload: unknown): ModelInfo | undefined {
     ? payload.outputs.filter((mode): mode is string => typeof mode === "string" && Boolean(mode.trim()))
     : [];
   if (!context && !output && !input.length && !outputs.length) return undefined;
-  return { context, input, output, outputs };
+  const name = "name" in payload && typeof payload.name === "string" ? payload.name.trim() || undefined : undefined;
+  return { context, input, output, outputs, name };
 }
 
 function savedCurrentModelFromPayload(payload: unknown): SavedCurrentModel {

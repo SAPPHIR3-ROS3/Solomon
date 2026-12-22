@@ -18,9 +18,6 @@ import (
 	_ "golang.org/x/image/webp"
 )
 
-// Dir is the project folder that receives generated images.
-const Dir = "images"
-
 const maxSlugLength = 40
 
 // Save writes a generated image into dir with a timestamped name derived from
@@ -32,7 +29,7 @@ func Save(dir, prompt string, data []byte, now time.Time) (string, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
-	base := now.Format("20060102-150405") + "-" + slug(prompt)
+	base := now.Format("20060102-150405") + "-" + Slug(prompt)
 	ext := extension(data)
 	for attempt := 0; attempt < 100; attempt++ {
 		name := base
@@ -84,7 +81,8 @@ func extension(data []byte) string {
 	}
 }
 
-func slug(prompt string) string {
+// Slug turns a text into a short lowercase file name.
+func Slug(prompt string) string {
 	var b strings.Builder
 	dash := false
 	for _, r := range strings.ToLower(prompt) {

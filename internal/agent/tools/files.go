@@ -21,6 +21,9 @@ func execCreateDir(env *Env, raw json.RawMessage) (any, error) {
 	if a.Path == "" {
 		return nil, fmt.Errorf("createDir: path is required")
 	}
+	if isChatMedia(a.Path) {
+		return nil, fmt.Errorf("createDir: %w", errChatMediaReadOnly)
+	}
 	path, err := jailedPath(env, a.Path)
 	if err != nil {
 		return nil, err

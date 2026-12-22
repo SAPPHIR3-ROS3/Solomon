@@ -40,8 +40,9 @@ func TestCropRectDefaultsToLargestCenteredWindow(t *testing.T) {
 	}
 }
 
-func TestCropImageToolSavesNewFile(t *testing.T) {
-	env := &tools.Env{Cfg: config.EmptyRoot(), ProjRoot: t.TempDir(), AllowDeferredTools: true, ParentToolName: "orchestrate"}
+func TestCropImageToolKeepsNewFileInChat(t *testing.T) {
+	setSolomonHome(t, t.TempDir())
+	env := &tools.Env{Cfg: config.EmptyRoot(), ProjRoot: t.TempDir(), ProjHex: widgetTestProject, ChatID: "chat-1", AllowDeferredTools: true, ParentToolName: "orchestrate"}
 	src := image.NewNRGBA(image.Rect(0, 0, 300, 200))
 	src.Set(150, 100, color.NRGBA{R: 255, A: 255})
 	var buf bytes.Buffer
@@ -59,18 +60,18 @@ func TestCropImageToolSavesNewFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result["path"] != "images/fox-1x1.png" || result["width"] != 200 || result["height"] != 200 || result["x"] != 50 || result["y"] != 0 {
+	if result["path"] != "chat://fox-1x1.png" || result["width"] != 200 || result["height"] != 200 || result["x"] != 50 || result["y"] != 0 {
 		t.Fatalf("unexpected result %v", result)
 	}
 	if _, attachments := images.TakeToolAttachments(result); len(attachments) != 1 || !attachments[0].Generated {
 		t.Fatalf("expected a generated attachment, got %+v", attachments)
 	}
 	again, err := runImageTool(t, env, "cropImage", map[string]any{"path": "images/fox.png", "aspectRatio": "1:1", "center": []float64{0, 0}, "width": 50, "intent": "corner crop"})
-	if err != nil || again["path"] != "images/fox-1x1-2.png" || again["x"] != 0 || again["width"] != 50 {
+	if err != nil || again["path"] != "chat://fox-1x1-2.png" || again["x"] != 0 || again["width"] != 50 {
 		t.Fatalf("unexpected second crop %v %v", again, err)
 	}
-	if _, err := runImageTool(t, env, "cropImage", map[string]any{"path": "images/fox.png", "aspectRatio": "1:1", "outputPath": "images/fox.png", "intent": "overwrite"}); err == nil {
-		t.Fatal("expected overwriting the source to be refused")
+	if _, err := runImageTool(t, env, "cropImage", map[string]any{"path": "images/fox.png", "aspectRatio": "1:1", "outputPath": "images/fox.png", "intent": "overwrite"}); err == nil || !strings.Contains(err.Error(), "exportMedia") {
+		t.Fatalf("expected a hint to exportMedia, got %v", err)
 	}
 }
 
@@ -87,12 +88,13 @@ func TestCropImageToolReportsRelativePathUnderSymlinkedRoot(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(real, "fox.png"), buf.Bytes(), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	env := &tools.Env{Cfg: config.EmptyRoot(), ProjRoot: link, AllowDeferredTools: true, ParentToolName: "orchestrate"}
+	setSolomonHome(t, t.TempDir())
+	env := &tools.Env{Cfg: config.EmptyRoot(), ProjRoot: link, ProjHex: widgetTestProject, ChatID: "chat-1", AllowDeferredTools: true, ParentToolName: "orchestrate"}
 	result, err := runImageTool(t, env, "cropImage", map[string]any{"path": "fox.png", "aspectRatio": "1:1", "intent": "square crop"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result["path"] != "fox-1x1.png" {
+	if result["path"] != "chat://fox-1x1.png" {
 		t.Fatalf("path = %v", result["path"])
 	}
 	if content, _ := result["content"].(string); strings.Contains(content, real) {

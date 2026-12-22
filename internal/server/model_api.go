@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelreasoning"
+	"maps"
 	"net/http"
 	"slices"
 	"sort"
@@ -17,6 +18,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagegen"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsdev"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/providerui"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/videogen"
 )
 
 const modelCatalogTTL = time.Minute
@@ -44,6 +46,7 @@ type apiModelMetadata struct {
 	Input   []string `json:"input"`
 	Output  int      `json:"output"`
 	Outputs []string `json:"outputs,omitempty"`
+	Name    string   `json:"name,omitempty"`
 }
 
 type apiProviderCatalog struct {
@@ -62,6 +65,7 @@ type apiProviderCatalog struct {
 type apiModelCatalog struct {
 	Current   apiModelChoice       `json:"current"`
 	Image     *apiModelChoice      `json:"image,omitempty"`
+	Video     *apiModelChoice      `json:"video,omitempty"`
 	Providers []apiProviderCatalog `json:"providers"`
 	Recent    []apiModelChoice     `json:"recent"`
 }
@@ -98,13 +102,33 @@ func (a *modelAPI) handleCatalog(w http.ResponseWriter, r *http.Request) {
 	providers := append([]apiProviderCatalog(nil), catalog.Providers...)
 	for i := range providers {
 		providers[i].Disabled = config.HiddenModelIDs(visibility, providers[i].Provider, providers[i].Models)
+		switch providers[i].Provider {
+		case config.ProviderNameChatGPTSub:
+			providers[i].Metadata = withImageName(providers[i].Metadata, imagegen.AutoModel)
+		case config.ProviderNameCursorSub:
+			providers[i].Metadata = withImageName(providers[i].Metadata, imagegen.CursorModel)
+		}
 	}
 	catalog.Providers = providers
-	catalog.Image = nil
+	catalog.Image, catalog.Video = nil, nil
 	if cfg, cfgErr := config.Load(); cfgErr == nil {
 		catalog.Image = defaultImageChoice(cfg, providers)
+		if cfg.VideoModel.Provider != "" && cfg.VideoModel.Model != "" {
+			catalog.Video = &apiModelChoice{Model: cfg.VideoModel.Model, Provider: cfg.VideoModel.Provider}
+		}
 	}
 	writeJSON(w, http.StatusOK, catalog)
+}
+
+func withImageName(metadata map[string]apiModelMetadata, model string) map[string]apiModelMetadata {
+	info, ok := metadata[model]
+	if !ok {
+		return metadata
+	}
+	info.Name = imagegen.ModelName(model)
+	metadata = maps.Clone(metadata)
+	metadata[model] = info
+	return metadata
 }
 
 func defaultImageChoice(cfg *config.Root, providers []apiProviderCatalog) *apiModelChoice {
@@ -126,6 +150,14 @@ func defaultImageChoice(cfg *config.Root, providers []apiProviderCatalog) *apiMo
 }
 
 func (a *modelAPI) handleImageModel(w http.ResponseWriter, r *http.Request) {
+	handleMediaModel(w, r, config.UpdateImageModel)
+}
+
+func (a *modelAPI) handleVideoModel(w http.ResponseWriter, r *http.Request) {
+	handleMediaModel(w, r, config.UpdateVideoModel)
+}
+
+func handleMediaModel(w http.ResponseWriter, r *http.Request, update func(provider, model string) (*config.Root, error)) {
 	if r.Method != http.MethodPut {
 		writeAPIError(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
 		return
@@ -141,7 +173,7 @@ func (a *modelAPI) handleImageModel(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, http.StatusBadRequest, errors.New("provider and model are required"))
 		return
 	}
-	if _, err := config.UpdateImageModel(request.Provider, request.Model); err != nil {
+	if _, err := update(request.Provider, request.Model); err != nil {
 		writeAPIError(w, http.StatusInternalServerError, err)
 		return
 	}
@@ -302,7 +334,7 @@ func (a *modelAPI) loadCatalog(forceRefresh bool) (apiModelCatalog, error) {
 			entry.Metadata = make(map[string]apiModelMetadata)
 			for _, id := range ids {
 				model, ok := modelsCatalog.Lookup(provider.Name, provider.BaseURL, id)
-				if outputs := imagegen.OutputModalities(&provider, id, model, ok); ok || len(outputs) > 0 {
+				if outputs := videogen.OutputModalities(&provider, id, model, ok); ok || len(outputs) > 0 {
 					entry.Metadata[id] = apiModelMetadata{Context: model.Limit.Context, Input: model.Modalities.Input, Output: model.Limit.Output, Outputs: outputs}
 				}
 			}

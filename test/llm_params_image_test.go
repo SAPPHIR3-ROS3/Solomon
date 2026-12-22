@@ -67,6 +67,16 @@ func TestScrubLiteralImgPlaceholdersKeepsFencedCode(t *testing.T) {
 	}
 }
 
+func TestScrubLiteralImgPlaceholdersKeepsOtherBackticks(t *testing.T) {
+	const content = "{\"embed\":\"```widget\\n7f3a91c2\\n```\"} ``a`b`` and an empty `` pair"
+	if got := chatstore.ScrubLiteralImgPlaceholdersForAPI(content); got != content {
+		t.Fatalf("backticks were damaged: %q", got)
+	}
+	if got := chatstore.ScrubLiteralImgPlaceholdersForAPI("see `[img-1]` now"); got != "see  now" {
+		t.Fatalf("quoted placeholder remained: %q", got)
+	}
+}
+
 func TestScrubLiteralImgPlaceholdersForAPI_danglingBracket(t *testing.T) {
 	got := chatstore.ScrubLiteralImgPlaceholdersForAPI("cerco `[img-` nel codice")
 	if strings.Contains(got, "[img-") {

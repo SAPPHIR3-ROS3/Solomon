@@ -57,6 +57,15 @@ func AssignCurrentModel(root *Root, providerName, modelID string) error {
 
 // UpdateImageModel atomically persists the default image generation model.
 func UpdateImageModel(providerName, modelID string) (*Root, error) {
+	return updateMediaModel(providerName, modelID, func(root *Root, choice Current) { root.ImageModel = choice })
+}
+
+// UpdateVideoModel atomically persists the default video generation model.
+func UpdateVideoModel(providerName, modelID string) (*Root, error) {
+	return updateMediaModel(providerName, modelID, func(root *Root, choice Current) { root.VideoModel = choice })
+}
+
+func updateMediaModel(providerName, modelID string, set func(*Root, Current)) (*Root, error) {
 	providerName = strings.TrimSpace(providerName)
 	modelID = strings.TrimSpace(modelID)
 	if providerName == "" || modelID == "" {
@@ -66,7 +75,7 @@ func UpdateImageModel(providerName, modelID string) (*Root, error) {
 		if ProviderByName(root, providerName) == nil {
 			return fmt.Errorf("unknown provider %q", providerName)
 		}
-		root.ImageModel = Current{Provider: providerName, Model: modelID}
+		set(root, Current{Provider: providerName, Model: modelID})
 		return nil
 	})
 }

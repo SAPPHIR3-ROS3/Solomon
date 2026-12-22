@@ -41,6 +41,7 @@ type Env struct {
 	RecordFileChanges                    func([]filechanges.Change, []filechanges.Commit)
 	FileChangesError                     func(error)
 	ChatID                               string
+	CurrentChatID                        func() string
 	ProjHex                              string
 	ProjRoot                             string
 	FileAccess                           string

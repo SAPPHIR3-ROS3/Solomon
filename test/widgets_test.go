@@ -102,8 +102,15 @@ func TestWidgetRejectsNonImagesAndFollowsChatLifecycle(t *testing.T) {
 	if _, err := widgets.Create(widgetTestProject, "chat-1", "", []string{writeWidgetTestImage(t, dir, "a.png"), clip}, time.Now()); err == nil || !strings.Contains(err.Error(), "same kind of media") {
 		t.Fatalf("expected mixed media to be rejected, got %v", err)
 	}
-	if _, err := widgets.Create(widgetTestProject, "chat-1", "", []string{clip, clip}, time.Now()); err == nil || !strings.Contains(err.Error(), "video widgets are not supported yet") {
-		t.Fatalf("expected video widgets to be unsupported, got %v", err)
+	if _, err := widgets.Create(widgetTestProject, "chat-1", "", []string{clip, clip}, time.Now()); err != nil {
+		t.Fatalf("expected a video widget, got %v", err)
+	}
+	song := filepath.Join(dir, "song.mp3")
+	if err := os.WriteFile(song, []byte("not really a song"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := widgets.Create(widgetTestProject, "chat-1", "", []string{song}, time.Now()); err == nil || !strings.Contains(err.Error(), "audio widgets are not supported yet") {
+		t.Fatalf("expected audio widgets to be unsupported, got %v", err)
 	}
 	widget, err := widgets.Create(widgetTestProject, "newchat-1", "", []string{writeWidgetTestImage(t, dir, "fox.png")}, time.Now())
 	if err != nil {

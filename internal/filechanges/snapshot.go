@@ -2,18 +2,14 @@ package filechanges
 
 import (
 	"bytes"
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"fmt"
 	"io"
-	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
-	"time"
 	"unicode/utf8"
 )
 
@@ -23,6 +19,7 @@ type Snapshot struct {
 	files     map[string]bool
 	locations map[string]string
 	digests   map[string][sha256.Size]byte
+	oversized map[string]bool
 }
 
 func (s *Snapshot) Close()                          { _ = os.RemoveAll(s.dir) }
@@ -32,22 +29,22 @@ func Capture(root string) (*Snapshot, error)        { return CapturePaths(root, 
 // CapturePaths snapshots explicit tool targets, including ignored files and
 // files outside the project. No file is ever copied through a ../ temp path.
 func CapturePaths(root string, targets []string) (*Snapshot, error) {
-	return capturePaths(root, targets, nil)
+	return capturePaths(root, targets, nil, nil)
 }
 
 func (s *Snapshot) CaptureAfter(targets []string) (*Snapshot, error) {
-	return capturePaths(s.root, targets, s.files)
+	return capturePaths(s.root, targets, s.files, s.oversized)
 }
 
-func capturePaths(root string, targets []string, previous map[string]bool) (*Snapshot, error) {
+func capturePaths(root string, targets []string, previous, oversized map[string]bool) (*Snapshot, error) {
 	dir, err := os.MkdirTemp("", "solomon-changes-")
 	if err != nil {
 		return nil, err
 	}
-	s := &Snapshot{root: root, dir: dir, files: map[string]bool{}, locations: map[string]string{}, digests: map[string][sha256.Size]byte{}}
+	s := &Snapshot{root: root, dir: dir, files: map[string]bool{}, locations: map[string]string{}, digests: map[string][sha256.Size]byte{}, oversized: map[string]bool{}}
 	paths := map[string]bool{}
 	if len(targets) == 0 {
-		names, err := projectChangePaths(root)
+		names, err := s.folderPaths(root, oversized)
 		if err != nil {
 			s.Close()
 			return nil, err
@@ -65,7 +62,7 @@ func capturePaths(root string, targets []string, previous map[string]bool) (*Sna
 			}
 			info, err := os.Stat(target)
 			if err == nil && info.IsDir() {
-				names, err := projectChangePaths(target)
+				names, err := s.folderPaths(target, oversized)
 				if err != nil {
 					s.Close()
 					return nil, err
@@ -111,7 +108,7 @@ func capturePaths(root string, targets []string, previous map[string]bool) (*Sna
 		}
 		digest := sha256.Sum256([]byte(abs))
 		target := filepath.Join(dir, hex.EncodeToString(digest[:]))
-		content, err := copyChangeFile(source, target)
+		content, err := captureFile(source, target, info)
 		if err != nil {
 			if errors.Is(err, os.ErrPermission) || os.IsNotExist(err) {
 				continue
@@ -125,6 +122,18 @@ func capturePaths(root string, targets []string, previous map[string]bool) (*Sna
 	}
 	return s, nil
 }
+
+// captureFile copies a file, or records only its size and modification time
+// when it is too large to compare line by line. The leading zero byte makes
+// the record compare as a binary file.
+func captureFile(source, target string, info os.FileInfo) ([sha256.Size]byte, error) {
+	if info.Size() <= maxCopiedFileBytes {
+		return copyChangeFile(source, target)
+	}
+	record := fmt.Appendf(nil, "\x00%d %d", info.Size(), info.ModTime().UnixNano())
+	return sha256.Sum256(record), os.WriteFile(target, record, 0600)
+}
+
 func copyChangeFile(source, target string) ([sha256.Size]byte, error) {
 	var digest [sha256.Size]byte
 	in, err := os.Open(source)
@@ -144,53 +153,6 @@ func copyChangeFile(source, target string) ([sha256.Size]byte, error) {
 	}
 	hash.Sum(digest[:0])
 	return digest, closeErr
-}
-func projectChangePaths(root string) ([]string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", "-C", root, "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", ".")
-	started := time.Now()
-	output, commandErr := cmd.Output()
-	logging.ProcessFinished(ctx, cmd, "filechanges.list", started, commandErr)
-	if commandErr == nil {
-		var names []string
-		for _, name := range strings.Split(string(output), "\x00") {
-			if name != "" && !IsInternalSnapshotPath(filepath.Join(root, name)) {
-				names = append(names, filepath.FromSlash(name))
-			}
-		}
-		return names, nil
-	}
-	logging.Diagnostic("file change tracking filesystem fallback", map[string]any{"reason": "git_failed"})
-	var names []string
-	home, _ := os.UserHomeDir()
-	shallow := filepath.Clean(root) == filepath.Clean(home) || filepath.Clean(root) == string(filepath.Separator)
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			if errors.Is(err, os.ErrPermission) {
-				if d != nil && d.IsDir() {
-					return filepath.SkipDir
-				}
-				return nil
-			}
-			return err
-		}
-		if d.IsDir() {
-			if (shallow && path != root) || skipSnapshotDirectory(d.Name()) {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if d.Type().IsRegular() {
-			rel, err := filepath.Rel(root, path)
-			if err != nil {
-				return err
-			}
-			names = append(names, rel)
-		}
-		return nil
-	})
-	return names, err
 }
 
 type Change struct {
@@ -235,17 +197,6 @@ func ParsePatch(name string, output []byte) Change {
 		}
 	}
 	return c
-}
-
-func skipSnapshotDirectory(name string) bool {
-	if strings.HasPrefix(name, "solomon-changes-") {
-		return true
-	}
-	switch name {
-	case ".git", ".solomon", ".cache", ".local", "node_modules", ".venv", "venv":
-		return true
-	}
-	return false
 }
 
 // sparseLogText accepts UTF-8 text with zero-filled holes, not arbitrary binary

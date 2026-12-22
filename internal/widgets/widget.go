@@ -17,9 +17,12 @@ import (
 
 const (
 	TypeGallery  = "gallery"
+	TypeVideo    = "video"
+	TypeHTML     = "html"
 	IDLength     = 8
 	MaxItems     = 100
-	MaxItemBytes = 64 << 20
+	MaxItemBytes = 256 << 20
+	MaxPageBytes = 8 << 20
 )
 
 var ErrNotFound = errors.New("widget not found")
@@ -65,20 +68,36 @@ func Create(projectHex, chatID, title string, sources []string, now time.Time) (
 	if len(sources) > MaxItems {
 		return Widget{}, fmt.Errorf("at most %d items are allowed", MaxItems)
 	}
-	dir, err := Dir(projectHex, chatID)
-	if err != nil {
-		return Widget{}, err
-	}
-	widget := Widget{Title: strings.TrimSpace(title), CreatedAt: now.UTC().Truncate(time.Second)}
+	items := make([]Item, len(sources))
 	contents := make([][]byte, len(sources))
 	for i, source := range sources {
 		item, data, err := readItem(source)
 		if err != nil {
 			return Widget{}, err
 		}
-		widget.Items = append(widget.Items, item)
-		contents[i] = data
+		if dir, err := MediaDir(projectHex, chatID); err == nil && filepath.Dir(source) == dir {
+			item.Source = MediaScheme + item.Name
+		}
+		items[i], contents[i] = item, data
 	}
+	return record(projectHex, chatID, title, items, contents, now)
+}
+
+// CreatePage records a widget showing an HTML page given as text.
+func CreatePage(projectHex, chatID, title, html string, now time.Time) (Widget, error) {
+	if strings.TrimSpace(html) == "" {
+		return Widget{}, errors.New("the HTML page is empty")
+	}
+	data := []byte(html)
+	return record(projectHex, chatID, title, []Item{newItem("page.html", "", data)}, [][]byte{data}, now)
+}
+
+func record(projectHex, chatID, title string, items []Item, contents [][]byte, now time.Time) (Widget, error) {
+	dir, err := Dir(projectHex, chatID)
+	if err != nil {
+		return Widget{}, err
+	}
+	widget := Widget{Title: strings.TrimSpace(title), CreatedAt: now.UTC().Truncate(time.Second), Items: items}
 	widget.Type, err = typeOf(widget.Items)
 	if err != nil {
 		return Widget{}, err
@@ -117,16 +136,19 @@ func readItem(source string) (Item, []byte, error) {
 	if err != nil {
 		return Item{}, nil, err
 	}
+	return newItem(filepath.Base(source), source, data), data, nil
+}
+
+func newItem(name, source string, data []byte) Item {
 	sum := sha256.Sum256(data)
 	hash := hex.EncodeToString(sum[:])
-	name := filepath.Base(source)
 	item := Item{Name: name, Source: source, MIME: mediaMIME(name, http.DetectContentType(data)), Size: int64(len(data)), SHA256: hash}
 	item.File = hash + strings.ToLower(filepath.Ext(name))
 	if kindOf(item) == KindImage {
 		item.File = hash + imagegen.Extension(data)
 		item.Width, item.Height, _ = imagegen.Dimensions(data)
 	}
-	return item, data, nil
+	return item
 }
 
 // newID takes the first IDLength hex digits of the widget's SHA-256, appending

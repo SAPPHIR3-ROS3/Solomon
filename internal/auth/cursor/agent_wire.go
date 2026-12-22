@@ -22,6 +22,8 @@ type agentWireField struct {
 	value  uint64
 }
 
+const agentStartedAtField = 25
+
 func agentWireFields(data []byte) ([]agentWireField, error) {
 	var fields []agentWireField
 	for len(data) > 0 {
@@ -134,7 +136,7 @@ func decodeAgentInteraction(data []byte) AgentEvent {
 	if err != nil {
 		return AgentEvent{Err: fmt.Errorf("Cursor Agent interaction decode: %w", err)}
 	}
-	update, ok := lastAgentWireField(fields, func(int) bool { return true })
+	update, ok := lastAgentWireField(fields, func(number int) bool { return number != agentStartedAtField })
 	if !ok {
 		return AgentEvent{Unknown: "interaction:empty"}
 	}
@@ -149,6 +151,8 @@ func decodeAgentInteraction(data []byte) AgentEvent {
 			return AgentEvent{Text: text}
 		}
 		return AgentEvent{Thinking: text}
+	case 3:
+		return decodeAgentCompletedTool(update.bytes)
 	case 14:
 		usageFields, err := agentWireFields(update.bytes)
 		if err != nil {
@@ -211,14 +215,16 @@ func decodeAgentQuery(data []byte) AgentEvent {
 	if !ok {
 		return AgentEvent{Unknown: "query:empty"}
 	}
-	kind := 0
+	kind, description := 0, ""
 	switch query.number {
 	case 2, 9:
 		kind = query.number
 	case 3, 4, 5, 6, 7:
 		kind = query.number
+	case agentImageQuery:
+		kind, description = query.number, agentImageDescription(query.bytes)
 	}
-	return AgentEvent{Query: &AgentQueryRequest{ID: uint32(agentWireVarint(fields, 1)), Kind: kind}}
+	return AgentEvent{Query: &AgentQueryRequest{ID: uint32(agentWireVarint(fields, 1)), Kind: kind, Description: description}}
 }
 
 func decodeAgentKV(data []byte) AgentEvent {
@@ -297,6 +303,11 @@ func decodeAgentExec(data []byte) AgentEvent {
 		request.Kind = "precheck_web_fetch"
 	default:
 		return AgentEvent{Unknown: describeUnknownAgentExec(message)}
+	}
+	if request.Kind == "read" || request.Kind == "write" {
+		if err := request.decodeFile(message.bytes); err != nil {
+			return AgentEvent{Err: err}
+		}
 	}
 	return AgentEvent{Native: request}
 }

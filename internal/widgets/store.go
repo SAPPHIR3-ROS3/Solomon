@@ -21,6 +21,10 @@ const (
 
 // Dir is the folder holding the widgets of a conversation.
 func Dir(projectHex, chatID string) (string, error) {
+	return chatFolder(projectHex, chatID, dirName)
+}
+
+func chatFolder(projectHex, chatID, name string) (string, error) {
 	if chatID == "" || filepath.Base(chatID) != chatID || chatID == "." || chatID == ".." {
 		return "", errors.New("widgets need a saved chat")
 	}
@@ -28,7 +32,7 @@ func Dir(projectHex, chatID string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(chats, chatID, dirName), nil
+	return filepath.Join(chats, chatID, name), nil
 }
 
 // List returns the widgets of a conversation in creation order.
@@ -90,40 +94,30 @@ func Verify(projectHex, chatID string, widget Widget) error {
 	return nil
 }
 
-// RenameChat moves the widgets when a chat gets its final ID.
+// RenameChat moves the widgets and media when a chat gets its final ID.
 func RenameChat(projectHex, oldID, newID string) error {
-	from, err := Dir(projectHex, oldID)
-	if err != nil {
-		return err
+	var failures []error
+	for _, name := range []string{dirName, mediaDirName} {
+		failures = append(failures, moveFolder(projectHex, oldID, newID, name))
 	}
-	to, err := Dir(projectHex, newID)
-	if err != nil {
-		return err
+	if folder, err := chatFolder(projectHex, oldID, ""); err == nil {
+		_ = os.Remove(folder)
 	}
-	if _, err := os.Stat(from); errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
-		return err
-	}
-	if err := os.Rename(from, to); err != nil {
-		return err
-	}
-	_ = os.Remove(filepath.Dir(from))
-	return nil
+	return errors.Join(failures...)
 }
 
-// RemoveChat deletes the widgets of a conversation.
+// RemoveChat deletes the widgets and media of a conversation.
 func RemoveChat(projectHex, chatID string) error {
-	dir, err := Dir(projectHex, chatID)
+	folder, err := chatFolder(projectHex, chatID, "")
 	if err != nil {
 		return err
 	}
-	if err := os.RemoveAll(dir); err != nil {
-		return err
+	var failures []error
+	for _, name := range []string{dirName, mediaDirName} {
+		failures = append(failures, os.RemoveAll(filepath.Join(folder, name)))
 	}
-	_ = os.Remove(filepath.Dir(dir))
-	return nil
+	_ = os.Remove(folder)
+	return errors.Join(failures...)
 }
 
 func withLock(dir string, fn func() error) error {

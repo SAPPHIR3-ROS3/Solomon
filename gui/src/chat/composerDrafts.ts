@@ -69,6 +69,12 @@ export function clearComposerDraft(key: string) {
   writeDraft(key, empty());
 }
 
+export function updateComposerText(key: string, update: (text: string) => string) {
+  const current = readComposerDraft(key);
+  const text = update(current.text);
+  if (text !== current.text) writeDraft(key, { ...current, text });
+}
+
 export function useComposerDraft(key: string) {
   return useSyncExternalStore(subscribe, () => readComposerDraft(key), () => serverDraft);
 }

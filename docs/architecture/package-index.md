@@ -91,7 +91,8 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/sandbox/worker/` | `solomon sandbox-worker` serve loop | [Plan vs build](plan-vs-build.md) |
 | `internal/tooloutput/` | Tool result truncation and spill to `temp/` | [Supporting packages](supporting-packages.md) |
 | `internal/tooloutput/process/` | Cross-process temp cleanup coordination | [Supporting packages](supporting-packages.md) |
-| `internal/imagegen/` | Image generation through provider image APIs and project storage | [LLM layer](llm-layer.md) |
+| `internal/imagegen/` | Image generation through provider image APIs | [LLM layer](llm-layer.md) |
+| `internal/videogen/` | Video generation through asynchronous video APIs and video model detection | [LLM layer](llm-layer.md) |
 | `internal/widgets/` | Chat widgets: hashed copies of media shown inside replies | [Sessions and storage](sessions-and-storage.md) |
 | `internal/imagepreview/` | Fractional block image rendering | [Image previews](../user-guide/image-previews.md) |
 | `internal/mediaartifact/` | Media descriptors and persistent snapshots | [Image previews](../user-guide/image-previews.md) |
@@ -237,6 +238,7 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/filechanges/` | Feature |
 | `internal/gitignore/` | Feature |
 | `internal/imagegen/` | Feature |
+| `internal/videogen/` | Feature |
 | `internal/instructions/` | Feature |
 | `internal/integrations/claude/` | Integration |
 | `internal/integrations/cursor/` | Integration |

@@ -73,6 +73,9 @@ func (config protectedConfig) denied() error {
 }
 
 func checkedMutationPath(env *Env, path string) (string, error) {
+	if isChatMedia(path) {
+		return "", errChatMediaReadOnly
+	}
 	location, err := jailedPath(env, path)
 	if err != nil {
 		return "", err

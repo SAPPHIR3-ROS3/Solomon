@@ -188,7 +188,7 @@ func (a *chatAPI) handleProjectRoute(w http.ResponseWriter, r *http.Request) {
 				writeAPIError(w, http.StatusBadRequest, errors.New("invalid media index"))
 				return
 			}
-			a.handleChatMedia(w, projectID, chatID, messageIndex, mediaIndex)
+			a.handleChatMedia(w, r, projectID, chatID, messageIndex, mediaIndex)
 			return
 		}
 	case "widgets":

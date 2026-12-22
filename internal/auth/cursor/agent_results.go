@@ -49,7 +49,7 @@ func (s *AgentSession) RejectQuery(query AgentQueryRequest) error {
 	reason := "Interactive native tools are unavailable; use Solomon's provided MCP tools."
 	var result []byte
 	switch query.Kind {
-	case 2, 4, 5, 6, 9:
+	case 2, 4, 5, 6, 9, agentImageQuery:
 		result = pbBytes(2, pbString(1, reason))
 	case 3:
 		result = pbBytes(1, pbBytes(3, pbString(1, reason)))

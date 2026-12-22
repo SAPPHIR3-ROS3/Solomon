@@ -52,7 +52,7 @@ func NewGenerator(p *config.Provider, client openai.Client, httpClient *http.Cli
 	case p.IsChatGPTSub():
 		return &imagesAPI{client: client, httpClient: httpClient, jsonEdits: true, promptAspect: true, routeBase: codexImagesBase(p.BaseURL)}, nil
 	case isOpenRouter(p.BaseURL):
-		return &openRouterAPI{client: client}, nil
+		return &openRouterAPI{client: client, httpClient: httpClient}, nil
 	case p.IsClaudeSub(), p.IsCursorSub(), p.IsAnthropic():
 		return nil, fmt.Errorf("image generation is not supported for provider %s", p.Name)
 	default:
@@ -85,7 +85,8 @@ func LoadReference(path string) (Reference, error) {
 	return Reference{Data: data, MIME: http.DetectContentType(data), Name: filepath.Base(path)}, nil
 }
 
-func (r Reference) dataURL() string {
+// DataURL encodes the image as a base64 data URL.
+func (r Reference) DataURL() string {
 	return "data:" + r.MIME + ";base64," + base64.StdEncoding.EncodeToString(r.Data)
 }
 

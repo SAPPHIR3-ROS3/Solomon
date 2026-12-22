@@ -14,6 +14,8 @@ import (
 
 var imgLiteralBracketRegexp = regexp.MustCompile(`\[img-[^\]]*\]?`)
 
+var quotedImgLiteralRegexp = regexp.MustCompile("`\\[img-[^\\]`]*\\]`")
+
 var summaryImgWorkflowLineRegexp = regexp.MustCompile(`(?i)(tag immagine|\[img-|imageplaceholder|jumpleftoverimgtag|paste.*immag|placeholder.*immag)`)
 
 func StripUnresolvedImgPlaceholders(content string, imageFiles map[int]string) string {
@@ -66,7 +68,7 @@ func StripAllImgPlaceholderLiterals(content string) string {
 				continue
 			}
 		}
-		lines[index] = strings.ReplaceAll(imgLiteralBracketRegexp.ReplaceAllString(line, ""), "``", "")
+		lines[index] = imgLiteralBracketRegexp.ReplaceAllString(quotedImgLiteralRegexp.ReplaceAllString(line, ""), "")
 	}
 	return strings.Join(lines, "\n")
 }

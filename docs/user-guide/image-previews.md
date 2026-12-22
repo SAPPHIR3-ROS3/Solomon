@@ -72,6 +72,14 @@ shows `+N`. Replays from `/resume`, checkpoints and `/regenerate` render widgets
 the same way. A widget whose stored files changed, or an unknown ID, prints a
 warning line instead.
 
+HTML widgets (mockups and small interactive pages) run inside the reply in the
+web GUI and desktop app, with a button to expand them. Choosing something in one
+can fill the message box, which you review and send. The terminal prints the
+path of the page to open in a browser.
+
+Video widgets play inside the reply in the web GUI and desktop app. The terminal
+prints the path of each video to open in a player.
+
 `/widget <id> [n]` opens a fullscreen carousel starting at item `n` (default
 1): `←`/`→` (or `h`/`l`) browse, `q`, `Esc` or `Enter` close and restore the
 screen. Without a terminal, or with previews off, the block stays plain text.

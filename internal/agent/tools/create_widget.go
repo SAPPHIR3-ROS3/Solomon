@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -10,18 +11,24 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets"
 )
 
-const createWidgetDescription = "Create a widget that shows local files to the user inside your reply. Give the item paths in display order and an optional title. All items must be the same kind of media (image, video, audio or 3D), otherwise the call fails; currently only images are supported, shown as a gallery with a carousel. The files are copied into the conversation and pinned by SHA-256, so the widget always shows exactly these contents; if a copy changes the widget becomes invalid and must be created again. Nothing is shown until you write the returned embed block on its own lines in your reply, where you want it to appear: ```widget, then the ID, then ```. An ID can be shown again anywhere later in the same conversation, including delegated chats. WidgetRequest fields: Items []string, Title. Widget fields: ID, Type, Title, CreatedAt, Embed, Items []WidgetItem{Name, Path, MIME, Width, Height, SizeBytes, SHA256}."
+const createWidgetDescription = "Create a widget shown to the user inside your reply. Give either HTML or Items, plus an optional title. " +
+	"HTML is one self-contained page (or fragment) shown live in the chat: use it for UI mockups and prototypes, and for small interactive pieces such as choices, forms, sliders or calculators. It runs isolated and without network: inline all CSS and JavaScript and embed images as data URIs. It starts from the app's dark theme with a transparent background and the CSS variables --color-canvas, --color-surface, --color-surface-raised, --color-border, --color-text, --color-text-muted, --color-accent, --color-accent-contrast, --color-danger and --color-success; a mockup with its own look must set its own background and colors. The frame follows the content height until it fills the visible chat area (often 500 to 800px), then scrolls inside, so size the page in px rather than vh, and make it work from 320px wide. The page has no margin, so add padding when the content should not touch the frame. From a click or other user action, the page can call solomon.reply(text) to put text in the message box, which the user reviews and sends; the page state is not saved. " +
+	"Items are file paths in display order, including the chat:// paths returned by generateImage, cropImage and generateVideo: images, shown as a gallery with a carousel, videos (MP4 or WebM), shown as players, or a single .html file. All items must be the same kind of media, otherwise the call fails. " +
+	"Contents are copied into the conversation, not into the project, and pinned by SHA-256, so the widget always shows exactly these contents; if a copy changes the widget becomes invalid and must be created again. Use exportMedia to save a widget as files. Nothing is shown until you write the returned embed block on its own lines in your reply, where you want it to appear: ```widget, then the ID, then ```. An ID can be shown again anywhere later in the same conversation, including delegated chats. WidgetRequest fields: Items []string, HTML, Title. Widget fields: ID, Type, Title, CreatedAt, Embed, Items []WidgetItem{Name, Path, MIME, Width, Height, SizeBytes, SHA256}."
 
 const listWidgetsDescription = "List the widgets of this conversation, oldest first, with their embed block and whether their files are still intact. Show one again by writing its embed block in your reply; an invalid widget must be created again. Widgets fields: Widgets []Widget{ID, Type, Title, CreatedAt, Embed, Valid, Error, Items}, Count."
 
+var errNoSavedChat = errors.New("widgets and generated media need a saved chat")
+
 type createWidgetArgs struct {
 	Items []string `json:"items"`
+	HTML  string   `json:"html"`
 	Title string   `json:"title"`
 }
 
 type widgetItemResult struct {
 	Name      string `json:"name"`
-	Path      string `json:"path"`
+	Path      string `json:"path,omitempty"`
 	MIME      string `json:"mime"`
 	Width     int    `json:"width,omitempty"`
 	Height    int    `json:"height,omitempty"`
@@ -49,18 +56,10 @@ func execCreateWidget(_ context.Context, env *Env, raw json.RawMessage) (any, er
 	if err != nil {
 		return nil, fmt.Errorf("createWidget: %w", err)
 	}
-	sources := make([]string, 0, len(args.Items))
-	for _, item := range args.Items {
-		if strings.TrimSpace(item) == "" {
-			return nil, fmt.Errorf("createWidget: item paths must not be empty")
-		}
-		path, err := jailedPath(env, item)
-		if err != nil {
-			return nil, err
-		}
-		sources = append(sources, path)
+	if args.HTML != "" && len(args.Items) > 0 {
+		return nil, fmt.Errorf("createWidget: give either html or items, not both")
 	}
-	widget, err := widgets.Create(projectHex, chatID, args.Title, sources, time.Now())
+	widget, err := createWidget(env, projectHex, chatID, args)
 	if err != nil {
 		return nil, fmt.Errorf("createWidget: %w", err)
 	}
@@ -74,6 +73,24 @@ func execCreateWidget(_ context.Context, env *Env, raw json.RawMessage) (any, er
 		"items":      result.Items,
 		"content":    fmt.Sprintf("Created %s widget %s with %d item(s). To show it, write this block on its own lines in your reply:\n%s", widget.Type, widget.ID, len(widget.Items), result.Embed),
 	}, nil
+}
+
+func createWidget(env *Env, projectHex, chatID string, args createWidgetArgs) (widgets.Widget, error) {
+	if args.HTML != "" {
+		return widgets.CreatePage(projectHex, chatID, args.Title, args.HTML, time.Now())
+	}
+	sources := make([]string, 0, len(args.Items))
+	for _, item := range args.Items {
+		if strings.TrimSpace(item) == "" {
+			return widgets.Widget{}, fmt.Errorf("item paths must not be empty")
+		}
+		path, err := jailedPath(env, item)
+		if err != nil {
+			return widgets.Widget{}, err
+		}
+		sources = append(sources, path)
+	}
+	return widgets.Create(projectHex, chatID, args.Title, sources, time.Now())
 }
 
 func execListWidgets(_ context.Context, env *Env, _ json.RawMessage) (any, error) {
@@ -100,16 +117,27 @@ func execListWidgets(_ context.Context, env *Env, _ json.RawMessage) (any, error
 }
 
 func widgetChat(env *Env) (string, string, error) {
-	if env == nil || env.ProjHex == "" || env.ChatID == "" {
-		return "", "", fmt.Errorf("widgets need a saved chat")
+	if env == nil {
+		return "", "", errNoSavedChat
 	}
-	return env.ProjHex, widgets.RootChat(env.ProjHex, env.ChatID), nil
+	chatID := env.ChatID
+	if env.CurrentChatID != nil {
+		chatID = env.CurrentChatID()
+	}
+	if env.ProjHex == "" || chatID == "" {
+		return "", "", errNoSavedChat
+	}
+	return env.ProjHex, widgets.RootChat(env.ProjHex, chatID), nil
 }
 
 func widgetToResult(env *Env, widget widgets.Widget) widgetResult {
 	result := widgetResult{ID: widget.ID, Type: widget.Type, Title: widget.Title, CreatedAt: widget.CreatedAt, Embed: widgets.Embed(widget.ID), Items: make([]widgetItemResult, 0, len(widget.Items))}
 	for _, item := range widget.Items {
-		result.Items = append(result.Items, widgetItemResult{Name: item.Name, Path: displayPath(env, item.Source), MIME: item.MIME, Width: item.Width, Height: item.Height, SizeBytes: item.Size, SHA256: item.SHA256})
+		path := ""
+		if item.Source != "" {
+			path = displayPath(env, item.Source)
+		}
+		result.Items = append(result.Items, widgetItemResult{Name: item.Name, Path: path, MIME: item.MIME, Width: item.Width, Height: item.Height, SizeBytes: item.Size, SHA256: item.SHA256})
 	}
 	return result
 }

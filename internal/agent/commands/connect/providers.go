@@ -108,6 +108,9 @@ func chatGPTSubPinRank(id string) int {
 
 func listCursorSubModels(ctx context.Context, cfg *config.Root, p *config.Provider) ([]string, error) {
 	ids, _, err := listCursorSubCatalog(ctx, cfg, p)
+	if err == nil && !slices.Contains(ids, imagegen.CursorModel) {
+		ids = append(slices.Clone(ids), imagegen.CursorModel)
+	}
 	return ids, err
 }
 

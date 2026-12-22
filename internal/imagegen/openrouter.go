@@ -3,12 +3,19 @@ package imagegen
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"strings"
 
 	"github.com/openai/openai-go/v2"
 )
 
+// openRouterRouterPrefix marks the routers, which choose a chat model and are
+// not served by the image route.
+const openRouterRouterPrefix = "openrouter/"
+
 type openRouterAPI struct {
-	client openai.Client
+	client     openai.Client
+	httpClient *http.Client
 }
 
 type openRouterResponse struct {
@@ -25,9 +32,34 @@ type openRouterResponse struct {
 }
 
 func (a *openRouterAPI) Generate(ctx context.Context, req Request) (Image, error) {
+	if strings.HasPrefix(req.Model, openRouterRouterPrefix) {
+		return a.generateInChat(ctx, req)
+	}
+	body := map[string]any{"model": req.Model, "prompt": req.Prompt, "n": 1}
+	if !req.Aspect.IsZero() {
+		body["aspect_ratio"] = req.Aspect.String()
+	}
+	if req.Quality != "" {
+		body["quality"] = req.Quality
+	}
+	if len(req.References) > 0 {
+		references := make([]map[string]any, 0, len(req.References))
+		for _, ref := range req.References {
+			references = append(references, map[string]any{"type": "image_url", "image_url": map[string]string{"url": ref.DataURL()}})
+		}
+		body["input_references"] = references
+	}
+	var res imagesResponse
+	if err := a.client.Post(ctx, "images", body, &res); err != nil {
+		return Image{}, err
+	}
+	return (&imagesAPI{httpClient: a.httpClient}).decode(ctx, res, req.Model)
+}
+
+func (a *openRouterAPI) generateInChat(ctx context.Context, req Request) (Image, error) {
 	content := []map[string]any{{"type": "text", "text": req.Prompt}}
 	for _, ref := range req.References {
-		content = append(content, map[string]any{"type": "image_url", "image_url": map[string]string{"url": ref.dataURL()}})
+		content = append(content, map[string]any{"type": "image_url", "image_url": map[string]string{"url": ref.DataURL()}})
 	}
 	body := map[string]any{
 		"model":      req.Model,

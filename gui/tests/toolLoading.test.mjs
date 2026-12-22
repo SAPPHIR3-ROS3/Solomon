@@ -76,3 +76,9 @@ test("an incomplete tool start immediately renders a loading card and fills the 
   assert.match(filled, /List files/);
   assert.doesNotMatch(filled, /Loading tool call/);
 });
+
+test("generated videos are told apart from images", () => {
+  const tool = toolCallFromPayload({ id: "call", name: "orchestrate", status: "success", images: [
+    { mime: "video/mp4", name: "fox.mp4", url: "/__solomon/a" }, { mime: "image/png", name: "fox.png", url: "/__solomon/b" }] }, 0);
+  assert.deepEqual(tool.images.map(image => image.kind), ["video", undefined]);
+});

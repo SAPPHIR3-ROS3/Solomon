@@ -99,10 +99,17 @@ func WriteAttachments(ctx context.Context, w io.Writer, attachments []images.Att
 			break
 		}
 		key := mediaartifact.LocalPath(a.Path, "")
+		if key == "" {
+			key = a.Path
+		}
 		if seen[key] {
 			continue
 		}
 		seen[key] = true
+		if a.MediaType == "video" && len(a.Data) == 0 {
+			fmt.Fprintf(w, "  Video: %s\n", safe(a.Path))
+			continue
+		}
 		writePreview(ctx, w, a.Path, a.MediaType, func() (image.Image, error) { return imagepreview.Decode(bytes.NewReader(a.Data)) })
 	}
 	return seen

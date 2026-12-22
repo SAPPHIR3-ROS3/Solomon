@@ -20,6 +20,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/anthropic"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/videogen"
 	"github.com/openai/openai-go/v2"
 	"github.com/openai/openai-go/v2/option"
 )
@@ -98,7 +99,11 @@ func NewImageGenerator(ctx context.Context, cfg *config.Root, p *config.Provider
 	if p == nil {
 		return nil, fmt.Errorf("provider is required")
 	}
-	if p.IsCursorSub() || p.IsClaudeSub() || p.EffectiveAPIProtocol() == config.APIProtocolAnthropic {
+	if p.IsCursorSub() {
+		config.EnsureCursorSubBaseURL(p)
+		return cursorImageGenerator{backend: &cursorSubBackend{cfg: cfg, provider: p}}, nil
+	}
+	if p.IsClaudeSub() || p.EffectiveAPIProtocol() == config.APIProtocolAnthropic {
 		return nil, fmt.Errorf("provider %q does not support image generation", p.Name)
 	}
 	imageHTTPClient := &http.Client{Transport: networkhttp.NewDefaultTransport(), Timeout: imageRequestTimeout}
@@ -107,6 +112,21 @@ func NewImageGenerator(ctx context.Context, cfg *config.Root, p *config.Provider
 		return nil, err
 	}
 	return imagegen.NewGenerator(p, client, imageHTTPClient)
+}
+
+// NewVideoGenerator builds a video generator for p.
+func NewVideoGenerator(ctx context.Context, cfg *config.Root, p *config.Provider) (*videogen.Generator, error) {
+	if p == nil {
+		return nil, fmt.Errorf("provider is required")
+	}
+	if p.IsChatGPTSub() || p.IsCursorSub() || p.IsClaudeSub() || p.EffectiveAPIProtocol() == config.APIProtocolAnthropic {
+		return nil, fmt.Errorf("provider %q does not support video generation", p.Name)
+	}
+	client, err := newOpenAIClient(ctx, cfg, p, &http.Client{Transport: networkhttp.NewDefaultTransport(), Timeout: imageRequestTimeout})
+	if err != nil {
+		return nil, err
+	}
+	return videogen.NewGenerator(p, client)
 }
 
 func newOpenAIClient(ctx context.Context, cfg *config.Root, p *config.Provider, httpClient *http.Client) (openai.Client, error) {
