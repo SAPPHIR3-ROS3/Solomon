@@ -86,6 +86,7 @@ func quotaBarsFromClaudePayload(payload any) []apiQuotaBar {
 			bars = append(bars, bar)
 		}
 	}
+	bars = append(bars, quotaBarsFromClaudeResets(payload)...)
 	return uniqueQuotaBars(bars)
 }
 

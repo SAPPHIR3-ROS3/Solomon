@@ -108,7 +108,7 @@ export type ProviderQuota = {
 };
 
 export async function consumeProviderReset(provider: string, idempotencyKey: string): Promise<string> {
-  const response = await sendJSON("/__solomon/provider-quotas/reset", { provider, idempotencyKey }, { signal: AbortSignal.timeout(20000) });
+  const response = await sendJSON("/__solomon/provider-quotas/reset", { provider, idempotencyKey }, { signal: AbortSignal.timeout(50000) });
   const payload = await response.json();
   if (!response.ok) throw new Error(payload.error || "Unable to use reset.");
   if (!["reset", "already_redeemed", "nothing_to_reset", "no_credit"].includes(payload.code)) throw new Error("Unexpected reset response.");

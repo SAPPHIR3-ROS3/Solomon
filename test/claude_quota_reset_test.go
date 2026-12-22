@@ -1,0 +1,144 @@
+package test
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/quota"
+)
+
+const claudeResetKey = "11111111-2222-4333-8444-555555555555"
+
+type claudeResetStub struct {
+	t       *testing.T
+	block   string
+	answers []string
+	usage   int
+	claims  []map[string]string
+}
+
+func (s *claudeResetStub) RoundTrip(r *http.Request) (*http.Response, error) {
+	if !strings.HasPrefix(r.Header.Get("User-Agent"), "claude-cli/") || r.Header.Get("Authorization") != "Bearer fixture" {
+		s.t.Fatalf("unexpected identity: %v", r.Header)
+	}
+	status, body := http.StatusOK, ""
+	switch r.Method + " " + r.URL.RequestURI() {
+	case "GET /api/oauth/usage?cedar_ember=1&skip_spend=1":
+		s.usage++
+		body = `{"five_hour":{"utilization":8},"cedar_ember":` + s.block + `}`
+	case "GET /api/oauth/profile":
+		body = `{"organization":{"uuid":"org-1"}}`
+	case "POST /api/organizations/org-1/reset_rate_limits":
+		var claim map[string]string
+		if err := json.NewDecoder(r.Body).Decode(&claim); err != nil {
+			s.t.Fatal(err)
+		}
+		s.claims = append(s.claims, claim)
+		body, s.answers = s.answers[0], s.answers[1:]
+		if body == "" {
+			status, body = http.StatusBadGateway, `{"error":"lost"}`
+		}
+	default:
+		s.t.Fatalf("unexpected request: %s %s", r.Method, r.URL)
+	}
+	return &http.Response{StatusCode: status, Status: http.StatusText(status), Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+}
+
+func newClaudeResetStub(t *testing.T, block string, answers ...string) (*claudeResetStub, *http.Client) {
+	t.Helper()
+	setSolomonHome(t, t.TempDir())
+	quota.ResetClaudeUsageForTest()
+	t.Cleanup(quota.ResetClaudeUsageForTest)
+	stub := &claudeResetStub{t: t, block: block, answers: answers}
+	return stub, &http.Client{Transport: stub}
+}
+
+const claudeResetBlock = `{"eligible":true,"at_limit":false,"next_grant_id":"full","grants":[
+	{"id":"early","label":"Early","resets_left":1,"ends_at":"2099-01-01T00:00:00Z","usable_now":true,"use_requires_limit":false},
+	{"id":"full","label":"Full reset","resets_left":2,"ends_at":"2099-02-01T00:00:00+00:00","usable_now":true,"use_requires_limit":false},
+	{"id":"limit-only","resets_left":1,"usable_now":true},
+	{"id":"paused","resets_left":1,"usable_now":true,"use_requires_limit":false,"paused":true},
+	{"id":"expired","resets_left":1,"ends_at":"2020-01-01T00:00:00Z","usable_now":true,"use_requires_limit":false}]}`
+
+func TestClaudeBankedResetAvailability(t *testing.T) {
+	for _, test := range []struct {
+		name, block, detail string
+		available           int
+		shown               bool
+	}{
+		{"usable", claudeResetBlock, "3 available · 2 not usable now · nearest expires ", 3, true},
+		{"none", `{"eligible":true,"grants":[]}`, "0 available", 0, true},
+		{"ineligible", `{"eligible":false,"ineligible_reason":"surface","grants":[]}`, "", 0, false},
+		{"malformed", `{"eligible":true,"grants":"none"}`, "", 0, false},
+		{"missing", `null`, "", 0, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var payload any
+			if err := json.Unmarshal([]byte(`{"five_hour":{"utilization":8},"cedar_ember":`+test.block+`}`), &payload); err != nil {
+				t.Fatal(err)
+			}
+			bars := quota.QuotaBarsForTest(payload, "claude")
+			if !test.shown {
+				if len(bars) != 1 {
+					t.Fatalf("unexpected bars: %#v", bars)
+				}
+				return
+			}
+			if len(bars) != 2 || bars[1].Label != "Banked resets" || bars[1].AvailableResets != test.available || !strings.HasPrefix(bars[1].Detail, test.detail) {
+				t.Fatalf("unexpected bars: %#v", bars)
+			}
+		})
+	}
+}
+
+func TestClaudeBankedResetOutcomes(t *testing.T) {
+	for result, want := range map[string]string{"reset": "reset", "already_used": "no_credit", "not_limited": "nothing_to_reset", "cooldown": "", "ineligible": "", "unavailable": "", "unexpected": ""} {
+		t.Run(result, func(t *testing.T) {
+			stub, client := newClaudeResetStub(t, claudeResetBlock, `{"result":"`+result+`"}`)
+			got, err := quota.ConsumeClaudeResetForTest(context.Background(), client, "fixture", claudeResetKey, time.Now())
+			if got != want || (err != nil) != (want == "") {
+				t.Fatalf("got %q, %v", got, err)
+			}
+			if len(stub.claims) != 1 || len(stub.claims[0]) != 3 || stub.claims[0]["program"] != "cedar_ember" || stub.claims[0]["grant_id"] != "full" || stub.claims[0]["request_id"] != claudeResetKey {
+				t.Fatalf("unexpected claims: %v", stub.claims)
+			}
+		})
+	}
+}
+
+func TestClaudeBankedResetRetryKeepsGrantAndRefreshesUsage(t *testing.T) {
+	stub, client := newClaudeResetStub(t, claudeResetBlock, "", `{"result":"already_used"}`)
+	start := time.Now()
+	if _, err := quota.ConsumeClaudeResetForTest(context.Background(), client, "fixture", claudeResetKey, start); err == nil {
+		t.Fatal("accepted a lost answer")
+	}
+	stub.block = strings.Replace(claudeResetBlock, `"next_grant_id":"full"`, `"next_grant_id":"early"`, 1)
+	later := start.Add(6 * time.Minute)
+	quota.ClaudeUsageForTest(context.Background(), client, "fixture", later)
+	quota.ResetClaudeUsageForTest()
+	got, err := quota.ConsumeClaudeResetForTest(context.Background(), client, "fixture", claudeResetKey, later)
+	if err != nil || got != "already_redeemed" {
+		t.Fatalf("got %q, %v", got, err)
+	}
+	if len(stub.claims) != 2 || stub.claims[1]["grant_id"] != "full" || stub.claims[1]["request_id"] != claudeResetKey {
+		t.Fatalf("retry changed the claim: %v", stub.claims)
+	}
+	reads := stub.usage
+	quota.ClaudeUsageForTest(context.Background(), client, "fixture", later)
+	if stub.usage != reads+1 {
+		t.Fatal("usage was not refreshed after the reset")
+	}
+}
+
+func TestClaudeBankedResetWithoutCreditSendsNoClaim(t *testing.T) {
+	stub, client := newClaudeResetStub(t, `{"eligible":true,"grants":[]}`)
+	got, err := quota.ConsumeClaudeResetForTest(context.Background(), client, "fixture", claudeResetKey, time.Now())
+	if err != nil || got != "no_credit" || len(stub.claims) != 0 {
+		t.Fatalf("got %q, %v, claims %v", got, err, stub.claims)
+	}
+}

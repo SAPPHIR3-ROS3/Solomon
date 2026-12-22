@@ -33,6 +33,8 @@ type apiProviderQuota struct {
 	Error      string        `json:"error,omitempty"`
 	CanRelogin bool          `json:"canRelogin,omitempty"`
 	Bars       []apiQuotaBar `json:"bars,omitempty"`
+	// rateLimited marks a wait imposed by the provider, which signing in again cannot fix.
+	rateLimited bool
 }
 
 var providerQuotaHTTPClient = &http.Client{Transport: networkhttp.NewDefaultTransport(), Timeout: 15 * time.Second}
@@ -59,7 +61,7 @@ func HandleQuotas(w http.ResponseWriter, r *http.Request) {
 		}
 		q := loadProviderQuota(r.Context(), cfg, &p)
 		q.Provider = p.Name
-		q.CanRelogin = (p.IsChatGPTSub() || p.IsClaudeSub() || p.IsCursorSub()) && strings.TrimSpace(q.Error) != ""
+		q.CanRelogin = (p.IsChatGPTSub() || p.IsClaudeSub() || p.IsCursorSub()) && !q.rateLimited && strings.TrimSpace(q.Error) != ""
 		out.Providers = append(out.Providers, q)
 	}
 	writeJSON(w, http.StatusOK, out)
@@ -72,7 +74,7 @@ func loadProviderQuota(ctx context.Context, cfg *config.Root, p *config.Provider
 		if err != nil {
 			return apiProviderQuota{Error: "Claude quota unavailable: " + err.Error()}
 		}
-		return fetchQuotaJSON(ctx, []string{"https://api.anthropic.com/api/oauth/usage"}, bearer, "", "claude", claudeQuotaHeaders(bearer))
+		return claudeUsage.load(ctx, providerQuotaHTTPClient, bearer, time.Now())
 	}
 	bearer, err := config.ResolveProviderBearer(ctx, cfg, p)
 	if err != nil {
@@ -408,7 +410,7 @@ func parseQuotaTime(m map[string]any, names ...string) time.Time {
 
 func quotaUserAgent(kind string) string {
 	if kind == "claude" {
-		return "claude-code/" + anthropicclaude.Version()
+		return "claude-cli/" + anthropicclaude.Version() + " (external, cli)"
 	}
 	if kind == "chatgpt" || kind == "chatgpt-resets" {
 		return "codex_cli_rs/" + codex.ClientVersion + " (Ubuntu 22.04.0; x86_64) WindowsTerminal"

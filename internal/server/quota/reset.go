@@ -8,9 +8,11 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	claudeint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/claude"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/httpx"
 )
 
@@ -40,8 +42,22 @@ func HandleQuotaReset(w http.ResponseWriter, r *http.Request) {
 		if provider.Name != input.Provider {
 			continue
 		}
+		if provider.IsClaudeSub() {
+			bearer, err := claudeint.AccessToken(r.Context())
+			if err != nil {
+				writeAPIError(w, http.StatusUnauthorized, err)
+				return
+			}
+			code, err := claudeUsage.consumeReset(r.Context(), providerQuotaHTTPClient, bearer, input.IdempotencyKey, time.Now())
+			if err != nil {
+				writeAPIError(w, http.StatusBadGateway, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, map[string]string{"code": code})
+			return
+		}
 		if !provider.IsChatGPTSub() {
-			writeAPIError(w, http.StatusBadRequest, errors.New("banked resets are only available for ChatGPT subscriptions"))
+			writeAPIError(w, http.StatusBadRequest, errors.New("banked resets are only available for ChatGPT and Claude subscriptions"))
 			return
 		}
 		bearer, err := config.ResolveProviderBearer(r.Context(), cfg, &provider)

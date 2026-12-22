@@ -112,11 +112,15 @@ override the saved mode for that invocation. `SOLOMON_SERVER_PORT` still takes
 precedence over the saved port.
 
 Provider quotas are available in Models settings and through the horizontal quota
-bars to the left of the notification bell in Home and chat. When ChatGPT reports
-available banked resets, **Use available reset** opens a confirmation before
+bars to the left of the notification bell in Home and chat. When ChatGPT or Claude
+reports available banked resets, **Use available reset** opens a confirmation before
 consuming one. **Cancel** or Escape leaves the reset unused. After confirmation,
 Solomon refreshes the quota windows and available count; failed requests can be
 retried without consuming the same reset twice.
+
+Claude subscription usage is read at most once every five minutes. When Claude
+limits these checks, Solomon keeps showing the last values and waits before asking
+again; this does not affect chats.
 
 ```toml
 server_port = 64000
