@@ -60,14 +60,15 @@ func quotaBarsFromChatGPTPayload(payload any) []apiQuotaBar {
 func quotaBarsFromClaudePayload(payload any) []apiQuotaBar {
 	var bars []apiQuotaBar
 	for _, window := range []struct {
-		key   string
-		label string
+		key     string
+		label   string
+		seconds int64
 	}{
-		{key: "five_hour", label: "5-hour limit"},
-		{key: "seven_day", label: "Weekly limit"},
-		{key: "seven_day_sonnet", label: "Weekly Sonnet limit"},
-		{key: "seven_day_opus", label: "Weekly Opus limit"},
-		{key: "seven_day_oauth_apps", label: "Weekly OAuth apps limit"},
+		{key: "five_hour", label: "5-hour limit", seconds: 18000},
+		{key: "seven_day", label: "Weekly limit", seconds: 604800},
+		{key: "seven_day_sonnet", label: "Weekly Sonnet limit", seconds: 604800},
+		{key: "seven_day_opus", label: "Weekly Opus limit", seconds: 604800},
+		{key: "seven_day_oauth_apps", label: "Weekly OAuth apps limit", seconds: 604800},
 	} {
 		value := mapChild(payload, window.key)
 		if value == nil {
@@ -75,6 +76,7 @@ func quotaBarsFromClaudePayload(payload any) []apiQuotaBar {
 		}
 		if bar, ok := quotaBarFromWindow(value, window.label); ok {
 			bar.Label = window.label
+			bar.WindowSeconds = window.seconds
 			if precise, ok := numberField(asMap(value), "utilization_precise"); ok {
 				bar.Percent = clampPercent(precise)
 			}
@@ -118,10 +120,22 @@ func quotaBarsFromCursorPayload(payload any) []apiQuotaBar {
 	if reset != "" {
 		cursorDetail += " · " + reset
 	}
+	resetsAt, seconds := cursorCycle(payload, m)
 	return uniqueQuotaBars([]apiQuotaBar{
-		{Label: "Cursor Models", Percent: clampPercent(cursorPct), Detail: cursorDetail},
-		{Label: "Other Models", Percent: clampPercent(otherPct), Detail: reset},
+		{Label: "Cursor Models", Percent: clampPercent(cursorPct), Detail: cursorDetail, ResetsAt: resetsAt, WindowSeconds: seconds},
+		{Label: "Other Models", Percent: clampPercent(otherPct), Detail: reset, ResetsAt: resetsAt, WindowSeconds: seconds},
 	})
+}
+
+func cursorCycle(payload any, plan map[string]any) (resetsAt, seconds int64) {
+	for _, source := range []map[string]any{plan, asMap(payload)} {
+		start := parseQuotaTime(source, "billingCycleStart", "billing_cycle_start", "billingCycleStartMs", "cycleStart")
+		end := parseQuotaTime(source, "billingCycleEnd", "billing_cycle_end", "billingCycleEndMs", "cycleEnd")
+		if !start.IsZero() && end.After(start) {
+			return end.UnixMilli(), int64(end.Sub(start).Seconds())
+		}
+	}
+	return 0, 0
 }
 
 func cursorResetDetail(payload any, plan map[string]any) string {
@@ -194,11 +208,24 @@ func quotaBarFromWindow(window any, fallback string) (apiQuotaBar, bool) {
 	if percent < 0 {
 		return apiQuotaBar{}, false
 	}
+	seconds, _ := numberField(m, "limit_window_seconds", "window_seconds", "duration_seconds")
 	return apiQuotaBar{
-		Label:   windowLabel(m, fallback),
-		Percent: clampPercent(percent),
-		Detail:  resetDetail(m),
+		Label:         windowLabel(m, fallback),
+		Percent:       clampPercent(percent),
+		Detail:        resetDetail(m),
+		ResetsAt:      windowResetsAt(m),
+		WindowSeconds: int64(seconds),
 	}, true
+}
+
+func windowResetsAt(m map[string]any) int64 {
+	if at := parseQuotaTime(m, "resets_at", "reset_at", "resetsAt", "resetAt"); !at.IsZero() {
+		return at.UnixMilli()
+	}
+	if seconds, ok := numberField(m, "reset_after_seconds", "resetAfterSeconds", "resets_in_seconds", "resetsInSeconds"); ok && seconds > 0 {
+		return time.Now().Add(time.Duration(seconds * float64(time.Second))).UnixMilli()
+	}
+	return 0
 }
 
 func quotaBarFromUsage(value any, label string) (apiQuotaBar, bool) {
@@ -408,6 +435,8 @@ type QuotaBarForTest struct {
 	Label           string
 	Percent         float64
 	Detail          string
+	ResetsAt        int64
+	WindowSeconds   int64
 }
 
 // QuotaBarsForTest exposes the pure parser to external package tests.
@@ -415,7 +444,7 @@ func QuotaBarsForTest(payload any, kind string) []QuotaBarForTest {
 	bars := quotaBarsFromPayload(payload, kind)
 	out := make([]QuotaBarForTest, len(bars))
 	for i, bar := range bars {
-		out[i] = QuotaBarForTest{Label: bar.Label, Percent: bar.Percent, Detail: bar.Detail, AvailableResets: bar.AvailableResets}
+		out[i] = QuotaBarForTest{Label: bar.Label, Percent: bar.Percent, Detail: bar.Detail, AvailableResets: bar.AvailableResets, ResetsAt: bar.ResetsAt, WindowSeconds: bar.WindowSeconds}
 	}
 	return out
 }

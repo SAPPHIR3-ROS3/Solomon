@@ -118,6 +118,11 @@ consuming one. **Cancel** or Escape leaves the reset unused. After confirmation,
 Solomon refreshes the quota windows and available count; failed requests can be
 retried without consuming the same reset twice.
 
+Bars with a known window (ChatGPT, Claude and Cursor) carry a tick at the usage an
+even pace would have reached by now. More than five points above it, the excess
+turns red with **Slow down**; more than five below, the gap turns green with
+**Go faster**. A full bar is red and reads **Out of usage**.
+
 Claude subscription usage is read at most once every five minutes. When Claude
 limits these checks, Solomon keeps showing the last values and waits before asking
 again; this does not affect chats.

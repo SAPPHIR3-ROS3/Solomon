@@ -258,21 +258,3 @@
   justify-content: space-between;
 }
 
-.settings-provider-quota-track {
-  background: var(--color-surface-raised);
-  border: 1px solid var(--color-border);
-  height: 6px;
-  overflow: hidden;
-  width: 100%;
-}
-
-.settings-provider-quota-track > span {
-  background: var(--color-accent);
-  display: block;
-  height: 100%;
-}
-
-.settings-provider-quota-track.is-limited > span {
-  background: var(--color-danger);
-}
-

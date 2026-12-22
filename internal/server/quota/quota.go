@@ -26,6 +26,8 @@ type apiQuotaBar struct {
 	Percent         float64 `json:"percent"`
 	Detail          string  `json:"detail,omitempty"`
 	HidePercent     bool    `json:"hidePercent,omitempty"`
+	ResetsAt        int64   `json:"resetsAt,omitempty"`
+	WindowSeconds   int64   `json:"windowSeconds,omitempty"`
 }
 
 type apiProviderQuota struct {

@@ -98,6 +98,8 @@ export type QuotaBar = {
   hidePercent?: boolean;
   label: string;
   percent: number;
+  resetsAt?: number;
+  windowSeconds?: number;
 };
 
 export type ProviderQuota = {
@@ -166,7 +168,9 @@ function providerQuotasFromPayload(payload: unknown): ProviderQuota[] {
           const detail = "detail" in bar && typeof bar.detail === "string" ? bar.detail : undefined;
           const hidePercent = "hidePercent" in bar && bar.hidePercent === true;
           const availableResets = "availableResets" in bar && typeof bar.availableResets === "number" ? Math.max(0, Math.floor(bar.availableResets)) : 0;
-          return [{ detail, hidePercent, label: bar.label, percent, availableResets }];
+          const resetsAt = "resetsAt" in bar && typeof bar.resetsAt === "number" ? bar.resetsAt : undefined;
+          const windowSeconds = "windowSeconds" in bar && typeof bar.windowSeconds === "number" ? bar.windowSeconds : undefined;
+          return [{ detail, hidePercent, label: bar.label, percent, availableResets, resetsAt, windowSeconds }];
         })
       : [];
     return [{ canRelogin: "canRelogin" in entry && entry.canRelogin === true, provider: entry.provider, error: "error" in entry && typeof entry.error === "string" ? entry.error : "", bars }];

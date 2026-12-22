@@ -1,0 +1,14 @@
+.quota-track { position: relative; height: 8px; margin: 2px 0; }
+.quota-track-fill { display: flex; height: 100%; border: 1px solid var(--color-border); border-radius: 4px; background: var(--color-surface); overflow: hidden; }
+.quota-segment { flex: none; height: 100%; background: var(--color-accent); }
+.quota-segment.is-over { background: var(--color-quota-over); }
+.quota-segment.is-spare { background: var(--color-quota-spare); }
+.quota-track-even { position: absolute; top: 0; bottom: 0; width: 3px; transform: translateX(-50%); background: var(--color-text); }
+.quota-pace { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text); font-size: 11px; line-height: 1.5; }
+.quota-pace::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--color-quota-over); }
+.quota-pace.is-spare::before { background: var(--color-quota-spare); }
+.quota-track-gap { position: absolute; top: -6px; bottom: -6px; }
+.quota-track-gap::before { content: ""; position: absolute; inset: 6px 0; border-radius: 4px; }
+.quota-track-gap:hover::before { background: #ffffff40; }
+.quota-track-tip { display: none; position: absolute; bottom: calc(100% + 6px); z-index: 1; padding: 4px 8px; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-canvas); color: var(--color-text); font-size: 11px; line-height: 1.4; white-space: nowrap; pointer-events: none; }
+.quota-track-gap:hover + .quota-track-tip { display: block; }

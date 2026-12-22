@@ -20,6 +20,7 @@ import (
 
 const (
 	claudeUsageURL        = claudeAPIBaseURL + "/api/oauth/usage?" + claudeResetProgram + "=1&skip_spend=1"
+	claudeUsageSchema     = 2
 	claudeUsageTTL        = 5 * time.Minute
 	claudeUsageMaxBackoff = time.Hour
 	// Bars older than this are shown together with the time they were read.
@@ -28,6 +29,7 @@ const (
 
 // claudeUsageState is kept on disk so restarts and other Solomon processes share one request budget.
 type claudeUsageState struct {
+	Schema    int               `json:"schema"`
 	Token     string            `json:"token"`
 	Bars      []apiQuotaBar     `json:"bars,omitempty"`
 	FetchedAt time.Time         `json:"fetched_at"`
@@ -77,7 +79,7 @@ func (c *claudeUsageCache) loadLocked(ctx context.Context, client *http.Client, 
 	if now.Before(c.state.RetryAt) {
 		return c.state.limited(now)
 	}
-	if age := now.Sub(c.state.FetchedAt); len(c.state.Bars) > 0 && age >= 0 && age < claudeUsageTTL {
+	if age := now.Sub(c.state.FetchedAt); c.state.Schema == claudeUsageSchema && len(c.state.Bars) > 0 && age >= 0 && age < claudeUsageTTL {
 		return apiProviderQuota{Bars: c.state.Bars}
 	}
 
@@ -116,7 +118,7 @@ func (c *claudeUsageCache) loadLocked(ctx context.Context, client *http.Client, 
 	if len(bars) == 0 {
 		return apiProviderQuota{Error: "quota fields missing"}
 	}
-	c.state = claudeUsageState{Token: c.state.Token, Bars: bars, FetchedAt: now, Grant: claudeNextGrant(payload), Claim: c.state.Claim}
+	c.state = claudeUsageState{Schema: claudeUsageSchema, Token: c.state.Token, Bars: bars, FetchedAt: now, Grant: claudeNextGrant(payload), Claim: c.state.Claim}
 	_ = c.save()
 	return apiProviderQuota{Bars: bars}
 }
