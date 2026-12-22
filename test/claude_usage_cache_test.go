@@ -44,7 +44,7 @@ func newClaudeUsageStub(t *testing.T, status int) (*claudeUsageStub, func(bearer
 func TestClaudeUsageIsCachedBetweenPolls(t *testing.T) {
 	stub, load := newClaudeUsageStub(t, http.StatusOK)
 	start := time.Now()
-	for elapsed := time.Duration(0); elapsed < 5*time.Minute; elapsed += 30 * time.Second {
+	for elapsed := time.Duration(0); elapsed < 20*time.Minute; elapsed += 30 * time.Second {
 		if bars, message := load("a", start.Add(elapsed)); bars != 1 || message != "" {
 			t.Fatalf("after %s: bars=%d message=%q", elapsed, bars, message)
 		}
@@ -54,8 +54,8 @@ func TestClaudeUsageIsCachedBetweenPolls(t *testing.T) {
 	if stub.calls != 1 {
 		t.Fatalf("calls=%d, want 1 across polls and a restart", stub.calls)
 	}
-	load("a", start.Add(5*time.Minute))
-	load("b", start.Add(5*time.Minute))
+	load("a", start.Add(20*time.Minute))
+	load("b", start.Add(20*time.Minute))
 	if stub.calls != 3 {
 		t.Fatalf("calls=%d, want a refresh after expiry and for another token", stub.calls)
 	}
@@ -66,7 +66,7 @@ func TestClaudeUsageKeepsBarsWhileRateLimited(t *testing.T) {
 	start := time.Now()
 	load("a", start)
 	stub.status, stub.retryAfter = http.StatusTooManyRequests, "1800"
-	limited := start.Add(6 * time.Minute)
+	limited := start.Add(21 * time.Minute)
 	if bars, message := load("a", limited); bars != 1 || message != "" {
 		t.Fatalf("bars=%d message=%q, want recent bars without an error", bars, message)
 	}
@@ -90,13 +90,13 @@ func TestClaudeUsageBacksOffWithoutRetryAfter(t *testing.T) {
 	if bars, message := load("a", start); bars != 0 || !strings.HasPrefix(message, "Claude is limiting usage checks.") {
 		t.Fatalf("bars=%d message=%q", bars, message)
 	}
-	load("a", start.Add(4*time.Minute))
-	load("a", start.Add(5*time.Minute))
-	load("a", start.Add(14*time.Minute))
+	load("a", start.Add(19*time.Minute))
+	load("a", start.Add(20*time.Minute))
+	load("a", start.Add(59*time.Minute))
 	if stub.calls != 2 {
-		t.Fatalf("calls=%d, want waits of 5 then 10 minutes", stub.calls)
+		t.Fatalf("calls=%d, want waits of 20 then 40 minutes", stub.calls)
 	}
-	load("a", start.Add(15*time.Minute))
+	load("a", start.Add(60*time.Minute))
 	if stub.calls != 3 {
 		t.Fatalf("calls=%d, want a retry after the second wait", stub.calls)
 	}

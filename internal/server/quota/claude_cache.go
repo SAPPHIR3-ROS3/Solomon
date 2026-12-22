@@ -21,10 +21,10 @@ import (
 const (
 	claudeUsageURL        = claudeAPIBaseURL + "/api/oauth/usage?" + claudeResetProgram + "=1&skip_spend=1"
 	claudeUsageSchema     = 2
-	claudeUsageTTL        = 5 * time.Minute
+	claudeUsageTTL        = 20 * time.Minute
 	claudeUsageMaxBackoff = time.Hour
 	// Bars older than this are shown together with the time they were read.
-	claudeUsageStaleAfter = 15 * time.Minute
+	claudeUsageStaleAfter = 30 * time.Minute
 )
 
 // claudeUsageState is kept on disk so restarts and other Solomon processes share one request budget.
