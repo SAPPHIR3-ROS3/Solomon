@@ -72,6 +72,12 @@ func cursorSessionNeedsRefresh(p *Provider, now time.Time) bool {
 }
 
 func resolveCursorSessionBearer(ctx context.Context, r *Root, p *Provider) (string, error) {
+	if p != nil && p.SecretProblem != "" {
+		return "", fmt.Errorf("%s: %s", p.Name, p.SecretProblem)
+	}
+	if bearer, ok := relayBearer(p); ok {
+		return bearer, nil
+	}
 	now := time.Now()
 	stored := cursorSessionToken(p)
 	// Cursor Sub owns its OAuth session. A local Cursor installation must not

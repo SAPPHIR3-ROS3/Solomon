@@ -6,10 +6,13 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 )
 
 const viteSupervisorArg = "--solomon-vite-supervisor"
@@ -21,6 +24,31 @@ type viteLifetime struct {
 }
 
 var viteLifetimes sync.Map // *exec.Cmd -> *viteLifetime
+
+// viteCommand invokes Vite through Node directly when the local dependency is
+// installed. This avoids npm.cmd/cmd.exe wrapper processes on Windows, which
+// can otherwise leave transient console hosts visible in Alt+Tab. The npm
+// fallback keeps the test harness and older installations working while their
+// dependencies are being prepared.
+func viteCommand(directory string, port int) *exec.Cmd {
+	var cmd *exec.Cmd
+	viteEntry := filepath.Join(directory, "node_modules", "vite", "bin", "vite.js")
+	if _, err := os.Stat(viteEntry); err == nil {
+		if node, lookErr := exec.LookPath("node"); lookErr == nil {
+			cmd = childproc.Command(node, viteEntry, "--host", "127.0.0.1", "--port", strconv.Itoa(port))
+		}
+	}
+	if cmd == nil {
+		cmd = childproc.Command("npm", "run", "dev", "--", "--host", "127.0.0.1", "--port", strconv.Itoa(port))
+	}
+	// Rolldown otherwise creates a native worker per logical CPU. Limit the
+	// development server's retained allocator memory without limiting Go or builds.
+	cmd.Env = append(os.Environ(), "SOLOMON_VITE_ALLOWED_HOSTS="+viteAllowedHosts())
+	if os.Getenv("RAYON_NUM_THREADS") == "" {
+		cmd.Env = append(cmd.Env, "RAYON_NUM_THREADS=2")
+	}
+	return cmd
+}
 
 // The private helper also works when the runtime is embedded in a test binary.
 func init() {
@@ -40,7 +68,7 @@ func superviseVite(args []string) error {
 		return err
 	}
 	defer release()
-	command := exec.Command(args[0], args[1:]...)
+	command := childproc.Command(args[0], args[1:]...)
 	command.Stdout, command.Stderr = os.Stderr, os.Stderr
 	configureManagedProcess(command)
 	if err := command.Start(); err != nil {
@@ -72,7 +100,7 @@ func startSupervisedVite(command *exec.Cmd) (*exec.Cmd, error) {
 	if err != nil {
 		return nil, err
 	}
-	helper := exec.Command(executable, append([]string{viteSupervisorArg}, command.Args...)...)
+	helper := childproc.Command(executable, append([]string{viteSupervisorArg}, command.Args...)...)
 	helper.Dir, helper.Env = command.Dir, command.Env
 	helper.Stderr = command.Stderr
 	output, err := helper.StdoutPipe()

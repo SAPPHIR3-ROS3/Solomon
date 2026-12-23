@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/desktopgit"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"net/http"
@@ -107,7 +108,7 @@ func Handle(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			username = login
-			token, err := exec.CommandContext(ctx, "gh", "auth", "token", "--hostname", remote.Hostname(), "--user", username).Output()
+			token, err := childproc.CommandContext(ctx, "gh", "auth", "token", "--hostname", remote.Hostname(), "--user", username).Output()
 			if err != nil {
 				http.Error(w, "GitHub identity unavailable. Choose another identity.", 400)
 				return
@@ -145,7 +146,7 @@ func Handle(w http.ResponseWriter, r *http.Request) {
 		cloneTarget = destination
 	}
 	args = append(args, "clone", "--", request.URL, cloneTarget)
-	command := exec.CommandContext(ctx, "git", args...)
+	command := childproc.CommandContext(ctx, "git", args...)
 	command.Env = environment
 	started := time.Now()
 	runErr := command.Run()

@@ -11,6 +11,8 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/wfp"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/proxyca"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
 	"golang.org/x/term"
 )
 
@@ -46,6 +48,16 @@ func run(args []string) error {
 			return err
 		}
 		return wfp.Install(installed)
+	}
+	if len(args) == 3 && args[0] == "vault" && args[1] == "authorize" {
+		// Elevated by Solomon through UAC: lets the user change its master
+		// password for a short time.
+		return vault.Default().Authorize(context.Background(), args[2])
+	}
+	if len(args) == 2 && args[0] == "proxy-ca" && args[1] == "remove" {
+		// Removes every user's proxy root from LocalMachine\Root, for
+		// uninstall. A daemon asking again installs a new one.
+		return proxyca.Store{}.Prune("", nil)
 	}
 	if len(args) == 2 && args[0] == "services" && args[1] == "restart" {
 		installed, err := installedCopy()

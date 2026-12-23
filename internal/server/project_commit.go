@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"net/http"
 	"os"
-	"os/exec"
 	"strings"
 	"time"
 )
@@ -44,7 +44,7 @@ func (a *projectAPI) handleProjectCommit(w http.ResponseWriter, r *http.Request,
 	// Allow hooks/signing time to finish, independently of a client disconnect.
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	command := exec.CommandContext(ctx, "git", "-C", root, "commit", "-m", message)
+	command := childproc.CommandContext(ctx, "git", "-C", root, "commit", "-m", message)
 	configureManagedProcess(command)
 	command.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
 	started := time.Now()

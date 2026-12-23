@@ -6,9 +6,10 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"runtime"
 	"strings"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 )
 
 var ErrRestartScheduled = errors.New("restart scheduled after update")
@@ -263,7 +264,7 @@ func writeTempScript(pattern, body string, mode os.FileMode) (string, error) {
 }
 
 func startScript(ctx context.Context, scriptPath, name string, args ...string) error {
-	cmd := exec.CommandContext(ctx, name, args...)
+	cmd := childproc.CommandContext(ctx, name, args...)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if err := cmd.Start(); err != nil {

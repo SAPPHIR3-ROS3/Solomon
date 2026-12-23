@@ -5,7 +5,8 @@ import (
 	_ "embed"
 	"io"
 	"os"
-	"os/exec"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 )
 
 //go:embed desktop_registration.ps1
@@ -24,7 +25,7 @@ func registerDesktop(ctx context.Context, tag, cli, target string, progress io.W
 	if err := file.Close(); err != nil {
 		return err
 	}
-	cmd := exec.CommandContext(ctx, windowsPowerShellExe(), "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", file.Name(), "-CLIPath", cli, "-DesktopPath", target, "-Version", tag)
+	cmd := childproc.CommandContext(ctx, windowsPowerShellExe(), "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", file.Name(), "-CLIPath", cli, "-DesktopPath", target, "-Version", tag)
 	cmd.Stdout, cmd.Stderr = progress, progress
 	return cmd.Run()
 }

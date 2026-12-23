@@ -8,7 +8,8 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"os/exec"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 )
 
 func runWindowsProfileSetup(ctx context.Context, progress io.Writer) error {
@@ -42,7 +43,7 @@ func runWindowsProfileSetup(ctx context.Context, progress io.Writer) error {
 		return err
 	}
 	ok = true
-	cmd := exec.CommandContext(ctx, windowsPowerShellExe(), "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", tmpPath, "-ProfileOnly")
+	cmd := childproc.CommandContext(ctx, windowsPowerShellExe(), "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", tmpPath, "-ProfileOnly")
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {

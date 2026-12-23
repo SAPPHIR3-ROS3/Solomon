@@ -61,6 +61,9 @@ type Provider struct {
 	OAuthRefreshToken string `toml:"oauth_refresh_token,omitempty"`
 	OAuthExpiresAt    string `toml:"oauth_expires_at,omitempty"`
 	OAuthAccountID    string `toml:"oauth_account_id,omitempty"`
+	// SecretProblem says why the stored secrets were withheld; see
+	// secret_address.go.
+	SecretProblem string `toml:"-"`
 }
 
 type Current struct {
@@ -142,6 +145,19 @@ type Root struct {
 	HelperUpdate                 string                          `toml:"helper_update,omitempty"`
 	PromptTemplates              map[string]string               `toml:"prompt_templates,omitempty"`
 	PromptTemplateModTime        map[string]int64                `toml:"prompt_template_mtime,omitempty"`
+	// PendingVaultSecrets names the vault keys whose config.toml value is newer
+	// than the vault, which was unavailable when they changed.
+	PendingVaultSecrets []string `toml:"pending_vault_secrets,omitempty"`
+	// secretSnapshot holds the secrets as last read from or written to the
+	// secret backend; nil when the root was not filled from it.
+	secretSnapshot map[string]string
+	// withheldSecrets names the stored secrets left out because their address
+	// changed.
+	withheldSecrets  map[string]bool
+	webSearchProblem string
+	// secretsInFile holds the secrets as last read from or written to
+	// config.toml; nil for a root that never was there.
+	secretsInFile map[string]string
 }
 
 func (r *Root) AutoUpdateEnabled() bool {

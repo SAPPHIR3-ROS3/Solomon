@@ -5,11 +5,11 @@ import (
 	"errors"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 )
 
@@ -47,7 +47,7 @@ func (s *Snapshot) folderPaths(folder string, oversized map[string]bool) ([]stri
 func gitPaths(root string) ([]string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", "-C", root, "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", ".")
+	cmd := childproc.CommandContext(ctx, "git", "-C", root, "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", ".")
 	started := time.Now()
 	output, err := cmd.Output()
 	logging.ProcessFinished(ctx, cmd, "filechanges.list", started, err)

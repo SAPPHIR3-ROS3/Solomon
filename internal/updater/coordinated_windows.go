@@ -6,10 +6,12 @@ import (
 	"syscall"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 )
 
 func configureCoordinator(command *exec.Cmd) {
-	command.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NEW_PROCESS_GROUP | windows.DETACHED_PROCESS | windows.CREATE_BREAKAWAY_FROM_JOB}
+	childproc.SetAttributes(command, syscall.SysProcAttr{CreationFlags: windows.CREATE_NEW_PROCESS_GROUP | windows.DETACHED_PROCESS | windows.CREATE_BREAKAWAY_FROM_JOB})
 }
 
 // retryWithoutBreakaway handles callers inside a job object that forbids

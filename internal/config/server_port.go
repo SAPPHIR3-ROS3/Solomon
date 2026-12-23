@@ -43,7 +43,7 @@ func (r *Root) EffectiveServerPort() int {
 // A missing value is deterministic rather than an instruction to bind an
 // ephemeral port.
 func configuredServerPort() (*Root, int, error) {
-	cfg, err := LoadOptional()
+	cfg, err := loadOptionalWithoutSecrets()
 	if err != nil {
 		return nil, 0, err
 	}

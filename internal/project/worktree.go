@@ -4,13 +4,13 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/gofrs/flock"
 )
@@ -55,7 +55,7 @@ func CreateWorktree(ctx context.Context, projectID, root, name string) (Worktree
 		return Worktree{}, fmt.Errorf("could not lock the worktree directory")
 	}
 	defer lock.Unlock()
-	base := exec.CommandContext(ctx, "git", "-C", root, "rev-parse", "--verify", "HEAD^{commit}")
+	base := childproc.CommandContext(ctx, "git", "-C", root, "rev-parse", "--verify", "HEAD^{commit}")
 	head, err := base.Output()
 	if err != nil {
 		return Worktree{}, fmt.Errorf("the project needs a Git commit before creating a worktree: %w", err)
@@ -72,10 +72,10 @@ func CreateWorktree(ctx context.Context, projectID, root, name string) (Worktree
 		} else if !os.IsNotExist(err) {
 			return Worktree{}, err
 		}
-		if exec.CommandContext(ctx, "git", "-C", root, "show-ref", "--verify", "--quiet", "refs/heads/"+branch).Run() == nil {
+		if childproc.CommandContext(ctx, "git", "-C", root, "show-ref", "--verify", "--quiet", "refs/heads/"+branch).Run() == nil {
 			continue
 		}
-		cmd := exec.CommandContext(ctx, "git", "-C", root, "-c", "core.hooksPath="+os.DevNull, "worktree", "add", "-b", branch, "--", path, strings.TrimSpace(string(head)))
+		cmd := childproc.CommandContext(ctx, "git", "-C", root, "-c", "core.hooksPath="+os.DevNull, "worktree", "add", "-b", branch, "--", path, strings.TrimSpace(string(head)))
 		if output, err := cmd.CombinedOutput(); err != nil {
 			return Worktree{}, fmt.Errorf("create worktree: %w: %s", err, strings.TrimSpace(string(output)))
 		}

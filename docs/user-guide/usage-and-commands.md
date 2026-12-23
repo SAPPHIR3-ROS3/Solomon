@@ -56,6 +56,7 @@ In the web and desktop GUI, type `/` at the start of a message for command and i
 | Skill install | `solomon add https://skills.sh/...` or `solomon add npx --yes skills add ...` |
 | Skill remove | `solomon remove skill <name>` |
 | Local server | `solomon server start\|status\|stop\|restart\|logs` |
+| Secrets vault (Windows) | `solomon vault status\|lock\|unlock\|delete\|password\|export\|import`; see [Vault](../architecture/vault.md#management) |
 
 Exact usage strings: [`cmd/solomon/main.go`](../../cmd/solomon/main.go).
 

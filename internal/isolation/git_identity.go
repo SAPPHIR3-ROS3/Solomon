@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 )
 
 func gitIdentityEnvironment(dir string, current func(string) string, withIdentity bool) map[string]string {
@@ -35,7 +37,7 @@ func hostGitConfig(dir, key string) string {
 	if dir != "" {
 		args = append([]string{"-C", dir}, args...)
 	}
-	output, err := exec.CommandContext(ctx, "git", args...).Output()
+	output, err := childproc.CommandContext(ctx, "git", args...).Output()
 	if err != nil {
 		return ""
 	}

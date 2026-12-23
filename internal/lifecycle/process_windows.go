@@ -9,6 +9,7 @@ import (
 	"unicode/utf16"
 	"unsafe"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
 	"golang.org/x/sys/windows"
 )
@@ -58,7 +59,7 @@ func configureClientProcess(command *exec.Cmd, kind string) {
 	} else {
 		flags |= windows.DETACHED_PROCESS
 	}
-	command.SysProcAttr = &syscall.SysProcAttr{CreationFlags: flags}
+	childproc.SetAttributes(command, syscall.SysProcAttr{CreationFlags: flags})
 }
 
 // Old builds have no registration handshake. WM_CLOSE asks their window to quit.
@@ -123,7 +124,7 @@ func startClientProcess(command *exec.Cmd, kind string) error {
 	}
 	startup := windows.StartupInfo{Cb: uint32(unsafe.Sizeof(windows.StartupInfo{}))}
 	var process windows.ProcessInformation
-	if err := windows.CreateProcess(nil, line, nil, nil, false, windows.CREATE_UNICODE_ENVIRONMENT|windows.CREATE_NEW_CONSOLE|windows.CREATE_NEW_PROCESS_GROUP, &block[0], cwd, &startup, &process); err != nil {
+	if err := childproc.CreateProcess(nil, line, false, windows.CREATE_UNICODE_ENVIRONMENT|windows.CREATE_NEW_CONSOLE|windows.CREATE_NEW_PROCESS_GROUP, &block[0], cwd, &startup, &process); err != nil {
 		return err
 	}
 	windows.CloseHandle(process.Thread)

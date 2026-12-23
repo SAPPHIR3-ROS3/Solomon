@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	"io/fs"
 	"net/http"
@@ -193,11 +194,11 @@ func PrepareGUIDependencies(ctx context.Context, directory string) error {
 	if _, err := os.Stat(filepath.Join(directory, "package-lock.json")); err == nil {
 		args[0] = "ci"
 	}
-	cmd := exec.CommandContext(ctx, npm, args...)
+	cmd := childproc.CommandContext(ctx, npm, args...)
 	for _, base := range []string{filepath.Dir(node), filepath.Dir(npm)} {
 		entry := filepath.Join(base, "node_modules", "npm", "bin", "npm-cli.js")
 		if _, err := os.Stat(entry); err == nil {
-			cmd = exec.CommandContext(ctx, node, append([]string{entry}, args...)...)
+			cmd = childproc.CommandContext(ctx, node, append([]string{entry}, args...)...)
 			break
 		}
 	}

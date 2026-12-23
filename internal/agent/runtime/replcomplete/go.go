@@ -2,16 +2,17 @@ package replcomplete
 
 import (
 	"context"
-	"os/exec"
 	"regexp"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 )
 
 var (
-	goSubcmdCacheMu sync.Mutex
-	goSubcmdCache   []string
+	goSubcmdCacheMu  sync.Mutex
+	goSubcmdCache    []string
 	goSubcmdCacheKey string
 )
 
@@ -47,7 +48,7 @@ func cachedGoSubcommands() ([]string, bool) {
 func goVersionKey() (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "go", "version")
+	cmd := childproc.CommandContext(ctx, "go", "version")
 	out, err := cmd.Output()
 	if err != nil {
 		return "", err
@@ -62,7 +63,7 @@ func loadGoSubcommandsFromToolchain() ([]string, string) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "go", "help")
+	cmd := childproc.CommandContext(ctx, "go", "help")
 	out, err := cmd.Output()
 	if err != nil {
 		return nil, key

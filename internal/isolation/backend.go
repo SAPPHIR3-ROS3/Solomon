@@ -3,13 +3,16 @@ package isolation
 import (
 	"context"
 	"fmt"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"time"
@@ -39,6 +42,9 @@ func PrepareShell(ctx context.Context, cmd *exec.Cmd, host bool, paths []string)
 		}
 		ctx = context.WithValue(ctx, shellPathsKey{}, paths)
 		windowsPowerShellModulePath(cmd)
+		if webaccess.Managed(ctx) {
+			windowsPowerShellProxy(cmd)
+		}
 	}
 	return Prepare(ctx, cmd, host)
 }
@@ -70,11 +76,48 @@ func windowsPowerShellModulePath(cmd *exec.Cmd) {
 	cmd.Env = env
 }
 
+// windowsPowerShellProxy makes Windows PowerShell 5.1 use the managed proxy. Its
+// .NET Framework reads the proxy from the Windows settings and ignores
+// HTTPS_PROXY, so Invoke-WebRequest would connect directly and be blocked.
+func windowsPowerShellProxy(cmd *exec.Cmd) {
+	if !strings.EqualFold(filepath.Base(cmd.Path), "powershell.exe") {
+		return
+	}
+	for i := 1; i < len(cmd.Args)-1; i++ {
+		if strings.EqualFold(cmd.Args[i], "-Command") {
+			cmd.Args[i+1] = withPowerShellProxy(cmd.Args[i+1])
+			return
+		}
+	}
+}
+
+const powerShellProxy = `& { if ($env:HTTPS_PROXY) { $u = [Uri]$env:HTTPS_PROXY; ` +
+	`$p = New-Object Net.WebProxy ($u.Scheme + '://' + $u.Authority); ` +
+	`if ($u.UserInfo) { $n, $s = $u.UserInfo.Split([char]':', 2); ` +
+	`$p.Credentials = New-Object Net.NetworkCredential ([Uri]::UnescapeDataString($n), [Uri]::UnescapeDataString([string]$s)) }; ` +
+	`[Net.WebRequest]::DefaultWebProxy = $p } }; `
+
+var (
+	powerShellHeader = regexp.MustCompile(`(?i)^(?:\s*(?:#[^\n]*|using\s[^\n;]*)(?:[\n;]|$))*`)
+	powerShellParam  = regexp.MustCompile(`(?i)^\s*(?:\[[^\n]*\]\s*)*param\s*\(`)
+)
+
+// withPowerShellProxy puts the proxy setup before script, after the using
+// statements that must come first. A param block must come first too and leaves
+// no place for it.
+func withPowerShellProxy(script string) string {
+	at := len(powerShellHeader.FindString(script))
+	if at == len(script) || powerShellParam.MatchString(script[at:]) {
+		return script
+	}
+	return script[:at] + powerShellProxy + script[at:]
+}
+
 func Available(ctx context.Context) []Backend {
 	result := []Backend{{Name: "internal", Available: internalAvailable()}}
 	for _, name := range []string{"docker", "podman"} {
 		probe, cancel := context.WithTimeout(ctx, 3*time.Second)
-		_, err := exec.CommandContext(probe, name, "info").Output()
+		_, err := childproc.CommandContext(probe, name, "info").Output()
 		cancel()
 		item := Backend{Name: name, Available: err == nil}
 		if err != nil {

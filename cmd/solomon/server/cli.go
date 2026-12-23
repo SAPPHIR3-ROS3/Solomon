@@ -7,14 +7,12 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomon/server/detach"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/guicustom"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
@@ -170,50 +168,56 @@ func start(mode, devDir string, switchRunning bool) error {
 			return err
 		}
 	}
-	logPath, err := serverruntime.LogPath()
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(logPath), 0o755); err != nil {
-		return err
-	}
-	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
-	if err != nil {
-		return err
-	}
-	defer logFile.Close()
-	executable, err := os.Executable()
-	if err != nil {
-		return err
-	}
 	args := []string{"server", "run"}
 	if mode == "dev" {
 		args = append(args, "dev", devDir)
 	} else {
 		args = append(args, "normal")
 	}
-	cmd := exec.Command(executable, args...)
-	cmd.Stdin = nil
-	cmd.Stdout = logFile
-	cmd.Stderr = logFile
-	detach.Configure(cmd)
-	if err := cmd.Start(); err != nil {
+	state, err := launchDaemon(args, startDaemon)
+	if err != nil {
 		return err
 	}
-	startedPID := cmd.Process.Pid
-	exited := make(chan error, 1)
-	go func() { exited <- cmd.Wait() }()
+	fmt.Printf("server started\nurl: %s\nlocalhost: %s\n", state.URL, state.LocalURL)
+	printReachableAddresses(state)
+	fmt.Printf("pid: %d\n", state.PID)
+	return nil
+}
+
+type daemonStarter func(executable string, args []string, logFile *os.File, logPath string) (startedDaemon, error)
+
+// launchDaemon starts the daemon with starter and waits until it is healthy.
+func launchDaemon(args []string, starter daemonStarter) (serverruntime.State, error) {
+	var none serverruntime.State
+	logPath, err := serverruntime.LogPath()
+	if err != nil {
+		return none, err
+	}
+	if err := os.MkdirAll(filepath.Dir(logPath), 0o755); err != nil {
+		return none, err
+	}
+	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return none, err
+	}
+	defer logFile.Close()
+	executable, err := os.Executable()
+	if err != nil {
+		return none, err
+	}
+	daemon, err := starter(executable, args, logFile, logPath)
+	if err != nil {
+		return none, err
+	}
+	startedPID, exited := daemon.pid, daemon.exited
 	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
 		if state, err := serverruntime.LoadState(); err == nil && state.PID == startedPID && healthy(state) {
-			fmt.Printf("server started\nurl: %s\nlocalhost: %s\n", state.URL, state.LocalURL)
-			printReachableAddresses(state)
-			fmt.Printf("pid: %d\n", state.PID)
-			return nil
+			return state, nil
 		}
 		select {
 		case err := <-exited:
-			return fmt.Errorf("daemon exited during startup (%v): %s; inspect %s with solomon server logs", err, startupLogTail(logPath), logPath)
+			return none, fmt.Errorf("daemon exited during startup (%v): %s; inspect %s with solomon server logs", err, startupLogTail(logPath), logPath)
 		case <-time.After(50 * time.Millisecond):
 		}
 	}
@@ -222,9 +226,9 @@ func start(mode, devDir string, switchRunning bool) error {
 	if state, err := serverruntime.LoadState(); err == nil && state.PID == startedPID {
 		serverruntime.ForceStop(state)
 	} else {
-		_ = cmd.Process.Kill()
+		daemon.kill()
 	}
-	return fmt.Errorf("server did not become healthy; inspect with: solomon server logs")
+	return none, fmt.Errorf("server did not become healthy; inspect with: solomon server logs")
 }
 
 func startupLogTail(path string) string {

@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 )
 
@@ -91,13 +91,13 @@ func StartDetachedHelper(args, env []string, log *os.File) (int, error) {
 		}
 		executable = copy.Name()
 	}
-	command := exec.Command(executable, args...)
+	command := childproc.Command(executable, args...)
 	command.Env = append(os.Environ(), env...)
 	command.Stdout, command.Stderr = log, log
 	configureCoordinator(command)
 	err = command.Start()
 	if err != nil && retryWithoutBreakaway(command, err) {
-		retry := exec.Command(executable, args...)
+		retry := childproc.Command(executable, args...)
 		retry.Env, retry.Stdout, retry.Stderr, retry.SysProcAttr = command.Env, log, log, command.SysProcAttr
 		command = retry
 		err = command.Start()

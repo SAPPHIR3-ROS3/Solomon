@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 )
 
 type LinkDevice struct {
@@ -153,7 +155,7 @@ func advertisedHostnames(ctx context.Context) map[[2]string]string {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	output, _ := exec.CommandContext(ctx, path, "-artp").Output()
+	output, _ := childproc.CommandContext(ctx, path, "-artp").Output()
 	names := make(map[[2]string]string)
 	for _, line := range strings.Split(string(output), "\n") {
 		fields := strings.Split(line, ";")
@@ -173,7 +175,7 @@ func lookupNeighborHostname(ctx context.Context, avahi, ip string, routers []net
 	}
 	if avahi != "" {
 		mdnsCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-		output, err := exec.CommandContext(mdnsCtx, avahi, ip).Output()
+		output, err := childproc.CommandContext(mdnsCtx, avahi, ip).Output()
 		cancel()
 		fields := strings.Fields(string(output))
 		if err == nil && len(fields) == 2 && fields[0] == ip {
@@ -230,7 +232,7 @@ func linkNeighbors(ctx context.Context) (map[string][]LinkDevice, map[string]map
 	}
 	ctx, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
-	data, err := exec.CommandContext(ctx, path, "-j", "neigh", "show").Output()
+	data, err := childproc.CommandContext(ctx, path, "-j", "neigh", "show").Output()
 	if err != nil {
 		return nil, nil, "unavailable"
 	}
@@ -259,7 +261,7 @@ func linkNeighbors(ctx context.Context) (map[string][]LinkDevice, map[string]map
 }
 
 func linkGateways(ctx context.Context, path string) map[string]map[netip.Addr]bool {
-	data, err := exec.CommandContext(ctx, path, "-j", "-4", "route", "show", "table", "all", "default").Output()
+	data, err := childproc.CommandContext(ctx, path, "-j", "-4", "route", "show", "table", "all", "default").Output()
 	if err != nil {
 		return nil
 	}

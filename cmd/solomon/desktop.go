@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 )
@@ -70,7 +71,7 @@ func desktopWebViewAvailable() bool {
 		return err == nil && info.IsDir()
 	case "linux":
 		if _, err := exec.LookPath("pkg-config"); err == nil {
-			if exec.Command("pkg-config", "--exists", "webkit2gtk-4.1").Run() == nil {
+			if childproc.Command("pkg-config", "--exists", "webkit2gtk-4.1").Run() == nil {
 				return true
 			}
 		}
@@ -84,7 +85,7 @@ func desktopWebViewAvailable() bool {
 				return true
 			}
 		}
-		out, err := exec.Command("ldconfig", "-p").Output()
+		out, err := childproc.Command("ldconfig", "-p").Output()
 		return err == nil && strings.Contains(string(out), "libwebkit2gtk-4.1.so")
 	case "windows":
 		roots := []string{os.Getenv("ProgramFiles"), os.Getenv("ProgramFiles(x86)"), os.Getenv("LocalAppData")}

@@ -8,6 +8,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 )
 
 type BootstrapIO interface {
@@ -100,7 +102,7 @@ func npmEnsureProdDeps(dir string) error {
 	if err != nil {
 		return fmt.Errorf("npm not found in PATH; install Node.js LTS (see scripts/install.sh): %w", err)
 	}
-	cmd := exec.Command(preferNodeExe(npm), "install", "--omit=dev")
+	cmd := childproc.Command(preferNodeExe(npm), "install", "--omit=dev")
 	cmd.Dir = dir
 	cmd.Stdout = io.Discard
 	cmd.Stderr = io.Discard

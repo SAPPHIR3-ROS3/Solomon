@@ -4,22 +4,21 @@ Task ordinate con questa **priorità**: (1) **indipendenza** — prima le voci c
 
 ---
 
-## 1 — Vault sicuro (informazioni sensibili)
-
-- **Stato:** API key e altri segreti rilevanti sono principalmente nel **TOML** di configurazione in chiaro; nessun **vault** dedicato né uso sistematico di **Keychain** (macOS), **Credential Manager** (Windows), **libsecret** (Linux), o equivalente unificato.
-- **Cosa manca:** progettare e implementare un **vault sicuro** centralizzato per tutte le info sensibili (chiavi provider, token OAuth ChatGPT Sub / Claude Sub, credenziali per ricerca web o MCP dove applicabile); API di lettura a runtime senza esporre plaintext su disco oltre il necessario; **migrazione** guidata da config legacy; chiarezza su headless/CI e backup/ripristino senza falle.
-- **CA del proxy web nello store di Windows:** il proxy gestito ispeziona l'HTTPS con una CA effimera che curl, git, npm e pip accettano tramite `SSL_CERT_FILE`/`CURL_HOME`, ma che `Invoke-WebRequest`, i client .NET e `winget` rifiutano (`UntrustedRoot`) perché leggono solo lo store certificati di Windows. Serve una CA **persistente** registrata nello store (CurrentUser o LocalMachine tramite `solomonh`), con la chiave privata custodita nel vault e protetta dalla sandbox, rotazione e rimozione alla disinstallazione. Dopo l'implementazione, `make windows-smoke` deve passare con `SOLOMON_SMOKE_STRICT=1`.
-
-## 2 — LSP
+## 1 — LSP
 
 - **Stato:** supporto iniziale nell'editor GUI: rilevamento dei server già installati, selezione e configurazione per linguaggio in `config.toml`, sincronizzazione dei documenti, diagnostiche, completamento, hover e fallback interno. Le preferenze sono disponibili in **Programming Languages** e il server si seleziona anche dalla barra dell'editor.
 - **Cosa manca:** rendere le informazioni LSP disponibili al **contesto dell'agente** anche senza editor GUI aperto; aggiungere simboli, "go to definition", riferimenti e refactoring; condividere e mantenere le sessioni per workspace con caching e validazione multipiattaforma.
 - **Nota:** la voce resta aperta: il supporto iniziale GUI è implementato, ma non copre ancora l'obiettivo di assistenza e navigazione nel contesto dell'agente. Vedi [Programming Languages](docs/user-guide/programming-languages.md).
 
-## 3 — Memoria (MemPalace + Cortex) e Obsidian
+## 2 — Memoria (MemPalace + Cortex) e Obsidian
 
 - **Stato:** non integrato; sessioni e contesto restano chat + file progetto come oggi.
 - **Cosa manca:** layer di **memoria esterna** con **MemPalace** come struttura mnemonica e **Cortex** ([LifeOS](https://github.com/danielmiessler/LifeOS) di Daniel Miessler) come gestione in tandem (memoria tipizzata, cattura, richiamo e digestione degli apprendimenti), con regole di lettura/scrittura; **integrazione Obsidian** (vault path, note come artefatti, sync convenzioni link/path) e confini tra memoria di progetto vs memoria personale.
+
+## 3 — Profiler interno (pprof)
+
+- **Stato:** esiste solo il monitor di memoria (`internal/memoryprofile`, `GET /__solomon/memory`): totali di heap Go e RSS campionati ogni 10 s, nessuna informazione su quale codice consuma CPU o memoria.
+- **Cosa manca:** (1) endpoint `runtime/pprof` sull'API del daemon (`/__solomon/pprof/...`: CPU, heap, allocs, goroutine, block, mutex), protetti come il resto dell'API locale; (2) comando `solomon debug profile` (es. `--cpu 30s`, `--heap`) che salva il file `.pprof` da analizzare con `go tool pprof` o allegare a una segnalazione. Fuori scope per ora: flame graph o pannello GUI. Compatibile con il vault: i profili contengono stack e dimensioni, non il contenuto della memoria.
 
 ---
 

@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"time"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 )
 
 type obscuraProcess struct {
@@ -28,7 +30,7 @@ func startObscura(ctx context.Context, executable string, env []string, stderr i
 	defer os.RemoveAll(directory)
 	ready := filepath.Join(directory, "ready.json")
 	token := hex.EncodeToString(randBytes())
-	cmd := exec.Command(executable, "serve", "--host", "127.0.0.1", "--port", "0", "--ready-file", ready, "--allow-file-access")
+	cmd := childproc.Command(executable, "serve", "--host", "127.0.0.1", "--port", "0", "--ready-file", ready, "--allow-file-access")
 	cmd.Env = append(env, "OBSCURA_CDP_TOKEN="+token)
 	cmd.Stderr = stderr
 	configureCloakProcess(cmd)

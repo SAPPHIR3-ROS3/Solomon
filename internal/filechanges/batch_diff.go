@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 )
 
@@ -111,7 +112,7 @@ func stageDiffInput(source, target string, original, normalized []byte, normaliz
 func runBatchDiff(dir string, names []string) ([]Change, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", "diff", "--no-index", "--no-renames", "--no-color",
+	cmd := childproc.CommandContext(ctx, "git", "diff", "--no-index", "--no-renames", "--no-color",
 		"--no-prefix", "--no-ext-diff", "--no-textconv", "--unified=0", "--", "before", "after")
 	cmd.Dir = dir
 	output, err := cmd.StdoutPipe()

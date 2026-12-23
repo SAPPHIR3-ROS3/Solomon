@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/desktopgit"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -152,7 +152,7 @@ func (a *projectAPI) handleHomeCheckout(w http.ResponseWriter, r *http.Request) 
 func runGit(root string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	command := exec.CommandContext(ctx, "git", append([]string{"-C", root}, args...)...)
+	command := childproc.CommandContext(ctx, "git", append([]string{"-C", root}, args...)...)
 	configureManagedProcess(command)
 	started := time.Now()
 	output, err := command.Output()

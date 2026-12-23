@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/prompt/shellutils"
@@ -227,21 +228,21 @@ func newShellProcess(ctx context.Context, dir, script, shell string) *exec.Cmd {
 		var c *exec.Cmd
 		switch base {
 		case "cmd.exe":
-			c = exec.CommandContext(ctx, shell, "/c", script)
+			c = childproc.CommandContext(ctx, shell, "/c", script)
 		case "powershell.exe", "pwsh.exe":
-			c = exec.CommandContext(ctx, shell, "-NoProfile", "-NonInteractive", "-Command", script)
+			c = childproc.CommandContext(ctx, shell, "-NoProfile", "-NonInteractive", "-Command", script)
 		default:
-			c = exec.CommandContext(ctx, shell, "-c", script)
+			c = childproc.CommandContext(ctx, shell, "-c", script)
 		}
 		c.Dir = dir
 		return c
 	}
 	if shell == "unknown" {
-		c := exec.CommandContext(ctx, "sh", "-c", script)
+		c := childproc.CommandContext(ctx, "sh", "-c", script)
 		c.Dir = dir
 		return c
 	}
-	c := exec.CommandContext(ctx, shell, "-c", script)
+	c := childproc.CommandContext(ctx, shell, "-c", script)
 	c.Dir = dir
 	return c
 }

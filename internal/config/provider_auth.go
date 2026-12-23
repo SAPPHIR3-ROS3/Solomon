@@ -3,6 +3,7 @@ package config
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"time"
@@ -188,6 +189,10 @@ func ProviderCredentialsReady(p *Provider) bool {
 	if p == nil || strings.TrimSpace(p.BaseURL) == "" {
 		return false
 	}
+	if p.SecretProblem != "" {
+		// Set up, but its secrets are withheld: a request reports why.
+		return true
+	}
 	if p.IsOAuthProvider() {
 		return oauthCredentialsReady(p)
 	}
@@ -203,6 +208,9 @@ func AppendOrUpdateProvider(r *Root, p Provider) {
 		return
 	}
 	setProviderOnRoot(r, name, p)
+	if r != nil {
+		markEntered(r, name)
+	}
 }
 
 func ModelPassesChatGPTSubFilter(modelID string) bool {
@@ -317,6 +325,9 @@ func ApplyClaudeOAuthTokens(p *Provider, t claude.TokenSet) {
 func ResolveProviderBearer(ctx context.Context, r *Root, p *Provider) (string, error) {
 	if p == nil {
 		return "", errors.New("nil provider")
+	}
+	if p.SecretProblem != "" {
+		return "", fmt.Errorf("%s: %s", p.Name, p.SecretProblem)
 	}
 	switch p.EffectiveAuthKind() {
 	case AuthKindOAuthChatGPT:

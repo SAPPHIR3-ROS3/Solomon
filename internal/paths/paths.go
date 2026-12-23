@@ -21,6 +21,26 @@ func SolomonHome() (string, error) {
 	return filepath.Join(h, ".solomon"), nil
 }
 
+// IsDefaultHome reports whether the Solomon home is <profile>/.solomon, the
+// only one the vault belongs to.
+func IsDefaultHome() bool {
+	home, err := SolomonHome()
+	if err != nil {
+		return false
+	}
+	profile, err := os.UserHomeDir()
+	if err != nil {
+		return false
+	}
+	standard := filepath.Join(profile, ".solomon")
+	if filepath.Clean(home) == standard {
+		return true
+	}
+	a, errA := os.Stat(home)
+	b, errB := os.Stat(standard)
+	return errA == nil && errB == nil && os.SameFile(a, b)
+}
+
 func ConfigPath() (string, error) {
 	root, err := SolomonHome()
 	if err != nil {
@@ -49,6 +69,11 @@ func MCPConfigPath() (string, error) {
 	if p := os.Getenv("SOLOMON_MCP_CONFIG"); p != "" {
 		return p, nil
 	}
+	return DefaultMCPConfigPath()
+}
+
+// DefaultMCPConfigPath ignores SOLOMON_MCP_CONFIG.
+func DefaultMCPConfigPath() (string, error) {
 	root, err := SolomonHome()
 	if err != nil {
 		return "", err

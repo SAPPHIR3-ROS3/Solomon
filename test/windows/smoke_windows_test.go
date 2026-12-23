@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -16,8 +17,10 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/proxyca"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 )
 
 // TestWindowsSmoke runs ordinary developer commands in every Windows shell
@@ -30,6 +33,9 @@ import (
 func TestWindowsSmoke(t *testing.T) {
 	startFilterService(t)
 	t.Setenv("SOLOMON_HOME", t.TempDir())
+	if os.Getenv("SOLOMON_SMOKE_STRICT") == "1" {
+		trustSmokeProxyCA(t)
+	}
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, "smoke-ok %s", r.URL.Path)
 	}))
@@ -42,6 +48,14 @@ func TestWindowsSmoke(t *testing.T) {
 	roots.AddCert(server.Certificate())
 	upstream := *previousTransport()
 	upstream.TLSClientConfig = &tls.Config{RootCAs: roots}
+	// example.com, a name in the test certificate, is the local server too:
+	// .NET Framework never uses a proxy for loopback addresses.
+	upstream.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+		if address == "example.com:443" {
+			address = server.Listener.Addr().String()
+		}
+		return (&net.Dialer{}).DialContext(ctx, network, address)
+	}
 	previous := networkhttp.DefaultClient
 	client := *previous
 	client.Transport = &upstream
@@ -158,7 +172,7 @@ if ($LASTEXITCODE) { throw "curl exit $LASTEXITCODE" }`), "smoke-ok /curl")
 				})
 				local("invoke-webrequest-https", func(t *testing.T) {
 					knownCertificateStoreGap(t)
-					expect(t, run(t, time.Minute, `(Invoke-WebRequest -UseBasicParsing -TimeoutSec 20 -Uri '`+server.URL+`/iwr').Content`), "smoke-ok /iwr")
+					expect(t, run(t, time.Minute, `(Invoke-WebRequest -UseBasicParsing -TimeoutSec 20 -Uri 'https://example.com/iwr').Content`), "smoke-ok /iwr")
 				})
 				local("git", func(t *testing.T) {
 					tool(t, "git.exe")
@@ -216,15 +230,47 @@ git -C repo log --oneline`), "smoke-commit")
 	}
 }
 
-// knownCertificateStoreGap skips the .NET HTTPS checks until the managed proxy
-// CA is trusted by the Windows certificate store: Invoke-WebRequest, .NET and
-// winget ignore SSL_CERT_FILE and CURL_HOME and fail with UntrustedRoot.
-// SOLOMON_SMOKE_STRICT=1 runs them anyway.
+// knownCertificateStoreGap skips the .NET HTTPS checks unless the proxy CA is
+// trusted by the Windows certificate store: Invoke-WebRequest, .NET and winget
+// ignore SSL_CERT_FILE and CURL_HOME. SOLOMON_SMOKE_STRICT=1 runs them with
+// a test root in LocalMachine\Root (see trustSmokeProxyCA).
 func knownCertificateStoreGap(t *testing.T) {
 	t.Helper()
 	if os.Getenv("SOLOMON_SMOKE_STRICT") != "1" {
-		t.Skip("known gap: the managed proxy CA is not in the Windows certificate store, so .NET HTTPS clients reject it")
+		t.Skip("the proxy CA is trusted by the Windows store only in strict mode (SOLOMON_SMOKE_STRICT=1)")
 	}
+}
+
+// trustSmokeProxyCA does what solomonh does for the daemon: a root in
+// LocalMachine\Root, intermediates signed by it for the managed proxy. The
+// test process is not a daemon solomonh launched, so it cannot ask the vault.
+func trustSmokeProxyCA(t *testing.T) {
+	t.Helper()
+	const owner = "smoke-test"
+	certDER, keyDER, err := proxyca.NewRoot(owner, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, key, err := proxyca.ParseRoot(certDER, keyDER)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := (proxyca.Store{}).Install(certDER); err != nil {
+		t.Fatalf("trust the test proxy root: %v", err)
+	}
+	webbridge.SetProxyCASourceForTest(func(context.Context) ([]byte, error) {
+		bundle, err := proxyca.Issue(root, key, time.Now())
+		if err != nil {
+			return nil, err
+		}
+		return bundle.Encode()
+	})
+	t.Cleanup(func() {
+		webbridge.SetProxyCASourceForTest(nil)
+		if err := (proxyca.Store{}).Prune(owner, nil); err != nil {
+			t.Errorf("remove the test proxy root: %v", err)
+		}
+	})
 }
 
 func previousTransport() *http.Transport {

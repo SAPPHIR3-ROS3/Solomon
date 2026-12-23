@@ -57,7 +57,11 @@ func LoadStartup() (*Root, bool, error) {
 	return cfg, existed, err
 }
 
-func LoadOptional() (*Root, error) {
+func LoadOptional() (*Root, error) { return loadOptional(Load) }
+
+func loadOptionalWithoutSecrets() (*Root, error) { return loadOptional(loadWithoutSecrets) }
+
+func loadOptional(load func() (*Root, error)) (*Root, error) {
 	cfgPath, err := paths.ConfigPath()
 	if err != nil {
 		return nil, err
@@ -68,7 +72,7 @@ func LoadOptional() (*Root, error) {
 		}
 		return nil, statErr
 	}
-	return Load()
+	return load()
 }
 
 func NeedsOnboard(r *Root) bool {

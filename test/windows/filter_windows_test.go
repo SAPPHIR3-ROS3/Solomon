@@ -133,6 +133,9 @@ func TestWindowsHostFilter(t *testing.T) {
 
 func startFilterService(t *testing.T) {
 	t.Helper()
+	if os.Getenv(hardenedFilterEnv) != "" {
+		return // TestHardenedDaemonFromService runs it
+	}
 	if !wfptest.Available() {
 		t.Skip("requires an elevated administrator session for the WFP service")
 	}

@@ -250,7 +250,20 @@ func runACP() error {
 		}
 	}
 	logging.Diagnostic("ACP starting", nil)
-	server := acp.New(protocolOut, newACPRunner)
+	// The editor waits for the first answer; only sessions need the daemon.
+	daemonReady := make(chan struct{})
+	go func() {
+		defer close(daemonReady)
+		ensureVaultDaemon(context.Background())
+	}()
+	server := acp.New(protocolOut, func(ctx context.Context, cwd string, servers []json.RawMessage) (acp.Runner, error) {
+		select {
+		case <-daemonReady:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+		return newACPRunner(ctx, cwd, servers)
+	})
 	server.SetVersion(commands.LocalVersionString())
 	if err = server.SetDatabaseStorage(context.Background(), home); err != nil {
 		return err

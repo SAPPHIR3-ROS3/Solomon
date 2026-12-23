@@ -7,10 +7,10 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"os/exec"
 	"sync"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming"
 	"github.com/gorilla/websocket"
@@ -52,7 +52,7 @@ func languageServerHandler(service context.Context) http.HandlerFunc {
 		connection.SetReadLimit(programming.MaxMessageSize)
 		ctx, cancel := context.WithCancel(service)
 		defer cancel()
-		command := exec.CommandContext(ctx, server.Command[0], server.Command[1:]...)
+		command := childproc.CommandContext(ctx, server.Command[0], server.Command[1:]...)
 		command.Dir = root
 		command.Stderr = io.Discard
 		input, err := command.StdinPipe()

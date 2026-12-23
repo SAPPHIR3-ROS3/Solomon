@@ -529,6 +529,8 @@ max_redirects = 10
 
 Path: `~/.solomon/mcp.json`, or the file in `SOLOMON_MCP_CONFIG`. If missing, Solomon starts without MCP servers.
 
+On Windows, credentials written in `env`, `headers` or `oauth.clientSecret` move to the vault and are replaced by a reference such as `${vault:mcp.github.GITHUB_TOKEN}`, resolved automatically. To change one, write the new value over the reference. Removing the entry or the server also deletes its secret from the vault; use `"disabled": true` to keep it. Renaming the server or variable renames the reference. A secret is only sent to the server it was entered for: after changing a server's `url`, or a provider's `base_url` in `config.toml`, enter the secret again. The file in `SOLOMON_MCP_CONFIG` is handled the same way, with separate keys.
+
 In **agent** mode, connected MCP tools are deferred through `orchestrate`. Use `searchTools` to discover their descriptions and argument schemas, then call them as `sdk.mcp.<tool>(intent, args)`; MCP resources and prompts remain host-managed through the MCP manager.
 
 Full schema, JSON example, and runtime behavior: [MCP integration](../architecture/mcp-integration.md).

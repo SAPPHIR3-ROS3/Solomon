@@ -6,12 +6,12 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 )
 
@@ -286,7 +286,7 @@ func runInstallShellCommand(ctx context.Context, cmd string, stdout, stderr io.W
 	if err != nil {
 		return err
 	}
-	c := exec.CommandContext(ctx, validated.Argv[0], validated.Argv[1:]...)
+	c := childproc.CommandContext(ctx, validated.Argv[0], validated.Argv[1:]...)
 	c.Stdout = stdout
 	c.Stderr = stderr
 	c.Stdin = nil

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	sidecarsrc "github.com/SAPPHIR3-ROS3/Solomon/v2026/integrations/claude"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"github.com/gofrs/flock"
 )
@@ -217,7 +218,7 @@ func Status(ctx context.Context) (AuthStatus, error) {
 	if err != nil {
 		return AuthStatus{}, err
 	}
-	cmd := exec.CommandContext(ctx, cli, "auth", "status", "--json")
+	cmd := childproc.CommandContext(ctx, cli, "auth", "status", "--json")
 	cmd.Env = cliEnv()
 	configureProcess(cmd)
 	cmd.Cancel = func() error { return killProcess(cmd) }
@@ -244,7 +245,7 @@ func Login(ctx context.Context, in io.Reader, out io.Writer) error {
 	if out == nil {
 		out = io.Discard
 	}
-	cmd := exec.CommandContext(ctx, cli, "auth", "login", "--claudeai")
+	cmd := childproc.CommandContext(ctx, cli, "auth", "login", "--claudeai")
 	cmd.Env = cliEnv()
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = in, out, out
 	configureProcess(cmd)

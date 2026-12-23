@@ -21,6 +21,9 @@ type defaultTransport struct {
 }
 
 func (t *defaultTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	if relayed, ok, err := relaySecret(request); ok {
+		return relayed, err
+	}
 	base := http.DefaultTransport
 	if standard, ok := base.(*http.Transport); ok {
 		t.mu.Lock()

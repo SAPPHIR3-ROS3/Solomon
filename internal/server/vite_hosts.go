@@ -4,9 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"os"
-	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 )
 
 func viteAllowedHosts() string {
@@ -16,7 +17,7 @@ func viteAllowedHosts() string {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "tailscale", "status", "--json")
+	cmd := childproc.CommandContext(ctx, "tailscale", "status", "--json")
 	configureManagedProcess(cmd)
 	if data, err := cmd.Output(); err == nil {
 		hosts = appendHostname(hosts, tailscaleDNSName(data))

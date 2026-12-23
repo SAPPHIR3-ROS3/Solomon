@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/ipc"
 )
@@ -41,7 +42,7 @@ func Start(ctx context.Context) (*Client, error) {
 		logging.Log(logging.ERROR_LOG_LEVEL, "sandbox worker executable resolve failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
 		return nil, err
 	}
-	cmd := exec.Command(exe, "sandbox-worker")
+	cmd := childproc.Command(exe, "sandbox-worker")
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err

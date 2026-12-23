@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -96,7 +96,7 @@ func EnsureRunning(ctx context.Context, cliPath string) (State, error) {
 	if state, err := LoadRunningState(ctx); err == nil {
 		return state, nil
 	}
-	command := exec.CommandContext(ctx, cliPath, "server", "start")
+	command := childproc.CommandContext(ctx, cliPath, "server", "start")
 	output, err := command.CombinedOutput()
 	// Verify readiness even after the CLI reports a successful start.
 	if state, stateErr := LoadState(); stateErr == nil && daemonHealthy(ctx, state) {

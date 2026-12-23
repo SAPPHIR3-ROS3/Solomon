@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 )
 
 // Desktop launchers do not inherit the PATH configured by an interactive shell.
@@ -54,7 +56,7 @@ func goCommand(args ...string) (*exec.Cmd, error) {
 }
 
 func orchestrateGoCommand(path string, args ...string) *exec.Cmd {
-	cmd := exec.Command(path, args...)
+	cmd := childproc.Command(path, args...)
 	cmd.Env = orchestrateGoEnv()
 	return cmd
 }

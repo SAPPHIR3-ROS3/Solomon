@@ -5,10 +5,10 @@ import (
 	"errors"
 	"net/http"
 	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 )
 
@@ -57,66 +57,49 @@ func (a *API) handleMCPs(w http.ResponseWriter, r *http.Request) {
 
 // Preserve credentials and extension fields when toggling a server.
 func setMCPDisabled(id string, disabled bool) error {
-	path, err := paths.MCPConfigPath()
-	if err != nil {
-		return err
-	}
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return err
-	}
+	return mcp.EditConfigFile(func(current []byte) ([]byte, error) {
+		return withMCPDisabled(current, id, disabled)
+	})
+}
+
+func withMCPDisabled(b []byte, id string, disabled bool) ([]byte, error) {
 	var document map[string]json.RawMessage
 	if err := json.Unmarshal(b, &document); err != nil {
-		return err
+		return nil, err
 	}
 	var servers map[string]json.RawMessage
 	if err := json.Unmarshal(document["mcpServers"], &servers); err != nil {
-		return err
+		return nil, err
 	}
 	raw, ok := servers[id]
 	if !ok {
-		return errors.New("MCP server not found")
+		return nil, errors.New("MCP server not found")
 	}
 	var server map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &server); err != nil {
-		return err
+		return nil, err
 	}
 	if server == nil {
-		return errors.New("invalid MCP server object")
+		return nil, errors.New("invalid MCP server object")
 	}
+	var err error
 	server["disabled"], err = json.Marshal(disabled)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	servers[id], err = json.Marshal(server)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	document["mcpServers"], err = json.Marshal(servers)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	b, err = json.MarshalIndent(document, "", "  ")
 	if err != nil {
-		return err
+		return nil, err
 	}
-	temporary, err := os.CreateTemp(filepath.Dir(path), ".mcp-*.json")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(temporary.Name())
-	if err := temporary.Chmod(0o600); err != nil {
-		temporary.Close()
-		return err
-	}
-	if _, err := temporary.Write(append(b, '\n')); err != nil {
-		temporary.Close()
-		return err
-	}
-	if err := temporary.Close(); err != nil {
-		return err
-	}
-	return os.Rename(temporary.Name(), path)
+	return append(b, '\n'), nil
 }
 
 func readGlobalSkills() ([]apiCustomizationItem, error) {

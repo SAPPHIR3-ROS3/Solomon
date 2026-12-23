@@ -25,6 +25,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `cmd/solomonh/agentpermissions/` | Agent permission policy, protected storage, elevation and local test marker; Solomon reads the policy from here | [Agent permissions](../user-guide/configuration.md#agent-permissions) |
 | `cmd/solomonh/install/` | Protected installation of the signed or locally built helper, and verification against the signed release | [Agent permissions](../user-guide/configuration.md#agent-permissions) |
 | `cmd/solomonh/wfp/` | Windows Filtering Platform service run by the helper, and the client the web proxy uses | [Agent permissions](../user-guide/configuration.md#agent-permissions) |
+| `cmd/solomonh/vaultsvc/` | Secrets vault service in the helper: per-user vaults, protected daemon launch, caller verification | [Vault](vault.md) |
 | `internal/acp/` | ACP transport, session lifecycle, model configuration and client integration | [ACP integration](../user-guide/acp.md) |
 | `internal/modelreasoning/` | Automatic provider reasoning capability decoding and model-scoped metadata cache | [ACP integration](../user-guide/acp.md) |
 | `internal/server/` | Local HTTP host: health, Vite reverse proxy, process lifecycle | [Local server](server.md) |
@@ -126,6 +127,9 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/docs/` | Embedded docs corpus, BM25 retrieval for `docsRetrieval` and `/docs` | [Supporting packages](supporting-packages.md) |
 | `internal/bm25/` | BM25 tokenizer and ranking shared by docs and skill search | [Supporting packages](supporting-packages.md) |
 | `internal/versionkey/` | Numeric version keys extracted from model and release names | [Supporting packages](supporting-packages.md) |
+| `internal/proxyca/` | Persistent proxy CA: per-user root and short-lived intermediates, Windows `LocalMachine\Root` store | [Vault](vault.md) |
+| `internal/vault/` | Solomon client and protocol for the solomonh secrets vault, daemon cache, placeholders | [Vault](vault.md) |
+| `internal/vault/vaultfile/` | Encrypted `secrets.vault` format, master password, export and import | [Vault](vault.md) |
 
 ## Support
 
@@ -141,6 +145,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/memoryprofile/` | Bounded anonymous memory metrics for the daemon and verified Solomon desktop processes | [Memory diagnostics](../development/memory-diagnostics.md) |
 | `internal/systemlanguage/` | Detects the operating system language used as the default reply language | [Configuration](../user-guide/configuration.md) |
 | `internal/termcolor/` | Lipgloss palette, usage line, `NO_COLOR` | [Supporting packages](supporting-packages.md) |
+| `internal/childproc/` | Starts child processes with the ordinary user token when the Windows daemon is hardened | [Vault](vault.md#hardening) |
 | `internal/clipboard/` | Cross-platform image paste in REPL | [Supporting packages](supporting-packages.md) |
 | `internal/programming/` | Language server command discovery, automatic server catalog and protocol message framing | [Local server](server.md) |
 | `internal/desktopgit/` | Machine-readable Git history and status parsing for the desktop bridge | [Supporting packages](supporting-packages.md) |
@@ -200,6 +205,7 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `cmd/solomonh/agentpermissions/` | Feature |
 | `cmd/solomonh/install/` | Integration |
 | `cmd/solomonh/wfp/` | Feature |
+| `cmd/solomonh/vaultsvc/` | Feature |
 | `internal/agent/` | Core |
 | `internal/agent/cievents/` | Feature |
 | `internal/agent/commands/` | Feature |
@@ -226,9 +232,13 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/auth/openai/codex/chat/` | Support |
 | `internal/bm25/` | Support |
 | `internal/versionkey/` | Support |
+| `internal/proxyca/` | Support |
+| `internal/vault/` | Feature |
+| `internal/vault/vaultfile/` | Support |
 | `internal/chatstore/` | Core |
 | `internal/checkpoint/` | Feature |
 | `internal/checkpoint/staging/` | Feature |
+| `internal/childproc/` | Support |
 | `internal/clipboard/` | Support |
 | `internal/config/` | Core |
 | `internal/database/` | Core |

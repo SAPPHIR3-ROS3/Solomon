@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
 )
@@ -125,18 +124,21 @@ func readUsage(pid int, identity string) (Usage, bool) {
 	if identity == "" {
 		return Usage{}, false
 	}
-	root := fmt.Sprintf("/proc/%d", pid)
-	info, err := os.Stat(root)
-	if err != nil || int(info.Sys().(*syscall.Stat_t).Uid) != os.Getuid() {
-		return Usage{}, false
-	}
-	data, err := os.ReadFile(root + "/status")
+	// The owner of /proc/<pid> becomes root once a process is not dumpable,
+	// so ownership comes from the Uid line of status, which stays readable.
+	data, err := os.ReadFile(fmt.Sprintf("/proc/%d/status", pid))
 	if err != nil {
 		return Usage{}, false
 	}
 	var usage Usage
+	owned := false
 	for _, line := range strings.Split(string(data), "\n") {
 		fields := strings.Fields(line)
+		if len(fields) == 5 && fields[0] == "Uid:" {
+			uid := strconv.Itoa(os.Getuid())
+			owned = fields[1] == uid && fields[2] == uid
+			continue
+		}
 		if len(fields) != 3 {
 			continue
 		}
@@ -148,7 +150,7 @@ func readUsage(pid int, identity string) (Usage, bool) {
 			usage.Swap = value * 1024
 		}
 	}
-	if processidentity.Read(pid) != identity {
+	if !owned || processidentity.Read(pid) != identity {
 		return Usage{}, false
 	}
 	usage.Processes = 1

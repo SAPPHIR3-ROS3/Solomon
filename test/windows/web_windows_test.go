@@ -28,6 +28,9 @@ func TestMain(m *testing.M) {
 	if len(os.Args) >= 2 && os.Args[1] == "web-proxy-child" {
 		os.Exit(webbridge.RunProxyChild(os.Args[2:]))
 	}
+	if len(os.Args) == 3 && os.Args[1] == hardenedServiceArg {
+		os.Exit(runHardenedService(os.Args[2]))
+	}
 	if len(os.Args) >= 2 && os.Args[1] == "web-ssh" {
 		os.Exit(tunnel.RunSSH(os.Args[2:]))
 	}

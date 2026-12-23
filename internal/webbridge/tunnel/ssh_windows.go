@@ -7,6 +7,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 )
 
 func shim(dir, executable, tool string) (string, string, os.FileMode) {
@@ -27,7 +29,7 @@ func fallbackConfig([]string) string {
 }
 
 func execTool(path string, argv []string) int {
-	cmd := exec.Command(path, argv[1:]...)
+	cmd := childproc.Command(path, argv[1:]...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	err := cmd.Run()
 	var exit *exec.ExitError

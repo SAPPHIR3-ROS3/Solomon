@@ -288,3 +288,55 @@
   flex-basis: 100%;
   overflow-wrap: anywhere;
 }
+
+.settings-vault-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 0 12px;
+}
+
+.settings-vault-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 420px;
+  padding: 0 0 12px;
+}
+
+.settings-vault-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font: 12px/1.6 "Geist", ui-sans-serif, system-ui, sans-serif;
+}
+
+.settings-vault-field input {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-text);
+  min-width: 0;
+  padding: 6px 10px;
+}
+
+.settings-vault-keys {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+}
+
+.settings-vault-keys li {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.settings-vault-keys code {
+  overflow-wrap: anywhere;
+}

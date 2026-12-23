@@ -4,10 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 )
 
 var ErrNoImage = errors.New("no supported image in the clipboard: copy the image itself as PNG, JPEG, WebP, or GIF, or attach it by file path")
@@ -37,7 +38,7 @@ func ImageStatus() error {
 }
 
 func imageStatusDarwin() error {
-	info, err := exec.Command("osascript", "-e", "clipboard info").Output()
+	info, err := childproc.Command("osascript", "-e", "clipboard info").Output()
 	if err != nil {
 		return fmt.Errorf("%w: macOS could not inspect the pasteboard (%v). Run Solomon from your desktop session or attach the image by file path", ErrUnavailable, err)
 	}
@@ -93,7 +94,7 @@ set outFile to open for access POSIX file %q with write permission
 write imgData to outFile
 close access outFile
 `, path)
-	if err := exec.Command("osascript", "-e", script).Run(); err != nil {
+	if err := childproc.Command("osascript", "-e", script).Run(); err != nil {
 		return fmt.Errorf("macOS could not save the clipboard image: %w. Copy the image as PNG and check attachment directory permissions", err)
 	}
 	st, err := os.Stat(path)

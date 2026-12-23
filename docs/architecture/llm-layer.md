@@ -31,7 +31,7 @@ Subscription providers use the OpenAI backend with Codex-oriented middleware ins
 | SSE transform | `internal/auth/openai/codex/chat/sse_*.go` | Stream shaping for subscription endpoint |
 | Setup UX | `internal/providersetup/`, `commands/connect/` | `/connect` wizard and provider blocks in TOML |
 
-Tokens are stored in `config.toml` today (secure vault is planned — see [TODO.md](../../TODO.md)). Tests: [`test/provider_auth_test.go`](../../test/provider_auth_test.go), [`test/codex_upstream_error_test.go`](../../test/codex_upstream_error_test.go).
+On Windows tokens are stored in the encrypted [vault](vault.md); on other platforms in `config.toml`. Tests: [`test/provider_auth_test.go`](../../test/provider_auth_test.go), [`test/codex_upstream_error_test.go`](../../test/codex_upstream_error_test.go).
 
 ## Claude Sub and the Anthropic SDK
 

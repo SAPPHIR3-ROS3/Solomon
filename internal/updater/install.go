@@ -6,12 +6,12 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
@@ -53,12 +53,12 @@ func releaseDownloadURL(tag, asset string) string {
 }
 
 func goInstallBinDir() (string, error) {
-	if out, err := exec.Command("go", "env", "GOBIN").Output(); err == nil {
+	if out, err := childproc.Command("go", "env", "GOBIN").Output(); err == nil {
 		if p := strings.TrimSpace(string(out)); p != "" {
 			return p, nil
 		}
 	}
-	if out, err := exec.Command("go", "env", "GOPATH").Output(); err == nil {
+	if out, err := childproc.Command("go", "env", "GOPATH").Output(); err == nil {
 		if p := strings.TrimSpace(string(out)); p != "" {
 			return filepath.Join(filepath.SplitList(p)[0], "bin"), nil
 		}

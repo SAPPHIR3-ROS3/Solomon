@@ -5,6 +5,8 @@ import (
 	"syscall"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 )
 
 // ConfigureBackground keeps an existing console or creates a hidden one for
@@ -13,7 +15,7 @@ func ConfigureBackground(cmd *exec.Cmd) {
 	if _, err := windows.GetConsoleCP(); err == nil {
 		return
 	}
-	cmd.SysProcAttr = &syscall.SysProcAttr{
+	childproc.SetAttributes(cmd, syscall.SysProcAttr{
 		HideWindow: true, CreationFlags: windows.CREATE_NEW_CONSOLE,
-	}
+	})
 }

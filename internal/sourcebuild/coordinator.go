@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processconsole"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
@@ -193,7 +194,7 @@ func coordinate(root string, waitIdle bool) (err error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Hour)
 	defer cancel()
-	command := exec.CommandContext(ctx, makeCommand, "hot-install")
+	command := childproc.CommandContext(ctx, makeCommand, "hot-install")
 	processconsole.ConfigureBackground(command)
 	command.Dir = root
 	command.Env = buildEnvironment(os.Environ(), waitIdle)
@@ -215,7 +216,7 @@ func gitRevision(root string) (commit, branch string, changes int) {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		// The checkout may belong to another account; the rebuild trusts it.
-		command := exec.CommandContext(ctx, "git", append([]string{"-c", "safe.directory=" + filepath.ToSlash(root), "-C", root}, args...)...)
+		command := childproc.CommandContext(ctx, "git", append([]string{"-c", "safe.directory=" + filepath.ToSlash(root), "-C", root}, args...)...)
 		processconsole.ConfigureBackground(command)
 		output, err := command.Output()
 		if err != nil {

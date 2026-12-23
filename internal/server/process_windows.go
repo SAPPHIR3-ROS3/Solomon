@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"syscall"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
 )
 
@@ -17,18 +18,18 @@ func configureManagedProcess(cmd *exec.Cmd) {
 	if cmd == nil {
 		return
 	}
-	cmd.SysProcAttr = &syscall.SysProcAttr{
+	childproc.SetAttributes(cmd, syscall.SysProcAttr{
 		HideWindow:    true,
 		CreationFlags: createNoWindow,
-	}
+	})
 }
 
 func runTaskkill(args ...string) {
-	cmd := exec.Command("taskkill", args...)
-	cmd.SysProcAttr = &syscall.SysProcAttr{
+	cmd := childproc.Command("taskkill", args...)
+	childproc.SetAttributes(cmd, syscall.SysProcAttr{
 		HideWindow:    true,
 		CreationFlags: createNoWindow,
-	}
+	})
 	_ = cmd.Run()
 }
 

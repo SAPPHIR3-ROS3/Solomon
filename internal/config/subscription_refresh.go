@@ -38,6 +38,9 @@ func resolveChatGPTOAuthBearer(ctx context.Context, root *Root, provider *Provid
 }
 
 func resolveSubscriptionOAuthBearer(ctx context.Context, root *Root, provider *Provider, kind string, refresh func(context.Context, string) (OAuthTokenSet, error)) (string, error) {
+	if bearer, ok := relayBearer(provider); ok {
+		return bearer, nil
+	}
 	if ctx == nil {
 		ctx = context.Background()
 	}

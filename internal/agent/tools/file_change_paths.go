@@ -4,13 +4,14 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
 	"strings"
 	"syscall"
 	"unicode/utf16"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 )
 
 func editInvocationPaths(env *Env, raw json.RawMessage) ([]string, error) {
@@ -160,7 +161,7 @@ func ShellFileChangePaths(root, command string) []string {
 		add(match[1])
 	}
 	if len(paths) > 0 {
-		if err := exec.Command("git", "-C", root, "rev-parse", "--show-toplevel").Run(); err == nil {
+		if err := childproc.Command("git", "-C", root, "rev-parse", "--show-toplevel").Run(); err == nil {
 			paths = append(paths, root)
 		}
 	}

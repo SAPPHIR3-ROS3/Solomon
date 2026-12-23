@@ -5,12 +5,12 @@ import (
 	"encoding/json"
 	"net"
 	"net/netip"
-	"os/exec"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 )
 
@@ -28,7 +28,7 @@ type TailscaleInfo struct {
 func enrichTailscale(rows []Interface) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "tailscale", "status", "--json")
+	cmd := childproc.CommandContext(ctx, "tailscale", "status", "--json")
 	started := time.Now()
 	data, err := cmd.Output()
 	logging.ProcessFinished(ctx, cmd, "network.tailscale", started, err)

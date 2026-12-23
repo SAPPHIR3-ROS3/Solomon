@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
 	"io"
 	"os"
-	"os/exec"
 	"strings"
 )
 
@@ -103,7 +103,7 @@ func changePermission(out io.Writer, category, level, target string) error {
 	}
 	args := []string{"permission", category, level, target, current.Digest()}
 	if agentpermissions.IsAdministrator() {
-		cmd := exec.Command(helper, args...)
+		cmd := childproc.Command(helper, args...)
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, out, out
 		if err := cmd.Run(); err != nil {
 			return fmt.Errorf("system permission authorization failed: %w", err)

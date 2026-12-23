@@ -43,6 +43,9 @@ type ServerConfig struct {
 	Deny      []string          `json:"deny"`
 	Fallback  bool              `json:"-"`
 	SortIndex int               `json:"-"`
+
+	rateKey    string
+	configPath string
 }
 
 // OAuthConfig configures the MCP OAuth client registration. Interactive
@@ -67,6 +70,7 @@ func LoadConfig() (*Config, error) {
 		logging.Log(logging.ERROR_LOG_LEVEL, "MCP config path resolve failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
 		return nil, err
 	}
+	alignVault(p)
 	b, err := os.ReadFile(p)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -83,6 +87,9 @@ func LoadConfig() (*Config, error) {
 		return nil, err
 	}
 	cfg.Path = p
+	for i := range cfg.Servers {
+		cfg.Servers[i].configPath = p
+	}
 	return cfg, nil
 }
 
@@ -169,12 +176,9 @@ func parseServer(name string, index int, raw json.RawMessage) (ServerConfig, err
 	if err := json.Unmarshal(b, &sc); err != nil {
 		return ServerConfig{}, fmt.Errorf("invalid fields: %w", err)
 	}
-	sc.Name = strings.TrimSpace(name)
+	sc.Name = serverName(name, index)
 	sc.SortIndex = index
-	if sc.Name == "" {
-		sc.Fallback = true
-		sc.Name = fmt.Sprintf("server%d", index)
-	}
+	sc.Fallback = strings.TrimSpace(name) == ""
 	if sc.Env == nil {
 		sc.Env = map[string]string{}
 	}
@@ -188,6 +192,13 @@ func parseServer(name string, index int, raw json.RawMessage) (ServerConfig, err
 		sc.Deny = []string{}
 	}
 	return validateServer(sc)
+}
+
+func serverName(name string, index int) string {
+	if name = strings.TrimSpace(name); name != "" {
+		return name
+	}
+	return fmt.Sprintf("server%d", index)
 }
 
 func validateServer(sc ServerConfig) (ServerConfig, error) {

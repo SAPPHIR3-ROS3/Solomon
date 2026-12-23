@@ -10,6 +10,7 @@ import (
 	"unsafe"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/wfp"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 	"golang.org/x/sys/windows"
@@ -43,8 +44,8 @@ func applyWFP(ctx context.Context, cmd *exec.Cmd) (func(), error) {
 // AcquireCredentialsHandle with SEC_E_NO_CREDENTIALS, which breaks the curl.exe
 // and every other Schannel client shipped with Windows.
 func commandToken() (windows.Token, string, error) {
-	var current windows.Token
 	access := uint32(windows.TOKEN_DUPLICATE | windows.TOKEN_QUERY | windows.TOKEN_ASSIGN_PRIMARY | windows.TOKEN_ADJUST_DEFAULT | windows.TOKEN_ADJUST_SESSIONID)
+	var current windows.Token
 	if err := windows.OpenProcessToken(windows.CurrentProcess(), access, &current); err != nil {
 		return 0, "", err
 	}
@@ -76,6 +77,10 @@ func commandToken() (windows.Token, string, error) {
 	ok, _, callErr := procCreateRestrictedToken.Call(uintptr(current), 0, uintptr(len(disable)), uintptr(unsafe.Pointer(&disable[0])), 0, 0, 0, 0, uintptr(unsafe.Pointer(&managed)))
 	if ok == 0 {
 		return 0, "", callErr
+	}
+	if err := childproc.LowerToken(managed); err != nil {
+		_ = managed.Close()
+		return 0, "", fmt.Errorf("lower the managed command token: %w", err)
 	}
 	return managed, user.User.Sid.String(), nil
 }

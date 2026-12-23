@@ -44,7 +44,13 @@ func validateRoot(ctx context.Context, r *Root) error {
 	return validateRoles(ctx, r, false)
 }
 
-func Load() (*Root, error) {
+func Load() (*Root, error) { return load(true) }
+
+// loadWithoutSecrets reads config.toml without asking the secret backend. The
+// backend itself needs settings (the daemon port) to reach the daemon.
+func loadWithoutSecrets() (*Root, error) { return load(false) }
+
+func load(secrets bool) (*Root, error) {
 	cfgPath, err := paths.ConfigPath()
 	if err != nil {
 		logging.Log(logging.ERROR_LOG_LEVEL, "config path resolve failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
@@ -63,6 +69,10 @@ func Load() (*Root, error) {
 		return nil, err
 	}
 	normalizeRoot(r)
+	r.secretsInFile = snapshotSecrets(r)
+	if secrets && hydrateSecrets(r) {
+		removePlaintextSecrets(r)
+	}
 	if err := LoadModelVisibility(r); err != nil {
 		return nil, err
 	}
@@ -155,7 +165,10 @@ func saveUnlocked(r *Root) error {
 		return err
 	}
 
-	buf, err := to.Marshal(rootToFile(r))
+	stored := storeSecrets(r)
+	file := rootToFile(r)
+	removeFileSecrets(file, stored)
+	buf, err := to.Marshal(file)
 	if err != nil {
 		logging.Log(logging.ERROR_LOG_LEVEL, "config marshal failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
 		return err
@@ -172,6 +185,10 @@ func saveUnlocked(r *Root) error {
 		return err
 	}
 
+	if !stored && r != nil {
+		// config.toml now lists what the vault lacks; the next load moves it.
+		r.secretSnapshot, r.secretsInFile = nil, snapshotSecrets(r)
+	}
 	r.agentPermissionsSnapshot = r.AgentPermissions
 	r.guiSnapshot = guiFingerprint(r.GUI)
 	r.programmingLanguagesSnapshot = programmingLanguagesFingerprint(r.ProgrammingLanguages)

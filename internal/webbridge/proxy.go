@@ -44,33 +44,23 @@ type proxyCA struct {
 }
 
 func createProxyCA(parentDir string) (*proxyCA, error) {
-	caKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		return nil, err
-	}
 	leafKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return nil, err
 	}
-	serial, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 128))
-	if err != nil {
+	var cert *x509.Certificate
+	var caKey *ecdsa.PrivateKey
+	var trusted []byte
+	if bundle := persistentProxyCA(); bundle != nil {
+		// Leaves are signed by the intermediate; tools trust the root, which
+		// is also in LocalMachine\Root for clients that ignore the bundle.
+		cert, caKey, trusted = bundle.Intermediate, bundle.Key, bundle.Root.Raw
+	} else if cert, caKey, err = ephemeralProxyCA(); err != nil {
 		return nil, err
+	} else {
+		trusted = cert.Raw
 	}
-	now := time.Now()
-	tmpl := &x509.Certificate{
-		SerialNumber: serial, Subject: pkix.Name{CommonName: "Solomon Local Web Proxy CA"},
-		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(24 * time.Hour),
-		KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageCRLSign, BasicConstraintsValid: true, IsCA: true,
-	}
-	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &caKey.PublicKey, caKey)
-	if err != nil {
-		return nil, err
-	}
-	cert, err := x509.ParseCertificate(der)
-	if err != nil {
-		return nil, err
-	}
-	caPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
+	caPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: trusted})
 	dir, err := os.MkdirTemp(parentDir, "solomon-web-ca-*")
 	if err != nil {
 		return nil, err
@@ -99,6 +89,31 @@ func createProxyCA(parentDir string) (*proxyCA, error) {
 		ca.curlHome = dir
 	}
 	return ca, nil
+}
+
+// ephemeralProxyCA is a one-day root used when solomonh cannot provide the
+// persistent one: other platforms, CI, processes other than the daemon.
+func ephemeralProxyCA() (*x509.Certificate, *ecdsa.PrivateKey, error) {
+	caKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return nil, nil, err
+	}
+	serial, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 128))
+	if err != nil {
+		return nil, nil, err
+	}
+	now := time.Now()
+	tmpl := &x509.Certificate{
+		SerialNumber: serial, Subject: pkix.Name{CommonName: "Solomon Local Web Proxy CA"},
+		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(24 * time.Hour),
+		KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageCRLSign, BasicConstraintsValid: true, IsCA: true,
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &caKey.PublicKey, caKey)
+	if err != nil {
+		return nil, nil, err
+	}
+	cert, err := x509.ParseCertificate(der)
+	return cert, caKey, err
 }
 
 // writeCurlConfig keeps the user's own curl configuration and appends the

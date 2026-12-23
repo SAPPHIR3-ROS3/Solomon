@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"net/http"
 	"os"
@@ -41,7 +42,7 @@ func editorBaseline(parent context.Context, root, target string) (string, bool, 
 	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
 	defer cancel()
 	git := func(expectedExit int, args ...string) ([]byte, error) {
-		command := exec.CommandContext(ctx, "git", append([]string{"-C", root}, args...)...)
+		command := childproc.CommandContext(ctx, "git", append([]string{"-C", root}, args...)...)
 		command.Env = append(os.Environ(), "LC_ALL=C", "GIT_LITERAL_PATHSPECS=1")
 		configureManagedProcess(command)
 		started := time.Now()

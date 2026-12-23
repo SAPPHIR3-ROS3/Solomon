@@ -52,6 +52,9 @@ func NewRetrying(base *http.Transport) *Transport {
 }
 
 func (t *Transport) RoundTrip(req *http.Request) (response *http.Response, err error) {
+	if relayed, ok, err := relaySecret(req); ok {
+		return relayed, err
+	}
 	started := time.Now()
 	defer func() {
 		if err != nil || (response != nil && response.StatusCode >= 400) || time.Since(started) >= 5*time.Second {

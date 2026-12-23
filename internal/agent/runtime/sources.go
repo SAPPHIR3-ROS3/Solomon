@@ -5,7 +5,6 @@ import (
 	"io"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -13,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	solomonmcp "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/research"
 )
@@ -40,7 +40,7 @@ func loadProjectResearch(ctx context.Context, project, question string, limit in
 		return
 	}
 	defer root.Close()
-	cmd := exec.CommandContext(ctx, "git", "ls-files", "-z", "--", ".")
+	cmd := childproc.CommandContext(ctx, "git", "ls-files", "-z", "--", ".")
 	cmd.Dir = project
 	paths, err := cmd.Output()
 	if err != nil {

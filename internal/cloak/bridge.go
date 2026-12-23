@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 )
@@ -45,7 +46,7 @@ func (c *Client) startLocked(ctx context.Context) error {
 			c.closeWebGateway()
 		}
 	}()
-	cmd := exec.Command(c.nodePath, c.bridgePath)
+	cmd := childproc.Command(c.nodePath, c.bridgePath)
 	cmd.Dir = c.installDir
 	cmd.Env = c.childEnvironment()
 	if c.webPolicy {

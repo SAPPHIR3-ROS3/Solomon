@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 	"os"
@@ -140,7 +141,7 @@ func container(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket s
 	cmd.Cancel = func() error {
 		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		return exec.CommandContext(cleanup, policy.Backend, "rm", "--force", name).Run()
+		return childproc.CommandContext(cleanup, policy.Backend, "rm", "--force", name).Run()
 	}
 	cmd.WaitDelay = 5 * time.Second
 	return nil

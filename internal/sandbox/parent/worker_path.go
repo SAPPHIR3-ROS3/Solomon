@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/compile"
 )
@@ -49,7 +50,7 @@ func buildUninstrumentedWorker() (string, error) {
 		return "", err
 	}
 	out := filepath.Join(outDir, name)
-	cmd := exec.Command(goBin, "build", "-o", out, "./cmd/sandbox-worker")
+	cmd := childproc.Command(goBin, "build", "-o", out, "./cmd/sandbox-worker")
 	cmd.Dir = modRoot
 	cmd.Env = workerBuildEnv()
 	var stderr bytes.Buffer

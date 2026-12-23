@@ -24,6 +24,7 @@ How Solomon is structured in Go: entry points, runtime loop, LLM layer, tools, p
 | [checkpoints.md](checkpoints.md) | Branching, goto, git OID sync |
 | [skills-and-slash.md](skills-and-slash.md) | Skills registry, slash dispatch, commands |
 | [cursor-integration.md](cursor-integration.md) | Cursor API sidecar: HTTP proxy, fail-closed, tool bridge, debug |
+| [vault.md](vault.md) | Secret vault in `solomonh`, caller verification, persistent proxy CA (design) |
 | [supporting-packages.md](supporting-packages.md) | Auth, tooloutput, search, instructions, updater, UX helpers |
 
 ## Suggested order

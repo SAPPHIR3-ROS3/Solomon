@@ -74,6 +74,7 @@ func resolveREPLWorkingDir(args []string) (string, error) {
 }
 
 func main() {
+	useDaemonSecrets(os.Args)
 	if len(os.Args) == 3 && os.Args[1] == "install-permission-helper" && os.Args[2] == "--local-test" {
 		if err := helperinstall.LocalTestHelper(context.Background(), os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -91,6 +92,13 @@ func main() {
 
 	if len(os.Args) >= 2 && os.Args[1] == "support" {
 		if err := runSupport(os.Args[2:], os.Stdin, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	if len(os.Args) >= 2 && os.Args[1] == "vault" {
+		if err := runVault(os.Args[2:], os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
@@ -264,6 +272,9 @@ func main() {
 	if _, err := paths.EnsureGlobalAgentsPath(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
+	}
+	if kind, _ := detectExecSubcommand(os.Args); kind != execNone {
+		ensureVaultDaemon(ctx)
 	}
 	cfg, configExisted, err := config.LoadStartup()
 	if err != nil {

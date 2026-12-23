@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"strings"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 )
 
@@ -25,7 +25,7 @@ func SnapshotSourceTree(root string) (string, error) {
 	defer os.Remove(index)
 	defer os.Remove(index + ".lock")
 	run := func(args ...string) (string, error) {
-		cmd := exec.Command("git", args...)
+		cmd := childproc.Command("git", args...)
 		cmd.Dir = root
 		cmd.Env = append(os.Environ(), "GIT_INDEX_FILE="+index)
 		started := time.Now()

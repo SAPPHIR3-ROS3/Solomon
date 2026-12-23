@@ -4,9 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 )
 
 const cliTimeout = 90 * time.Second
@@ -23,7 +24,7 @@ func Run(ctx context.Context, cli string, request Request) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, cliTimeout)
 	defer cancel()
-	command := exec.CommandContext(ctx, cli, "support", "--request-stdin")
+	command := childproc.CommandContext(ctx, cli, "support", "--request-stdin")
 	command.Stdin = strings.NewReader(string(input))
 	hideWindow(command)
 	output, err := command.CombinedOutput()

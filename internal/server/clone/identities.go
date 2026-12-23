@@ -5,11 +5,12 @@ import (
 	"encoding/json"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 )
 
 type Identity struct {
@@ -20,7 +21,7 @@ type Identity struct {
 func gitCredential(remote string) (string, string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	command := exec.CommandContext(ctx, "git", "credential", "fill")
+	command := childproc.CommandContext(ctx, "git", "credential", "fill")
 	command.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=/bin/false")
 	command.Stdin = strings.NewReader("url=" + remote + "\n\n")
 	output, err := command.Output()
@@ -57,7 +58,7 @@ func identities(remote string) []Identity {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		output, _ := exec.CommandContext(ctx, "gh", "auth", "status", "--json", "hosts").Output()
+		output, _ := childproc.CommandContext(ctx, "gh", "auth", "status", "--json", "hosts").Output()
 		var status struct {
 			Hosts map[string][]struct {
 				Login string `json:"login"`

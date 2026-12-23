@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
 	"io"
 	"net/http"
@@ -33,7 +34,7 @@ type commandTransport struct {
 }
 
 func (t *commandTransport) Connect(ctx context.Context) (sdkmcp.Connection, error) {
-	cmd := exec.CommandContext(context.WithoutCancel(ctx), t.command, t.args...)
+	cmd := childproc.CommandContext(context.WithoutCancel(ctx), t.command, t.args...)
 	if t.cwd != "" {
 		cmd.Dir = t.cwd
 	}
@@ -198,6 +199,10 @@ func (m *Manager) httpClient(sc ServerConfig) *http.Client {
 }
 
 func (m *Manager) transportFor(ctx context.Context, sc ServerConfig, stderr io.Writer) (sdkmcp.Transport, error) {
+	sc, err := sc.withSecrets(ctx)
+	if err != nil {
+		return nil, err
+	}
 	if sc.Type == TransportStreamableHTTP {
 		oauthHandler, err := m.oauthHandlerFor(ctx, sc)
 		if err != nil {

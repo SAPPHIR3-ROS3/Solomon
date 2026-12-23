@@ -177,6 +177,7 @@ func Run(ctx context.Context, options Options) error {
 		return fmt.Errorf("a Solomon daemon already owns %s", home)
 	}
 	defer lock.Close()
+	EnableVaultSecrets(ctx)
 	profileCtx, stopProfile := context.WithCancel(ctx)
 	defer stopProfile()
 	memoryprofile.Default = memoryprofile.New(home)
@@ -302,6 +303,8 @@ func Run(ctx context.Context, options Options) error {
 	mux.HandleFunc("POST /__solomon/report", handleReport)
 	mux.HandleFunc("POST /__solomon/client-diagnostics", handleClientDiagnostic)
 	mux.HandleFunc("POST /__solomon/client-page-load", handleClientPageLoad)
+	registerVaultAPI(mux)
+	registerVaultSecretsAPI(mux)
 	mux.HandleFunc("GET /__solomon/memory", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		writeJSON(w, http.StatusOK, memoryprofile.Default.Report())
@@ -462,31 +465,6 @@ func startVite(directory string) (*url.URL, *exec.Cmd, error) {
 	}
 	stopManagedProcess(cmd)
 	return nil, nil, fmt.Errorf("Vite did not become ready; inspect with: solomon server logs")
-}
-
-// viteCommand invokes Vite through Node directly when the local dependency is
-// installed. This avoids npm.cmd/cmd.exe wrapper processes on Windows, which
-// can otherwise leave transient console hosts visible in Alt+Tab. The npm
-// fallback keeps the test harness and older installations working while their
-// dependencies are being prepared.
-func viteCommand(directory string, port int) *exec.Cmd {
-	var cmd *exec.Cmd
-	viteEntry := filepath.Join(directory, "node_modules", "vite", "bin", "vite.js")
-	if _, err := os.Stat(viteEntry); err == nil {
-		if node, lookErr := exec.LookPath("node"); lookErr == nil {
-			cmd = exec.Command(node, viteEntry, "--host", "127.0.0.1", "--port", strconv.Itoa(port))
-		}
-	}
-	if cmd == nil {
-		cmd = exec.Command("npm", "run", "dev", "--", "--host", "127.0.0.1", "--port", strconv.Itoa(port))
-	}
-	// Rolldown otherwise creates a native worker per logical CPU. Limit the
-	// development server's retained allocator memory without limiting Go or builds.
-	cmd.Env = append(os.Environ(), "SOLOMON_VITE_ALLOWED_HOSTS="+viteAllowedHosts())
-	if os.Getenv("RAYON_NUM_THREADS") == "" {
-		cmd.Env = append(cmd.Env, "RAYON_NUM_THREADS=2")
-	}
-	return cmd
 }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {

@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 )
 
@@ -22,7 +23,7 @@ func RequireNpm(ctx context.Context) (err error) {
 	if err != nil || path == "" {
 		return npmInstallError("npm not found", nil)
 	}
-	cmd := exec.CommandContext(ctx, "npm", "--version")
+	cmd := childproc.CommandContext(ctx, "npm", "--version")
 	cmd.Stdout = io.Discard
 	cmd.Stderr = io.Discard
 	if err := cmd.Run(); err != nil {

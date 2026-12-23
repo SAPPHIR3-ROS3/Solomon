@@ -32,6 +32,9 @@ func internalRateLimitKey(cfg ServerConfig) string {
 	if !cfg.Internal {
 		return ""
 	}
+	if cfg.rateKey != "" {
+		return cfg.rateKey
+	}
 	data, _ := json.Marshal([]any{cfg.Name, cfg.URL, cfg.Headers, cfg.OAuth})
 	return fmt.Sprintf("mcp:%x", sha256.Sum256(data))
 }

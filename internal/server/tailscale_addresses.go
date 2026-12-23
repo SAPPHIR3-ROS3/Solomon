@@ -3,10 +3,10 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"net"
 	"net/url"
-	"os/exec"
 	"strconv"
 	"strings"
 	"time"
@@ -19,7 +19,7 @@ func appendTailscaleMagicDNS(addresses []ReachableAddress, port int) []Reachable
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, "tailscale", "status", "--json")
+		cmd := childproc.CommandContext(ctx, "tailscale", "status", "--json")
 		configureManagedProcess(cmd)
 		started := time.Now()
 		data, err := cmd.Output()

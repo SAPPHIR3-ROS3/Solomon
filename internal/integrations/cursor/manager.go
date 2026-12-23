@@ -3,7 +3,9 @@ package cursor
 import (
 	"context"
 	"fmt"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
 	"io"
 	"net/http"
 	"os"
@@ -39,6 +41,10 @@ type Manager struct {
 	Port int
 }
 
+// EnsureThroughDaemon starts the sidecar in the daemon when this process
+// holds only a vault placeholder for the key. Set outside the daemon.
+var EnsureThroughDaemon func(ctx context.Context, cwd string, internalTools bool) (string, error)
+
 func DefaultManager() *Manager {
 	return &Manager{Port: DefaultPort}
 }
@@ -47,6 +53,13 @@ func (m *Manager) Ensure(ctx context.Context, apiKey, cwd string, allowCursorInt
 	apiKey = strings.TrimSpace(apiKey)
 	if apiKey == "" {
 		return "", fmt.Errorf("missing Cursor API key")
+	}
+	if vault.IsPlaceholder(apiKey) {
+		// The key is in the vault: only the daemon can hand it to the sidecar.
+		if EnsureThroughDaemon == nil {
+			return "", fmt.Errorf("the Cursor API key is in the vault; start the Solomon daemon")
+		}
+		return EnsureThroughDaemon(ctx, sidecarCWD(cwd), allowCursorInternalTools)
 	}
 	dir, err := ResolveInstallDir()
 	if err != nil {
@@ -175,7 +188,7 @@ func startLocked(dir, apiKey, cwd string, allowCursorInternalTools bool, port in
 		return err
 	}
 	entry := EntryScript(dir)
-	cmd := exec.Command(node, entry)
+	cmd := childproc.Command(node, entry)
 	cmd.Dir = dir
 	env := []string{
 		"CURSOR_API_KEY=" + apiKey,

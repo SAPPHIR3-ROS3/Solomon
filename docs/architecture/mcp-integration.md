@@ -11,6 +11,7 @@ The official Go SDK is pinned at `v1.7.0`, which supports MCP `2026-07-28` throu
 | File | Role |
 |------|------|
 | `internal/mcp/config.go` | Load `mcp.json`, env expansion |
+| `internal/mcp/secrets.go`, `secrets_sync.go`, `secrets_scan.go`, `config_file.go` | Resolve `${vault:...}` references; keep the vault in step with `mcp.json`; locked rewrite of `mcp.json` |
 | `internal/mcp/manager.go` | Connect servers, registry, tool calls, lifecycle |
 | `internal/mcp/session.go` | Ephemeral session replacement, recovery state and subscription bookkeeping |
 | `internal/mcp/transport.go` | stdio, legacy SSE, and streamable-http |
@@ -72,6 +73,7 @@ Rules:
 - `type` defaults to `stdio`; if `url` is set, default is `streamable-http`.
 - Supported HTTP types are `streamable-http` for the current transport and `sse` for legacy 2024-11-05 servers.
 - `$ENV_NAME` expanded in command, args, cwd, env, URL, headers and OAuth fields; missing vars disable MCP with a warning.
+- With the [vault](vault.md) (Windows), literal values in `env`, `headers` and `oauth.clientSecret` move to it and the file keeps a reference: `"TOKEN": "${vault:mcp.filesystem.TOKEN}"`. References are resolved when the server connects and also work inside `command`, `args`, `cwd`, `url` and `oauth.clientId`. To change a secret, write the new value over the reference; to delete it, remove the reference or the server (a disabled server keeps its secrets). Renaming a server or variable renames its key and reference. A secret stays bound to the scheme, host and port of the server it was written for: after a `url` change, or a switch between HTTP and stdio, the server does not connect until the value is written again. A file set with `SOLOMON_MCP_CONFIG` works the same way, with keys of its own (`mcp-<file>-<id>.…`): avoid committing its references, they are valid only on your machine. A server whose reference has no value does not connect; the others do.
 - `timeout` in milliseconds.
 - Catalogued for Code Mode as `MCP.<server>.<tool>` (sanitized and made unique when necessary); the model invokes the entry through `sdk.mcp.<tool>(intent, args)`.
 - `allow` / `deny` filter tools by their original MCP name; resources and prompts are catalogued independently.

@@ -7,12 +7,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"os"
 	"runtime"
 	"strings"
 	"sync"
 	"unsafe"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/vaultsvc"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
 )
@@ -128,7 +131,7 @@ func RunService(ctx context.Context) error {
 		return err
 	}
 	if !service {
-		return serve(ctx)
+		return serveAll(ctx)
 	}
 	return svc.Run(serviceName, handler{})
 }
@@ -139,7 +142,7 @@ func (handler) Execute(_ []string, requests <-chan svc.ChangeRequest, status cha
 	status <- svc.Status{State: svc.StartPending}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- serve(ctx) }()
+	go func() { done <- serveAll(ctx) }()
 	status <- svc.Status{State: svc.Running, Accepts: svc.AcceptStop | svc.AcceptShutdown}
 	for {
 		select {
@@ -160,6 +163,25 @@ func (handler) Execute(_ []string, requests <-chan svc.ChangeRequest, status cha
 			}
 		}
 	}
+}
+
+// serveAll runs the network filter and the secrets vault in the service
+// process. A vault failure is logged and does not stop the filter.
+func serveAll(ctx context.Context) error {
+	go func() {
+		executable, err := os.Executable()
+		if err == nil {
+			var launcher *vaultsvc.Launcher
+			launcher, err = vaultsvc.NewLauncher(agentpermissions.IsLocalTestHelper(executable))
+			if err == nil {
+				err = vaultsvc.Serve(ctx, vaultsvc.NewService(), launcher)
+			}
+		}
+		if err != nil && ctx.Err() == nil {
+			log.Printf("vault service stopped: %v", err)
+		}
+	}()
+	return serve(ctx)
 }
 
 func serve(ctx context.Context) error {

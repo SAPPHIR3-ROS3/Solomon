@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelreasoning"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
@@ -79,7 +80,7 @@ func Ensure(ctx context.Context, cwd string) (baseURL, token string, err error) 
 	if err != nil {
 		return "", "", err
 	}
-	cmd := exec.Command(node, "--experimental-strip-types", filepath.Join(dir, "src", "index.ts"))
+	cmd := childproc.Command(node, "--experimental-strip-types", filepath.Join(dir, "src", "index.ts"))
 	cmd.Dir = dir
 	cmd.Env = append(withNodePath(cliEnv(), node),
 		"SOLOMON_CLAUDE_TOKEN="+token,
@@ -242,7 +243,7 @@ func SetKeychainForTest(read func(ctx context.Context) ([]byte, error)) (restore
 func readKeychain(ctx context.Context) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "security", "find-generic-password", "-s", "Claude Code-credentials", "-w").Output()
+	out, err := childproc.CommandContext(ctx, "security", "find-generic-password", "-s", "Claude Code-credentials", "-w").Output()
 	if err != nil {
 		return nil, fmt.Errorf("keychain: %w", err)
 	}
@@ -384,7 +385,7 @@ func npmCI(ctx context.Context, dir string) error {
 			npm += ".cmd"
 		}
 	}
-	cmd := exec.CommandContext(ctx, npm, "ci", "--no-audit", "--no-fund")
+	cmd := childproc.CommandContext(ctx, npm, "ci", "--no-audit", "--no-fund")
 	processconsole.ConfigureBackground(cmd)
 	cmd.Dir = dir
 	cmd.Env = withNodePath(os.Environ(), node)

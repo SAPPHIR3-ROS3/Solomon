@@ -228,9 +228,9 @@ test: cursor-bundle
 # git, npm, pip) in the managed host shell and the AppContainer sandbox, with
 # Windows PowerShell 5.1 and PowerShell 7. Needs an elevated terminal.
 # SOLOMON_SMOKE_OFFLINE=1 skips the Internet checks; SOLOMON_SMOKE_STRICT=1 also
-# runs the .NET HTTPS checks that are known to fail until the proxy CA is trusted.
+# runs the .NET HTTPS checks with a test proxy root in LocalMachine\Root.
 windows-smoke:
-	go test ./test/windows -run '^TestWindowsSmoke$$' -count=1 -v -timeout 20m
+	go test ./test/windows -run "^TestWindowsSmoke$$" -count=1 -v -timeout 20m
 
 check-docs:
 	go run scripts/check_doc_paths.go

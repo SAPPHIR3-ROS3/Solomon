@@ -6,9 +6,9 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 )
@@ -27,7 +27,7 @@ func launchDesktopWindow() error {
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command(path)
+	cmd := childproc.Command(path)
 	configureDesktopProcess(cmd)
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("start Solomon Desktop: %w", err)

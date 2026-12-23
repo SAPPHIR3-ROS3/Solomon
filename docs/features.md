@@ -138,11 +138,11 @@ Type `@` in the prompt to cite workspace files or directories: a path picker lis
 
 ### OAuth ChatGPT subscription provider
 
-`/connect` can add **ChatGPT Sub** with browser OAuth and Codex-oriented request middleware for OpenAI’s subscription endpoint. Codex CLI’s “Sign in with ChatGPT” is the closest peer. Tokens today live in config TOML; secure vault storage is **(in the future)**.
+`/connect` can add **ChatGPT Sub** with browser OAuth and Codex-oriented request middleware for OpenAI’s subscription endpoint. Codex CLI’s “Sign in with ChatGPT” is the closest peer. On Windows tokens live in the encrypted [vault](architecture/vault.md); elsewhere in config TOML.
 
 ### OAuth Claude subscription provider
 
-`/connect` can add **Claude Sub** with browser OAuth PKCE (`internal/auth/anthropic/claude/`), native Anthropic Messages API, and request shaping aligned with Claude Code for subscription models. Tokens today live in config TOML; secure vault storage is **(in the future)**.
+`/connect` can add **Claude Sub** with browser OAuth PKCE (`internal/auth/anthropic/claude/`), native Anthropic Messages API, and request shaping aligned with Claude Code for subscription models. On Windows tokens live in the encrypted [vault](architecture/vault.md); elsewhere in config TOML.
 
 ### Anthropic Messages API provider
 
@@ -197,6 +197,10 @@ Persisted REPL settings map to `config.toml` and slash commands: `/name` and `/l
 ## Solomon-only and distinctive features
 
 These entries are **not** ranked by fame. They describe behavior that is implemented today and either has no close equivalent among Claude Code, Codex, OpenCode, OpenClaw, Pi, Hermes-style agents, and Cursor CLI, or stitches together workflows that elsewhere live in separate products. If a capability also appears in the [Features](#features) list above, this section explains what is different about Solomon’s version.
+
+### Encrypted secrets vault (Windows)
+
+API keys, OAuth tokens, web search keys, MCP credentials and the proxy CA key live in an encrypted vault served by the `solomonh` helper only to the daemon it started. Other Solomon processes see placeholders. Each secret is bound to the address it was entered for, so editing a configuration file cannot send it elsewhere. Manage it with `solomon vault` or Settings > Advanced. See [Vault](architecture/vault.md).
 
 ### Checkpoint rewind with branch suffixes
 
@@ -264,7 +268,7 @@ Modern shells show ghost-text suggestions from local history; coding-agent REPLs
 
 The GUI editor connects to installed language servers for document synchronization, diagnostics, completion, and hover. **Programming Languages** settings persist per-language server selection and options in `config.toml`; the editor status bar also offers server selection. Internal syntax highlighting remains available when no server is installed or a connection fails. See [Programming Languages](user-guide/programming-languages.md).
 
-Agent-context integration without an open GUI editor, symbols, definitions, references, refactoring, and shared workspace sessions/caching remain future work. The LSP item in [TODO](../TODO.md#2--lsp) therefore remains open.
+Agent-context integration without an open GUI editor, symbols, definitions, references, refactoring, and shared workspace sessions/caching remain future work. The LSP item in [TODO](../TODO.md#1--lsp) therefore remains open.
 
 ### macOS Cmd+V image paste **(in the future)**
 
@@ -281,10 +285,6 @@ Today `find` with `files=false` is deterministic regexp search; the Cursor sidec
 ### Reinforced image placeholder syntax **(in the future)**
 
 Replace visible `[img-n]` tokens with robust invisible Unicode delimiters to avoid collisions and ambiguous stripping, then align prompts in [Template and images (in the future)](#template-and-image-prompts-in-the-future).
-
-### Secure credential vault **(in the future)**
-
-API keys and OAuth tokens would move from plain `config.toml` into OS keychains (Keychain, Credential Manager, libsecret) with migration and headless/CI guidance.
 
 ### Security sandbox and path policy **(in the future)**
 

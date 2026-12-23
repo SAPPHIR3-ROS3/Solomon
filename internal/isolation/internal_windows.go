@@ -12,6 +12,7 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
@@ -133,8 +134,8 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 	if err := ctx.Err(); err != nil {
 		return fail(err)
 	}
-	var source windows.Token
-	if err := windows.OpenProcessToken(windows.CurrentProcess(), windows.TOKEN_DUPLICATE|windows.TOKEN_QUERY|windows.TOKEN_ASSIGN_PRIMARY, &source); err != nil {
+	source, err := childproc.OpenToken(windows.TOKEN_DUPLICATE | windows.TOKEN_QUERY | windows.TOKEN_ASSIGN_PRIMARY)
+	if err != nil {
 		return fail(err)
 	}
 	defer source.Close()

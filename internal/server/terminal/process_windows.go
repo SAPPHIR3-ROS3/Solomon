@@ -10,6 +10,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 )
 
 type windowsTerminalProcess struct {
@@ -103,11 +105,9 @@ func startTerminalProcess(options terminalProcessOptions) (_ terminalProcess, er
 	// redirected log handles into the child. ConPTY supplies console handles
 	// for these null slots when the child attaches to its pseudoconsole.
 	var processInfo windows.ProcessInformation
-	if err := windows.CreateProcess(
+	if err := childproc.CreateProcess(
 		nil,
 		commandLine,
-		nil,
-		nil,
 		false,
 		windows.CREATE_UNICODE_ENVIRONMENT|windows.EXTENDED_STARTUPINFO_PRESENT|windows.CREATE_SUSPENDED,
 		nil,

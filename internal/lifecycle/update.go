@@ -8,12 +8,12 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
@@ -219,7 +219,7 @@ func platformRuntimeUpdateOps(ctx context.Context, tag string, defaults ...serve
 		if oldState.Mode == "dev" {
 			args = append(args, "dev", oldState.DevDir)
 		}
-		command := exec.CommandContext(startCtx, target, args...)
+		command := childproc.CommandContext(startCtx, target, args...)
 		processconsole.ConfigureBackground(command)
 		if daemonPort != "" {
 			command.Env = append(os.Environ(), "SOLOMON_SERVER_PORT="+daemonPort)
@@ -265,7 +265,7 @@ func platformRuntimeUpdateOps(ctx context.Context, tag string, defaults ...serve
 						if desktop.kind != "tui" && (len(args) == 0 || executable != desktop.executable) {
 							args = updater.DesktopRestartArgs(executable)
 						}
-						command := exec.Command(executable, args...)
+						command := childproc.Command(executable, args...)
 						command.Env, command.Dir = desktop.env, desktop.cwd
 						if daemonPort != "" {
 							command.Env = append(command.Env, "SOLOMON_SERVER_PORT="+daemonPort)
