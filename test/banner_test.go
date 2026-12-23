@@ -93,7 +93,7 @@ func TestChatSeparatorWidth(t *testing.T) {
 func TestPrintChatSeparatorSized(t *testing.T) {
 	// termcolor.Init changes the process-wide renderer; keep this test serial.
 	var buf bytes.Buffer
-	termcolor.Init(termcolor.InitOptions{Out: &buf, ForceColor: true})
+	forceColor(t, &buf)
 	const termW = 90
 	termcolor.PrintChatSeparatorSized(&buf, termW)
 	line := strings.TrimSpace(buf.String())

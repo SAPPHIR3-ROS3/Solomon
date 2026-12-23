@@ -14,7 +14,7 @@ import (
 )
 
 func TestWriteToolDisplayLines_orchestrateCodeVisualWrap(t *testing.T) {
-	termcolor.Init(termcolor.InitOptions{Out: os.Stdout, ForceColor: true})
+	forceColor(t, os.Stdout)
 	longLine := `out, _ := sdk.Shell('grep -rn "Task\|cursor\|Cursor" internal/agent/tools/ --include="*.go" | grep -i "bridge\|normalize\|task\|subagent" | head -30', "find cursor bridge")`
 	src := "package main\n\nfunc main() {\n\t" + longLine + "\n}\n"
 	args, _ := json.Marshal(map[string]string{"source": src, "intent": "wrap test"})
@@ -68,7 +68,7 @@ func TestWriteToolDisplayLines_orchestrateCodeVisualWrap(t *testing.T) {
 }
 
 func TestOrchestrateCodeWrapPreservesHighlight(t *testing.T) {
-	termcolor.Init(termcolor.InitOptions{Out: os.Stdout, ForceColor: true})
+	forceColor(t, os.Stdout)
 	line := "    out3, _ := sdk.Shell(`grep -n foo | head -20`, \"find\")"
 	styled := tooling.HighlightGoLineForTest(line)
 	cut := strings.Index(line, "ead")
@@ -89,7 +89,7 @@ func TestOrchestrateCodeWrapPreservesHighlight(t *testing.T) {
 }
 
 func TestWriteToolDisplayLines_orchestrateCodeWrapMidBacktickString(t *testing.T) {
-	termcolor.Init(termcolor.InitOptions{Out: os.Stdout, ForceColor: true})
+	forceColor(t, os.Stdout)
 	longLine := `out3, _ := sdk.Shell(` + "`grep -n \"WriteSession\\|saveSession\\|r\\\\.Session\" internal/agent/runtime/turns.go | head -20`, \"find session saves in turns\")"
 	src := "package main\n\nfunc main() {\n\t" + longLine + "\n}\n"
 	args, _ := json.Marshal(map[string]string{"source": src, "intent": "mid-backtick wrap"})
@@ -134,7 +134,7 @@ func TestWriteToolDisplayLines_orchestrateCodeWrapMidBacktickString(t *testing.T
 }
 
 func TestWriteToolDisplayLines_toolHeaderVisualWrap(t *testing.T) {
-	termcolor.Init(termcolor.InitOptions{Out: os.Stdout, ForceColor: true})
+	forceColor(t, os.Stdout)
 	longBody := "subagent-persistence.md • Creare chatstore/subsession.go con ReadSubSession, WriteSubSession, ListSubSessions, DeleteSubSession"
 	header := termcolor.ToolHeaderLine("addTodo", longBody)
 	var buf bytes.Buffer
@@ -157,7 +157,7 @@ func TestWriteToolDisplayLines_toolHeaderVisualWrap(t *testing.T) {
 }
 
 func TestWriteToolDisplayLines_intentAndResultVisualWrap(t *testing.T) {
-	termcolor.Init(termcolor.InitOptions{Out: os.Stdout, ForceColor: true})
+	forceColor(t, os.Stdout)
 	first := checkpointContPlain(51, "b")
 	intent := termcolor.WrapThinking("intent: " + strings.Repeat("disable automatic scoring and keep only manual assignment from the user ", 3))
 	result := termcolor.ToolHeaderLine("orchestrate", "→ "+strings.Repeat("long-result ", 12))
@@ -189,7 +189,7 @@ func TestWriteToolDisplayLines_intentAndResultVisualWrap(t *testing.T) {
 }
 
 func TestWriteToolDisplayLines_toolHeaderWrapBulletAligned(t *testing.T) {
-	termcolor.Init(termcolor.InitOptions{Out: os.Stdout, ForceColor: true})
+	forceColor(t, os.Stdout)
 	body := "subagent-persistence.md • Estendere runtime/nested.go (NestedRunConfig/NestedRunResult), ID generation helpers"
 	header := termcolor.ToolHeaderLine("addTodo", body)
 	wantPlain := termcolor.Plain(header)
@@ -252,7 +252,7 @@ func toolRowBodyStartCells(plain string) int {
 }
 
 func TestWriteToolDisplayLines_editLineVisualWrap(t *testing.T) {
-	termcolor.Init(termcolor.InitOptions{Out: os.Stdout, ForceColor: true})
+	forceColor(t, os.Stdout)
 	long := "- Ogni file <= 500 LoC; nessun nuovo modulo Go esterno; backward compat runNestedWithConfig subagent_registry.go"
 	styled := termcolor.WrapEditFileNewStringLine(long)
 	var buf bytes.Buffer
@@ -283,7 +283,7 @@ func TestWriteToolDisplayLines_editLineVisualWrap(t *testing.T) {
 }
 
 func TestWrapEditFileLineExtendsBackground(t *testing.T) {
-	termcolor.Init(termcolor.InitOptions{Out: os.Stdout, ForceColor: true})
+	forceColor(t, os.Stdout)
 	got := termcolor.WrapEditFileOldStringLine("removed")
 	if !strings.Contains(got, "\x1b[K") {
 		t.Fatalf("edit line should clear to EOL for full-row background: %q", got)
@@ -291,7 +291,7 @@ func TestWrapEditFileLineExtendsBackground(t *testing.T) {
 }
 
 func TestHighlightGoLine_stringLiteralInteriorColored(t *testing.T) {
-	termcolor.Init(termcolor.InitOptions{Out: os.Stdout, ForceColor: true})
+	forceColor(t, os.Stdout)
 	got := tooling.HighlightGoLineForTest(`import "fmt"`)
 	if !termcolor.Enabled() {
 		t.Skip("colors disabled")

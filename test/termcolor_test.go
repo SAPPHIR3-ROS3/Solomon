@@ -129,7 +129,7 @@ func TestWrapUserReadlinePlainWhenDisabled(t *testing.T) {
 }
 
 func TestWrapUserReadlineWhenEnabled(t *testing.T) {
-	termcolor.Init(termcolor.InitOptions{Out: os.Stdout, ForceColor: true})
+	forceColor(t, os.Stdout)
 	want := termcolor.WrapUser("You: ")
 	if runtime.GOOS == "windows" {
 		termcolor.SetREPLRawStdout(true)

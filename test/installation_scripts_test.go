@@ -413,6 +413,7 @@ source "$1"
 log=""; tools=" doas "
 uname() { echo Linux; }
 ldd() { echo 'musl libc (x86_64)'; return 1; }
+ldconfig() { return 1; }
 command() {
   case "$2" in
     sudo|doas|bwrap|chromium) [[ "$tools" == *" $2 "* ]] ;;

@@ -29,7 +29,7 @@ func initHLTestColors(t *testing.T) {
 	t.Helper()
 	t.Setenv("NO_COLOR", "")
 	t.Setenv("CLICOLOR", "")
-	termcolor.Init(termcolor.InitOptions{Out: &bytes.Buffer{}, ForceColor: true})
+	forceColor(t, &bytes.Buffer{})
 }
 
 func TestReplHL_midLineSlash(t *testing.T) {

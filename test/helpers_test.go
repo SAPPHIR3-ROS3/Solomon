@@ -12,6 +12,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/checkpoint"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	cursorint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/cursor"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 
 	"github.com/openai/openai-go/v2"
@@ -23,6 +24,12 @@ func stopCursorSidecar(t *testing.T) {
 	t.Cleanup(func() {
 		cursorint.DefaultManager().Stop()
 	})
+}
+
+func forceColor(t *testing.T, out io.Writer) {
+	t.Helper()
+	termcolor.Init(termcolor.InitOptions{Out: out, ForceColor: true})
+	t.Cleanup(func() { termcolor.Init(termcolor.InitOptions{Out: io.Discard, NoColor: true}) })
 }
 
 func testDeps(sess *chatstore.Session) commands.Deps {

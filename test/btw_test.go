@@ -96,7 +96,7 @@ func TestOutputMuxBufferAndFlushBurst(t *testing.T) {
 func TestPrintBtwSeparatorSized(t *testing.T) {
 	// termcolor.Init changes the process-wide renderer; keep this test serial.
 	var buf bytes.Buffer
-	termcolor.Init(termcolor.InitOptions{Out: &buf, ForceColor: true})
+	forceColor(t, &buf)
 	const termW = 90
 	termcolor.PrintBtwSeparatorSized(&buf, termW)
 	line := strings.TrimSpace(buf.String())

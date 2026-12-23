@@ -3,6 +3,7 @@ package test
 import (
 	"bytes"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/terminalmedia"
+	"io"
 	"runtime"
 	"strings"
 	"testing"
@@ -117,7 +118,7 @@ func TestRenderCompactSummaryBodyDoesNotMutatePlain(t *testing.T) {
 }
 
 func TestRenderCompactSummaryBodyNoMultilinePadding(t *testing.T) {
-	termcolor.Init(termcolor.InitOptions{ForceColor: true})
+	forceColor(t, io.Discard)
 	multi := "short\n" + strings.Repeat("x", 120) + "\nend"
 	rendered := commands.RenderCompactSummaryBody(multi)
 	plain := termcolor.Plain(rendered)

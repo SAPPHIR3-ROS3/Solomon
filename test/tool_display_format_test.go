@@ -233,7 +233,7 @@ func TestFormatToolDisplayLines_webSearch(t *testing.T) {
 }
 
 func TestFormatToolDisplayLines_editFileDelete(t *testing.T) {
-	termcolor.Init(termcolor.InitOptions{Out: os.Stdout, ForceColor: true})
+	forceColor(t, os.Stdout)
 	args, err := json.Marshal(map[string]any{
 		"path":   "obsolete.go",
 		"delete": true,
@@ -255,7 +255,7 @@ func TestFormatToolDisplayLines_editFileDelete(t *testing.T) {
 }
 
 func TestFormatToolDisplayLines_deleteRemoveRedArg(t *testing.T) {
-	termcolor.Init(termcolor.InitOptions{Out: os.Stdout, ForceColor: true})
+	forceColor(t, os.Stdout)
 	delArgs, _ := json.Marshal(map[string]string{"name": "old.md"})
 	lines := tooling.FormatToolDisplayLines("deletePlan", delArgs)
 	if !strings.Contains(lines[0], termcolor.WrapRed("old.md")) {
@@ -397,7 +397,7 @@ func TestFormatToolDisplayLines_planTools(t *testing.T) {
 }
 
 func TestFormatToolDisplayLines_orchestrateNestedParensColored(t *testing.T) {
-	termcolor.Init(termcolor.InitOptions{Out: os.Stdout, ForceColor: true})
+	forceColor(t, os.Stdout)
 	src := "func f(a (int)) { x[(y)] }\n"
 	args, _ := json.Marshal(map[string]string{"source": src, "intent": "paren colors"})
 	lines := tooling.FormatToolDisplayLines("orchestrate", args)
