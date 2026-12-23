@@ -38,7 +38,7 @@ func TestListAnthropic_MockHTTP(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	ids, err := modelsapi.ListAnthropic(srv.URL, "test-key", false)
+	ids, err := modelsapi.ListAnthropic(srv.URL, "test-key")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,31 +47,6 @@ func TestListAnthropic_MockHTTP(t *testing.T) {
 	}
 	if ids[0] != "claude-sonnet-4-6" {
 		t.Fatalf("first model: %q", ids[0])
-	}
-}
-
-func TestListAnthropic_OAuthBearer_MockHTTP(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		if got := r.Header.Get("Authorization"); got != "Bearer oat-test" {
-			t.Fatalf("Authorization: got %q", got)
-		}
-		if got := r.Header.Get("anthropic-beta"); got != "claude-code-20250219,oauth-2025-04-20,interleaved-thinking-2025-05-14,fine-grained-tool-streaming-2025-05-14" {
-			t.Fatalf("anthropic-beta: got %q", got)
-		}
-		_ = json.NewEncoder(w).Encode(map[string]any{
-			"data":     []map[string]any{{"id": "claude-sonnet-4-6", "type": "model"}},
-			"has_more": false,
-		})
-	}))
-	defer srv.Close()
-
-	ids, err := modelsapi.ListAnthropic(srv.URL, "oat-test", true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(ids) != 1 || ids[0] != "claude-sonnet-4-6" {
-		t.Fatalf("ids: %v", ids)
 	}
 }
 

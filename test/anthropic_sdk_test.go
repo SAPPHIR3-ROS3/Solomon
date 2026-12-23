@@ -26,7 +26,7 @@ func TestAnthropicSDKThinkingToolContinuation(t *testing.T) {
 		if r.URL.Path != "/proxy/v1/messages" || r.URL.Query().Get("route") != "private" {
 			t.Errorf("URL=%s", r.URL)
 		}
-		if r.Header.Get("Authorization") != "Bearer subscription-token" || r.Header.Get("x-api-key") != "" {
+		if r.Header.Get("x-api-key") != "provider-key" || r.Header.Get("Authorization") != "" {
 			t.Error("SDK mixed ambient credentials with provider credentials")
 		}
 		var body map[string]any
@@ -35,7 +35,7 @@ func TestAnthropicSDKThinkingToolContinuation(t *testing.T) {
 			return
 		}
 		tools := body["tools"].([]any)
-		if tools[0].(map[string]any)["name"] != "Read" {
+		if tools[0].(map[string]any)["name"] != "read" {
 			t.Errorf("tool=%v", tools[0])
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
@@ -46,7 +46,7 @@ func TestAnthropicSDKThinkingToolContinuation(t *testing.T) {
 				map[string]any{"type": "content_block_delta", "index": 0, "delta": map[string]any{"type": "thinking_delta", "thinking": "  original thinking\n"}},
 				map[string]any{"type": "content_block_delta", "index": 0, "delta": map[string]any{"type": "signature_delta", "signature": "opaque-signature"}},
 				map[string]any{"type": "content_block_stop", "index": 0},
-				map[string]any{"type": "content_block_start", "index": 1, "content_block": map[string]any{"type": "tool_use", "id": "toolu_read", "name": "Read", "input": map[string]any{}}},
+				map[string]any{"type": "content_block_start", "index": 1, "content_block": map[string]any{"type": "tool_use", "id": "toolu_read", "name": "read", "input": map[string]any{}}},
 				map[string]any{"type": "content_block_delta", "index": 1, "delta": map[string]any{"type": "input_json_delta", "partial_json": `{"path":"README.md"}`}},
 				map[string]any{"type": "message_delta", "usage": map[string]any{"output_tokens": 7}, "delta": map[string]any{"stop_reason": "tool_use"}},
 			))
@@ -58,13 +58,13 @@ func TestAnthropicSDKThinkingToolContinuation(t *testing.T) {
 		if thinking["signature"] != "opaque-signature" || thinking["thinking"] != "  original thinking\n" {
 			t.Errorf("signed thinking changed: %#v", thinking)
 		}
-		if assistant[1].(map[string]any)["name"] != "Read" {
-			t.Error("history tool name was not mapped with tools[]")
+		if assistant[1].(map[string]any)["name"] != "read" {
+			t.Error("history tool name changed")
 		}
 		fmt.Fprint(w, anthropicSSEBody(map[string]any{"type": "content_block_delta", "index": 0, "delta": map[string]any{"type": "text_delta", "text": "done"}}, map[string]any{"type": "message_delta", "usage": map[string]any{"output_tokens": 1}, "delta": map[string]any{"stop_reason": "end_turn"}}))
 	}))
 	defer server.Close()
-	backend := llm.NewAnthropicBackendWithClient(server.URL+"/proxy/v1/messages?route=private", llm.AnthropicAuthFromOAuthBearer("subscription-token"), server.Client())
+	backend := llm.NewAnthropicBackendWithClient(server.URL+"/proxy/v1/messages?route=private", llm.AnthropicAuthFromAPIKey("provider-key"), server.Client())
 	req := llm.TurnRequest{Model: "claude-sonnet-4-6", Messages: []chatstore.Message{{Role: "user", Content: "read the readme"}}, Tools: []llm.ToolDef{{Name: "read", Parameters: map[string]any{"type": "object", "properties": map[string]any{"path": map[string]any{"type": "string"}}}}}}
 	turn, err := backend.StreamTurn(context.Background(), req, io.Discard, llm.StreamOpts{})
 	if err != nil {
@@ -162,33 +162,5 @@ func TestAnthropicSDKCanceledStream(t *testing.T) {
 	_, _, err := backend.StreamText(ctx, llm.SimpleCompletionRequest{Model: "test", User: "hello"}, io.Discard, llm.StreamOpts{})
 	if err == nil || (!errors.Is(err, context.DeadlineExceeded) && !strings.Contains(err.Error(), "context deadline")) {
 		t.Fatalf("error=%v", err)
-	}
-}
-
-func TestAnthropicSDKLongLivedBackendResolvesEachRequest(t *testing.T) {
-	calls := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != fmt.Sprintf("Bearer token-%d", calls) {
-			t.Error("request used stale subscription token")
-		}
-		w.Header().Set("Content-Type", "application/json")
-		if r.URL.Path == "/v1/models" {
-			io.WriteString(w, `{"data":[{"id":"claude-sonnet-4-6","type":"model"}],"has_more":false}`)
-			return
-		}
-		io.WriteString(w, `{"content":[{"type":"text","text":"ok"}]}`)
-	}))
-	defer srv.Close()
-	backend := llm.NewAnthropicBackend(srv.URL, llm.AnthropicAuthFromOAuthBearer("initial-token")).WithTokenProvider(func(ctx context.Context) (string, error) { calls++; return fmt.Sprintf("token-%d", calls), nil })
-	for i := 0; i < 2; i++ {
-		if _, err := backend.CompleteText(context.Background(), llm.SimpleCompletionRequest{Model: "test", User: "hello"}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, err := backend.ListModels(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if calls != 3 {
-		t.Fatalf("token resolved %d times", calls)
 	}
 }

@@ -38,9 +38,6 @@ func (b *Backend) postStream(ctx context.Context, body map[string]any) (*ssestre
 		return nil, err
 	}
 	opts := []option.RequestOption{option.WithHeader("Accept", "text/event-stream")}
-	if b.auth.OAuth() {
-		opts = append(opts, option.WithQuery("beta", "true"), option.WithHeader("anthropic-beta", OAuthBeta), option.WithHeader("x-stainless-helper-method", "stream"))
-	}
 	client := b.client()
 	return client.Messages.NewStreaming(ctx, params, opts...), nil
 }
@@ -65,7 +62,7 @@ func (b *Backend) buildBody(req apitype.TurnRequest, stream bool) map[string]any
 	if tools := buildTools(req.Tools); len(tools) > 0 {
 		body["tools"] = tools
 	}
-	shapeOAuthBody(body, req, b.auth)
+	b.applyReasoning(body, req.Cfg, req.Model, req.ReasoningEffort, req.ForceDisableReasoning, stream)
 	applyPromptCache(body)
 	return body
 }
@@ -86,35 +83,21 @@ func (b *Backend) buildSimpleBody(req apitype.SimpleCompletionRequest, stream bo
 	if s := strings.TrimSpace(req.System); s != "" {
 		body["system"] = s
 	}
-	shapeOAuthSimpleBody(body, req, b.auth)
+	b.applyReasoning(body, req.Cfg, req.Model, "", req.ForceDisableReasoning, stream && req.MaxOutputTokens < 1)
 	applyPromptCache(body)
 	return body
 }
 
 func (b *Backend) StreamTurn(ctx context.Context, req apitype.TurnRequest, contentOut io.Writer, opts apitype.StreamOpts) (apitype.AssistantTurnResult, error) {
-	current, err := b.forRequest(ctx)
-	if err != nil {
-		return apitype.AssistantTurnResult{}, err
-	}
-	b = current
 	resp, err := b.postStream(ctx, b.buildBody(req, true))
 	if err != nil {
 		return apitype.AssistantTurnResult{}, err
 	}
 	defer resp.Close()
-	turn, err := readStreamTurn(resp, contentOut, opts)
-	if b.auth.OAuth() {
-		restoreOAuthToolNames(&turn, req.Tools)
-	}
-	return turn, err
+	return readStreamTurn(resp, contentOut, opts)
 }
 
 func (b *Backend) StreamText(ctx context.Context, req apitype.SimpleCompletionRequest, contentOut io.Writer, opts apitype.StreamOpts) (string, apitype.UsageStats, error) {
-	current, err := b.forRequest(ctx)
-	if err != nil {
-		return "", apitype.UsageStats{}, err
-	}
-	b = current
 	resp, err := b.postStream(ctx, b.buildSimpleBody(req, true))
 	if err != nil {
 		return "", apitype.UsageStats{}, err

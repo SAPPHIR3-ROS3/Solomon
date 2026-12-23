@@ -78,19 +78,19 @@ func bestClaudeIDMatching(ids []string, keyword string, claimed map[string]bool)
 	return best, found
 }
 
-func ListAnthropic(baseURL, token string, oauthBearer bool) ([]string, error) {
+func ListAnthropic(baseURL, token string) ([]string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	return ListAnthropicWithClient(ctx, baseURL, token, oauthBearer, nil)
+	return ListAnthropicWithClient(ctx, baseURL, token, nil)
 }
 
 // ListAnthropicWithClient uses the same SDK authentication and transport as inference.
-func ListAnthropicWithClient(ctx context.Context, baseURL, token string, oauthBearer bool, httpClient *http.Client) ([]string, error) {
+func ListAnthropicWithClient(ctx context.Context, baseURL, token string, httpClient *http.Client) ([]string, error) {
 	token = strings.TrimSpace(token)
 	if token == "" {
 		return nil, fmt.Errorf("empty anthropic token")
 	}
-	client := claude.NewClient(baseURL, token, oauthBearer, httpClient)
+	client := claude.NewClient(baseURL, token, httpClient)
 	params := sdk.ModelListParams{Limit: sdk.Int(1000)}
 	var out []string
 	for page := 0; page < 32; page++ {

@@ -8,8 +8,6 @@ import (
 
 const AnthropicAPIVersion = anthropic.APIVersion
 
-const AnthropicOAuthBeta = anthropic.OAuthBeta
-
 type AnthropicAuth = anthropic.Auth
 
 type AnthropicBackend = anthropic.Backend
@@ -18,10 +16,6 @@ type AnthropicUsagePayload = anthropic.UsagePayload
 
 func AnthropicAuthFromAPIKey(token string) AnthropicAuth {
 	return anthropic.AuthFromAPIKey(token)
-}
-
-func AnthropicAuthFromOAuthBearer(token string) AnthropicAuth {
-	return anthropic.AuthFromOAuthBearer(token)
 }
 
 func NewAnthropicBackend(baseURL string, auth AnthropicAuth) *AnthropicBackend {

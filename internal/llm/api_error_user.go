@@ -273,7 +273,6 @@ func apiErrorResolutionHint(attempts, statusCode int, errType, message string) s
 		if attempts >= 3 {
 			parts = append(parts, "Solomon paused this provider for ~60s after repeated failures.")
 		}
-		parts = append(parts, "If you use a Claude Code OAuth token (sk-ant-oat…), limits are often stricter — prefer a console.anthropic.com API key via /connect.")
 		parts = append(parts, "Try /reasoning off or a lighter model via /models.")
 		return strings.Join(parts, " ")
 	case "not_found_error":

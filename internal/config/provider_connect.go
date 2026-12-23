@@ -200,9 +200,6 @@ func setupAnthropicCompatibleAPI(pio PromptIO, cfg *Root, existing *Root, opts P
 	if err != nil {
 		return nil, err
 	}
-	if IsAnthropicClaudeCodeOAuthToken(prov.APIKey) {
-		WriteAnthropicClaudeCodeOAuthWarning(out)
-	}
 	fmt.Fprint(out, "Fetching Anthropic models…\n")
 	return FinalizeProviderSetup(pio, cfg, existing, opts, prov, ids)
 }
@@ -263,8 +260,10 @@ func readCompatibleAPIProvider(pio PromptIO, opts ProviderSetupOpts, protocol, d
 			return Provider{}, nil, normErr
 		}
 		p.BaseURL = norm
-		oauth := IsAnthropicClaudeCodeOAuthToken(key)
-		ids, err := modelsapi.ListAnthropic(norm, key, oauth)
+		if IsAnthropicClaudeCodeOAuthToken(key) {
+			return Provider{}, nil, ErrClaudeCodeOAuthToken
+		}
+		ids, err := modelsapi.ListAnthropic(norm, key)
 		if err != nil {
 			return Provider{}, nil, err
 		}

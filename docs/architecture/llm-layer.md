@@ -120,7 +120,7 @@ Tests: [`test/api_resilience_test.go`](../../test/api_resilience_test.go), [`tes
 
 - **Display:** `ReasoningText` in session; `show_thinking` / `reasoning_effort` (OpenAI path).
 - **API history:** only the **last** assistant message retains display `ReasoningText` (`MessagesForAPI`). Anthropic signed provider blocks are stored separately and replayed unchanged across tool continuations.
-- **Anthropic extended thinking:** Claude Sub enables adaptive thinking for recognized model families and honors the reasoning override. Signed thinking and redacted blocks are persisted separately from display text; ordinary API-key thinking configuration remains a separate follow-up.
+- **Anthropic extended thinking:** with an API key, a chosen reasoning level is sent as `output_config.effort` together with adaptive thinking on models that support them (`internal/llm/anthropic/reasoning.go`). `none` disables thinking where the model allows it and otherwise uses the `low` effort. With no level chosen, the model default applies; Haiku 4.5 and older models without effort support receive neither field. Claude Sub leaves this to the official SDK. Signed thinking and redacted blocks are persisted separately from display text. When no response limit is set, streamed requests with thinking allow up to 64,000 output tokens, because thinking counts toward that limit.
 - **Compaction:** `/summarize` transcript and retained tail omit reasoning text.
 
 ## Usage stats

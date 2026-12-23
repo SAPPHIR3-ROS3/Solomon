@@ -1,6 +1,11 @@
 package test
 
 import (
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
@@ -64,10 +69,10 @@ func TestProviderCredentialsReady(t *testing.T) {
 		t.Fatal("oauth provider with refresh should be ready")
 	}
 	claudeOAuth := config.Provider{
-		BaseURL:           "https://api.anthropic.com",
-		AuthKind:          config.AuthKindOAuthClaude,
-		APIProtocol:       config.APIProtocolAnthropic,
-		OAuthAccessToken:  "at",
+		BaseURL:          "https://api.anthropic.com",
+		AuthKind:         config.AuthKindOAuthClaude,
+		APIProtocol:      config.APIProtocolAnthropic,
+		OAuthAccessToken: "at",
 	}
 	if !config.ProviderCredentialsReady(&claudeOAuth) {
 		t.Fatal("claude oauth provider with access token should be ready")
@@ -101,9 +106,6 @@ func TestIsClaudeSub(t *testing.T) {
 	if !p.IsClaudeSub() {
 		t.Fatal("expected Claude Sub provider")
 	}
-	if !p.UsesAnthropicOAuthBearer() {
-		t.Fatal("expected anthropic oauth bearer")
-	}
 	wrongName := config.Provider{Name: "Claude", AuthKind: config.AuthKindOAuthClaude}
 	if wrongName.IsClaudeSub() {
 		t.Fatal("wrong name should not be Claude Sub")
@@ -129,15 +131,39 @@ func TestIsAnthropicClaudeCodeOAuthToken(t *testing.T) {
 	}
 }
 
-func TestUsesAnthropicOAuthBearer_ClaudeCodeTokenInAPIKey(t *testing.T) {
+func TestClaudeCodeTokenIsRejectedAsAPIKey(t *testing.T) {
 	p := config.Provider{
+		Name:        "Anthropic",
 		BaseURL:     "https://api.anthropic.com",
 		APIKey:      "sk-ant-oat01-test",
 		APIProtocol: config.APIProtocolAnthropic,
 		AuthKind:    config.AuthKindAPIKey,
 	}
-	if !p.UsesAnthropicOAuthBearer() {
-		t.Fatal("expected oauth bearer for Claude Code token in api_key field")
+	bearer, err := config.ResolveProviderBearer(t.Context(), nil, &p)
+	if bearer != "" || !errors.Is(err, config.ErrClaudeCodeOAuthToken) || strings.Contains(err.Error(), p.APIKey) {
+		t.Fatalf("token returned=%t err=%v", bearer != "", err)
+	}
+	p.APIKey = "sk-ant-api03-key"
+	if bearer, err := config.ResolveProviderBearer(t.Context(), nil, &p); err != nil || bearer != p.APIKey {
+		t.Fatalf("API key returned=%t err=%v", bearer != "", err)
+	}
+}
+
+func TestConnectRejectsClaudeCodeTokenBeforeSendingIt(t *testing.T) {
+	setSolomonHome(t, t.TempDir())
+	requests := 0
+	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { requests++ }))
+	defer server.Close()
+	answers := []string{"Pasted", server.URL, "sk-ant-oat01-test"}
+	pio := config.PromptIO{Out: io.Discard, ReadLine: func(string) (string, error) {
+		answer := answers[0]
+		answers = answers[1:]
+		return answer, nil
+	}}
+	root := config.EmptyRoot()
+	_, err := config.RunProviderSetupByKind(t.Context(), pio, root, root, config.ProviderKindAnthropicCompatible, config.ProviderSetupOpts{RequireProvider: true})
+	if !errors.Is(err, config.ErrClaudeCodeOAuthToken) || requests != 0 {
+		t.Fatalf("requests=%d err=%v", requests, err)
 	}
 }
 

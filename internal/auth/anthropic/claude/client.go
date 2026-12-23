@@ -12,11 +12,9 @@ import (
 )
 
 const APIVersion = "2023-06-01"
-const OAuthBeta = "claude-code-20250219,oauth-2025-04-20,interleaved-thinking-2025-05-14,fine-grained-tool-streaming-2025-05-14"
 
 // NewClient configures the official SDK for inference and model discovery.
-// OAuth credentials remain managed by Solomon.
-func NewClient(base, token string, oauth bool, client *http.Client) sdk.Client {
+func NewClient(base, token string, client *http.Client) sdk.Client {
 	if strings.TrimSpace(base) == "" {
 		base = "https://api.anthropic.com"
 	}
@@ -46,15 +44,7 @@ func NewClient(base, token string, oauth bool, client *http.Client) sdk.Client {
 	if client != nil {
 		opts = append(opts, option.WithHTTPClient(client))
 	}
-	if oauth {
-		opts = append(opts, option.WithAuthToken(token), option.WithHeaderDel("x-api-key"),
-			option.WithHeader("anthropic-beta", OAuthBeta),
-			option.WithHeader("user-agent", "claude-cli/"+Version()),
-			option.WithHeader("x-app", "cli"),
-			option.WithHeader("anthropic-dangerous-direct-browser-access", "true"))
-	} else {
-		opts = append(opts, option.WithAPIKey(token), option.WithHeaderDel("Authorization"))
-	}
+	opts = append(opts, option.WithAPIKey(token), option.WithHeaderDel("Authorization"))
 	return sdk.NewClient(opts...)
 }
 

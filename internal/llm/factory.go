@@ -61,17 +61,7 @@ func NewCompletionBackend(ctx context.Context, cfg *config.Root, p *config.Provi
 			logging.Log(logging.ERROR_LOG_LEVEL, "completion backend resolve bearer failed", logging.LogOptions{Params: map[string]any{"provider": p.Name, "err": err.Error()}})
 			return nil, err
 		}
-		auth := anthropic.AuthFromAPIKey(bearer)
-		if p.UsesAnthropicOAuthBearer() {
-			auth = anthropic.AuthFromOAuthBearer(bearer)
-		}
-		backend := anthropic.NewBackendWithClient(p.BaseURL, auth, httpClient)
-		if p.IsClaudeSub() {
-			backend.WithTokenProvider(func(ctx context.Context) (string, error) {
-				return config.ResolveProviderBearer(ctx, cfg, p)
-			})
-		}
-		inner = backend
+		inner = anthropic.NewBackendWithClient(p.BaseURL, anthropic.AuthFromAPIKey(bearer), httpClient)
 	default:
 		client, err := newOpenAIClient(ctx, cfg, p, httpClient)
 		if err != nil {

@@ -4,14 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"strings"
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/anthropic/claude"
 	cursorauth "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/cursor"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
 )
 
 const (
@@ -30,8 +28,6 @@ const (
 	AuthKindCursorAPI    = "cursor_api"
 
 	AnthropicClaudeCodeOAuthTokenPrefix = "sk-ant-oat"
-
-	AnthropicClaudeCodeOAuthSetupWarning = "Claude Code OAuth tokens (sk-ant-oat…) are not recommended as API keys."
 )
 
 var chatGPTSubModelDenylistPrefixes = []string{
@@ -147,25 +143,10 @@ func (p *Provider) IsClaudeSub() bool {
 	return p != nil && p.Name == ProviderNameClaudeSub && p.EffectiveAuthKind() == AuthKindOAuthClaude
 }
 
+var ErrClaudeCodeOAuthToken = errors.New("Claude Code OAuth tokens (sk-ant-oat…) are not API keys: connect Claude Sub or use a Claude Console API key (/connect)")
+
 func IsAnthropicClaudeCodeOAuthToken(token string) bool {
 	return strings.HasPrefix(strings.TrimSpace(token), AnthropicClaudeCodeOAuthTokenPrefix)
-}
-
-func (p *Provider) UsesAnthropicOAuthBearer() bool {
-	if p == nil || !p.IsAnthropic() {
-		return false
-	}
-	if p.EffectiveAuthKind() == AuthKindOAuthClaude {
-		return true
-	}
-	return IsAnthropicClaudeCodeOAuthToken(p.APIKey)
-}
-
-func WriteAnthropicClaudeCodeOAuthWarning(out io.Writer) {
-	if out == nil {
-		return
-	}
-	termcolor.WriteSystem(out, AnthropicClaudeCodeOAuthSetupWarning)
 }
 
 func oauthCredentialsReady(p *Provider) bool {
@@ -340,6 +321,9 @@ func ResolveProviderBearer(ctx context.Context, r *Root, p *Provider) (string, e
 		key := strings.TrimSpace(p.APIKey)
 		if key == "" {
 			return "", errors.New("missing API key")
+		}
+		if p.IsAnthropic() && IsAnthropicClaudeCodeOAuthToken(key) {
+			return "", fmt.Errorf("%s: %w", p.Name, ErrClaudeCodeOAuthToken)
 		}
 		return key, nil
 	}

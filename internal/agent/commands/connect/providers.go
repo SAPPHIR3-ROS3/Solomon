@@ -21,7 +21,7 @@ func listAnthropicModels(p *config.Provider, bearer string) ([]string, error) {
 	if p == nil {
 		return nil, fmt.Errorf("provider is nil")
 	}
-	ids, err := modelsapi.ListAnthropic(p.BaseURL, bearer, p.UsesAnthropicOAuthBearer())
+	ids, err := modelsapi.ListAnthropic(p.BaseURL, bearer)
 	if err != nil {
 		return nil, err
 	}
@@ -210,7 +210,7 @@ func ListModelsForProviderAll(ctx context.Context, cfg *config.Root, p *config.P
 		if err != nil {
 			return nil, err
 		}
-		ids, err := modelsapi.ListAnthropic(p.BaseURL, bearer, p.UsesAnthropicOAuthBearer())
+		ids, err := modelsapi.ListAnthropic(p.BaseURL, bearer)
 		if err != nil {
 			return nil, err
 		}

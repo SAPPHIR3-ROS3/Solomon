@@ -78,7 +78,6 @@ func TestUserFacingAPIError_anthropicRateLimit(t *testing.T) {
 		"message: too many requests",
 		"request_id: req_011CcFQoxsGHhq6pAfiourBe",
 		"hint:",
-		"sk-ant-oat",
 		"paused this provider",
 	} {
 		if !strings.Contains(got, want) {

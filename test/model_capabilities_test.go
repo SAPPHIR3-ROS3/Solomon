@@ -81,7 +81,7 @@ func TestModelReasoningAnthropicDiscovery(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"data": []any{map[string]any{"id": "claude-test", "type": "model", "display_name": "Test", "created_at": "2026-01-01T00:00:00Z", "capabilities": map[string]any{"effort": map[string]any{"supported": true, "high": map[string]any{"supported": true}}}}}, "has_more": false})
 	}))
 	defer server.Close()
-	_, err := modelsapi.ListAnthropicWithClient(context.Background(), server.URL, "key", false, server.Client())
+	_, err := modelsapi.ListAnthropicWithClient(context.Background(), server.URL, "key", server.Client())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -15,31 +15,9 @@ import (
 )
 
 type Backend struct {
-	baseURL       string
-	auth          Auth
-	httpClient    *http.Client
-	tokenProvider func(context.Context) (string, error)
-}
-
-// WithTokenProvider renews subscription credentials before each request, including
-// requests made by a long-lived runtime. Each request uses its own auth snapshot.
-func (b *Backend) WithTokenProvider(provider func(context.Context) (string, error)) *Backend {
-	b.tokenProvider = provider
-	return b
-}
-
-func (b *Backend) forRequest(ctx context.Context) (*Backend, error) {
-	if b.tokenProvider == nil {
-		return b, nil
-	}
-	token, err := b.tokenProvider(ctx)
-	if err != nil {
-		return nil, err
-	}
-	copy := *b
-	copy.auth.Token = token
-	copy.tokenProvider = nil
-	return &copy, nil
+	baseURL    string
+	auth       Auth
+	httpClient *http.Client
 }
 
 func NewBackend(baseURL string, auth Auth) *Backend {
@@ -72,24 +50,16 @@ func sdkParams(body map[string]any) (sdk.MessageNewParams, error) {
 }
 
 func (b *Backend) client() sdk.Client {
-	return claude.NewClient(b.baseURL, b.auth.Token, b.auth.OAuth(), b.httpClient)
+	return claude.NewClient(b.baseURL, b.auth.Token, b.httpClient)
 }
 
 func (b *Backend) CompleteText(ctx context.Context, req apitype.SimpleCompletionRequest) (string, error) {
-	current, err := b.forRequest(ctx)
-	if err != nil {
-		return "", err
-	}
-	b = current
 	params, err := sdkParams(b.buildSimpleBody(req, false))
 	if err != nil {
 		return "", err
 	}
 	client := b.client()
 	opts := []option.RequestOption{option.WithJSONSet("stream", false)}
-	if b.auth.OAuth() {
-		opts = append(opts, option.WithQuery("beta", "true"), option.WithHeader("anthropic-beta", OAuthBeta))
-	}
 	msg, err := client.Messages.New(ctx, params, opts...)
 	if err != nil {
 		return "", claude.SDKError(err)
@@ -110,13 +80,7 @@ func (b *Backend) CompleteText(ctx context.Context, req apitype.SimpleCompletion
 }
 
 func (b *Backend) ListModels(ctx context.Context) ([]string, error) {
-	current, err := b.forRequest(ctx)
-	if err != nil {
-		return nil, err
-	}
-	b = current
-	oauth := b.auth.Kind == AuthOAuthBearer
-	ids, err := modelsapi.ListAnthropicWithClient(ctx, b.baseURL, b.auth.Token, oauth, b.httpClient)
+	ids, err := modelsapi.ListAnthropicWithClient(ctx, b.baseURL, b.auth.Token, b.httpClient)
 	if err != nil {
 		return nil, err
 	}
