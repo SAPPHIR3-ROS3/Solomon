@@ -29,21 +29,72 @@ func runReleaseScript(t *testing.T, script, fake, dir string, env ...string) (st
 	return string(output), string(calls), err
 }
 
-func TestHelperReleaseWaitsForTheTestSuite(t *testing.T) {
-	for state, passes := range map[string]bool{
-		"completed success": true, "completed failure": false, "completed cancelled": false, "in_progress ": false, "null null": false,
-	} {
-		output, calls, err := runReleaseScript(t, "scripts/release/helper/wait_tests.sh", "echo '"+state+"'\n", t.TempDir(),
-			"GITHUB_SHA=abc", "WAIT_ATTEMPTS=2", "WAIT_SECONDS=0")
-		if (err == nil) != passes || !strings.Contains(calls, "--commit abc") {
-			t.Errorf("%q: %v %s", state, err, output)
+func TestHelperReleasePlan(t *testing.T) {
+	git := func(dir string, args ...string) string {
+		t.Helper()
+		command := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@example.invalid"}, args...)...)
+		command.Dir = dir
+		output, err := command.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, output)
 		}
+		return strings.TrimSpace(string(output))
+	}
+	repo := t.TempDir()
+	commit := func(path string) string {
+		t.Helper()
+		file := filepath.Join(repo, path)
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(t.Name()+path), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		git(repo, "add", ".")
+		git(repo, "commit", "-m", path)
+		return git(repo, "rev-parse", "HEAD")
+	}
+	git(repo, "init")
+	commit("cmd/solomonh/main.go")
+	git(repo, "tag", "v2026.1.0")
+	other := commit("README.md")
+	vaultChange := commit("internal/vault/vault.go")
+	last := commit("docs/x.md")
+	const fake = `case "$*" in
+ "run list"*workflow_dispatch*) echo "${RUNNING:-0}" ;;
+ "run list"*) echo "$BASE" ;;
+ "release view"*tagName*) echo v2026.1.0 ;;
+ "release view"*) echo "$ASSETS" ;;
+esac
+`
+	const r2 = "solomonh-v2026.1.0-r2-linux-amd64"
+	for _, tc := range []struct{ name, event, head, base, assets, want string }{
+		{"unchanged since the last good push", "push", last, vaultChange, r2, "revision=3 skip=true"},
+		{"changed in an earlier failed push", "push", last, other, r2, "revision=3 skip=false"},
+		{"no good push known", "push", last, "", r2, "revision=3 skip=false"},
+		{"same as the release", "push", other, "", "", "revision=2 skip=true"},
+		{"requested", "workflow_dispatch", last, last, r2, "revision=3 skip=false"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			git(repo, "checkout", "-q", tc.head)
+			path := filepath.Join(t.TempDir(), "output")
+			output, _, err := runReleaseScript(t, "scripts/release/helper/plan.sh", fake, repo,
+				"EVENT_NAME="+tc.event, "BASE="+tc.base, "ASSETS="+tc.assets, "GITHUB_OUTPUT="+filepath.ToSlash(path))
+			if err != nil {
+				t.Fatalf("%v %s", err, output)
+			}
+			got, err := os.ReadFile(path)
+			if err != nil || strings.Join(strings.Fields(string(got)), " ") != "tag=v2026.1.0 "+tc.want {
+				t.Fatalf("plan %q, want %s: %v", got, tc.want, err)
+			}
+		})
 	}
 }
 
 func TestHelperReleasePublishesOnlyTheTriedCandidate(t *testing.T) {
 	const fake = `case "$*" in
  "run list"*) echo "${RUNNING:-0}" ;;
+ api*commits/main*) echo "${NEWEST:-abc}" ;;
  "release view"*) echo "${LATEST:-v2026.1.0}" ;;
  "release download"*) while [[ $# -gt 0 ]]; do [[ "$1" == --dir ]] && printf '%s' "${PUBLISHED:-old}" > "$2/checksums.txt"; shift; done ;;
 esac
@@ -54,6 +105,7 @@ esac
 		{"newer release", "LATEST=v2026.2.0", "helper"},
 		{"manifest changed", "PUBLISHED=new", "helper"},
 		{"asset changed", "", "other"},
+		{"newer push", "NEWEST=def", "helper"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -79,7 +131,7 @@ esac
 			}
 			started := filepath.Join(dir, "output")
 			output, calls, err := runReleaseScript(t, "scripts/release/helper/upload.sh", fake, dir,
-				"TAG=v2026.1.0", "REVISION=2", "GITHUB_OUTPUT="+filepath.ToSlash(started), tc.env)
+				"TAG=v2026.1.0", "REVISION=2", "GITHUB_EVENT_NAME=push", "GITHUB_SHA=abc", "GITHUB_OUTPUT="+filepath.ToSlash(started), tc.env)
 			published := strings.Contains(calls, "release upload")
 			_, startedErr := os.Stat(started)
 			if tc.name == "unchanged" {
@@ -89,7 +141,8 @@ esac
 				return
 			}
 			// Without the started mark the rollback leaves the manifest alone.
-			if err == nil || published || startedErr == nil {
+			// A newer push publishes the helper itself: that is not an error.
+			if (err == nil) != (tc.name == "newer push") || published || startedErr == nil {
 				t.Fatalf("published: %v %s\n%s", err, output, calls)
 			}
 		})
@@ -122,7 +175,7 @@ func TestReleaseWorkflowsTryBeforePublishing(t *testing.T) {
 			} `yaml:"matrix"`
 		} `yaml:"strategy"`
 	}
-	load := func(path string) (map[string]job, string) {
+	load := func(path string) map[string]job {
 		data, err := os.ReadFile(filepath.Join(repoRoot(t), ".github/workflows", path))
 		if err != nil {
 			t.Fatal(err)
@@ -133,7 +186,7 @@ func TestReleaseWorkflowsTryBeforePublishing(t *testing.T) {
 		if err := yaml.Unmarshal(data, &workflow); err != nil {
 			t.Fatal(err)
 		}
-		return workflow.Jobs, string(data)
+		return workflow.Jobs
 	}
 	needs := func(j job, name string) bool {
 		if list, ok := j.Needs.([]any); ok {
@@ -141,16 +194,27 @@ func TestReleaseWorkflowsTryBeforePublishing(t *testing.T) {
 		}
 		return j.Needs == name
 	}
-	helper, text := load("helper-release.yml")
-	for _, name := range []string{"candidate", "smoke", "tests"} {
-		if !needs(helper["publish"], name) {
+	// One release process: every step is a job of the same workflow.
+	workflows, err := filepath.Glob(filepath.Join(repoRoot(t), ".github/workflows/*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range workflows {
+		if data, err := os.ReadFile(path); err != nil || (filepath.Base(path) != "release.yml" && strings.Contains(string(data), "scripts/release/")) {
+			t.Errorf("%s releases outside release.yml: %v", filepath.Base(path), err)
+		}
+	}
+	release := load("release.yml")
+	for _, name := range []string{"helper_candidate", "helper_smoke", "test"} {
+		if !needs(release["helper_publish"], name) {
 			t.Errorf("the helper is published without %s", name)
 		}
 	}
-	if helper["publish"].If != "" || len(helper["smoke"].Strategy.Matrix.OS) != 3 || !strings.Contains(text, "- internal/vault/**") {
-		t.Error("the helper candidate is not tried on every platform")
+	publishIf := release["helper_publish"].If
+	if !strings.Contains(publishIf, "needs.helper_smoke.result == 'success' &&") || !strings.Contains(publishIf, "needs.test.result == 'success'") ||
+		len(release["helper_smoke"].Strategy.Matrix.OS) != 3 {
+		t.Error("the helper is published before it was tried on every platform")
 	}
-	release, _ := load("release.yml")
 	if !needs(release["promote"], "candidate_smoke") || !strings.Contains(release["promote"].If, "needs.candidate_smoke.result == 'success'") ||
 		len(release["candidate_smoke"].Strategy.Matrix.OS) != 3 || !needs(release["post_release_smoke"], "promote") {
 		t.Error("the release is promoted before it was tried")

@@ -152,7 +152,15 @@ When the calendar year advances, create a new major module path (e.g. `.../Solom
 
 ### CI and calendar tags
 
-Push and pull requests run vet, test, and build ([release.yml](../../.github/workflows/release.yml)).
+[release.yml](../../.github/workflows/release.yml) is the only release process. Its parts are independent jobs:
+
+| Start | Result |
+|-------|--------|
+| Push, pull request | vet, tests and build |
+| Push to `main` that changed `solomonh` or the vault | the same, then a [helper revision](#helper-revisions) |
+| **Run workflow**, `Full release` | a new release |
+| **Run workflow**, `Helper revision` or `Withdraw helper revision` | publishes or withdraws a helper revision |
+| **Run workflow** with `smoke_release_tag` | checks a published release again |
 
 **Actions → Release → Run workflow** creates tag `vYYYY.MDD.N`, GitHub release assets, and a GitHub release. The release starts as a prerelease, which no client follows:
 
@@ -184,19 +192,18 @@ because the Actions job forbids the process breakaway requested by older updater
 
 ### Helper revisions
 
-A push to `main` that changes `cmd/solomonh/` or `internal/vault/` runs [helper-release.yml](../../.github/workflows/helper-release.yml) instead of a full release. It builds every platform's helper as revision `rN` of the current release (`solomonh-<tag>-rN-<os>-<arch>`), with the same `main.version` and a `main.revision` that `solomonh version` prints. The original assets stay in place, and the release's `checksums.txt` keeps every earlier line, so helpers installed from earlier revisions of that release still verify. Only the new lines are appended and the manifest is signed again. A push whose helper sources match the release tag publishes nothing while no revision exists.
+A push to `main` that changes `cmd/solomonh/` or `internal/vault/` publishes a helper revision instead of a full release. Changes count since the last push whose run passed, so a revision blocked by a failure goes out with the fix. The workflow builds every platform's helper as revision `rN` of the current release (`solomonh-<tag>-rN-<os>-<arch>`), with the same `main.version` and a `main.revision` that `solomonh version` prints. The original assets stay in place, and the release's `checksums.txt` keeps every earlier line, so helpers installed from earlier revisions of that release still verify. Only the new lines are appended and the manifest is signed again. A push whose helper sources match the release tag publishes nothing while no revision exists.
 
 Nothing is published before it was tried:
 
-1. `candidate` builds and signs the binaries and keeps them as a workflow artifact, with the previous signed manifest.
-2. `smoke` installs that candidate on Linux, Windows and macOS over the published helper, with the client code path, then goes back to the published helper and returns to the candidate. Each step checks the digest, `version`, the service and that Agent Permissions did not change. On Windows it also stores a key through the signed Solomon of the release and follows it after every step, a service restart and a daemon restart: the key is no longer in `config.toml`, reaches its provider, and stays closed to other processes. A release whose Solomon has no vault skips this part. The program is `scripts/release/helper/smoke`; it runs only on a CI runner.
-3. `tests` waits for the Release workflow to pass on the same commit, so no test runs twice.
-4. `publish` uploads the same binaries, the assets before the manifest. It stops if the latest release or its manifest changed in the meantime.
-5. `published` installs the revision as a client. If publishing or this check fails, `rollback` restores the saved manifest and deletes that revision's assets. Clients stop accepting the revision as soon as the manifest is restored. The rollback then downloads the manifest again and fails loudly if it is unsigned or still lists the revision.
+1. `helper_candidate` builds and signs the binaries and keeps them as a workflow artifact, with the previous signed manifest.
+2. `helper_smoke` installs that candidate on Linux, Windows and macOS over the published helper, with the client code path, then goes back to the published helper and returns to the candidate. Each step checks the digest, `version`, the service and that Agent Permissions did not change. On Windows it also stores a key through the signed Solomon of the release and follows it after every step, a service restart and a daemon restart: the key is no longer in `config.toml`, reaches its provider, and stays closed to other processes. A release whose Solomon has no vault skips this part. The program is `scripts/release/helper/smoke`; it runs only on a CI runner.
+3. `helper_publish` waits for the tests of the same run, then uploads the same binaries, the assets before the manifest. It stops if the latest release or its manifest changed in the meantime, and leaves the revision to a newer push when there is one.
+4. `helper_published` installs the revision as a client. If publishing or this check fails, `helper_rollback` restores the saved manifest and deletes that revision's assets. Clients stop accepting the revision as soon as the manifest is restored. The rollback then downloads the manifest again and fails loudly if it is unsigned or still lists the revision.
 
 An update of Solomon (`solomon upgrade`, `/upgrade`, automatic updates, the GUI button) also installs the helper of that release when the installed one is outdated. The helper goes first and needs administrator authorization; if it fails or is refused, Solomon is updated anyway and the helper is offered again.
 
-To withdraw a revision that already passed, run **Actions → Helper release** with `withdraw` checked. It removes the newest revision's lines from the signed manifest and deletes its assets. Clients that installed it then see the previous revision as an available helper update, and permission changes require it again. The job runs only while no full release is in progress, and a full release starts again from revision 1.
+To withdraw a revision that already passed, run **Actions → Release** with `Withdraw helper revision`. It removes the newest revision's lines from the signed manifest and deletes its assets. Clients that installed it then see the previous revision as an available helper update, and permission changes require it again. The job runs only while no full release is in progress, and a full release starts again from revision 1.
 
 ## See also
 

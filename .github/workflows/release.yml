@@ -1,10 +1,19 @@
 name: Release
+# The only release process. A push to main runs the tests and, when solomonh
+# or the vault changed, publishes a helper revision. A manual run publishes a
+# full release, or does the one action chosen below.
+run-name: ${{ github.event_name == 'workflow_dispatch' && (inputs.smoke_release_tag != '' && format('Check {0}', inputs.smoke_release_tag) || inputs.action) || '' }}
 
 on:
   push:
   pull_request:
   workflow_dispatch:
     inputs:
+      action:
+        description: What to do
+        type: choice
+        options: [Full release, Helper revision, Withdraw helper revision]
+        default: Full release
       force_tests:
         description: Re-run the test suite even if this commit already passed CI
         type: boolean
@@ -28,7 +37,7 @@ permissions:
 
 jobs:
   prior_test_status:
-    if: github.event_name == 'workflow_dispatch' && inputs.smoke_release_tag == ''
+    if: github.event_name == 'workflow_dispatch' && inputs.smoke_release_tag == '' && inputs.action != 'Withdraw helper revision'
     runs-on: ubuntu-latest
     outputs:
       skip_tests: ${{ steps.check.outputs.skip_tests }}
@@ -52,12 +61,8 @@ jobs:
       always() && (
         github.event_name == 'push' ||
         github.event_name == 'pull_request' ||
-        (
-          github.event_name == 'workflow_dispatch' && inputs.smoke_release_tag == '' && (
-            needs.prior_test_status.result == 'success' &&
-            needs.prior_test_status.outputs.skip_tests != 'true'
-          )
-        )
+        (github.event_name == 'workflow_dispatch' && inputs.smoke_release_tag == '' &&
+          needs.prior_test_status.result == 'success' && needs.prior_test_status.outputs.skip_tests != 'true')
       )
     strategy:
       fail-fast: false
@@ -78,17 +83,7 @@ jobs:
           check-latest: true
           cache: npm
           cache-dependency-path: gui/package-lock.json
-      - name: Build cursor integration bundle
-        run: |
-          go run scripts/cursor_bundler.go build
-          go run scripts/cursor_bundler.go bundle
-
-      - name: Build the daemon frontend
-        shell: bash
-        run: |
-          go run ./scripts/npm_deps gui
-          npm --prefix gui run build
-          go run scripts/gui_bundle.go
+      - uses: ./.github/actions/bundle
       - run: go vet ./...
       - run: go run scripts/check_doc_paths.go
       - run: go run scripts/check_package_index.go
@@ -103,13 +98,7 @@ jobs:
       - name: Verify Windows desktop build and registration
         if: runner.os == 'Windows'
         shell: pwsh
-        run: |
-          ./scripts/build_desktop.ps1 -Install
-          $key = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Solomon'
-          if ($key.DisplayName -ne 'Solomon') { throw 'Solomon application registration missing' }
-          $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Solomon\Solomon.lnk'
-          $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
-          if (-not (Test-Path -LiteralPath $shortcut.TargetPath)) { throw 'Solomon Start menu target missing' }
+        run: ./scripts/check_desktop_install.ps1
       - name: Verify desktop process selection (Linux)
         if: runner.os == 'Linux'
         run: CGO_ENABLED=1 go test ./test -race -run '^TestCoordinatedUpdateSelectsOnlyExactDesktopExecutable$' -count=5
@@ -132,24 +121,12 @@ jobs:
 
       - name: Build solomon with embedded version metadata
         shell: bash
-        run: |
-          set -e
-          if VERSION=$(git describe --tags --exact-match --match 'v*' 2>/dev/null); then
-            :
-          else
-            BASE_VERSION=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo dev)
-            VERSION="${BASE_VERSION}-dev"
-          fi
-          COMMIT=$(git rev-parse HEAD)
-          COMMIT_TIME=$(git show -s --format=%cI HEAD)
-          SOURCE_TREE=$(go run ./scripts/source_identity)
-          COMMIT_TREE=$(git rev-parse 'HEAD^{tree}')
-          go build -ldflags="-X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.version=${VERSION} -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.commit=${COMMIT} -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.commitTime=${COMMIT_TIME} -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.sourceTree=${SOURCE_TREE} -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.commitTree=${COMMIT_TREE}" ./cmd/solomon
+        run: bash scripts/build_with_metadata.sh
 
   desktop_assets:
     if: |
       always() &&
-      github.event_name == 'workflow_dispatch' &&
+      github.event_name == 'workflow_dispatch' && inputs.action == 'Full release' &&
       needs.prior_test_status.result == 'success' &&
       (needs.test.result == 'success' ||
        (needs.test.result == 'skipped' && needs.prior_test_status.outputs.skip_tests == 'true'))
@@ -158,72 +135,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: windows-latest
-            platform: windows/amd64
-            asset: windows-amd64.exe
-          - runner: windows-latest
-            platform: windows/arm64
-            asset: windows-arm64.exe
-          - runner: ubuntu-24.04
-            platform: linux/amd64
-            asset: linux-amd64
-          - runner: ubuntu-24.04-arm
-            platform: linux/arm64
-            asset: linux-arm64
-          - runner: macos-15-intel
-            platform: darwin/amd64
-            asset: darwin-amd64.app.tar.gz
-          - runner: macos-15
-            platform: darwin/arm64
-            asset: darwin-arm64.app.tar.gz
+          - {runner: windows-latest, platform: windows/amd64, asset: windows-amd64.exe}
+          - {runner: windows-latest, platform: windows/arm64, asset: windows-arm64.exe}
+          - {runner: ubuntu-24.04, platform: linux/amd64, asset: linux-amd64}
+          - {runner: ubuntu-24.04-arm, platform: linux/arm64, asset: linux-arm64}
+          - {runner: macos-15-intel, platform: darwin/amd64, asset: darwin-amd64.app.tar.gz}
+          - {runner: macos-15, platform: darwin/arm64, asset: darwin-arm64.app.tar.gz}
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: ./.github/actions/desktop
         with:
-          go-version-file: go.mod
-      - uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
-      - name: Install Linux native build dependencies
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
-      - name: Build Cursor integration bundle
-        run: |
-          go run scripts/cursor_bundler.go build
-          go run scripts/cursor_bundler.go bundle
-      - name: Build native desktop
-        shell: bash
-        env:
-          PLATFORM: ${{ matrix.platform }}
-          ASSET: ${{ matrix.asset }}
-        run: |
-          set -euo pipefail
-          mkdir -p desktop-dist
-          cd gui/desktop
-          wails_version=$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v2)
-          flags=(-skipbindings -nosyncgomod -m -platform "$PLATFORM")
-          if [[ "$PLATFORM" == linux/* ]]; then flags+=(-tags webkit2_41); fi
-          go run "github.com/wailsapp/wails/v2/cmd/wails@${wails_version}" build "${flags[@]}"
-          if [[ "$PLATFORM" == darwin/* ]]; then
-            COPYFILE_DISABLE=1 tar -czf "../../desktop-dist/solomon-desktop-${ASSET}" -C build/bin Solomon.app
-          elif [[ "$PLATFORM" == windows/* ]]; then
-            cp build/bin/solomon-desktop.exe "../../desktop-dist/solomon-desktop-${ASSET}"
-          else
-            cp build/bin/solomon-desktop "../../desktop-dist/solomon-desktop-${ASSET}"
-          fi
-          cd ../..
-          host="$(go env GOOS)/$(go env GOARCH)"
-          if [[ "$PLATFORM" == "$host" ]]; then
-            tags="desktop,production"
-            standalone="desktop-dist/solomon-standalone-${ASSET}"
-            if [[ "$PLATFORM" == linux/* ]]; then tags="${tags},webkit2_41"; fi
-            if [[ "$PLATFORM" == darwin/* ]]; then
-              standalone="desktop-dist/solomon-standalone-${ASSET%.app.tar.gz}"
-              export CGO_LDFLAGS="-framework UniformTypeIdentifiers${CGO_LDFLAGS:+ $CGO_LDFLAGS}"
-            fi
-            CGO_ENABLED=1 go build -tags "$tags" -o "$standalone" ./cmd/solomon
-          fi
+          platform: ${{ matrix.platform }}
+          asset: ${{ matrix.asset }}
       - uses: actions/upload-artifact@v7
         with:
           name: desktop-${{ matrix.asset }}
@@ -235,13 +159,8 @@ jobs:
       github.event_name == 'workflow_dispatch' &&
       needs.prior_test_status.result == 'success' &&
       needs.desktop_assets.result == 'success' &&
-      (
-        needs.test.result == 'success' ||
-        (
-          needs.test.result == 'skipped' &&
-          needs.prior_test_status.outputs.skip_tests == 'true'
-        )
-      )
+      (needs.test.result == 'success' ||
+       (needs.test.result == 'skipped' && needs.prior_test_status.outputs.skip_tests == 'true'))
     needs: [prior_test_status, test, desktop_assets]
     runs-on: ubuntu-latest
     permissions:
@@ -264,67 +183,18 @@ jobs:
           node-version: lts/*
           check-latest: true
 
-      - name: Build cursor integration bundle
-        run: |
-          go run scripts/cursor_bundler.go build
-          go run scripts/cursor_bundler.go bundle
-
-      - name: Build the daemon frontend
-        shell: bash
-        run: |
-          go run ./scripts/npm_deps gui
-          npm --prefix gui run build
-          go run scripts/gui_bundle.go
+      - uses: ./.github/actions/bundle
 
       - id: version
         name: Resolve calendar version tag
         env:
           REQUESTED_RELEASE_TAG: ${{ inputs.release_tag }}
-        run: |
-          set -e
-          git fetch --tags origin
-          Y=$(date -u +%Y)
-          M=$((10#$(date -u +%m)))
-          D=$((10#$(date -u +%d)))
-          MD=$((M * 100 + D))
-          PREFIX="v${Y}.${MD}"
-
-          MAX_REV=-1
-          for t in $(git tag -l "${PREFIX}.*"); do
-            SUF=${t#"$PREFIX."}
-            if [[ "$SUF" =~ ^[0-9]+$ ]] && ((10#$SUF > MAX_REV)); then
-              MAX_REV=$((10#$SUF))
-            fi
-          done
-          REV=$((MAX_REV + 1))
-          VER="${PREFIX}.${REV}"
-
-          if [[ -n "$REQUESTED_RELEASE_TAG" ]]; then
-            REQUESTED_REV=${REQUESTED_RELEASE_TAG#"$PREFIX."}
-            if [[ "$REQUESTED_RELEASE_TAG" != "$PREFIX."* || ! "$REQUESTED_REV" =~ ^(0|[1-9][0-9]*)$ ]]; then
-              echo "release_tag must use today's calendar prefix: ${PREFIX}.<revision>" >&2
-              exit 1
-            fi
-            if ((10#$REQUESTED_REV <= MAX_REV)); then
-              echo "release_tag must be newer than every existing tag for today" >&2
-              exit 1
-            fi
-            VER="$REQUESTED_RELEASE_TAG"
-          fi
-
-          echo "ver=$VER" >> "$GITHUB_OUTPUT"
+        run: bash scripts/release/version.sh
 
       - name: Prepare release source with embedded assets
         env:
           VER: ${{ steps.version.outputs.ver }}
-        run: |
-          set -e
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # go install builds the tagged source without running our bundlers.
-          # Keep generated assets in the release commit, off the development branch.
-          git add -f internal/integrations/cursor/bundle gui/assets/frontend
-          git commit -m "build: include embedded assets for $VER"
+        run: bash scripts/release/source.sh
 
       - name: Verify release source archive builds without bundlers
         run: bash scripts/check_release_source.sh
@@ -376,8 +246,7 @@ jobs:
         env:
           VER: ${{ steps.version.outputs.ver }}
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
-        run: |
-          bash scripts/release/publish.sh
+        run: bash scripts/release/publish.sh
 
   # Tries the real assets while clients still get the previous release.
   candidate_smoke:
@@ -433,6 +302,9 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      RELEASE_TAG: ${{ inputs.smoke_release_tag || needs.release.outputs.ver }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
 
@@ -443,17 +315,11 @@ jobs:
       - name: Upgrade from earlier releases (macOS / Linux)
         if: runner.os != 'Windows'
         shell: bash
-        env:
-          RELEASE_TAG: ${{ inputs.smoke_release_tag || needs.release.outputs.ver }}
-          GH_TOKEN: ${{ github.token }}
         run: bash scripts/check_upgrade_smoke.sh
 
       - name: Upgrade from earlier releases (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
-        env:
-          RELEASE_TAG: ${{ inputs.smoke_release_tag || needs.release.outputs.ver }}
-          GH_TOKEN: ${{ github.token }}
         run: ./scripts/check_upgrade_smoke.ps1
 
   rollback:
@@ -473,7 +339,7 @@ jobs:
 
   cleanup:
     needs: [desktop_assets, release, candidate_smoke, promote, post_release_smoke, rollback]
-    if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.smoke_release_tag == '' }}
+    if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.smoke_release_tag == '' && inputs.action == 'Full release' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -484,3 +350,149 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/release/cleanup.sh
+
+  # Helper revisions: published inside the current release, without a new one.
+  helper_withdraw:
+    if: github.event_name == 'workflow_dispatch' && inputs.action == 'Withdraw helper revision'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Withdraw the newest helper revision
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+          SOLOMON_RELEASE_SIGNING_KEY: ${{ secrets.SOLOMON_RELEASE_SIGNING_KEY }}
+        run: bash scripts/release/helper/withdraw.sh
+
+  helper_plan:
+    if: |
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' && inputs.action == 'Helper revision' && inputs.smoke_release_tag == '')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      revision: ${{ steps.plan.outputs.revision }}
+      skip: ${{ steps.plan.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: bash scripts/release/helper/plan.sh
+
+  # Signs the binaries that are tried and then published: they are never rebuilt.
+  helper_candidate:
+    needs: helper_plan
+    if: needs.helper_plan.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Build and sign helper revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOLOMON_RELEASE_SIGNING_KEY: ${{ secrets.SOLOMON_RELEASE_SIGNING_KEY }}
+          TAG: ${{ needs.helper_plan.outputs.tag }}
+          REVISION: ${{ needs.helper_plan.outputs.revision }}
+        run: bash scripts/release/helper/prepare.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: helper-candidate
+          path: |
+            dist/
+            backup/
+          retention-days: 30
+
+  helper_smoke:
+    needs: [helper_plan, helper_candidate]
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/download-artifact@v8
+        with:
+          name: helper-candidate
+      - name: Try the signed candidate over the published helper
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: go run ./scripts/release/helper/smoke candidate dist "${{ needs.helper_plan.outputs.tag }}"
+
+  helper_publish:
+    needs: [prior_test_status, test, helper_plan, helper_candidate, helper_smoke]
+    if: |
+      !cancelled() && needs.helper_smoke.result == 'success' &&
+      (needs.test.result == 'success' ||
+       (needs.test.result == 'skipped' && needs.prior_test_status.outputs.skip_tests == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    outputs:
+      started: ${{ steps.upload.outputs.started }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: helper-candidate
+      - name: Publish the tried helper revision
+        id: upload
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+          TAG: ${{ needs.helper_plan.outputs.tag }}
+          REVISION: ${{ needs.helper_plan.outputs.revision }}
+        run: bash scripts/release/helper/upload.sh
+
+  # The binaries were tried on every platform: this checks what clients download.
+  helper_published:
+    needs: [helper_plan, helper_publish]
+    if: ${{ !cancelled() && needs.helper_publish.result == 'success' && needs.helper_publish.outputs.started == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Install the published revision as a client
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: go run ./scripts/release/helper/smoke published "${{ needs.helper_plan.outputs.tag }}" "${{ needs.helper_plan.outputs.revision }}"
+
+  helper_rollback:
+    needs: [helper_plan, helper_publish, helper_published]
+    if: ${{ always() && needs.helper_publish.outputs.started == 'true' && (needs.helper_publish.result != 'success' || needs.helper_published.result != 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: helper-candidate
+      - name: Restore the previous helper manifest
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+          TAG: ${{ needs.helper_plan.outputs.tag }}
+          REVISION: ${{ needs.helper_plan.outputs.revision }}
+        run: bash scripts/release/helper/rollback.sh

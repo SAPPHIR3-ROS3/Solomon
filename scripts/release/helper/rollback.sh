@@ -39,5 +39,5 @@ else
   failed=1
 fi
 rm -rf "$check"
-[[ "$failed" == 0 ]] || { echo "::error::Helper rollback incomplete: revision $REVISION of $TAG may still be published. Run the workflow with withdraw."; exit 1; }
+[[ "$failed" == 0 ]] || { echo "::error::Helper rollback incomplete: revision $REVISION of $TAG may still be published. Run the workflow with Withdraw helper revision."; exit 1; }
 echo "Withdrew helper revision $REVISION of $TAG"

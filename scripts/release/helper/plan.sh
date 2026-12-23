@@ -13,9 +13,18 @@ escaped=${tag//./\\.}
 current=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' |
   sed -nE "s/^solomonh-${escaped}-r([0-9]+)-.*/\1/p" | sort -n | tail -1)
 
+unchanged_since() { git diff --quiet "$1" HEAD -- cmd/solomonh internal/vault; }
+
 skip=false
-if [[ "$EVENT_NAME" == push && -z "$current" ]] && git diff --quiet "$tag" HEAD -- cmd/solomonh internal/vault; then
-  skip=true
+if [[ "$EVENT_NAME" == push ]]; then
+  # The last push whose whole run passed: what changed since then was never
+  # published, also when the push that changed it failed.
+  base=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml --branch main --event push --status success --limit 1 --json headSha --jq '.[0].headSha // ""')
+  if [[ -n "$base" ]] && git cat-file -e "$base^{commit}" 2>/dev/null && unchanged_since "$base"; then
+    skip=true
+  elif [[ -z "$current" ]] && unchanged_since "$tag"; then
+    skip=true
+  fi
 fi
 {
   echo "tag=$tag"

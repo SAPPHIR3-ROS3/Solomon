@@ -6,30 +6,14 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"gopkg.in/yaml.v3"
 )
 
 func TestReleaseWorkflowAcceptsOnlyNewCalendarTags(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join(repoRoot(t), ".github", "workflows", "release.yml"))
+	data, err := os.ReadFile(filepath.Join(repoRoot(t), "scripts", "release", "version.sh"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var workflow struct {
-		Jobs map[string]struct{ Steps []struct{ ID, Run string } }
-	}
-	if err := yaml.Unmarshal(data, &workflow); err != nil {
-		t.Fatal(err)
-	}
-	var script string
-	for _, step := range workflow.Jobs["release"].Steps {
-		if step.ID == "version" {
-			script = step.Run
-		}
-	}
-	if script == "" {
-		t.Fatal("release version resolver missing")
-	}
+	script := strings.ReplaceAll(string(data), "\r\n", "\n")
 	for _, tc := range []struct{ tag, want string }{
 		{"", "v2026.1024.4"}, {"v2026.1024.5", "v2026.1024.5"},
 		{"v2026.1024.3", ""}, {"v2026.1023.5", ""}, {"v2026.1024.04", ""},

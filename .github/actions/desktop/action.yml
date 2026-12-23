@@ -1,0 +1,59 @@
+name: Desktop assets
+description: Build the native desktop and standalone executables of one platform
+inputs:
+  platform:
+    description: Go platform, such as linux/amd64
+    required: true
+  asset:
+    description: Suffix of the asset names
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v7
+      with:
+        go-version-file: go.mod
+    - uses: actions/setup-node@v7
+      with:
+        node-version: lts/*
+    - name: Install Linux native build dependencies
+      if: runner.os == 'Linux'
+      shell: bash
+      run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
+    - name: Build Cursor integration bundle
+      shell: bash
+      run: |
+        go run scripts/cursor_bundler.go build
+        go run scripts/cursor_bundler.go bundle
+    - name: Build native desktop
+      shell: bash
+      env:
+        PLATFORM: ${{ inputs.platform }}
+        ASSET: ${{ inputs.asset }}
+      run: |
+        set -euo pipefail
+        mkdir -p desktop-dist
+        cd gui/desktop
+        wails_version=$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v2)
+        flags=(-skipbindings -nosyncgomod -m -platform "$PLATFORM")
+        if [[ "$PLATFORM" == linux/* ]]; then flags+=(-tags webkit2_41); fi
+        go run "github.com/wailsapp/wails/v2/cmd/wails@${wails_version}" build "${flags[@]}"
+        if [[ "$PLATFORM" == darwin/* ]]; then
+          COPYFILE_DISABLE=1 tar -czf "../../desktop-dist/solomon-desktop-${ASSET}" -C build/bin Solomon.app
+        elif [[ "$PLATFORM" == windows/* ]]; then
+          cp build/bin/solomon-desktop.exe "../../desktop-dist/solomon-desktop-${ASSET}"
+        else
+          cp build/bin/solomon-desktop "../../desktop-dist/solomon-desktop-${ASSET}"
+        fi
+        cd ../..
+        host="$(go env GOOS)/$(go env GOARCH)"
+        if [[ "$PLATFORM" == "$host" ]]; then
+          tags="desktop,production"
+          standalone="desktop-dist/solomon-standalone-${ASSET}"
+          if [[ "$PLATFORM" == linux/* ]]; then tags="${tags},webkit2_41"; fi
+          if [[ "$PLATFORM" == darwin/* ]]; then
+            standalone="desktop-dist/solomon-standalone-${ASSET%.app.tar.gz}"
+            export CGO_LDFLAGS="-framework UniformTypeIdentifiers${CGO_LDFLAGS:+ $CGO_LDFLAGS}"
+          fi
+          CGO_ENABLED=1 go build -tags "$tags" -o "$standalone" ./cmd/solomon
+        fi

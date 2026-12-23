@@ -1,0 +1,16 @@
+name: Embedded assets
+description: Build the Cursor bundle and the daemon frontend that Solomon embeds
+runs:
+  using: composite
+  steps:
+    - name: Build cursor integration bundle
+      shell: bash
+      run: |
+        go run scripts/cursor_bundler.go build
+        go run scripts/cursor_bundler.go bundle
+    - name: Build the daemon frontend
+      shell: bash
+      run: |
+        go run ./scripts/npm_deps gui
+        npm --prefix gui run build
+        go run scripts/gui_bundle.go
