@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Solomon — Open-source, local-first AI agent</title>
-  <meta name="description" content="Solomon is an open-source AI agent for coding, research and automation. Use cloud or local models in terminal, desktop, web and CI. Store sessions locally.">
+  <meta name="description" content="Solomon is an open-source AI agent that runs on your machine with the model you choose. Use it in your terminal, desktop, browser, editor and CI.">
   <link rel="canonical" href="https://sapphir3-ros3.github.io/Solomon/">
   <link rel="sitemap" type="application/xml" href="sitemap.xml">
   <meta name="theme-color" content="#061c3b">
@@ -14,15 +14,13 @@
   <meta property="og:site_name" content="Solomon">
   <meta property="og:locale" content="en_US">
   <meta property="og:title" content="Solomon — Open-source, local-first AI agent">
-  <meta property="og:description" content="Solomon is an open-source AI agent for coding, research and automation. Use cloud or local models in terminal, desktop, web and CI. Store sessions locally.">
+  <meta property="og:description" content="Solomon is an open-source AI agent that runs on your machine with the model you choose. Use it in your terminal, desktop, browser, editor and CI.">
   <meta property="og:url" content="https://sapphir3-ros3.github.io/Solomon/">
   <meta property="og:image" content="https://sapphir3-ros3.github.io/Solomon/assets/icon.png">
   <meta property="og:image:alt" content="Solomon AI agent logo">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="Solomon — Open-source, local-first AI agent">
-  <meta name="twitter:description" content="Bring your own cloud or local models. Use Solomon in your terminal, desktop, browser or CI, with sessions stored on your machine.">
-  <meta name="twitter:image" content="https://sapphir3-ros3.github.io/Solomon/assets/icon.png">
-  <meta name="twitter:image:alt" content="Solomon AI agent logo">
+  <meta name="twitter:description" content="Use a cloud API or a local model. Solomon works in your terminal, desktop, browser, editor and CI, and keeps its state on your machine.">
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -30,7 +28,7 @@
       "@id": "https://sapphir3-ros3.github.io/Solomon/#software",
       "name": "Solomon",
       "url": "https://sapphir3-ros3.github.io/Solomon/",
-      "description": "An open-source, local-first AI agent for coding, research and automation across terminal, desktop, web and CI, supporting cloud and local models.",
+      "description": "An open-source, local-first AI agent for coding, research and automation across terminal, desktop, web, editor and CI, supporting cloud and local models.",
       "applicationCategory": "ProductivityApplication",
       "operatingSystem": "Linux, macOS, Windows",
       "license": "https://github.com/SAPPHIR3-ROS3/Solomon/blob/main/LICENSE",
@@ -38,7 +36,7 @@
       "image": "https://sapphir3-ros3.github.io/Solomon/assets/icon.png",
       "downloadUrl": "https://github.com/SAPPHIR3-ROS3/Solomon/releases",
       "sameAs": "https://github.com/SAPPHIR3-ROS3/Solomon",
-      "featureList": ["Bring your own cloud or local model", "Terminal, desktop, web and CI interfaces", "Local session storage", "Go code mode in a WASM sandbox", "Checkpoint rewind", "Web search and deep research", "Shell and workflow automation", "Skills and MCP servers"]
+      "featureList": ["Bring your own cloud or local model", "Terminal, desktop, web, editor and CI interfaces", "Local session storage", "Go code mode in a WASM sandbox", "Checkpoint rewind", "Web search and deep research with checked sources", "Interactive charts, forms and mockups in answers", "Sandboxed commands and permission limits", "Encrypted secrets vault", "Shell and workflow automation", "Skills and MCP servers"]
     }
   </script>
   <link rel="preload" href="assets/fonts/instrument-serif-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -46,8 +44,10 @@
   <link rel="stylesheet" href="styles/base.css">
   <link rel="stylesheet" href="styles/hero.css">
   <link rel="stylesheet" href="styles/sections.css">
+  <link rel="stylesheet" href="styles/permissions.css">
   <link rel="stylesheet" href="styles/motion.css">
   <link rel="stylesheet" href="styles/responsive.css">
+  <script src="permissions.js" defer></script>
   <script src="main.js" defer></script>
   <script src="assets/vendor/anime.iife.min.js" defer></script>
   <script src="motion.js" defer></script>
@@ -64,6 +64,7 @@
         <a href="#surfaces">Surfaces</a>
         <a href="#code-mode">Code mode</a>
         <a href="#features">Features</a>
+        <a href="#control">Control</a>
         <a href="#different">Why Solomon</a>
         <a href="#author">Authorship</a>
         <a href="getting-started/">Get started</a>
@@ -87,7 +88,7 @@
       <div class="wrap hero-inner">
         <p class="eyebrow reveal"><span class="dot"></span> Early release &middot; Open source &middot; MIT</p>
         <h1 class="reveal">Solomon: the AI agent<br>on <em class="rotator" data-rotate="your terms.|your machine.|your models.|your rules.">your terms.</em></h1>
-        <p class="lede reveal">Solomon is a local-first AI agent for coding, research and automation, built in Go. Use your cloud or local models to work with files, run commands, search the web and build plans. Keep every session, plan and log on your own machine.</p>
+        <p class="lede reveal">Solomon reads your project, edits files, runs commands, searches the web and hands work to other agents. Connect any OpenAI-compatible or Anthropic API, or a model on your own hardware. Chats, plans and settings stay on your computer.</p>
 
         <div class="install reveal" data-install>
           <span class="sr-only" role="status" aria-live="polite" data-copy-status></span>
@@ -113,25 +114,21 @@
       </div>
 
       <div class="wrap">
-        <div class="terminal reveal" aria-label="Example Solomon session" data-tilt>
-          <div class="terminal-bar">
-            <span class="lights"><i></i><i></i><i></i></span>
-            <span class="terminal-title">~/code/api &mdash; solomon</span>
-            <span class="terminal-mode">agent</span>
+        <figure class="demo reveal" data-demo>
+          <div class="demo-bar">
+            <div class="demo-tabs" role="tablist" aria-label="Recorded session">
+              <button type="button" id="demo-tab-gui" role="tab" aria-controls="demo-gui" aria-selected="true" tabindex="0">Desktop and browser</button>
+              <button type="button" id="demo-tab-terminal" role="tab" aria-controls="demo-terminal" aria-selected="false" tabindex="-1">Terminal</button>
+            </div>
           </div>
-          <pre class="terminal-body" data-terminal>$ solomon .
-Solomon · agent mode · model: local/qwen2.5-coder
-
-You: add rate limiting to the /login handler and cover it with tests
-  ◆ searchTools   read, edit, shell
-  ◆ orchestrate   read login.go · find limiter · run tests
-  ✎ editFile      internal/http/login.go
-  ✎ editFile      internal/http/login_test.go
-  $ shell         go test ./internal/http
-
-You: /goto 001
-  ↺ rewound to checkpoint #001 · files restored</pre>
-        </div>
+          <div role="tabpanel" id="demo-gui" aria-labelledby="demo-tab-gui">
+            <video src="assets/demo/gui.mp4" poster="assets/demo/gui.webp" width="1000" height="626" muted loop playsinline controls preload="none" aria-label="The agent limits a login endpoint to five attempts a minute, runs the tests, then answers a second request with an interactive chart"></video>
+          </div>
+          <div role="tabpanel" id="demo-terminal" aria-labelledby="demo-tab-terminal" hidden>
+            <video src="assets/demo/terminal.mp4" poster="assets/demo/terminal.webp" width="976" height="604" muted loop playsinline controls preload="none" aria-label="The agent writes a Go script, edits two files and runs the tests, then /goto 1 returns the chat and the files to an earlier checkpoint"></video>
+          </div>
+          <figcaption>The real app running a scripted demo model. Waits are shortened.</figcaption>
+        </figure>
       </div>
     </section>
 
@@ -144,7 +141,7 @@ You: /goto 001
           <li>Any OpenAI-compatible endpoint</li>
           <li>Anthropic Messages API</li>
           <li>Local runtimes on your own hardware</li>
-          <li>The accounts you already pay for</li>
+          <li>Your own API keys</li>
           <li>Switch mid-session with <code>/models</code></li>
           <li>Per-role models for subagents</li>
         </ul>
@@ -161,11 +158,11 @@ You: /goto 001
         <div class="pillar-grid">
           <article class="pillar">
             <h3>Research and answers</h3>
-            <p>Search the web, read sources and explore documentation. Run deep research jobs to collect evidence and produce HTML reports with citations.</p>
+            <p>Search the web, read sources and explore documentation. Deep research runs in the background, checks the evidence and writes an HTML report with its sources.</p>
           </article>
           <article class="pillar">
             <h3>Files and automation</h3>
-            <p>Read, organize and edit local files, run shell commands and turn repeated work into headless tasks. Extend the agent with skills, MCP tools and your own instructions.</p>
+            <p>Organize and edit local files, search and annotate PDFs, run shell commands and turn repeated work into headless tasks.</p>
           </article>
           <article class="pillar">
             <h3>Coding and project work</h3>
@@ -185,17 +182,17 @@ You: /goto 001
           <article class="pillar reveal" data-spot>
             <span class="pillar-index">01</span>
             <h3>Local-first</h3>
-            <p>Config, chats, plans, skills and logs live under <code>~/.solomon</code>, partitioned per workspace. Nothing is written into your repository, and there is no hosted service in the middle.</p>
+            <p>Config, chats, plans and logs live under <code>~/.solomon</code>, separate for each workspace. Your repository stays clean, and there is no Solomon cloud in the middle.</p>
           </article>
           <article class="pillar reveal" data-spot>
             <span class="pillar-index">02</span>
             <h3>Your models, not ours</h3>
-            <p>Any endpoint that speaks OpenAI Chat Completions or native Anthropic, a local runtime on your laptop, or an account you already pay for. No gatekeeping, no markup, no middleman.</p>
+            <p>Any OpenAI-compatible or Anthropic API, or a runtime on your own hardware. No markup, no middleman.</p>
           </article>
           <article class="pillar reveal" data-spot>
             <span class="pillar-index">03</span>
             <h3>One binary</h3>
-            <p>A single Go executable for Linux, macOS and Windows. The REPL, the headless runner, the local server, the desktop app and self-update all ship inside it.</p>
+            <p>A single Go executable for Linux, macOS and Windows. The terminal, the web app, the editor protocol and the headless runner are all in it, and it installs the matching desktop app.</p>
           </article>
         </div>
       </div>
@@ -206,8 +203,8 @@ You: /goto 001
         <div class="surfaces-head">
           <div class="section-head reveal">
             <p class="kicker">Every surface</p>
-            <h2>One AI agent.<br>Terminal, desktop, web and CI.</h2>
-            <p class="section-lede">The same sessions, plans and rules follow you from the shell to a window, to a browser tab, to a pipeline. One <code>~/.solomon</code>, one history, no sync service.</p>
+            <h2>One AI agent.<br>Wherever you work.</h2>
+            <p class="section-lede">Start in the shell, continue in a window or a browser tab: terminal, desktop and web share the same projects and chats. Your pipelines and <a href="wiki/user-guide/acp.html">your editor</a> use the same engine.</p>
           </div>
           <div class="orbit reveal" data-orbit aria-hidden="true">
             <div class="orbit-ring"></div>
@@ -227,17 +224,17 @@ You: /goto 001
           <article class="surface reveal" data-spot>
             <span class="surface-status now">Now</span>
             <h3>Terminal</h3>
-            <p>The REPL. Multiline input, streaming output, <code>@file</code> mentions, pasted images, tab completion and a shell-first mode.</p>
+            <p>Work beside your shell, with <code>@file</code> mentions, pasted images, tab completion and a mode where the prompt is a shell.</p>
           </article>
           <article class="surface reveal" data-spot>
             <span class="surface-status now">Now</span>
             <h3>Desktop</h3>
-            <p>A native window over the same engine. Chat, editor and terminal panels, the same sessions as the shell.</p>
+            <p>Chat, code editor, terminal and Git in one native window, with the same sessions as the shell.</p>
           </article>
           <article class="surface reveal" data-spot>
             <span class="surface-status now">Now</span>
             <h3>Web</h3>
-            <p><code>solomon server</code> serves the GUI on loopback, LAN and Tailscale. Open it from any browser, including the one on your phone.</p>
+            <p><code>solomon server start</code> opens the same workspace in a browser, on this computer or on another one in your LAN or Tailscale network.</p>
           </article>
           <article class="surface reveal" data-spot>
             <span class="surface-status now">Now</span>
@@ -265,10 +262,10 @@ You: /goto 001
         <div class="split-copy reveal">
           <p class="kicker">Code mode</p>
           <h2>Go code mode.<br>Fewer tool round trips.</h2>
-          <p>In agent mode the model does not call tools one at a time. It discovers what it needs with <code>searchTools</code>, then writes a short Go program that <code>orchestrate</code> runs in a WASM sandbox, chaining reads, searches, edits and shell commands in a single step.</p>
+          <p>In agent mode the model does not call tools one at a time. It writes a short Go program that Solomon runs in a WebAssembly sandbox. One turn can search, read files in parallel, edit and test.</p>
           <ul class="checks">
             <li>Batches many operations into one model turn</li>
-            <li>Keeps large intermediate results out of the context window</li>
+            <li>Only what the program prints goes back to the model</li>
             <li>Every call carries a human-readable intent</li>
           </ul>
         </div>
@@ -292,14 +289,20 @@ You: /goto 001
 <span class="k">import</span> (
 	<span class="s">"fmt"</span>
 	<span class="s">"sdk"</span>
+	<span class="s">"strings"</span>
 )
 
 <span class="k">func</span> <span class="f">main</span>() {
-	src, _ := sdk.<span class="f">ReadFile</span>(<span class="s">"login.go"</span>, <span class="s">"read handler"</span>)
-	hits, _ := sdk.<span class="f">Grep</span>(<span class="s">"RateLimit"</span>, <span class="s">"find limiter"</span>)
-	res, _ := sdk.<span class="f">ShellResult</span>(<span class="s">"go test ./..."</span>, <span class="s">"run tests"</span>)
-
-	fmt.<span class="f">Println</span>(<span class="f">len</span>(src), hits, res.Output)
+	files, _ := sdk.<span class="f">GrepFiles</span>(<span class="s">`http\.Get\(`</span>, <span class="s">"find HTTP calls"</span>)
+	calls, _ := sdk.<span class="f">Parallel</span>(<span class="f">len</span>(files), <span class="k">func</span>(i <span class="k">int</span>) (<span class="k">int</span>, <span class="k">error</span>) {
+		src, err := sdk.<span class="f">ReadFile</span>(files[i], <span class="s">"count calls"</span>)
+		<span class="k">return</span> strings.<span class="f">Count</span>(src, <span class="s">"http.Get("</span>), err
+	})
+	<span class="k">for</span> i, call := <span class="k">range</span> calls {
+		fmt.<span class="f">Println</span>(files[i], call.Value, call.Err)
+	}
+	tests, _ := sdk.<span class="f">ShellResult</span>(<span class="s">"go test ./..."</span>, <span class="s">"run the tests"</span>)
+	fmt.<span class="f">Println</span>(<span class="s">"tests exit"</span>, tests.Exit)
 }</pre>
         </div>
         </div>
@@ -316,32 +319,76 @@ You: /goto 001
           <article class="feature reveal" data-spot>
             <span class="feature-tag">checkpoints</span>
             <h3>Undo the agent.</h3>
-            <p>Every turn gets an id like <code>[#012]</code>. <code>/goto</code> rewinds or forks the transcript and puts every edited file back the way it was. Bad turns cost seconds, not afternoons.</p>
+            <p>Every message and tool step has an id like <code>[#012]</code>. <code>/goto 12</code> returns the chat to that point and restores the files changed with the edit tools. The path you left stays as a branch.</p>
           </article>
           <article class="feature reveal" data-spot>
-            <span class="feature-tag">repl</span>
-            <h3>Ask while it streams.</h3>
-            <p><code>/btw</code> opens a side question without interrupting the turn in flight. Reasoning is shown as it happens, and <code>/terminal on</code> turns the prompt into a shell with the agent one keystroke away.</p>
+            <span class="feature-tag">answers</span>
+            <h3>Answers you can use.</h3>
+            <p>In the desktop and web apps, a reply can contain an interactive chart, a form, a calculator, mockups to choose from or a before/after slider. With a suitable model, it creates images and video too.</p>
           </article>
           <article class="feature reveal" data-spot>
             <span class="feature-tag">research</span>
             <h3>Research with receipts.</h3>
-            <p>Deep research jobs fan out across DuckDuckGo, SearxNG, Brave, Bing, Google PSE, Exa and Parallel, check the evidence, and hand back an HTML report you can actually cite.</p>
+            <p>A fact counts as verified when a primary source states it or two independent sources agree. Disagreements are marked as disputed, and the HTML report links every source.</p>
           </article>
           <article class="feature reveal" data-spot>
             <span class="feature-tag">subagents</span>
             <h3>Delegate, then move on.</h3>
-            <p>Nested agents with their own system prompt, their own model and their own budget. Run them inline or in the background and collect the result when you want it.</p>
+            <p>Subagents work inline or in the background, each with its own model. Send a quick search to a cheap one and keep the strongest for the hard part. <code>/agents</code> shows everything that is running.</p>
           </article>
           <article class="feature reveal" data-spot>
             <span class="feature-tag">plans</span>
             <h3>Plans that outlive the chat.</h3>
-            <p>A plan is a file with a design and checkable todos, not a message that scrolls away. <code>buildPlan</code> promotes it straight into implementation, one verified item at a time.</p>
+            <p>A plan is a file with a design and checkable tasks, not a message that scrolls away. The agent then builds it one task at a time.</p>
+          </article>
+          <article class="feature reveal" data-spot>
+            <span class="feature-tag">browser</span>
+            <h3>It checks its own work.</h3>
+            <p>A built-in headless browser lets the agent click through pages and inspect network, console and performance.</p>
+          </article>
+          <article class="feature reveal" data-spot>
+            <span class="feature-tag">side questions</span>
+            <h3>Ask while it streams.</h3>
+            <p><code>/btw</code> asks a side question without interrupting the answer in flight. <code>/terminal on</code> turns the prompt into a shell, with the agent one <code>!</code> away.</p>
           </article>
           <article class="feature reveal" data-spot>
             <span class="feature-tag">extend</span>
             <h3>Teach it your house rules.</h3>
-            <p><code>AGENTS.md</code> and numbered rules shape every turn. Skills install from skills.sh with <code>solomon add</code>; MCP servers from <code>mcp.json</code> join the same tool catalog as the native ones.</p>
+            <p><code>AGENTS.md</code> and your own rules shape every turn. Install skills with <code>solomon add</code>, and connect MCP servers to use their tools beside the native ones.</p>
+          </article>
+          <article class="feature reveal" data-spot>
+            <span class="feature-tag">customize</span>
+            <h3>Ask it to change itself.</h3>
+            <p>Describe the interface you want. Solomon edits its own web app and reloads it live without stopping your chats, and it can switch back to the original. Needs Node.js.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section control" id="control">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker">Control</p>
+          <h2>You decide<br>how far it can go.</h2>
+          <p class="section-lede">Three limits, from strict to open. Move them and see what the agent could do.</p>
+        </div>
+        <dl class="limits reveal" data-permissions>
+          <div class="limit"><dt>Files</dt><dd>No access, Workspace, User or System.</dd></div>
+          <div class="limit"><dt>Web</dt><dd>No access, Ask first, Ask for new links or Open web.</dd></div>
+          <div class="limit"><dt>Usage</dt><dd>Read only, Ask first, Ask for execution or Full access.</dd></div>
+        </dl>
+        <div class="pillar-grid control-notes" data-stagger>
+          <article class="pillar reveal" data-spot>
+            <h3>Commands run in a sandbox</h3>
+            <p>By default, the model's commands run in your operating system's own sandbox, or in Docker or Podman on Linux if you choose them. Leaving it needs your approval.</p>
+          </article>
+          <article class="pillar reveal" data-spot>
+            <h3>No silent fallback</h3>
+            <p>If the sandbox is unavailable, a sandboxed command fails. It never runs quietly on your computer instead.</p>
+          </article>
+          <article class="pillar reveal" data-spot>
+            <h3>Keys in an encrypted vault</h3>
+            <p>API keys and login tokens live in a <a href="wiki/architecture/vault.html">vault</a> on Windows, Linux and macOS, with an optional master password. The installer offers to set it up.</p>
           </article>
         </div>
       </div>
@@ -370,14 +417,6 @@ You: /goto 001
             <h3>Readable skill history</h3>
             <p><code>/skill:name</code> stays visible in the transcript while the model receives the fully expanded skill.</p>
           </li>
-          <li class="reveal">
-            <h3>Per-workspace partitions</h3>
-            <p>Sessions, plans and logs are keyed by project under <code>~/.solomon</code>. Two repos never see each other's history.</p>
-          </li>
-          <li class="reveal">
-            <h3>Safe by construction</h3>
-            <p>Skill installs accept only <code>skills add</code> and run as direct argv, never through <code>sh -c</code>.</p>
-          </li>
         </ol>
       </div>
     </section>
@@ -392,10 +431,10 @@ You: /goto 001
         <div class="stats reveal" data-stats>
           <div><strong><span data-count="100">100</span><small>%</small></strong><span>of architectural decisions taken by the author</span></div>
           <div><strong><span data-count="0" data-from="1102">0</span></strong><span>files in the repo whose design was delegated to a model</span></div>
-          <div><strong>1</strong><span>binary, one history, every surface</span></div>
+          <div><strong>1</strong><span>binary behind every surface</span></div>
         </div>
         <dl class="ledger" data-stagger>
-          <div class="reveal"><dt>One Go binary</dt><dd>Nothing to install besides itself. No runtime, no package manager, no daemon you forgot about.</dd></div>
+          <div class="reveal"><dt>One Go binary</dt><dd>The terminal, the server and the headless runner are one program, so every interface behaves the same.</dd></div>
           <div class="reveal"><dt>Code mode in a WASM sandbox</dt><dd>Fewer turns and a smaller context window, with host access only through an SDK that can be audited.</dd></div>
           <div class="reveal"><dt><code>~/.solomon</code>, never your repo</dt><dd>Your git history stays yours. Agent state is yours too, just somewhere else.</dd></div>
           <div class="reveal"><dt>Fail-closed streaming</dt><dd>A transcript that could be wrong is worse than one that stops. The harness refuses rather than guesses.</dd></div>
@@ -412,10 +451,11 @@ You: /goto 001
           <h2>About the Solomon AI agent</h2>
         </div>
         <dl class="ledger">
-          <div><dt>What is Solomon?</dt><dd>Solomon is an open-source AI agent built in Go for Linux, macOS and Windows. It works with files, runs shell commands, searches the web, produces research reports and builds plans through a terminal, desktop app, local web interface or CI pipeline.</dd></div>
+          <div><dt>What is Solomon?</dt><dd>Solomon is an open-source AI agent built in Go for Linux, macOS and Windows. It works with files, runs shell commands, searches the web, produces research reports and builds plans through a terminal, desktop app, local web interface, editor or CI pipeline.</dd></div>
           <div><dt>Can Solomon use local models offline?</dt><dd>Yes. Connect Solomon to a local runtime that exposes an OpenAI-compatible API. File, coding and shell tasks with an already installed local model can work offline; cloud providers, web search and downloads require network access.</dd></div>
-          <div><dt>Which model providers does Solomon support?</dt><dd>Solomon supports OpenAI-compatible endpoints, the native Anthropic Messages API and integrations for existing ChatGPT, Claude and Cursor accounts. Use <code>/connect</code> to add a provider and <code>/models</code> to switch models. See the <a href="wiki/user-guide/configuration.html">provider configuration guide</a>.</dd></div>
-          <div><dt>Where are sessions and configuration stored?</dt><dd>Configuration, sessions, plans, skills and logs live under <code>~/.solomon</code>, partitioned by workspace. When you choose a cloud model, your prompts and relevant context are sent to that provider.</dd></div>
+          <div><dt>Which model providers does Solomon support?</dt><dd>Solomon supports OpenAI-compatible endpoints and the native Anthropic Messages API. It can also sign in to some provider accounts: check first that your provider's terms allow using yours in other apps. Use <code>/connect</code> to add a provider and <code>/models</code> to switch models. See the <a href="wiki/user-guide/configuration.html">provider configuration guide</a>.</dd></div>
+          <div><dt>Can I limit what Solomon does on my computer?</dt><dd>Yes. Files, web access and commands have separate limits, from read only to full access. By default, the model's commands run in a sandbox and need your approval to leave it. See the <a href="wiki/user-guide/configuration.html">permission settings</a>.</dd></div>
+          <div><dt>Where are sessions and configuration stored?</dt><dd>Configuration, sessions, plans and logs live under <code>~/.solomon</code>, partitioned by workspace. API keys and login tokens go in an encrypted vault once its helper is installed. When you choose a cloud model, your prompts and relevant context are sent to that provider.</dd></div>
           <div><dt>Is Solomon free and open source?</dt><dd>Solomon is available under the MIT license. Your chosen model provider may charge for API usage or require a subscription. Local models run on your own hardware.</dd></div>
           <div><dt>How do I install Solomon?</dt><dd>Use the installer for macOS, Linux or Windows, or install the CLI with Go. Follow the <a href="getting-started/">Solomon installation and quickstart guide</a> to start your first session.</dd></div>
         </dl>
@@ -450,8 +490,10 @@ You: /goto 001
         <a href="getting-started/">Get started</a>
         <a href="wiki/">Wiki</a>
         <a href="https://github.com/SAPPHIR3-ROS3/Solomon/issues">Issues</a>
+        <a href="privacy/">Privacy</a>
+        <a href="terms/">Terms</a>
       </nav>
-      <p class="muted">MIT License &middot; preview software, expect rough edges</p>
+      <p class="muted">MIT License &middot; independent project, not affiliated with any model provider</p>
     </div>
   </footer>
 </body>

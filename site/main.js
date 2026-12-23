@@ -8,6 +8,23 @@
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var M = (window.SolomonMotion = window.SolomonMotion || {});
 
+  function bindTabs(tabs, select) {
+    tabs.forEach(function (tab, index) {
+      tab.addEventListener("click", function () { select(tab); });
+      tab.addEventListener("keydown", function (event) {
+        var next;
+        if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+        else if (event.key === "ArrowLeft") next = (index + tabs.length - 1) % tabs.length;
+        else if (event.key === "Home") next = 0;
+        else if (event.key === "End") next = tabs.length - 1;
+        else return;
+        event.preventDefault();
+        select(tabs[next]);
+        tabs[next].focus();
+      });
+    });
+  }
+
   // Install tabs and copy
   var install = document.querySelector("[data-install]");
   if (install) {
@@ -34,22 +51,7 @@
       if (tab.id === defaultTab) selectTab(tab);
     });
 
-    tabs.forEach(function (tab, index) {
-      tab.addEventListener("click", function () {
-        selectTab(tab);
-      });
-      tab.addEventListener("keydown", function (event) {
-        var next;
-        if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
-        else if (event.key === "ArrowLeft") next = (index + tabs.length - 1) % tabs.length;
-        else if (event.key === "Home") next = 0;
-        else if (event.key === "End") next = tabs.length - 1;
-        else return;
-        event.preventDefault();
-        selectTab(tabs[next]);
-        tabs[next].focus();
-      });
-    });
+    bindTabs(tabs, selectTab);
 
     copyBtn.addEventListener("click", function () {
       var text = target.textContent;
@@ -140,104 +142,39 @@
     });
   }
 
-  // Terminal session
-  var term = document.querySelector("[data-terminal]");
-  if (!term) return;
+  // Recorded demo
+  var demo = document.querySelector("[data-demo]");
+  if (!demo) return;
+  var demoTabs = demo.querySelectorAll("[role='tab']");
+  var demoVisible = false;
 
-  var script = [
-    ["type", [["t-gold", "$ "], ["", "solomon ."]]],
-    ["line", [["t-dim", "Solomon · agent mode · model: local/qwen2.5-coder · ~/code/api"]]],
-    ["line", [["", ""]]],
-    ["type", [["t-dim", "[#001] "], ["t-gold", "You: "], ["", "add rate limiting to the /login handler and cover it with tests"]]],
-    ["line", [["", ""]]],
-    ["line", [["t-sky", "  ◆ searchTools   "], ["t-dim", "read, edit, shell"]]],
-    ["line", [["t-sky", "  ◆ orchestrate   "], ["t-dim", "read login.go · grep RateLimit · go test ./internal/http"]]],
-    ["line", [["t-sky", "  ✎ editFile      "], ["", "internal/http/login.go  "], ["t-add", "+24 "], ["t-del", "-3"]]],
-    ["line", [["t-sky", "  ✎ editFile      "], ["", "internal/http/login_test.go  "], ["t-add", "+41"]]],
-    ["line", [["t-sky", "  $ shell         "], ["", "go test ./internal/http  "], ["t-ok", "ok  0.412s"]]],
-    ["line", [["", ""]]],
-    ["stream", [["", "Added a per-IP token bucket (5 requests/minute) in front of the login handler, with tests for the limit, the reset window and the 429 response."]]],
-    ["line", [["", ""]]],
-    ["type", [["t-dim", "[#002] "], ["t-gold", "You: "], ["", "/goto 001"]]],
-    ["line", [["t-sky", "  ↺ "], ["t-dim", "rewound to checkpoint #001 · files restored"]]],
-    ["line", [["", ""]]],
-    ["prompt", [["t-dim", "[#001b] "], ["t-gold", "You: "]]]
-  ];
+  function currentVideo() { return demo.querySelector("[role='tabpanel']:not([hidden]) video"); }
 
-  function span(cls, text) {
-    var s = document.createElement("span");
-    if (cls) s.className = cls;
-    s.textContent = text;
-    return s;
+  function playCurrent() {
+    if (reduceMotion || !demoVisible) return;
+    var playing = currentVideo().play();
+    if (playing) playing.catch(function () {});
   }
 
-  var cursor = document.createElement("span");
-  cursor.className = "cursor";
-
-  function renderStatic() {
-    term.textContent = "";
-    script.forEach(function (entry) {
-      entry[1].forEach(function (part) { term.appendChild(span(part[0], part[1])); });
-      if (entry[0] !== "prompt") term.appendChild(document.createTextNode("\n"));
+  function selectDemo(tab) {
+    demoTabs.forEach(function (t) {
+      var selected = t === tab;
+      var panel = document.getElementById(t.getAttribute("aria-controls"));
+      t.setAttribute("aria-selected", String(selected));
+      t.tabIndex = selected ? 0 : -1;
+      if (!selected) panel.querySelector("video").pause();
+      panel.hidden = !selected;
     });
-    term.appendChild(cursor);
+    playCurrent();
   }
 
-  if (reduceMotion || !("IntersectionObserver" in window)) {
-    renderStatic();
-    return;
+  bindTabs(demoTabs, selectDemo);
+
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(function (entries) {
+      demoVisible = entries[entries.length - 1].isIntersecting;
+      if (demoVisible) playCurrent();
+      else currentVideo().pause();
+    }, { threshold: 0.3 }).observe(demo);
   }
-
-  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-
-  function typeInto(el, text, speed) {
-    var i = 0;
-    return new Promise(function (resolve) {
-      (function step() {
-        if (i >= text.length) return resolve();
-        var chunk = speed < 10 ? 3 : 1;
-        el.textContent += text.slice(i, i + chunk);
-        i += chunk;
-        setTimeout(step, speed + Math.random() * speed);
-      })();
-    });
-  }
-
-  function play() {
-    term.textContent = "";
-    term.appendChild(cursor);
-    var chain = Promise.resolve();
-    script.forEach(function (entry) {
-      var kind = entry[0];
-      var parts = entry[1];
-      chain = chain.then(function () {
-        var seq = Promise.resolve();
-        parts.forEach(function (part, idx) {
-          seq = seq.then(function () {
-            var el = span(part[0], "");
-            term.insertBefore(el, cursor);
-            var isInput = kind === "type" && idx === parts.length - 1;
-            if (isInput) return wait(350).then(function () { return typeInto(el, part[1], 38); });
-            if (kind === "stream") return typeInto(el, part[1], 6);
-            el.textContent = part[1];
-            if (kind === "line" && part[1] && M.onTermLine) M.onTermLine(el);
-          });
-        });
-        return seq.then(function () {
-          if (kind !== "prompt") term.insertBefore(document.createTextNode("\n"), cursor);
-          return wait(kind === "type" ? 500 : kind === "line" ? 160 : 300);
-        });
-      });
-    });
-  }
-
-  var started = false;
-  var tio = new IntersectionObserver(function (entries) {
-    if (!started && entries[0].isIntersecting) {
-      started = true;
-      tio.disconnect();
-      play();
-    }
-  }, { threshold: 0.3 });
-  tio.observe(term);
 })();

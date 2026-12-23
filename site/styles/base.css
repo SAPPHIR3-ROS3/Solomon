@@ -285,6 +285,6 @@ h3 {
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .js .reveal { opacity: 1; transform: none; transition: none; }
-  .cursor, .glow, .marquee-track, .surface-status::before { animation: none; }
+  .glow, .marquee-track, .surface-status::before { animation: none; }
   [data-spot]::after { display: none; }
 }

@@ -71,6 +71,7 @@ html, body { overflow-x: clip; }
 }
 
 .orbit-nodes, .orbit-packets { position: absolute; inset: 0; }
+html:not(.anime) .orbit-nodes { display: none; }
 
 .orbit-node {
   position: absolute;

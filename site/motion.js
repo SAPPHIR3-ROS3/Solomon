@@ -397,8 +397,4 @@
 
   M.onTab = function (target) { animate(target, { opacity: [0.2, 1], y: [4, 0], duration: 320, ease: "outQuad" }); };
   M.onCopy = function (btn) { animate(btn, { scale: [1, 1.2, 1], duration: 380, ease: "outBack" }); };
-  M.onTermLine = function (el) {
-    el.style.display = "inline-block";
-    animate(el, { opacity: [0, 1], x: [-8, 0], duration: 280, ease: "outQuad" });
-  };
 })();

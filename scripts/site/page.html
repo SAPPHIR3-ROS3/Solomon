@@ -22,7 +22,7 @@
 <header class="wiki-header"><a class="brand" href="{{.Home}}">Solomon</a><nav aria-label="Primary"><a href="{{.Home}}">Home</a><a href="{{.Index}}">Wiki index</a><a href="{{.Source}}">View source</a></nav></header>
 <div class="wiki-layout">
 <aside><details open><summary>Wiki navigation</summary><nav aria-label="Wiki pages"><ul>{{range .Navigation}}<li><a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}}</a></li>{{end}}</ul></nav></details></aside>
-<main id="main-content" tabindex="-1"><article>{{.Body}}</article><footer><a href="{{.Source}}">Edit the documentation source on GitHub</a></footer></main>
+<main id="main-content" tabindex="-1"><article>{{.Body}}</article><footer><a href="{{.Source}}">Edit the documentation source on GitHub</a> · <a href="{{.Privacy}}">Privacy</a> · <a href="{{.Terms}}">Terms</a></footer></main>
 </div>
 </body>
 </html>

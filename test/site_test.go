@@ -291,7 +291,7 @@ func TestPagesBuilderActualSite(t *testing.T) {
 		t.Fatal(e)
 	}
 	const base = "https://sapphir3-ros3.github.io/Solomon/"
-	expected := map[string]bool{base: true, base + "getting-started/": true}
+	expected := map[string]bool{base: true, base + "getting-started/": true, base + "privacy/": true, base + "terms/": true}
 	docs, wiki := filepath.Join(root, "docs"), filepath.Join(out, "wiki")
 	for _, source := range pagesFiles(t, docs) {
 		rel, e := filepath.Rel(docs, source)

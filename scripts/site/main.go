@@ -30,11 +30,11 @@ type item struct {
 	Current    bool
 }
 type page struct {
-	Title, Canonical, Source, Home, Index string
-	MetadataTitle, Description, Language  string
-	CSS                                   template.CSS
-	Body                                  template.HTML
-	Navigation                            []item
+	Title, Canonical, Source, Home, Index, Privacy, Terms string
+	MetadataTitle, Description, Language                  string
+	CSS                                                   template.CSS
+	Body                                                  template.HTML
+	Navigation                                            []item
 }
 
 func outputPath(name string) string {
@@ -285,7 +285,7 @@ func generate(docs, output, repository, revision, base, theme string) error {
 			metadata.Language = "en"
 		}
 		data := page{Title: a.Title, Canonical: canonical, Source: sourceURL,
-			Home: relative(a.Output, "../index.html"), Index: relative(a.Output, "index.html"),
+			Home: relative(a.Output, "../index.html"), Privacy: relative(a.Output, "../privacy/index.html"), Terms: relative(a.Output, "../terms/index.html"), Index: relative(a.Output, "index.html"),
 			MetadataTitle: metadata.Title, Description: metadata.Description, Language: metadata.Language,
 			CSS: template.CSS(string(baseCSS) + string(css)), Body: a.Body, Navigation: navigation}
 		var result bytes.Buffer

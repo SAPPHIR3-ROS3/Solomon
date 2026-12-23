@@ -41,7 +41,8 @@
 
 .split-inner.reverse .split-copy { order: 2; }
 
-.split-copy p { font-size: 17px; margin: 24px 0 0; }
+.split-copy p:not(.kicker) { font-size: 17px; margin: 24px 0 0; }
+.split-copy .kicker { color: var(--gold); }
 
 .checks {
   margin: 28px 0 0;
@@ -86,9 +87,9 @@
 .code {
   margin: 0;
   padding: 22px 22px 26px;
-  font: 400 13.5px/1.7 var(--mono);
+  font: 400 12.5px/1.7 var(--mono);
   color: var(--text);
-  tab-size: 4;
+  tab-size: 2;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   overflow: hidden;
@@ -206,6 +207,8 @@
 }
 
 .feature p { margin: 0; font-size: 15px; }
+
+.pillar p a, .section-lede a, .ledger dd a { color: var(--sky); text-decoration: underline; text-underline-offset: 3px; }
 
 /* Editorial list */
 
