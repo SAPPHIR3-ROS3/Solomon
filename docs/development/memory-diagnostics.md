@@ -28,7 +28,8 @@ systems the Go heap remains available and `processMetricsAvailable` is false.
 Incomplete access to desktop helpers can undercount their usage. RSS is resident
 memory, not virtual address space; summed RSS can count shared pages more than
 once. Swap is reported separately. The peak is sampled, not an OS high-water mark.
-This is footprint monitoring, not an allocation stack profiler or a heap dump.
+This is footprint monitoring, not an allocation stack profiler or a heap dump. For
+stacks, see [Profiling](profiling.md).
 
 The output schema contains only fixed group names, counts, byte values, GC
 counts, and elapsed seconds. It contains no PIDs, process arguments, filesystem

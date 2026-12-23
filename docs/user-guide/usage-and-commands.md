@@ -57,6 +57,7 @@ In the web and desktop GUI, type `/` at the start of a message for command and i
 | Skill remove | `solomon remove skill <name>` |
 | Local server | `solomon server start\|status\|stop\|restart\|logs` |
 | Secrets vault | `solomon vault status\|lock\|unlock\|delete\|password\|export\|import`; see [Vault](../architecture/vault.md#management) |
+| Profile the daemon | `solomon debug profile`; see [Profiling](../development/profiling.md) |
 
 Exact usage strings: [`cmd/solomon/main.go`](../../cmd/solomon/main.go).
 

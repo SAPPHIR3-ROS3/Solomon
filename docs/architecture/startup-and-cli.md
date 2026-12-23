@@ -70,6 +70,7 @@ flowchart LR
 Before initial setup, `main` handles:
 
 - `solomon server ...` → detached local server lifecycle; does not load provider configuration
+- `solomon debug profile` → captures daemon profiles; see [Profiling](../development/profiling.md)
 - `solomon add ...` → `commands.Add` with `project.Resolve` deps
 - `solomon remove skill <name>` → `commands.Remove`
 - `solomon exec` / `solomon temp exec` → `runExecCLI` (human or `--json` / `--jsonl`; readline skipped in machine mode; **no** `StartupTemplates` — use interactive REPL to accept template edits)

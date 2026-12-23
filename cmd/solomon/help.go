@@ -32,6 +32,7 @@ Usage:
   solomon server <command>
   solomon vault <command>
   solomon support [--note <text>] [--print]
+  solomon debug profile [options]
   solomon image [options] <file>
   solomon instructions restore-global
   solomon storage verify-legacy-projects|verify-legacy-chats
@@ -51,6 +52,7 @@ Commands:
   server start|status|stop|...    Manage the local server
   vault status|lock|unlock|...    Manage the stored secrets and the master password
   support                         Send an anonymous diagnostic report (--print shows it only)
+  debug profile                   Capture CPU, memory and lock profiles of the daemon
 
 Options:
   -h, --help                      Show this help

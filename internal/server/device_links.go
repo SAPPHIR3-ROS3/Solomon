@@ -4,16 +4,13 @@ import (
 	"errors"
 	"net"
 	"net/http"
-	"strings"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkpolicy"
 )
 
 func HandleDeviceLinks(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	remote, _, _ := net.SplitHostPort(r.RemoteAddr)
-	host := requestHostname(r.Host)
-	if !isLoopbackHost(remote) || (!strings.EqualFold(host, "localhost") && !isLoopbackHost(host)) || !terminalOriginAllowed(r) {
+	if !isLocalHostRequest(r) {
 		writeAPIError(w, http.StatusForbidden, errors.New("device links are available only from the local host"))
 		return
 	}

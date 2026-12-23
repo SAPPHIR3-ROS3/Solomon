@@ -13,11 +13,6 @@ Task ordinate con questa **priorità**: (1) **indipendenza** — prima le voci c
 - **Stato:** non integrato; sessioni e contesto restano chat + file progetto come oggi.
 - **Cosa manca:** layer di **memoria esterna** con **MemPalace** come struttura mnemonica e **Cortex** ([LifeOS](https://github.com/danielmiessler/LifeOS) di Daniel Miessler) come gestione in tandem (memoria tipizzata, cattura, richiamo e digestione degli apprendimenti), con regole di lettura/scrittura; **integrazione Obsidian** (vault path, note come artefatti, sync convenzioni link/path) e confini tra memoria di progetto vs memoria personale.
 
-## 3 — Profiler interno (pprof)
-
-- **Stato:** esiste solo il monitor di memoria (`internal/memoryprofile`, `GET /__solomon/memory`): totali di heap Go e RSS campionati ogni 10 s, nessuna informazione su quale codice consuma CPU o memoria.
-- **Cosa manca:** (1) endpoint `runtime/pprof` sull'API del daemon (`/__solomon/pprof/...`: CPU, heap, allocs, goroutine, block, mutex), protetti come il resto dell'API locale; (2) comando `solomon debug profile` (es. `--cpu 30s`, `--heap`) che salva il file `.pprof` da analizzare con `go tool pprof` o allegare a una segnalazione. Fuori scope per ora: flame graph o pannello GUI. Compatibile con il vault: i profili contengono stack e dimensioni, non il contenuto della memoria.
-
 ---
 
 ## LOW PRIORITY

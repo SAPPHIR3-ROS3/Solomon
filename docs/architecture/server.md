@@ -51,6 +51,7 @@ Customization, model and terminal routes are also daemon-owned:
 | `GET /__solomon/models` | Read configured providers, models and visibility. |
 | `PUT /__solomon/current-model`, `PUT /__solomon/model-visibility`, `POST /__solomon/connect-provider` | Change model/provider configuration. |
 | `GET /__solomon/terminal?path=...` (WebSocket upgrade) | Attach to a daemon-owned shell PTY with replay and resize. Add `mode=tui` for the Solomon REPL. |
+| `GET /__solomon/pprof/<kind>` | Capture a pprof profile. Served only to the local host; see [Profiling](../development/profiling.md). |
 
 The browser and Wails GUI use these same daemon routes. The daemon owns every
 `/__solomon/*` path and answers unknown ones with 404; a standalone Vite server
@@ -80,6 +81,7 @@ generic network failure. Turning the daemon off in Settings disables this restar
 | `solomon server logs interactive` | Continue streaming the server log until interrupted. |
 | `solomon vault status\|lock\|unlock\|delete <key>\|password [--remove]\|export <file>\|import <file>` | Manage the solomonh secrets vault through `/__solomon/vault` routes; see [Vault](vault.md#management). |
 | `solomon support [--note <text> \| --request-stdin] [--print]` | Send a diagnostic report without the daemon: the note as written, redacted logs from the log database (errors and warnings first, repeats collapsed), recent GUI error notifications, daemon state, health probes of the recorded and configured ports, and the `server.log` tail. `--request-stdin` reads `{"note", "clientErrors"}` JSON. `--print` shows the payload without sending it. The GUI "Send report" button runs this process through the desktop bridge, or through the daemon in a browser. |
+| `solomon debug profile [options]` | Capture CPU, block, mutex, heap, allocation and goroutine profiles of the running daemon; see [Profiling](../development/profiling.md). |
 
 `make install`, `make hot-install` and `make desktop-install` prepare the CLI, frontend and native client in the caller's terminal before the coordinated runtime handoff, which runs detached and streams its output back so it survives being started from a Solomon terminal. Deployment stops the daemon and clients, replaces the installation, then restarts the prior mode and reopens clients; preparation failures leave the existing runtime running.
 

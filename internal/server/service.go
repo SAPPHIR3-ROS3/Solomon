@@ -14,6 +14,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/profiling"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/clone"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/customization"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/quota"
@@ -309,6 +310,7 @@ func Run(ctx context.Context, options Options) error {
 		w.Header().Set("Cache-Control", "no-store")
 		writeJSON(w, http.StatusOK, memoryprofile.Default.Report())
 	})
+	mux.HandleFunc("GET "+profiling.RoutePrefix+"{kind}", HandleProfile)
 	mux.HandleFunc(chatAPIPath, chatAPI.handleProjects)
 	mux.HandleFunc(chatAPIPath+"/", func(w http.ResponseWriter, r *http.Request) {
 		if chatAPI.handlesProjectRoute(r.URL.Path) {

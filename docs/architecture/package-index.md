@@ -21,6 +21,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `cmd/solomon/` | Binary entry: CLI flags, wizard, `Runtime` bootstrap | [Startup and CLI](startup-and-cli.md) |
 | `cmd/solomon/server/` | Detached local server lifecycle commands and log reader | [Local server](server.md) |
 | `cmd/solomon/server/detach/` | Platform-specific process detachment for the local server | [Local server](server.md) |
+| `cmd/solomon/debug/` | `solomon debug profile` command | [Profiling](../development/profiling.md) |
 | `cmd/solomonh/` | Privileged helper for managing the machine-wide agent permission policy; all helper code lives in this tree | [Agent permissions](../user-guide/configuration.md#agent-permissions) |
 | `cmd/solomonh/agentpermissions/` | Agent permission policy, protected storage, elevation and local test marker; Solomon reads the policy from here | [Agent permissions](../user-guide/configuration.md#agent-permissions) |
 | `cmd/solomonh/install/` | Protected installation of the signed or locally built helper, and verification against the signed release | [Agent permissions](../user-guide/configuration.md#agent-permissions) |
@@ -148,6 +149,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/support/` | Daemon-independent anonymous diagnostic report for `solomon support`; `launcher/` runs it as a separate process | [Local server](server.md#lifecycle) |
 | `internal/musl/` | Tells musl systems such as Alpine from glibc ones, for the desktop asset and the browser | [Supporting packages](supporting-packages.md) |
 | `internal/memoryprofile/` | Bounded anonymous memory metrics for the daemon and verified Solomon desktop processes | [Memory diagnostics](../development/memory-diagnostics.md) |
+| `internal/profiling/` | On-demand pprof captures of the daemon: HTTP handler and client | [Profiling](../development/profiling.md) |
 | `internal/systemlanguage/` | Detects the operating system language used as the default reply language | [Configuration](../user-guide/configuration.md) |
 | `internal/termcolor/` | Lipgloss palette, usage line, `NO_COLOR` | [Supporting packages](supporting-packages.md) |
 | `internal/peercred/` | Process and user at the other end of a Unix socket | [Vault](vault.md) |
@@ -277,6 +279,7 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/mcp/` | Feature |
 | `internal/musl/` | Support |
 | `internal/memoryprofile/` | Support |
+| `internal/profiling/` | Support |
 | `internal/support/` | Support |
 | `internal/support/launcher/` | Support |
 | `internal/modelcatalogcache/` | Support |

@@ -21,6 +21,7 @@ func TestCLIHelp(t *testing.T) {
 				"solomon exec [options] <prompt>",
 				"solomon temp exec [options] <prompt>",
 				"solomon server <command>",
+				"solomon debug profile [options]",
 				"-h, --help",
 				"/help",
 			} {

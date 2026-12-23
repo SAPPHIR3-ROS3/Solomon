@@ -16,6 +16,10 @@ General logs are under `~/.solomon/logs/`. The daemon writes `logs/server/server
 
 Before sharing logs, redact API keys, OAuth access/refresh tokens, Authorization headers, MCP credentials, signed URLs, private paths and conversation content. Do not attach `config.toml`, `mcp.json`, session JSON or your complete Solomon home without reviewing and sanitizing them.
 
+## Solomon is slow or uses too much memory
+
+Run `solomon debug profile` while the problem is happening. It saves a CPU and a heap profile that you can attach to an issue. For stuck operations add `--goroutine`. See [Profiling](../development/profiling.md).
+
 ## Command not found
 
 Reopen the terminal after installation. Check `go env GOBIN` and `go env GOPATH`: Go installs into GOBIN when set, otherwise into the first GOPATH entry's `bin` directory. On Unix use `command -v solomon`; on PowerShell use `Get-Command solomon -All` to detect an older copy earlier on PATH. Follow [Installation and PATH](installation.md#binary-location) rather than reinstalling repeatedly.

@@ -90,34 +90,7 @@ func main() {
 		return
 	}
 
-	if len(os.Args) >= 2 && os.Args[1] == "support" {
-		if err := runSupport(os.Args[2:], os.Stdin, os.Stdout); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
-		}
-		return
-	}
-	if len(os.Args) >= 2 && os.Args[1] == "vault" {
-		if err := runVault(os.Args[2:], os.Stdout); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
-		}
-		return
-	}
-	if len(os.Args) >= 2 && os.Args[1] == "storage" {
-		var err error
-		switch {
-		case len(os.Args) == 3 && os.Args[2] == "verify-legacy-projects":
-			err = verifyLegacyRegistry(context.Background(), os.Stdout)
-		case len(os.Args) == 3 && os.Args[2] == "verify-legacy-chats":
-			err = verifyLegacyChats(context.Background(), os.Stdout)
-		default:
-			err = fmt.Errorf("usage: solomon storage verify-legacy-projects|verify-legacy-chats")
-		}
-		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
-		}
+	if runStandaloneCommand(os.Args) {
 		return
 	}
 	if len(os.Args) == 3 && os.Args[1] == "instructions" && os.Args[2] == "restore-global" {
