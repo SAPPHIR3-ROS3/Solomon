@@ -131,7 +131,7 @@ func (s *Server) sessionResult(v *session, includeID bool) map[string]any {
 		}
 	}
 	if options, ok := result["configOptions"]; ok {
-		result["configOptions"] = modeOptions(v.record.Mode, options)
+		result["configOptions"] = s.clientOptions(modeOptions(v.record.Mode, options))
 	}
 	return result
 }
@@ -296,7 +296,7 @@ func (s *Server) extended(ctx context.Context, r request, p params) bool {
 			s.reply(r.ID, nil, -32600, err.Error())
 			return true
 		}
-		key, value := p.ConfigID, p.Value
+		key, value := p.ConfigID, p.Value.text
 		if r.Method == "session/set_mode" {
 			key, value = "mode", p.ModeID
 		}
@@ -337,6 +337,9 @@ func (s *Server) extended(ctx context.Context, r request, p params) bool {
 				if !ok {
 					return fmt.Errorf("session configuration unavailable")
 				}
+				if p.Value.boolean && !isBooleanOption(cr.Configuration()["configOptions"], key) {
+					return fmt.Errorf("config option %q does not accept a boolean", key)
+				}
 				if err := cr.Configure(turn, key, value); err != nil {
 					return err
 				}
@@ -372,6 +375,6 @@ func (s *Server) extended(ctx context.Context, r request, p params) bool {
 	return false
 }
 func (s *Server) notify(id string, u Update) {
-	s.send(map[string]any{"jsonrpc": "2.0", "method": "session/update", "params": map[string]any{"sessionId": id, "update": u}})
+	s.send(map[string]any{"jsonrpc": "2.0", "method": "session/update", "params": map[string]any{"sessionId": id, "update": s.clientUpdate(u)}})
 }
 func (s *Server) stamp(v *session) { v.record.UpdatedAt = time.Now().UTC().Format(time.RFC3339Nano) }

@@ -44,37 +44,46 @@ func btwPrompts(transcript, question, language string, disableThinking bool, sys
 }
 
 func Execute(ctx context.Context, h Host, out io.Writer, question, assistantPrefix string) error {
-	question = strings.TrimSpace(question)
-	if question == "" {
-		return fmt.Errorf("empty /btw question")
-	}
-	msgs, _ := h.SessionMessagesSnapshot()
-	msgs = CompleteMessages(msgs)
-	if len(msgs) == 0 {
-		return fmt.Errorf("no conversation context for /btw")
-	}
-	cfg := h.Config()
-	transcript := commands.FormatChatTranscript(msgs)
-	disableThinking := cfg.ReasoningEffortIsNone()
-	sys, user, err := btwPrompts(transcript, question, cfg.EffectiveResponseLanguage(), disableThinking, h.SystemPromptBtw)
+	req, err := sideRequest(h, question)
 	if err != nil {
 		return err
 	}
-	if h.Backend() == nil {
-		return fmt.Errorf("LLM backend not configured")
-	}
 	fmt.Fprintf(out, "%s%s: ", assistantPrefix, termcolor.WrapAssistant(h.ModelName()))
-	_, _, err = h.Backend().StreamText(ctx, llm.SimpleCompletionRequest{
-		Cfg:                   cfg,
-		Model:                 h.ModelName(),
-		System:                sys,
-		User:                  user,
-		ForceDisableReasoning: disableThinking,
-	}, out, llm.StreamOpts{ShowThinking: cfg.ShowThinking, ReasoningSink: out})
-	if err != nil {
+	if _, _, err = h.Backend().StreamText(ctx, req, out, llm.StreamOpts{ShowThinking: req.Cfg.ShowThinking, ReasoningSink: out}); err != nil {
 		return err
 	}
 	fmt.Fprintln(out)
 	termcolor.PrintBtwSeparator(out)
 	return nil
+}
+
+func Ask(ctx context.Context, h Host, question string, out, reasoning io.Writer) (llm.UsageStats, error) {
+	req, err := sideRequest(h, question)
+	if err != nil {
+		return llm.UsageStats{}, err
+	}
+	_, usage, err := h.Backend().StreamText(ctx, req, out, llm.StreamOpts{ShowThinking: req.Cfg.ShowThinking, ReasoningSink: reasoning})
+	return usage, err
+}
+
+func sideRequest(h Host, question string) (llm.SimpleCompletionRequest, error) {
+	question = strings.TrimSpace(question)
+	if question == "" {
+		return llm.SimpleCompletionRequest{}, fmt.Errorf("empty /btw question")
+	}
+	msgs, _ := h.SessionMessagesSnapshot()
+	msgs = CompleteMessages(msgs)
+	if len(msgs) == 0 {
+		return llm.SimpleCompletionRequest{}, fmt.Errorf("no conversation context for /btw")
+	}
+	cfg := h.Config()
+	disableThinking := cfg.ReasoningEffortIsNone()
+	sys, user, err := btwPrompts(commands.FormatChatTranscript(msgs), question, cfg.EffectiveResponseLanguage(), disableThinking, h.SystemPromptBtw)
+	if err != nil {
+		return llm.SimpleCompletionRequest{}, err
+	}
+	if h.Backend() == nil {
+		return llm.SimpleCompletionRequest{}, fmt.Errorf("LLM backend not configured")
+	}
+	return llm.SimpleCompletionRequest{Cfg: cfg, Model: h.ModelName(), System: sys, User: user, ForceDisableReasoning: disableThinking}, nil
 }

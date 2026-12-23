@@ -87,10 +87,11 @@ func (h turnHost) ReadBtwInput(out io.Writer, userPrefix, initial string) (strin
 		ClipboardPasteForStdin: h.Runtime.replClipboardPasteTag,
 	}, editor.NewHistory(), initial)
 }
-func (h turnHost) CITurn() int                { return h.Runtime.ciTurn }
-func (h turnHost) SetCITurn(n int)            { h.Runtime.ciTurn = n }
-func (h turnHost) CIEmit(ev cievents.Event)   { h.Runtime.ciEmit(ev) }
-func (h turnHost) SetCIFinalContent(s string) { h.Runtime.ciFinalContent = s }
+func (h turnHost) NoteTurnUsage(usage llm.UsageStats) { h.Runtime.noteUsage(usage, true) }
+func (h turnHost) CITurn() int                        { return h.Runtime.ciTurn }
+func (h turnHost) SetCITurn(n int)                    { h.Runtime.ciTurn = n }
+func (h turnHost) CIEmit(ev cievents.Event)           { h.Runtime.ciEmit(ev) }
+func (h turnHost) SetCIFinalContent(s string)         { h.Runtime.ciFinalContent = s }
 func (h turnHost) ToolCallsForCI(tcs []chatstore.ToolCall) []map[string]any {
 	return toolCallsCI(tcs)
 }

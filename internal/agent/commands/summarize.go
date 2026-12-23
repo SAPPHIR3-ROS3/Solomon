@@ -267,6 +267,9 @@ func SummarizeBody(d Deps) (string, error) {
 		logging.Log(logging.ERROR_LOG_LEVEL, "/summarize StreamText failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
 		return "", err
 	}
+	if d.NoteUsage != nil {
+		d.NoteUsage(usage)
+	}
 	if d.Cfg.UsageStatsEnabled() {
 		ms := []chatstore.Message{{Role: "user", Content: transcript}}
 		ctxTok, usrTok, ctxEst := llm.UsagePromptParts(sys, ms, usage.PromptTokens, usage.CachedPromptTokens)

@@ -18,6 +18,15 @@ func GUISlashAvailable(name string) bool {
 	}
 }
 
+func ClientSlashAvailable(name string) bool {
+	switch name {
+	case "clear", "connect", "disconnect", "new", "temp", "resume", "exit", "quit", "onboard", "upgrade":
+		return false
+	default:
+		return true
+	}
+}
+
 func SlashBuiltinDescriptions(cfg *config.Root) map[string]string {
 	out := make(map[string]string)
 	for _, b := range getSlashBuiltins() {

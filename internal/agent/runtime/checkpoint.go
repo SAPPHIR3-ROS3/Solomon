@@ -117,19 +117,9 @@ func (r *Runtime) ApplyGotoCheckpoint(id *checkpoint.FullCheckpointID) error {
 		logging.Log(logging.WARNING_LOG_LEVEL, "checkpoint goto failed", logging.LogOptions{Params: map[string]any{"checkpoint": checkpoint.FormatCheckpointTag(id.Seq, id.Suffix), "err": splitErr.Error()}})
 		return splitErr
 	}
-	cmds := r.slashDeps(context.Background())
-	if err := commands.Clear(cmds); err != nil {
+	if err := r.redrawTranscript(); err != nil {
 		return err
 	}
-	var msgs []chatstore.Message
-	r.mutateSession(func(s *chatstore.Session) {
-		msgs = append([]chatstore.Message(nil), s.Messages...)
-	})
-	model := r.Model
-	if r.Cfg != nil {
-		model = r.Cfg.ModelDisplayName(r.Prov, r.Model)
-	}
-	commands.WriteLabeledTranscript(r.Out, msgs, model, r.Cfg != nil && r.Cfg.UsageStatsEnabled(), r.widgetScope())
 	tag := checkpoint.FormatCheckpointTag(id.Seq, id.Suffix)
 	if restoredFromBranch {
 		commands.PrintSystemf(r.Out, "goto %s: restored branch (%d messages).", tag, truncLen)
@@ -163,6 +153,18 @@ func (r *Runtime) ApplyRewindCheckpoint(plan *checkpoint.RewindPlan) error {
 		s.CheckpointBranchSuffix = checkpoint.NextForkSuffix(s, id.Seq)
 		chatstore.FinishSessionLoad(s)
 	})
+	if err := r.redrawTranscript(); err != nil {
+		return err
+	}
+	tag := checkpoint.FormatCheckpointTag(id.Seq, id.Suffix)
+	commands.PrintSystemf(r.Out, "rewind %s: deleted %d message(s) and %d alternate branch(es) (%d message(s)).", tag, plan.DroppedMsgs, plan.RemovedBranches, plan.RemovedBranchMsgs)
+	return r.persistSession()
+}
+
+func (r *Runtime) redrawTranscript() error {
+	if r.HostPersisted {
+		return nil
+	}
 	cmds := r.slashDeps(context.Background())
 	if err := commands.Clear(cmds); err != nil {
 		return err
@@ -176,7 +178,5 @@ func (r *Runtime) ApplyRewindCheckpoint(plan *checkpoint.RewindPlan) error {
 		model = r.Cfg.ModelDisplayName(r.Prov, r.Model)
 	}
 	commands.WriteLabeledTranscript(r.Out, msgs, model, r.Cfg != nil && r.Cfg.UsageStatsEnabled(), r.widgetScope())
-	tag := checkpoint.FormatCheckpointTag(id.Seq, id.Suffix)
-	commands.PrintSystemf(r.Out, "rewind %s: deleted %d message(s) and %d alternate branch(es) (%d message(s)).", tag, plan.DroppedMsgs, plan.RemovedBranches, plan.RemovedBranchMsgs)
-	return r.persistSession()
+	return nil
 }

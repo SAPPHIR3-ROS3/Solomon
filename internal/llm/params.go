@@ -105,6 +105,10 @@ func addReasoningDisableExtras(extras map[string]any) {
 	}
 }
 
+func FastModeAvailable(provider *config.Provider, model string) bool {
+	return config.FastModeSupportedByProvider(provider) && (!provider.IsCursorSub() || cursorauth.ModelSupportsFast(model))
+}
+
 func applyFastModeParams(cfg *config.Root, params *openai.ChatCompletionNewParams, extras map[string]any) {
 	if cfg == nil || params == nil {
 		return
@@ -113,7 +117,7 @@ func applyFastModeParams(cfg *config.Root, params *openai.ChatCompletionNewParam
 	if !config.FastModeSupportedByProvider(provider) {
 		return
 	}
-	if provider.IsCursorSub() && !cursorauth.ModelSupportsFast(cfg.Current.Model) {
+	if !FastModeAvailable(provider, cfg.Current.Model) {
 		extras["solomon_fast_mode"] = false
 		return
 	}

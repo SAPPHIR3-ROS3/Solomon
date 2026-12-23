@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 )
 
 type Update map[string]any
@@ -60,6 +61,9 @@ type Server struct {
 	version      string
 	permissionMu sync.Mutex
 	permissions  map[string]chan request
+
+	booleanOptions atomic.Bool
+	planUpdates    atomic.Bool
 }
 
 func New(out io.Writer, factory Factory) *Server {
@@ -186,6 +190,7 @@ func (s *Server) handle(ctx context.Context, r request) {
 			return
 		}
 		s.initialized = true
+		s.readCapabilities(p.Capabilities)
 		s.reply(r.ID, map[string]any{"protocolVersion": 1, "agentCapabilities": map[string]any{"loadSession": true, "promptCapabilities": map[string]any{"image": true, "embeddedContext": true}, "mcpCapabilities": map[string]any{"http": true, "sse": true}, "sessionCapabilities": map[string]any{"list": map[string]any{}, "resume": map[string]any{}, "delete": map[string]any{}, "close": map[string]any{}}}, "agentInfo": s.agentInfo(), "authMethods": []any{}}, 0, "")
 		return
 	}
@@ -284,6 +289,9 @@ func (s *Server) handle(ctx context.Context, r request) {
 			defer cancel()
 			err := s.run(ctx, turn, v, p.Prompt, func(u Update) {
 				s.mu.Lock()
+				if mode, ok := u["currentModeId"].(string); ok && u["sessionUpdate"] == "current_mode_update" {
+					v.record.Mode = mode
+				}
 				if u["sessionUpdate"] == "config_option_update" {
 					u["configOptions"] = modeOptions(v.record.Mode, u["configOptions"])
 				}

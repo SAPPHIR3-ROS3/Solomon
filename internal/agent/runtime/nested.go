@@ -117,6 +117,7 @@ func (r *Runtime) streamNestedAssistant(ctx context.Context, out io.Writer, syst
 		}
 		return turn, legacySW, err
 	}
+	r.noteUsage(turn.Usage, false)
 	fmt.Fprintln(out)
 	return turn, legacySW, nil
 }

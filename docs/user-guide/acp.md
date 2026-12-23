@@ -18,9 +18,9 @@ Run `solomon acp` to serve stable ACP v1 over stdio. Messages use newline-delimi
 | `session/delete` | Remove a saved conversation from the session history |
 | `session/set_mode` | Select Code or Chat mode |
 | `session/set_model` | Select a provider/model without changing global configuration |
-| `session/set_config_option` | Select a model or reasoning effort for this conversation |
+| `session/set_config_option` | Select a model, reasoning effort, fast mode, or permission level for this conversation |
 
-The initial session response includes modes and configuration selectors. The adapter discovers the catalogues of configured providers during session setup, with a five-second discovery budget. The active model and configured recent models remain available if a provider cannot be queried. Models are exposed through both `configOptions` and the legacy `models` session field; explicit model selection accepts `provider/model`. Reasoning values are `default`, `none`, `low`, `medium`, `high`, `xhigh`, and `max`; individual providers may impose narrower limits. `/help` and `/compact` are advertised as available commands. Model finish reasons are mapped to ACP completion, token-limit, and refusal stop reasons.
+The initial session response includes modes and configuration selectors. The adapter discovers the catalogues of configured providers during session setup, with a five-second discovery budget. The active model and configured recent models remain available if a provider cannot be queried. Models are exposed through both `configOptions` and the legacy `models` session field; explicit model selection accepts `provider/model`. Reasoning values are `default`, `none`, `low`, `medium`, `high`, `xhigh`, and `max`; individual providers may impose narrower limits. Model finish reasons are mapped to ACP completion, token-limit, and refusal stop reasons.
 
 ## Tools and MCP
 
@@ -51,3 +51,30 @@ ACP reasoning changes update Solomon's saved preference for the selected provide
 Reasoning capabilities are discovered automatically from model catalogue responses without a per-provider opt-in. The shared decoder accepts Codex supported_reasoning_levels, Anthropic capabilities.effort, OpenRouter reasoning.supported_efforts, and Cursor parameter definitions. Claude subscription discovery preserves the official SDK supportedEffortLevels; Cursor subscription discovery also reads declared level variants. Missing or unusable metadata remains unknown rather than implying support for every effort.
 
 ACP and the GUI expose only declared levels for known models, including minimal where supported. Models explicitly lacking configurable effort have no reasoning slider or ACP effort option. Unknown models retain none, low, medium, high, xhigh, and max; their label includes (reasoning levels unknown), highlighted in red in Solomon's GUI. ACP clients control their own label styling. Switching models resolves an incompatible saved selection to an allowed provider default, medium when allowed, or the first available level. Provider default remains absent from the selector.
+
+## Fast mode
+
+The `fast` option uses ACP's `speed` category and appears only when the active provider and model support fast mode: ChatGPT, Claude, and Cursor subscriptions, plus Cursor API. Clients that advertise `session.configOptions.boolean` receive a boolean option; other clients receive a select with `off` and `on`. Fast mode defaults to on, as in the other Solomon interfaces.
+
+Changes apply to the conversation and update the saved preference for the selected provider/model without changing its reasoning effort. Switching models restores that model's preference and updates the option list. Environment-only providers keep the preference in the session snapshot.
+
+## Permissions
+
+The `files`, `web`, and `usage` options set the access levels of the conversation. They use the custom `_permissions` category and list only levels up to the maximum authorized by the installed policy; higher levels are rejected. Choosing the policy default makes the conversation follow that default. The choice is saved with the session. Changing a level restarts locally configured MCP servers; servers supplied by the client keep running.
+
+## Usage and cost
+
+After each model response, Solomon sends `usage_update` with the tokens in context and the context window of the model. If the window is unknown, the compaction threshold is used. The cumulative session cost in USD, including subagents and summaries, is present only when the provider reports it.
+
+## Plans
+
+Changes to the active plan are sent after tool calls and slash commands. Clients that advertise the `plan` capability receive `plan_update` and `plan_removed`; other clients receive the standard `plan` update, with an empty list when the plan is removed.
+
+## Slash commands
+
+Solomon advertises its slash commands and installed skills through `available_commands_update`; `/help` lists them. Send a command as the prompt text. Output arrives as agent messages without entering the model context, and confirmations use `session/request_permission`. `/models <provider/model>` switches only the current conversation. Commands that change saved settings update the global configuration without changing the globally selected model.
+
+`/btw` runs as a normal prompt, so it is available only when the session is idle. These commands are not available through ACP:
+
+- `/clear`, `/new`, `/temp`, `/resume`, `/exit`, and `/quit`: the client manages conversations.
+- `/connect`, `/disconnect`, `/onboard`, and `/upgrade`: run them in the Solomon terminal.

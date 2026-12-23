@@ -78,6 +78,7 @@ type Deps struct {
 	CheckpointRewind func(*checkpoint.RewindPlan) error
 
 	PersistSession func() error
+	NoteUsage      func(llm.UsageStats)
 	MutateSession  func(fn func(*chatstore.Session))
 
 	GetReplShellFirst func() bool

@@ -10,6 +10,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/slash"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 )
@@ -38,7 +39,7 @@ func (r *Runtime) slashDeps(ctx context.Context) commands.Deps {
 		ReadLine: pio.ReadLine,
 		Cfg:      r.Cfg,
 		SaveCfg: func() error {
-			if err := config.Save(r.Cfg); err != nil {
+			if err := r.saveSettings(); err != nil {
 				return err
 			}
 			commands.InvalidateAndPrefetchSlashModelCatalog(ctx, r.Cfg, r.Out)
@@ -79,7 +80,7 @@ func (r *Runtime) slashDeps(ctx context.Context) commands.Deps {
 		SetCompactionThresholdTokens: func(n int64) {
 			r.CompactionThresholdTokens = n
 			r.Cfg.CompactionThresholdTokens = n
-			if err := config.Save(r.Cfg); err != nil {
+			if err := r.saveSettings(); err != nil {
 				logging.Log(logging.WARNING_LOG_LEVEL, "save config after compaction threshold change failed", logging.LogOptions{Params: map[string]any{"err": err.Error(), "threshold": n}})
 			}
 		},
@@ -127,6 +128,7 @@ func (r *Runtime) slashDeps(ctx context.Context) commands.Deps {
 		InstallHelperUpdate: func() error { return r.installHelperUpdate(ctx) },
 
 		PersistSession: r.persistSession,
+		NoteUsage:      func(usage llm.UsageStats) { r.noteUsage(usage, false) },
 
 		CheckpointGoto:   r.ApplyGotoCheckpoint,
 		CheckpointRewind: r.ApplyRewindCheckpoint,
@@ -134,7 +136,7 @@ func (r *Runtime) slashDeps(ctx context.Context) commands.Deps {
 		GetReplShellFirst: func() bool { return r.ReplShellFirst },
 		SetReplShellFirst: func(v bool) { r.ReplShellFirst = v },
 
-		GetEphemeralSession: func() bool { return r.EphemeralSession },
+		GetEphemeralSession: func() bool { return r.EphemeralSession && !r.HostPersisted },
 		SetEphemeralSession: func(v bool) { r.EphemeralSession = v },
 
 		Research: r,

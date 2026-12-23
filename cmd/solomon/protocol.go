@@ -24,7 +24,10 @@ type acpState struct {
 	Provider   string                                 `json:"provider"`
 	Model      string                                 `json:"model"`
 	Reasoning  string                                 `json:"reasoning"`
+	FastMode   *bool                                  `json:"fastMode,omitempty"`
 	ModelModes map[string]map[string]config.ModelMode `json:"modelModes,omitempty"`
+	Access     sessionAccess                          `json:"access,omitzero"`
+	CostUSD    *float64                               `json:"costUSD,omitempty"`
 }
 
 func (r *acpRunner) StopReason() string {
@@ -42,7 +45,7 @@ func (r *acpRunner) Snapshot() (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
 	}
-	return json.Marshal(acpState{Session: sess, Provider: r.runtime.Prov.Name, Model: r.runtime.Model, Reasoning: r.runtime.Cfg.ReasoningEffort, ModelModes: r.runtime.Cfg.ModelModes})
+	return json.Marshal(acpState{Session: sess, Provider: r.runtime.Prov.Name, Model: r.runtime.Model, Reasoning: r.runtime.Cfg.ReasoningEffort, FastMode: r.runtime.Cfg.FastMode, ModelModes: r.runtime.Cfg.ModelModes, Access: r.access, CostUSD: r.meter.total()})
 }
 func (r *acpRunner) Restore(data json.RawMessage) error {
 	return r.RestoreContext(context.Background(), data)
@@ -64,7 +67,14 @@ func (r *acpRunner) RestoreContext(ctx context.Context, data json.RawMessage) er
 		return err
 	}
 	r.runtime.Cfg.ReasoningEffort = state.Reasoning
+	if state.FastMode != nil {
+		r.runtime.Cfg.FastMode = state.FastMode
+	}
 	config.RememberCurrentModelMode(r.runtime.Cfg)
+	r.access = state.Access
+	r.applyAccess()
+	r.meter.restore(state.CostUSD)
+	r.plan.name = state.Session.ActivePlanName
 	return nil
 }
 func (r *acpRunner) Configure(ctx context.Context, key, value string) error {
@@ -79,6 +89,8 @@ func (r *acpRunner) Configure(ctx context.Context, key, value string) error {
 			return fmt.Errorf("unknown mode")
 		}
 		return nil
+	case "files", "web", "usage":
+		return r.configureAccess(key, value)
 	case "reasoning":
 		effort := ""
 		if value != "default" {
@@ -102,6 +114,26 @@ func (r *acpRunner) Configure(ctx context.Context, key, value string) error {
 			}
 		}
 		r.runtime.Cfg.ReasoningEffort = effort
+		config.RememberCurrentModelMode(r.runtime.Cfg)
+		return nil
+	case "fast":
+		if value != "on" && value != "off" {
+			return fmt.Errorf("fast mode must be on or off")
+		}
+		if !llm.FastModeAvailable(r.runtime.Prov, r.runtime.Model) {
+			return fmt.Errorf("fast mode is not supported by this model")
+		}
+		enabled := value == "on"
+		saved, err := config.LoadOptional()
+		if err != nil {
+			return err
+		}
+		if config.ProviderByName(saved, r.runtime.Prov.Name) != nil {
+			if _, err = config.UpdateModelFastMode(r.runtime.Prov.Name, r.runtime.Model, enabled); err != nil {
+				return err
+			}
+		}
+		r.runtime.Cfg.FastMode = &enabled
 		config.RememberCurrentModelMode(r.runtime.Cfg)
 		return nil
 	case "model":
@@ -188,6 +220,10 @@ func (r *acpRunner) Configuration() map[string]any {
 	if len(efforts) > 0 {
 		options = append(options, map[string]any{"id": "reasoning", "name": reasoningName, "category": "thought_level", "type": "select", "currentValue": effort, "options": efforts})
 	}
+	if llm.FastModeAvailable(r.runtime.Prov, r.runtime.Model) {
+		options = append(options, map[string]any{"id": "fast", "name": "Fast mode", "description": "Faster responses, usually at a higher usage cost", "category": "speed", "type": "boolean", "currentValue": r.runtime.Cfg.EffectiveFastMode()})
+	}
+	options = append(options, r.accessOptions()...)
 	return map[string]any{"models": map[string]any{"currentModelId": current, "availableModels": legacy}, "configOptions": options}
 }
 func (r *acpRunner) PromptContent(ctx context.Context, blocks []acp.Content, emit func(acp.Update)) error {
@@ -273,10 +309,6 @@ func saveACPAttachment(data []byte, ext string) (string, error) {
 		return "", err
 	}
 	return name, nil
-}
-
-func (r *acpRunner) Commands() []any {
-	return []any{map[string]any{"name": "help", "description": "Show ACP usage"}, map[string]any{"name": "compact", "description": "Summarize the conversation context"}}
 }
 
 func cloneACPModelModes(source map[string]map[string]config.ModelMode) map[string]map[string]config.ModelMode {

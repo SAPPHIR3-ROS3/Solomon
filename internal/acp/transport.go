@@ -8,6 +8,7 @@ import (
 
 type params struct {
 	ProtocolVersion int               `json:"protocolVersion"`
+	Capabilities    json.RawMessage   `json:"clientCapabilities"`
 	CWD             string            `json:"cwd"`
 	SessionID       string            `json:"sessionId"`
 	MCPServers      []json.RawMessage `json:"mcpServers"`
@@ -15,7 +16,7 @@ type params struct {
 	ModeID          string            `json:"modeId"`
 	ModelID         string            `json:"modelId"`
 	ConfigID        string            `json:"configId"`
-	Value           string            `json:"value"`
+	Value           configValue       `json:"value"`
 	RequestID       json.RawMessage   `json:"requestId"`
 	Cursor          string            `json:"cursor"`
 }

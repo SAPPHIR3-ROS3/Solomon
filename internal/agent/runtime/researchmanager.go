@@ -31,7 +31,7 @@ func (r *Runtime) ResumeResearch(target string) (research.JobRecord, error) {
 
 // runResearch shares web resources and terminal progress reporting between new and resumed jobs.
 func (r *Runtime) runResearch(ctx context.Context, run func(context.Context, research.StartRequest) (research.JobRecord, error)) (research.JobRecord, error) {
-	if r.EphemeralSession {
+	if r.EphemeralSession && !r.HostPersisted {
 		return research.JobRecord{}, fmt.Errorf("research persistence disabled for ephemeral parent session")
 	}
 	out := r.Out

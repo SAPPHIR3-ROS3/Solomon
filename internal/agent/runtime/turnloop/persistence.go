@@ -2,6 +2,7 @@ package turnloop
 
 import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 )
 
@@ -26,4 +27,10 @@ func mutateSessionMetadata(h Host, fn func(*chatstore.Session)) {
 		return
 	}
 	h.MutateSession(fn)
+}
+
+func noteTurnUsage(h Host, usage llm.UsageStats) {
+	if host, ok := h.(interface{ NoteTurnUsage(llm.UsageStats) }); ok {
+		host.NoteTurnUsage(usage)
+	}
 }

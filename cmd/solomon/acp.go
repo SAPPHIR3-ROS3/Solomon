@@ -10,13 +10,14 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/acp"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
 	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/slash"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
@@ -29,9 +30,16 @@ import (
 )
 
 type acpRunner struct {
-	runtime   *agentruntime.Runtime
-	models    []string
-	webBroker webaccess.Broker
+	runtime     *agentruntime.Runtime
+	models      []string
+	webBroker   webaccess.Broker
+	lifetime    context.Context
+	clientMCP   bool
+	access      sessionAccess
+	activeUsage string
+	meter       sessionMeter
+	plan        planView
+	emit        func(acp.Update)
 }
 
 func newACPRunner(ctx context.Context, cwd string, servers []json.RawMessage) (acp.Runner, error) {
@@ -60,6 +68,7 @@ func newACPRunner(ctx context.Context, cwd string, servers []json.RawMessage) (a
 		}
 	}()
 	rt.EphemeralSession = true
+	rt.HostPersisted = true
 	if err := rt.WaitReady(ctx); err != nil {
 		return nil, err
 	}
@@ -129,20 +138,21 @@ func newACPRunner(ctx context.Context, cwd string, servers []json.RawMessage) (a
 		}
 	}
 	ready = true
-	return &acpRunner{runtime: rt, models: discoverACPModels(ctx, cfg)}, nil
+	runner := &acpRunner{
+		runtime: rt, models: discoverACPModels(ctx, cfg), lifetime: ctx, clientMCP: len(servers) != 0,
+		activeUsage: effectiveUsage(agentpermissions.Active(), rt.Usage),
+	}
+	rt.OnUsage = runner.noteUsage
+	go runner.meter.load(ctx)
+	return runner, nil
 }
 func (r *acpRunner) Close() error { return r.runtime.Close() }
 func (r *acpRunner) Prompt(ctx context.Context, text string, emit func(acp.Update)) error {
 	r.runtime.LastFinishReason = ""
-	if strings.TrimSpace(text) == "/help" {
-		emit(acp.Update{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": "Solomon ACP supports text, images, embedded resources, session history, model selection, and reasoning configuration. Use /compact to summarize the conversation."}})
-		return nil
-	}
-	if strings.HasPrefix(strings.TrimSpace(text), "/") && strings.TrimSpace(text) != "/compact" {
-		emit(acp.Update{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": "Unknown ACP command. Available commands: /help, /compact."}})
-		return nil
-	}
-	r.runtime.EventSink = &acpSink{emit: emit}
+	r.emit = emit
+	defer func() { r.emit = nil }()
+	r.applyAccess()
+	r.runtime.EventSink = &acpSink{emit: emit, plan: r.emitPlan}
 	r.runtime.ApproveWeb = r.webBroker.ApproverWithPrompt(r.runtime.Session.ID, func(ctx context.Context, pending webaccess.Pending) (string, error) {
 		allow := acp.PermissionOption{ID: "once", Name: "Allow once", Kind: "allow_once"}
 		if pending.Mode == "ask-new-links" && pending.Reusable {
@@ -173,17 +183,17 @@ func (r *acpRunner) Prompt(ctx context.Context, text string, emit func(acp.Updat
 		}
 		return nil
 	}
-	err := r.runtime.RunPromptOnce(ctx, text)
-	if err == nil && strings.TrimSpace(text) == "/compact" {
-		emit(acp.Update{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": "Conversation compacted."}})
+	if slash.IsCommand(text) {
+		return r.runCommand(ctx, text)
 	}
-	return err
+	return r.runtime.RunPromptOnce(ctx, text)
 }
 
 type acpSink struct {
 	emit      func(acp.Update)
 	content   bool
 	reasoning bool
+	plan      func()
 }
 
 func (s *acpSink) StreamMode() bool                                                { return true }
@@ -223,6 +233,7 @@ func (s *acpSink) Emit(e cievents.Event) {
 		}
 		output, _ := json.Marshal(e["result"])
 		s.emit(acp.Update{"sessionUpdate": "tool_call_update", "toolCallId": e["id"], "status": status, "rawOutput": e["result"], "content": []any{map[string]any{"type": "content", "content": map[string]any{"type": "text", "text": string(output)}}}})
+		s.plan()
 	}
 }
 func runACP() error {

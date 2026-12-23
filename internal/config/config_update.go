@@ -105,6 +105,35 @@ func UpdateFastMode(enabled bool) (*Root, error) {
 	})
 }
 
+func UpdateModelFastMode(provider, model string, enabled bool) (*Root, error) {
+	provider = strings.TrimSpace(provider)
+	model = strings.TrimSpace(model)
+	if provider == "" || model == "" {
+		return nil, fmt.Errorf("provider and model are required")
+	}
+	return updateConfig(func(root *Root) error {
+		if ProviderByName(root, provider) == nil {
+			return fmt.Errorf("unknown provider %q", provider)
+		}
+		if root.ModelModes == nil {
+			root.ModelModes = map[string]map[string]ModelMode{}
+		}
+		if root.ModelModes[provider] == nil {
+			root.ModelModes[provider] = map[string]ModelMode{}
+		}
+		mode, ok := root.ModelModes[provider][model]
+		if !ok {
+			mode.ReasoningEffort = root.ReasoningEffort
+		}
+		mode.FastMode = &enabled
+		root.ModelModes[provider][model] = mode
+		if root.Current.Provider == provider && root.Current.Model == model {
+			root.FastMode = &enabled
+		}
+		return nil
+	})
+}
+
 // RememberCurrentModelMode stores reasoning and fast mode for the current provider model.
 func RememberCurrentModelMode(root *Root) {
 	if root == nil {

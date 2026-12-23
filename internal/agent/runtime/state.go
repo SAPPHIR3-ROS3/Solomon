@@ -78,6 +78,10 @@ type Runtime struct {
 
 	Surface string
 
+	OnUsage       func(usage llm.UsageStats, main bool)
+	SaveSettings  func(*config.Root) error
+	HostPersisted bool
+
 	LastFinishReason string
 	ciPrompt         string
 	ciTurn           int

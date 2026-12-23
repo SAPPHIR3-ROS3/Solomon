@@ -148,46 +148,7 @@ func TestACPBinaryProviderAndRestore(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 		cmd := exec.CommandContext(ctx, binary, "acp")
 		cmd.Env = append(os.Environ(), "SOLOMON_HOME="+home, "SOLOMON_MCP_CONFIG="+filepath.Join(home, "mcp.json"), "OPENAI_BASE_URL="+provider.URL+"/v1", "OPENAI_API_KEY=test-key", "MODEL_ID=test-model")
-		in, err := cmd.StdinPipe()
-		if err != nil {
-			t.Fatal(err)
-		}
-		out, err := cmd.StdoutPipe()
-		if err != nil {
-			t.Fatal(err)
-		}
-		var stderr bytes.Buffer
-		cmd.Stderr = &stderr
-		if err = cmd.Start(); err != nil {
-			t.Fatal(err)
-		}
-		pin, pw := io.Pipe()
-		pr, pout := io.Pipe()
-		c := &acpClient{input: pw, output: pr, messages: make(chan map[string]any, 100), done: make(chan error, 1), receiveTimeout: 20 * time.Second}
-		go func() { io.Copy(in, pin); in.Close() }()
-		go func() {
-			defer close(c.messages)
-			defer pout.Close()
-			dec := json.NewDecoder(out)
-			for {
-				var m map[string]any
-				if err := dec.Decode(&m); err != nil {
-					if err != io.EOF {
-						t.Errorf("invalid protocol output: %v", err)
-					}
-					break
-				}
-				c.messages <- m
-			}
-			err := cmd.Wait()
-			if err != nil {
-				err = fmt.Errorf("%w: %s", err, stderr.String())
-			}
-			c.done <- err
-			cancel()
-		}()
-		t.Cleanup(func() { c.stop(t) })
-		return c
+		return startACPProcess(t, cmd, cancel)
 	}
 	c := launch()
 	c.init(t)
@@ -379,4 +340,48 @@ func TestACPBinaryProviderAndRestore(t *testing.T) {
 	if !strings.Contains(last, "role:tool") || !strings.Contains(last, "tool_call_id:tool-1") {
 		t.Fatal("tool result lost across process restart")
 	}
+}
+
+func startACPProcess(t *testing.T, cmd *exec.Cmd, cancel context.CancelFunc) *acpClient {
+	t.Helper()
+	in, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	if err = cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	pin, pw := io.Pipe()
+	pr, pout := io.Pipe()
+	c := &acpClient{input: pw, output: pr, messages: make(chan map[string]any, 100), done: make(chan error, 1), receiveTimeout: 20 * time.Second}
+	go func() { io.Copy(in, pin); in.Close() }()
+	go func() {
+		defer close(c.messages)
+		defer pout.Close()
+		dec := json.NewDecoder(out)
+		for {
+			var m map[string]any
+			if err := dec.Decode(&m); err != nil {
+				if err != io.EOF {
+					t.Errorf("invalid protocol output: %v", err)
+				}
+				break
+			}
+			c.messages <- m
+		}
+		err := cmd.Wait()
+		if err != nil {
+			err = fmt.Errorf("%w: %s", err, stderr.String())
+		}
+		c.done <- err
+		cancel()
+	}()
+	t.Cleanup(func() { c.stop(t) })
+	return c
 }

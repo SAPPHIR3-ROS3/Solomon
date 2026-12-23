@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/slash"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 )
@@ -22,17 +21,9 @@ func (r *Runtime) RunGUISlash(ctx context.Context, line string) error {
 	if !commands.GUISlashAvailable(name) {
 		return fmt.Errorf("/%s requires the terminal; use the corresponding GUI control", name)
 	}
-	if err := r.waitProviderReady(ctx); err != nil {
-		return err
-	}
-	d := r.slashDeps(ctx)
-	d.Stdin = strings.NewReader("")
-	d.ReadLine = func(prompt string) (string, error) {
+	return r.dispatchDetachedSlash(ctx, line, func(string) (string, error) {
 		return "", fmt.Errorf("this command requires interactive input; use the terminal or GUI settings")
-	}
-	d.PrefillInput = nil
-	d.PrintWelcomeBanner = nil
-	return slash.Dispatch(d, line)
+	})
 }
 
 // Local commands use the daemon dispatcher without starting agent resources.

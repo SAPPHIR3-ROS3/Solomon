@@ -179,8 +179,8 @@ func (r *Runtime) Close() error {
 	}
 	if r != nil && r.RL != nil {
 		_ = r.RL.Terminal.ExitRawMode()
+		multiline.EnsureCookedTTY()
 	}
-	multiline.EnsureCookedTTY()
 	if r != nil {
 		pid := tooloutput.CurrentPID()
 		projHex := r.ProjHex

@@ -244,6 +244,7 @@ func Run(ctx context.Context, h Host) error {
 			}
 			return err
 		}
+		noteTurnUsage(h, turn.Usage)
 		if h.MachineMode() {
 			tcs := make([]chatstore.ToolCall, 0, len(turn.ToolCalls))
 			for _, tc := range turn.ToolCalls {
