@@ -168,7 +168,7 @@ func TestClaudeBankedResetChecksHonorRetryAfter(t *testing.T) {
 	limits := &claudeResetLimitStub{retryAfter: "1800"}
 	client := &http.Client{Transport: limits}
 	start := time.Now()
-	if _, err := quota.ClaudeResetsForTest(t.Context(), client, "fixture", start); err == nil || !strings.Contains(err.Error(), "limiting") {
+	if _, err := quota.ClaudeResetsForTest(t.Context(), client, "fixture", start); err == nil || !strings.Contains(err.Error(), "first check after") {
 		t.Fatalf("err=%v", err)
 	}
 	quota.ClaudeResetsForTest(t.Context(), client, "fixture", start.Add(29*time.Minute))
@@ -198,5 +198,31 @@ func TestClaudeBankedResetWithoutCreditSendsNoClaim(t *testing.T) {
 	got, err := quota.ConsumeClaudeResetForTest(context.Background(), client, "fixture", claudeResetKey, time.Now())
 	if err != nil || got != "no_credit" || len(stub.claims) != 0 {
 		t.Fatalf("got %q, %v, claims %v", got, err, stub.claims)
+	}
+}
+
+func TestClaudeBankedResetCheckStaysApartFromUsage(t *testing.T) {
+	stub, client := newClaudeResetStub(t, claudeResetBlock)
+	start := time.Now()
+	read := func(context.Context) (claude.PlanUsage, error) {
+		return claude.PlanUsage{Available: true, RateLimits: map[string]any{"five_hour": map[string]any{"utilization": 8.0}}}, nil
+	}
+	quota.ClaudeUsageForTest(t.Context(), read, start)
+	if _, err := quota.ClaudeResetsForTest(t.Context(), client, "fixture", start); err == nil || !strings.Contains(err.Error(), "first check after") || stub.usage != 0 {
+		t.Fatalf("err=%v checks=%d, want the first check to wait", err, stub.usage)
+	}
+	if bars, err := quota.ClaudeResetsForTest(t.Context(), client, "fixture", start.Add(5*time.Minute)); err != nil || len(bars) != 1 || bars[0].AvailableResets != 3 {
+		t.Fatalf("bars=%+v err=%v", bars, err)
+	}
+	later := start.Add(40 * time.Minute)
+	quota.ClaudeUsageForTest(t.Context(), read, later)
+	quota.ResetClaudeUsageForTest()
+	quota.ClaudeUsageForTest(t.Context(), read, later)
+	if bars, err := quota.ClaudeResetsForTest(t.Context(), client, "fixture", later); err != nil || len(bars) != 1 || stub.usage != 1 {
+		t.Fatalf("bars=%+v err=%v checks=%d, want the last known resets", bars, err, stub.usage)
+	}
+	quota.ClaudeResetsForTest(t.Context(), client, "fixture", later.Add(5*time.Minute))
+	if stub.usage != 2 {
+		t.Fatalf("checks=%d, want a refresh after the gap", stub.usage)
 	}
 }

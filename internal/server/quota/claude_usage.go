@@ -20,17 +20,20 @@ const (
 	claudeUsageMaxBackoff = time.Hour
 	// Bars older than this are shown together with the time they were read.
 	claudeUsageStaleAfter = 30 * time.Minute
+	// Usage and banked resets share an endpoint that rejects requests sent close together.
+	claudeRequestGap = 5 * time.Minute
 )
 
 type claudePlanReader func(context.Context) (claudeint.PlanUsage, error)
 
 // claudeUsageState is kept on disk so restarts and other Solomon processes share one request budget.
 type claudeUsageState struct {
-	Schema    int           `json:"schema"`
-	Bars      []apiQuotaBar `json:"bars,omitempty"`
-	FetchedAt time.Time     `json:"fetched_at"`
-	RetryAt   time.Time     `json:"retry_at"`
-	Failures  int           `json:"failures,omitempty"`
+	Schema      int           `json:"schema"`
+	Bars        []apiQuotaBar `json:"bars,omitempty"`
+	FetchedAt   time.Time     `json:"fetched_at"`
+	RequestedAt time.Time     `json:"requested_at"`
+	RetryAt     time.Time     `json:"retry_at"`
+	Failures    int           `json:"failures,omitempty"`
 }
 
 type claudeUsageCache struct {
@@ -51,6 +54,7 @@ func (c *claudeUsageCache) load(ctx context.Context, read claudePlanReader, now 
 	if age := now.Sub(c.state.FetchedAt); len(c.state.Bars) > 0 && age >= 0 && age < claudeUsageTTL {
 		return apiProviderQuota{Bars: c.state.Bars}
 	}
+	c.state.RequestedAt = now
 	usage, err := read(ctx)
 	if err != nil {
 		return apiProviderQuota{Error: "Claude quota unavailable: " + err.Error()}
@@ -65,9 +69,23 @@ func (c *claudeUsageCache) load(ctx context.Context, read claudePlanReader, now 
 		c.save()
 		return c.state.waiting(now)
 	}
-	c.state = claudeUsageState{Bars: bars, FetchedAt: now}
+	c.state = claudeUsageState{Bars: bars, FetchedAt: now, RequestedAt: now}
 	c.save()
 	return apiProviderQuota{Bars: bars}
+}
+
+// nextRequest is the earliest time another request may follow the last usage check.
+func (c *claudeUsageCache) nextRequest() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	last := c.state.RequestedAt
+	if c.state.FetchedAt.After(last) {
+		last = c.state.FetchedAt
+	}
+	if last.IsZero() {
+		return time.Time{}
+	}
+	return last.Add(claudeRequestGap)
 }
 
 func (c *claudeUsageCache) restore() {

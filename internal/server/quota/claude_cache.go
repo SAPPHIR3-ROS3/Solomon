@@ -38,6 +38,13 @@ type claudeResetCache struct {
 
 var claudeResets claudeResetCache
 
+// claudeResetsPending says when resets that were never read will be checked; it is a wait, not a failure.
+type claudeResetsPending time.Time
+
+func (p claudeResetsPending) Error() string {
+	return "first check after " + time.Time(p).Local().Format("15:04")
+}
+
 func claudeResetsPath() string {
 	home, err := paths.SolomonHome()
 	if err != nil {
@@ -53,20 +60,29 @@ func withClaudeResets(ctx context.Context, quota apiProviderQuota) apiProviderQu
 	bearer, err := claudeint.AccessToken(ctx)
 	if err == nil {
 		var bars []apiQuotaBar
-		bars, err = claudeResets.load(ctx, providerQuotaHTTPClient, bearer, time.Now())
+		bars, err = claudeResets.load(ctx, providerQuotaHTTPClient, bearer, claudeUsage.nextRequest(), time.Now())
 		quota.Bars = replaceOrAppendQuotaBars(quota.Bars, bars)
 	}
-	if err != nil && quota.Error == "" {
+	var pending claudeResetsPending
+	if errors.As(err, &pending) {
+		quota.Bars = replaceOrAppendQuotaBars(quota.Bars, []apiQuotaBar{{Label: "Banked resets check", Detail: pending.Error(), HidePercent: true}})
+	} else if err != nil && quota.Error == "" {
 		quota.Error, quota.noRelogin = "Banked resets unavailable: "+err.Error(), true
 	}
 	return quota
 }
 
-// load answers from the cache while it is fresh or the endpoint asked to wait, and fetches otherwise.
-func (c *claudeResetCache) load(ctx context.Context, client *http.Client, bearer string, now time.Time) ([]apiQuotaBar, error) {
+// load answers from the cache while it is fresh, before notBefore or while the endpoint asked to wait, and fetches otherwise.
+func (c *claudeResetCache) load(ctx context.Context, client *http.Client, bearer string, notBefore, now time.Time) ([]apiQuotaBar, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.restore(bearer)
+	if now.Before(notBefore) && !now.Before(c.state.RetryAt) {
+		if c.state.FetchedAt.IsZero() {
+			return nil, claudeResetsPending(notBefore)
+		}
+		return c.state.Bars, nil
+	}
 	return c.loadLocked(ctx, client, bearer, now)
 }
 
@@ -134,7 +150,7 @@ func (c *claudeResetCache) limited() ([]apiQuotaBar, error) {
 	if !c.state.FetchedAt.IsZero() {
 		return c.state.Bars, nil
 	}
-	return nil, errors.New("Claude is limiting these checks. Next check after " + c.state.RetryAt.Local().Format("15:04") + ".")
+	return nil, claudeResetsPending(c.state.RetryAt)
 }
 
 // claudeResetBackoff honors Retry-After, and never retries sooner than an exponential delay.
@@ -151,6 +167,6 @@ func claudeResetBackoff(retryAfter string, failures int, now time.Time) time.Dur
 }
 
 func ClaudeResetsForTest(ctx context.Context, client *http.Client, bearer string, now time.Time) ([]QuotaBarForTest, error) {
-	bars, err := claudeResets.load(ctx, client, bearer, now)
+	bars, err := claudeResets.load(ctx, client, bearer, claudeUsage.nextRequest(), now)
 	return quotaBarsForTest(bars), err
 }
