@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -204,16 +203,7 @@ func (p *controlProvider) count() int {
 }
 
 func TestACPBinarySessionControls(t *testing.T) {
-	name := "solomon"
-	if runtime.GOOS == "windows" {
-		name += ".exe"
-	}
-	binary := filepath.Join(t.TempDir(), name)
-	build := exec.Command("go", "build", "-o", binary, "./cmd/solomon")
-	build.Dir = ".."
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build: %v\n%s", err, out)
-	}
+	binary := acpBinary(t)
 	provider := newControlProvider(t)
 	home, cwd := t.TempDir(), t.TempDir()
 	configPath := filepath.Join(home, "config.toml")

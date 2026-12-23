@@ -76,5 +76,8 @@ func TestMain(m *testing.M) {
 	isolation.PrepareTools()
 	code := m.Run()
 	cancel()
+	if acpBuild.dir != "" {
+		_ = os.RemoveAll(acpBuild.dir)
+	}
 	os.Exit(code)
 }

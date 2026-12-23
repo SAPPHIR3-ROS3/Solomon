@@ -110,7 +110,7 @@ jobs:
           if [ "${{ runner.os }}" = "Linux" ]; then
             CGO_ENABLED=1 go test ./... -count=1 -race -timeout 20m
           else
-            go test ./... -count=1
+            go test ./... -count=1 -timeout 20m
           fi
       - name: Verify app update interactions
         if: runner.os == 'Linux'

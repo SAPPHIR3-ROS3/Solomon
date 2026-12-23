@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"testing"
 	"time"
 
@@ -169,16 +168,7 @@ func TestModelFastModeUpdatePreservesOtherPreferences(t *testing.T) {
 }
 
 func TestACPBinaryFastModePersists(t *testing.T) {
-	name := "solomon"
-	if runtime.GOOS == "windows" {
-		name += ".exe"
-	}
-	binary := filepath.Join(t.TempDir(), name)
-	build := exec.Command("go", "build", "-o", binary, "./cmd/solomon")
-	build.Dir = ".."
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build: %v\n%s", err, out)
-	}
+	binary := acpBinary(t)
 	home, cwd := t.TempDir(), t.TempDir()
 	files := map[string]string{
 		"mcp.json": `{"mcpServers":{}}`,

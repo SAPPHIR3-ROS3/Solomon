@@ -20,17 +20,36 @@ import (
 	"time"
 )
 
+var acpBuild struct {
+	sync.Once
+	dir, binary string
+	err         error
+}
+
+func acpBinary(t *testing.T) string {
+	t.Helper()
+	acpBuild.Do(func() {
+		if acpBuild.dir, acpBuild.err = os.MkdirTemp("", "solomon-acp-test-"); acpBuild.err != nil {
+			return
+		}
+		acpBuild.binary = filepath.Join(acpBuild.dir, "solomon")
+		if runtime.GOOS == "windows" {
+			acpBuild.binary += ".exe"
+		}
+		build := exec.Command("go", "build", "-o", acpBuild.binary, "./cmd/solomon")
+		build.Dir = ".."
+		if out, err := build.CombinedOutput(); err != nil {
+			acpBuild.err = fmt.Errorf("build: %w\n%s", err, out)
+		}
+	})
+	if acpBuild.err != nil {
+		t.Fatal(acpBuild.err)
+	}
+	return acpBuild.binary
+}
+
 func TestACPBinaryProviderAndRestore(t *testing.T) {
-	name := "solomon"
-	if runtime.GOOS == "windows" {
-		name += ".exe"
-	}
-	binary := filepath.Join(t.TempDir(), name)
-	build := exec.Command("go", "build", "-o", binary, "./cmd/solomon")
-	build.Dir = ".."
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build: %v\n%s", err, out)
-	}
+	binary := acpBinary(t)
 	var mu sync.Mutex
 	var requests []map[string]any
 	var httpHits atomic.Int32
