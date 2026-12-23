@@ -19,6 +19,8 @@ const (
 	// IconBackground is the existing deep-sapphire GUI canvas color.
 	IconBackground = "#061C3B"
 	iconBorder     = "#174875"
+	iconBorderSize = 6
+	iconRadius     = 112
 	iconSize       = 512
 	iconCellWidth  = 16.0
 	iconCellHeight = 24.5
@@ -111,7 +113,10 @@ func IconSVG() string {
 	var svg strings.Builder
 	svg.Grow(32000)
 	fmt.Fprintf(&svg, `<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" role="img" aria-label="Solomon">`, iconSize, iconSize, iconSize, iconSize)
-	svg.WriteString(`<rect width="512" height="512" rx="112" fill="` + IconBackground + `"/><rect x="3" y="3" width="506" height="506" rx="109" fill="none" stroke="` + iconBorder + `" stroke-width="6"/>`)
+	inset := iconBorderSize / 2.0
+	fmt.Fprintf(&svg, `<rect width="%d" height="%d" rx="%d" fill="%s"/>`, iconSize, iconSize, iconRadius, IconBackground)
+	fmt.Fprintf(&svg, `<rect x="%g" y="%g" width="%g" height="%g" rx="%g" fill="none" stroke="%s" stroke-width="%d"/>`,
+		inset, inset, iconSize-2*inset, iconSize-2*inset, iconRadius-inset, iconBorder, iconBorderSize)
 	for _, dot := range iconDots() {
 		fmt.Fprintf(&svg, `<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" rx="1.2" fill="%s"/>`, dot.x, dot.y, dot.width, dot.height, dot.fill)
 	}
@@ -128,7 +133,6 @@ func renderIconPNG(size int, withBackground bool) ([]byte, error) {
 		return nil, fmt.Errorf("icon size must be positive")
 	}
 	const supersampling = 2
-	const borderWidth = 3.0
 	largeSize := size * supersampling
 	outputScale := float64(size) / iconSize
 	large := image.NewNRGBA(image.Rect(0, 0, largeSize, largeSize))
@@ -140,9 +144,9 @@ func renderIconPNG(size int, withBackground bool) ([]byte, error) {
 			for x := 0; x < largeSize; x++ {
 				px := (float64(x) + 0.5) / supersampling / outputScale
 				py := (float64(y) + 0.5) / supersampling / outputScale
-				if inRoundedRect(px, py, 0, 0, iconSize, iconSize, 112) {
+				if inRoundedRect(px, py, 0, 0, iconSize, iconSize, iconRadius) {
 					large.SetNRGBA(x, y, border)
-					if inRoundedRect(px, py, borderWidth, borderWidth, iconSize-2*borderWidth, iconSize-2*borderWidth, 109) {
+					if inRoundedRect(px, py, iconBorderSize, iconBorderSize, iconSize-2*iconBorderSize, iconSize-2*iconBorderSize, iconRadius-iconBorderSize) {
 						large.SetNRGBA(x, y, background)
 					}
 				}
