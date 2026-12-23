@@ -8,6 +8,7 @@ import (
 	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooloutput"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets"
 	"io"
 	"net/http"
@@ -159,9 +160,17 @@ func (a *chatAPI) handleDeleteChat(w http.ResponseWriter, _ *http.Request, proje
 		writeAPIError(w, status, err)
 		return
 	}
+	aliases, err := chatstore.ChatAliases(projectID, chatID)
+	if err != nil {
+		writeAPIError(w, http.StatusInternalServerError, err)
+		return
+	}
 	if err := chatstore.RemoveSessionPath(projectID, chatID); err != nil {
 		writeAPIError(w, http.StatusInternalServerError, err)
 		return
+	}
+	if err := tooloutput.RemoveChatSpills(projectID, append(aliases, chatID)); err != nil {
+		logging.Diagnostic("could not remove chat tool output", map[string]any{"error": err.Error()})
 	}
 	if err := a.webAccess.ForgetChat(projectID + "\x00" + chatID); err != nil {
 		logging.Diagnostic("could not remove chat web approvals", map[string]any{"error": err.Error()})

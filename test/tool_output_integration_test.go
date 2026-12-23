@@ -12,7 +12,7 @@ import (
 )
 
 func TestRuntimeToolOutputWiringTruncatesShellResult(t *testing.T) {
-	t.Cleanup(func() { _ = tooloutput.CleanupProjectTemp(testProjectHex) })
+	setSolomonHome(t, t.TempDir())
 	p := &config.Provider{Name: "p", BaseURL: "http://127.0.0.1:9", APIKey: "k"}
 	cfg := &config.Root{
 		Current:   config.Current{Provider: "p", Model: "m"},

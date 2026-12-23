@@ -52,3 +52,16 @@ func cloneStringMap(m map[string]any) map[string]any {
 	}
 	return out
 }
+
+func withoutSDKCalls(v any, toolName string) (map[string]any, bool) {
+	m, ok := v.(map[string]any)
+	if !ok || toolName != "orchestrate" {
+		return nil, false
+	}
+	if _, ok := m["sdk_tool_calls"]; !ok {
+		return nil, false
+	}
+	out := cloneStringMap(m)
+	delete(out, "sdk_tool_calls")
+	return out, true
+}

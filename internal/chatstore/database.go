@@ -251,6 +251,31 @@ ON CONFLICT(project_id, chat_id) DO UPDATE SET session_id = excluded.session_id`
 	return true, tx.Commit()
 }
 
+func ChatAliases(project, id string) ([]string, error) {
+	db, _, err := openChatDatabase()
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	rows, err := db.Query(`
+SELECT other.chat_id FROM chat_legacy_alias current
+JOIN chat_legacy_alias other ON other.project_id = current.project_id AND other.session_id = current.session_id
+WHERE current.project_id = ? AND current.chat_id = ?`, project, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var aliases []string
+	for rows.Next() {
+		var alias string
+		if err := rows.Scan(&alias); err != nil {
+			return nil, err
+		}
+		aliases = append(aliases, alias)
+	}
+	return aliases, rows.Err()
+}
+
 func removeStoredChat(project, id string) error {
 	db, _, err := openChatDatabase()
 	if err != nil {

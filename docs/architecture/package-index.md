@@ -95,7 +95,6 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/sandbox/sdk/` | Script-facing API (`ReadFile`, `Shell`, …) | [Plan vs build](plan-vs-build.md) |
 | `internal/sandbox/worker/` | `solomon sandbox-worker` serve loop | [Plan vs build](plan-vs-build.md) |
 | `internal/tooloutput/` | Tool result truncation and spill to `temp/` | [Supporting packages](supporting-packages.md) |
-| `internal/tooloutput/process/` | Cross-process temp cleanup coordination | [Supporting packages](supporting-packages.md) |
 | `internal/imagegen/` | Image generation through provider image APIs | [LLM layer](llm-layer.md) |
 | `internal/videogen/` | Video generation through asynchronous video APIs and video model detection | [LLM layer](llm-layer.md) |
 | `internal/widgets/pages/` | HTML pages for charts, forms, mockups, calculators, explainers and comparisons | [Sessions and storage](sessions-and-storage.md#ready-made-pages) |
@@ -323,7 +322,6 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/widgets/pages/` | Feature |
 | `internal/tooling/` | Feature |
 | `internal/tooloutput/` | Feature |
-| `internal/tooloutput/process/` | Feature |
 | `internal/updater/` | Integration |
 | `integrations/claude/` | Integration |
 | `integrations/cursor/` | Integration |

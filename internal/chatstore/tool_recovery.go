@@ -1,6 +1,16 @@
 package chatstore
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"strings"
+)
+
+func ModelToolText(message Message) string {
+	if strings.TrimSpace(message.APIContent) != "" {
+		return message.APIContent
+	}
+	return ModelToolContent(message.Content)
+}
 
 func ModelToolContent(content string) string {
 	var payload map[string]json.RawMessage

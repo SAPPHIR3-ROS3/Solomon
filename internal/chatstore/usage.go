@@ -192,10 +192,6 @@ func lastAssistantMessageIndex(msgs []Message) int {
 func EstimatePromptContext(messages []Message) int64 {
 	var total int64
 	for _, message := range messages {
-		if message.Role == "tool" {
-			message.Content = ModelToolContent(message.Content)
-			message.APIContent = ""
-		}
 		total += MessageWireWeight(message, false, tokcount.DefaultModel)
 	}
 	return total
@@ -207,7 +203,9 @@ func MessageWireWeight(m Message, includeReasoning bool, model string) int64 {
 	n += int64(tpm)
 	n += tokcount.TextTokens(m.Role, model)
 	content := m.Content
-	if strings.TrimSpace(m.APIContent) != "" {
+	if m.Role == "tool" {
+		content = ModelToolText(m)
+	} else if strings.TrimSpace(m.APIContent) != "" {
 		content = m.APIContent
 	}
 	n += tokcount.TextTokens(content, model)

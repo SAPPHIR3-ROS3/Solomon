@@ -65,9 +65,7 @@ func newRuntimeState(rl *readline.Instance, cfg *config.Root, prov *config.Provi
 func NewRuntime(rl *readline.Instance, cfg *config.Root, prov *config.Provider, projHex, projRoot string, sess *chatstore.Session) *Runtime {
 	rt := newRuntimeState(rl, cfg, prov, projHex, projRoot, sess)
 	rt.providerReady = make(chan struct{})
-	if err := tooloutput.Startup(os.Getpid()); err != nil {
-		logging.Log(logging.WARNING_LOG_LEVEL, "tool output instance register failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
-	}
+	tooloutput.PruneExpiredIfDue()
 	if err := sandboxparent.RetainGlobal(context.Background()); err != nil {
 		logging.Log(logging.WARNING_LOG_LEVEL, "sandbox worker retain failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
 	} else {

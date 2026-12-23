@@ -51,7 +51,7 @@ Map of `internal/` packages that support the REPL, tools, auth, and UX but are n
 
 ## Tool output spill
 
-When a tool result exceeds `[tool_output]` limits, `tooloutput.Service` keeps a truncated summary for the model and writes the full body under `~/.solomon/projects/<id>/temp/`. Cross-process cleanup is coordinated via `~/.solomon/temp.txt`. User guide: [Data layout — Tool output spill](../user-guide/data-layout.md#tool-output-spill-temp). Tests: [`test/tooloutput_test.go`](../../test/tooloutput_test.go), [`test/tool_output_integration_test.go`](../../test/tool_output_integration_test.go).
+When a tool result exceeds `[tool_output]` limits, `tooloutput.Service` keeps a truncated summary for the model and writes the full body under `~/.solomon/projects/<id>/temp/`. The file name carries the owning chat ID, so spills stay readable after a restart; they are removed with their chat or after 30 days. User guide: [Data layout — Tool output spill](../user-guide/data-layout.md#tool-output-spill-temp). Tests: [`test/tooloutput_test.go`](../../test/tooloutput_test.go), [`test/tool_output_integration_test.go`](../../test/tool_output_integration_test.go).
 
 ## ChatGPT Sub auth
 

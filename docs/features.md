@@ -236,7 +236,7 @@ Same behavior as [Stream integrity (fail-closed SSE)](#stream-integrity-fail-clo
 
 ### Tool output spill under project temp
 
-When a tool result exceeds configured byte or line caps, Solomon keeps a truncated summary for the model and writes the full payload to `projects/<project-id>/temp/`, with cross-process cleanup coordinated via `~/.solomon/temp.txt`. Agents that truncate usually drop the tail silently; Solomon preserves a local path you can `readFile` in a follow-up turn. See [Data layout — Tool output spill](user-guide/data-layout.md#tool-output-spill-temp).
+When a tool result exceeds configured byte or line caps, Solomon keeps a truncated summary for the model and writes the full payload to `projects/<project-id>/temp/`, where it survives restarts until its chat is deleted or 30 days pass. Agents that truncate usually drop the tail silently; Solomon preserves a local path you can `readFile` in a follow-up turn. See [Data layout — Tool output spill](user-guide/data-layout.md#tool-output-spill-temp).
 
 ### Markdown export with image registry
 

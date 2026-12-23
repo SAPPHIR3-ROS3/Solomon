@@ -40,7 +40,7 @@ func TestToolOutputNoTruncateUnderLimits(t *testing.T) {
 }
 
 func TestToolOutputTruncatesOrchestrateOutputField(t *testing.T) {
-	t.Cleanup(func() { _ = tooloutput.CleanupProjectTemp(testProjectHex) })
+	setSolomonHome(t, t.TempDir())
 	lim := tooloutput.Limits{MaxBytes: 200, MaxLines: 10}
 	svc := testToolOutputService(lim)
 	body := strings.Repeat("x", 500)
@@ -111,7 +111,7 @@ func TestToolOutputTruncatesOrchestrateOutputField(t *testing.T) {
 }
 
 func TestToolOutputTruncatesReadFileContentField(t *testing.T) {
-	t.Cleanup(func() { _ = tooloutput.CleanupProjectTemp(testProjectHex) })
+	setSolomonHome(t, t.TempDir())
 	lim := tooloutput.Limits{MaxBytes: 100, MaxLines: 5}
 	svc := testToolOutputService(lim)
 	body := strings.Repeat("line\n", 20)
@@ -134,7 +134,7 @@ func TestToolOutputTruncatesReadFileContentField(t *testing.T) {
 }
 
 func TestToolOutputTruncatesLargePayload(t *testing.T) {
-	t.Cleanup(func() { _ = tooloutput.CleanupProjectTemp(testProjectHex) })
+	setSolomonHome(t, t.TempDir())
 	lim := tooloutput.Limits{MaxBytes: 200, MaxLines: 10}
 	svc := testToolOutputService(lim)
 	lines := make([]string, 50)
@@ -165,9 +165,6 @@ func TestToolOutputTruncatesLargePayload(t *testing.T) {
 	if msg != want {
 		t.Fatalf("output message\n got: %q\nwant: %q", msg, want)
 	}
-	if !svc.SpillGenerated() {
-		t.Fatal("expected spill generated flag")
-	}
 }
 
 func TestToolOutputLimitsFromConfig(t *testing.T) {
@@ -184,7 +181,7 @@ func TestToolOutputLimitsFromConfig(t *testing.T) {
 }
 
 func TestToolOutputSpillWritesJSON(t *testing.T) {
-	t.Cleanup(func() { _ = tooloutput.CleanupProjectTemp(testProjectHex) })
+	setSolomonHome(t, t.TempDir())
 	svc := testToolOutputService(tooloutput.Limits{MaxBytes: 50, MaxLines: 5})
 	out := svc.Apply(map[string]any{"k": strings.Repeat("v", 200), "sdk_error": "readFile: failed"}, tooloutput.Meta{SessionID: "s", ToolCallID: "c", ToolName: "orchestrate"})
 	m := out.(map[string]any)
@@ -198,6 +195,34 @@ func TestToolOutputSpillWritesJSON(t *testing.T) {
 	dir := filepath.Dir(spillPath)
 	if dir == "" {
 		t.Fatal("empty spill dir")
+	}
+}
+
+func TestToolOutputIgnoresHiddenSDKCallsInLimits(t *testing.T) {
+	setSolomonHome(t, t.TempDir())
+	svc := testToolOutputService(tooloutput.Limits{MaxBytes: 200, MaxLines: 10})
+	calls := []map[string]any{{"name": "readFile", "result": strings.Repeat("hidden", 200)}}
+	meta := tooloutput.Meta{SessionID: "sess-sdk", ToolCallID: "call-sdk", ToolName: "orchestrate"}
+
+	small := svc.Apply(map[string]any{"ok": true, "output": "short", "sdk_tool_calls": calls}, meta).(map[string]any)
+	if small["output"] != "short" || small["ok"] != true || small["truncated"] != nil || small["spill_path"] != nil {
+		t.Fatalf("small visible output was truncated: %v", small)
+	}
+	if small["sdk_tool_calls"] != nil {
+		t.Fatal("oversized SDK calls were kept in the persisted result")
+	}
+
+	large := svc.Apply(map[string]any{"ok": false, "error": strings.Repeat("e", 500), "sdk_tool_calls": calls}, meta).(map[string]any)
+	spillPath, _ := large["spill_path"].(string)
+	if large["truncated"] != true || spillPath == "" {
+		t.Fatalf("large visible result was not truncated: %v", large)
+	}
+	spill, err := os.ReadFile(spillPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(spill), "hidden") {
+		t.Fatal("spill contains hidden SDK calls")
 	}
 }
 

@@ -52,18 +52,51 @@ func writeSpill(projectHex, sessionID, toolCallID, toolName string, data []byte)
 	return path, nil
 }
 
-func CleanupProjectTemp(projectHex string) error {
-	dir, err := chatstore.TempDir(projectHex)
+func (s *Service) OpenSpill(sessionID, path string) (*os.File, error) {
+	path = filepath.Clean(path)
+	dir, err := chatstore.TempDir(s.projectHex)
 	if err != nil {
-		logging.Log(logging.WARNING_LOG_LEVEL, "tool spill cleanup dir resolve failed", logging.LogOptions{Params: map[string]any{"project": projectHex, "err": err.Error()}})
-		return err
+		return nil, err
 	}
-	if _, err := os.Stat(dir); os.IsNotExist(err) {
-		return nil
+	if sessionID == "" || filepath.Dir(path) != filepath.Clean(dir) || !s.ownsSpill(sessionID, filepath.Base(path)) {
+		return nil, os.ErrNotExist
 	}
-	if err := os.RemoveAll(dir); err != nil {
-		logging.Log(logging.WARNING_LOG_LEVEL, "tool spill cleanup remove failed", logging.LogOptions{Params: map[string]any{"dir": dir, "err": err.Error()}})
-		return err
+	expected, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
 	}
-	return nil
+	if !expected.Mode().IsRegular() {
+		return nil, os.ErrNotExist
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	info, err := f.Stat()
+	if err != nil || !os.SameFile(info, expected) {
+		f.Close()
+		return nil, os.ErrNotExist
+	}
+	return f, nil
+}
+
+func (s *Service) ownsSpill(sessionID, name string) bool {
+	if spillBelongsTo(name, []string{sessionID}) {
+		return true
+	}
+	aliases, err := chatstore.ChatAliases(s.projectHex, sessionID)
+	if err != nil {
+		logging.Log(logging.WARNING_LOG_LEVEL, "tool spill chat aliases failed", logging.LogOptions{Params: map[string]any{"session": sessionID, "err": err.Error()}})
+		return false
+	}
+	return spillBelongsTo(name, aliases)
+}
+
+func spillBelongsTo(name string, chatIDs []string) bool {
+	for _, id := range chatIDs {
+		if id != "" && strings.HasPrefix(name, sanitizeSpillToken(id)+"-") {
+			return true
+		}
+	}
+	return false
 }

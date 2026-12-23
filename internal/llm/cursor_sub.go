@@ -207,7 +207,7 @@ func agentHistory(messages []chatstore.Message, imageFiles map[int]string) ([][]
 			if name == "" {
 				name = "tool"
 			}
-			parts = []any{map[string]any{"type": "tool-result", "toolCallId": msg.ToolCallID, "toolName": name, "result": map[string]any{"is_error": false, "content": chatstore.ModelToolContent(msg.Content)}}}
+			parts = []any{map[string]any{"type": "tool-result", "toolCallId": msg.ToolCallID, "toolName": name, "result": map[string]any{"is_error": false, "content": chatstore.ModelToolText(msg)}}}
 		}
 		for _, image := range msg.ToolImages {
 			if image.PresentationOnly {
@@ -317,7 +317,7 @@ func (b *cursorSubBackend) streamAgent(ctx context.Context, model, system string
 	if b.pending != nil {
 		if result, failed, ok := cursorToolResult(messages, b.pending.call.ID); ok {
 			session = b.pending.session
-			if err := session.ToolResult(b.pending.call, result.Content, failed, cursorToolImages(result.ToolImages)...); err != nil {
+			if err := session.ToolResult(b.pending.call, chatstore.ModelToolText(result), failed, cursorToolImages(result.ToolImages)...); err != nil {
 				b.closeAgent(session)
 				b.pending = nil
 				return cursorauth.ChatResult{}, err

@@ -17,7 +17,6 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	sandboxparent "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/parent"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/search"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooloutput"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webfetch"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/openai/openai-go/v2"
@@ -180,13 +179,6 @@ func (r *Runtime) Close() error {
 	if r != nil && r.RL != nil {
 		_ = r.RL.Terminal.ExitRawMode()
 		multiline.EnsureCookedTTY()
-	}
-	if r != nil {
-		pid := tooloutput.CurrentPID()
-		projHex := r.ProjHex
-		if err := tooloutput.Shutdown(pid, projHex, r.ToolOut); err != nil {
-			logging.Log(logging.WARNING_LOG_LEVEL, "tool output shutdown failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
-		}
 	}
 	return errors.Join(closeErrors...)
 }

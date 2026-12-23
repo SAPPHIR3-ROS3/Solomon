@@ -34,8 +34,7 @@ flowchart LR
   subchatFile["*.json"]
   plans["plans/<br/><small>plan markdown</small>"]
   planFile["*.md"]
-  temp["temp/<br/><small>tool output spill (until last process exits)</small>"]
-  tempQueue["temp.txt<br/><small>deferred temp cleanup queue</small>"]
+  temp["temp/<br/><small>tool output spill (30 days)</small>"]
   projectSkills["skills/"]
   projectRules["rules/<br/><small>project rule_NN.txt</small>"]
 
@@ -55,7 +54,6 @@ flowchart LR
   home --> logs
   home --> exported
   exported --> exportFile
-  home --> tempQueue
   home --> globalSkillsDir
   home --> globalAgents
   home --> globalRules
@@ -86,7 +84,7 @@ flowchart LR
   classDef folder fill:#eef6ff,stroke:#5b8def,color:#102a43
   classDef file fill:#fff7e6,stroke:#d9822b,color:#3d2b1f
   class home,logs,exported,cloakDir,globalSkillsDir,globalRules,promptTemplates,subagents,projects,projectNode,chats,research,subchats,plans,temp,projectSkills,projectRules,workspaceRoot,workspaceSkills folder
-  class config,mcpConfig,webUsage,projectMap,skillsRegistry,tempQueue,chatFile,researchJob,researchReport,subchatFile,scheduledSubagent,activeSubagents,planFile,exportFile,localMirror,localFiles,globalAgents,repoAgents,repoSubAgents file
+  class config,mcpConfig,webUsage,projectMap,skillsRegistry,chatFile,researchJob,researchReport,subchatFile,scheduledSubagent,activeSubagents,planFile,exportFile,localMirror,localFiles,globalAgents,repoAgents,repoSubAgents file
 ```
 
 ## Session files
@@ -141,7 +139,7 @@ Plan documents created through plan-mode tools are stored under `projects/<proje
 
 ## Tool output spill (`temp/`)
 
-When a tool result exceeds `[tool_output]` limits (defaults in config), Solomon writes the full payload under `projects/<project-id>/temp/` and returns a `---TRUNCATED---` block with `full output at <path>` in the tool result. Files in `temp/` are deleted when the **last** Solomon process exits; if other instances are still running, the project id is queued in `~/.solomon/temp.txt` until then. After a restart with no spill files left, use `readFile` with line ranges or re-run the tool. See [Agent turn pipeline](../architecture/agent-turn-pipeline.md#tool-output-limits).
+When a tool result exceeds `[tool_output]` limits (defaults in config), Solomon writes the full payload under `projects/<project-id>/temp/` and returns a `---TRUNCATED---` block with `full output at <path>` in the tool result. Files in `temp/` survive restarts, belong to the chat that produced them, and are deleted with that chat or after 30 days. Once a file has expired, re-run the tool. See [Agent turn pipeline](../architecture/agent-turn-pipeline.md#tool-output-limits).
 
 ## Skills
 
