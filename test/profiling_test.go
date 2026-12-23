@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -66,7 +67,41 @@ func TestProfiling_locksPicksUsefulProfile(t *testing.T) {
 			}
 			report, err := exec.Command("go", "tool", "pprof", "-top", "-focus=sync.*Mutex", files[0]).CombinedOutput()
 			if err != nil || !strings.Contains(string(report), "contendProfiledLock") {
-				t.Fatalf("%s profile misses the contended lock: %v\n%s", item.kind, err, report)
+				traces, tracesErr := exec.Command("go", "tool", "pprof", "-traces", files[0]).CombinedOutput()
+				t.Fatalf("%s profile misses the contended lock: %v\n%s\nall stacks: %v\n%s", item.kind, err, report, tracesErr, traces)
+			}
+		})
+	}
+}
+
+func TestProfiling_firstCaptureKeepsInlinedCalls(t *testing.T) {
+	const output = "SOLOMON_TEST_FIRST_PROFILE"
+	if path := os.Getenv(output); path != "" {
+		contention := make(chan func(), 1)
+		time.AfterFunc(200*time.Millisecond, func() { contention <- contendProfiledLock(2) })
+		response := httptest.NewRecorder()
+		server.HandleProfile(response, localProfileRequest(strings.TrimSuffix(filepath.Base(path), ".pprof"), "seconds=1"))
+		(<-contention)()
+		if response.Code != http.StatusOK {
+			t.Fatalf("status = %d: %s", response.Code, response.Body)
+		}
+		if err := os.WriteFile(path, response.Body.Bytes(), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	for kind, call := range map[string]string{"mutex": "sync.(*Mutex).Unlock", "block": "sync.(*Mutex).Lock", "locks": "sync.(*Mutex)."} {
+		t.Run(kind, func(t *testing.T) {
+			t.Parallel()
+			path := filepath.Join(t.TempDir(), kind+".pprof")
+			child := exec.Command(os.Args[0], "-test.run=^TestProfiling_firstCaptureKeepsInlinedCalls$")
+			child.Env = append(os.Environ(), output+"="+path)
+			if result, err := child.CombinedOutput(); err != nil {
+				t.Fatalf("capture failed: %v\n%s", err, result)
+			}
+			traces, err := exec.Command("go", "tool", "pprof", "-traces", path).CombinedOutput()
+			if err != nil || !strings.Contains(string(traces), call) || !strings.Contains(string(traces), "contendProfiledLock") {
+				t.Fatalf("%s profile misses %s: %v\n%s", kind, call, err, traces)
 			}
 		})
 	}

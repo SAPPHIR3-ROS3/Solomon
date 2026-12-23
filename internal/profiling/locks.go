@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"time"
 )
 
 const (
@@ -56,12 +57,33 @@ func serveLocks(w http.ResponseWriter, r *http.Request) {
 
 func enableBlock() func() {
 	runtime.SetBlockProfileRate(blockRateNanoseconds)
+	ensureBaseline(runtime.BlockProfile)
 	return func() { runtime.SetBlockProfileRate(0) }
 }
 
 func enableMutex() func() {
 	previous := runtime.SetMutexProfileFraction(mutexFraction)
+	ensureBaseline(runtime.MutexProfile)
 	return func() { runtime.SetMutexProfileFraction(previous) }
+}
+
+func ensureBaseline(read func([]runtime.BlockProfileRecord) (int, bool)) {
+	for count, _ := read(nil); count == 0; count, _ = read(nil) {
+		contendBriefly()
+	}
+}
+
+func contendBriefly() {
+	var lock sync.Mutex
+	var waiter sync.WaitGroup
+	lock.Lock()
+	waiter.Go(func() {
+		lock.Lock()
+		defer lock.Unlock()
+	})
+	time.Sleep(time.Millisecond)
+	lock.Unlock()
+	waiter.Wait()
 }
 
 func lockDelay(read func([]runtime.BlockProfileRecord) (int, bool)) int64 {
