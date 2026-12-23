@@ -1,0 +1,22 @@
+.contact-form { display: grid; gap: 10px; max-width: 640px; margin-top: 48px; }
+.contact-form[hidden] { display: none; }
+.contact-form label { font-weight: 500; }
+.contact-form input, .contact-form textarea {
+  width: 100%;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--canvas-2);
+  color: var(--text);
+  font: inherit;
+}
+.contact-form textarea { min-height: 160px; resize: vertical; }
+.contact-form input:focus-visible, .contact-form textarea:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
+.contact-form .btn { justify-self: start; border: 0; font-family: inherit; cursor: pointer; }
+.contact-form .btn:disabled { opacity: 0.6; cursor: default; }
+.contact-form p { margin: 0 0 10px; }
+.contact-trap { position: absolute; left: -9999px; }
+.contact-status { min-height: 1.6em; }
+.contact-status[data-state="sent"] { color: var(--success); }
+.contact-status[data-state="failed"] { color: var(--gold-soft); }
