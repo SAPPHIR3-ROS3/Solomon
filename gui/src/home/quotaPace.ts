@@ -5,6 +5,11 @@ const PACE_TOLERANCE = 5;
 export type QuotaSegment = { tone: "used" | "over" | "spare"; width: number };
 export type QuotaPace = { even: number | null; label: string; segments: QuotaSegment[]; tone: QuotaSegment["tone"] };
 
+export function quotaValue(bar: QuotaBar): string {
+  if (bar.label === "Banked resets") return `${bar.availableResets ?? 0} available`;
+  return bar.hidePercent ? "" : `${Math.round(bar.percent)}%`;
+}
+
 export function quotaPace(bar: QuotaBar, now: number): QuotaPace {
   const used = Math.max(0, Math.min(100, bar.percent));
   const even = evenPace(bar, now);

@@ -31,7 +31,6 @@ type claudeResetClaim struct {
 
 type claudeResetGrant struct {
 	ID               string    `json:"id"`
-	Label            string    `json:"label"`
 	ResetsLeft       int       `json:"resets_left"`
 	EndsAt           time.Time `json:"ends_at"`
 	Paused           bool      `json:"paused"`
@@ -102,9 +101,8 @@ func quotaBarsFromClaudeResets(payload any) []apiQuotaBar {
 	if !ok {
 		return nil
 	}
-	usable := status.usable()
 	available, held := 0, 0
-	for _, grant := range usable {
+	for _, grant := range status.usable() {
 		available += grant.ResetsLeft
 	}
 	var nearest time.Time
@@ -114,19 +112,12 @@ func quotaBarsFromClaudeResets(payload any) []apiQuotaBar {
 			nearest = grant.EndsAt
 		}
 	}
-	detail := fmt.Sprintf("%d available", available)
+	detail := resetExpiryDetail(nearest, held)
 	if held > available {
-		detail += fmt.Sprintf(" · %d not usable now", held-available)
+		unusable := fmt.Sprintf("%d not usable now", held-available)
+		detail = strings.TrimPrefix(detail+" · "+unusable, " · ")
 	}
-	if !nearest.IsZero() {
-		detail += " · nearest expires " + nearest.Local().Format("2006-01-02 15:04") + " (" + formatDuration(int64(time.Until(nearest).Seconds())) + ")"
-	}
-	if len(usable) > 0 {
-		if label := strings.TrimSpace(usable[0].Label); label != "" {
-			detail += " · next: " + label
-		}
-	}
-	return []apiQuotaBar{{Label: "Banked resets", Detail: detail, HidePercent: true, AvailableResets: available}}
+	return []apiQuotaBar{{Label: "Banked resets", Detail: detail, HidePercent: true, AvailableResets: available, ExpiresAt: expiryMillis(nearest)}}
 }
 
 func (c *claudeUsageCache) consumeReset(ctx context.Context, client *http.Client, bearer, key string, now time.Time) (string, error) {

@@ -20,7 +20,7 @@ import (
 
 const (
 	claudeUsageURL        = claudeAPIBaseURL + "/api/oauth/usage?" + claudeResetProgram + "=1&skip_spend=1"
-	claudeUsageSchema     = 2
+	claudeUsageSchema     = 4
 	claudeUsageTTL        = 20 * time.Minute
 	claudeUsageMaxBackoff = time.Hour
 	// Bars older than this are shown together with the time they were read.

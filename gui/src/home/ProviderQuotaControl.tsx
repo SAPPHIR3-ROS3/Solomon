@@ -2,7 +2,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { fetchProviderQuotas, getCachedProviderQuotas, liveQuotaDetail, type ProviderQuota } from "../projects/models";
 import "./provider-quota.css";
 import { BankedResetButton } from "./BankedResetButton";
-import { quotaPace } from "./quotaPace";
+import { quotaPace, quotaValue } from "./quotaPace";
+import { upcomingReset } from "./quotaReset";
 import { QuotaSegments, QuotaTrack } from "./QuotaTrack";
 
 export function ProviderQuotaControl({ provider, open, onOpenChange }: { provider: string; open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -62,6 +63,7 @@ export function ProviderQuotaControl({ provider, open, onOpenChange }: { provide
   const quota = pools[activeIndex];
   const shownProvider = quota?.provider || provider;
   const bars = quota?.bars ?? [];
+  const reset = upcomingReset(quota, now);
   const selected = quotas.find((entry) => entry.provider === provider);
   const previewBars = (selected?.bars ?? []).filter((bar) => !bar.hidePercent);
   const previewTitle = previewBars.map((bar) => `${bar.label}: ${Math.round(bar.percent)}%`).join("; ");
@@ -86,8 +88,8 @@ export function ProviderQuotaControl({ provider, open, onOpenChange }: { provide
         {error ? <p role="alert">{error} {quota ? "Showing cached data." : ""}</p> : null}
         {quota?.error ? <p role="alert">{quota.error}</p> : null}
         {bars.map((bar, index) => <div className="provider-quota-bar" key={`${bar.label}:${index}`}>
-          <div className="provider-quota-label"><span>{bar.label}</span>{bar.hidePercent ? null : <strong>{Math.round(bar.percent)}%</strong>}</div>
-          {bar.hidePercent ? null : <QuotaTrack bar={bar} now={now} />}
+          <div className="provider-quota-label"><span>{bar.label}</span>{quotaValue(bar) ? <strong>{quotaValue(bar)}</strong> : null}</div>
+          {bar.hidePercent ? null : <QuotaTrack bar={bar} now={now} reset={reset?.bar === bar ? reset : null} />}
           {bar.detail ? <small>{liveQuotaDetail(bar.detail, now)}</small> : null}
           {(bar.availableResets ?? 0) > 0 ? <BankedResetButton provider={shownProvider} available={bar.availableResets!} onUpdated={setQuotas} /> : null}
         </div>)}

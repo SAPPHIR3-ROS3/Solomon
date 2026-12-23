@@ -1,4 +1,15 @@
-.quota-track { position: relative; height: 8px; margin: 2px 0; }
+.quota-track-row { display: flex; align-items: center; gap: 8px; }
+.quota-track { position: relative; flex: 1; min-width: 0; height: 8px; margin: 2px 0; }
+.quota-reset-cell { flex: none; box-sizing: border-box; width: 40px; height: 10px; border: 1px solid var(--color-quota-reset); border-radius: 4px; background: repeating-linear-gradient(135deg, var(--color-quota-reset) 0 2px, var(--color-surface) 2px 6px); overflow: hidden; }
+.quota-reset-cell > span { display: block; height: 100%; background: var(--color-quota-reset); }
+.quota-track-notes { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.quota-reset-label { margin-left: auto; color: var(--color-quota-reset); font-size: 11px; font-weight: 600; line-height: 1.5; }
+.quota-reset-label.is-announced { color: var(--color-quota-announced); }
+.quota-reset-wasted { position: absolute; top: 1px; right: 1px; bottom: 1px; border-radius: 0 3px 3px 0; background: repeating-linear-gradient(135deg, var(--color-quota-announced) 0 3px, transparent 3px 8px); }
+.quota-reset-pin { position: absolute; top: -4px; bottom: -4px; width: 3px; transform: translateX(-50%); background: var(--color-quota-announced); box-shadow: 0 0 0 1.5px var(--color-surface-raised); }
+.quota-reset-pin::before { content: ""; position: absolute; top: -7px; left: 50%; width: 11px; height: 11px; transform: translateX(-50%); border-radius: 50%; background: var(--color-quota-announced); }
+.quota-reset-credit { color: var(--color-text-muted); font-size: 11px; line-height: 1.5; }
+.quota-reset-credit a { color: inherit; }
 .quota-track-fill { display: flex; height: 100%; border: 1px solid var(--color-border); border-radius: 4px; background: var(--color-surface); overflow: hidden; }
 .quota-segment { flex: none; height: 100%; background: var(--color-accent); }
 .quota-segment.is-over { background: var(--color-quota-over); }

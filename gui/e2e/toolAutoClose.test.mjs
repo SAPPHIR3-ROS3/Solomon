@@ -109,7 +109,7 @@ test("banked reset retries reuse the request key and refresh the available count
   page.setDefaultTimeout(10000);
   const requests = [];
   let available = 1;
-  await page.route("**/__solomon/provider-quotas", route => route.fulfill({ json: {providers: [{provider: 'ChatGPT Sub', bars: [{label: 'Banked resets', hidePercent: true, detail: available + ' available', availableResets: available}]}]} }));
+  await page.route("**/__solomon/provider-quotas", route => route.fulfill({ json: {providers: [{provider: 'ChatGPT Sub', bars: [{label: 'Banked resets', hidePercent: true, availableResets: available}]}]} }));
   await page.route("**/__solomon/provider-quotas/reset", async route => {
     requests.push(route.request().postDataJSON());
     if (requests.length === 1) await route.fulfill({status: 502, json: {error: 'Temporary failure'}});

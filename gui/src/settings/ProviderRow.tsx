@@ -1,7 +1,9 @@
 import "./provider-actions.css";
 import { ProviderIcon } from "../home/ModelControl";
 import { BankedResetButton } from "../home/BankedResetButton";
+import { quotaValue } from "../home/quotaPace";
 import { QuotaTrack } from "../home/QuotaTrack";
+import { upcomingReset } from "../home/quotaReset";
 import { liveQuotaDetail, type ProviderCatalog, type ProviderQuota } from "../projects/projects";
 export function ProviderRow({
   onRemove,
@@ -21,6 +23,7 @@ export function ProviderRow({
   onQuotaUpdated: (quotas: ProviderQuota[]) => void;
 }) {
   const bars = quota?.bars ?? [];
+  const reset = upcomingReset(quota, quotaNow);
   const hasQuota = bars.length > 0 || Boolean(quota?.error);
   const canRelogin = Boolean(quota?.canRelogin) && Boolean(reloginKind(provider.provider));
   return (
@@ -53,9 +56,9 @@ export function ProviderRow({
             <div className="settings-provider-quota-bar" key={bar.label}>
               <div className="settings-provider-quota-label">
                 <span>{bar.label}{bar.detail ? ` · ${liveQuotaDetail(bar.detail, quotaNow)}` : ""}</span>
-                {bar.hidePercent ? null : <span>{Math.round(bar.percent)}%</span>}
+                {quotaValue(bar) ? <span>{quotaValue(bar)}</span> : null}
               </div>
-              {bar.hidePercent ? null : <QuotaTrack bar={bar} now={quotaNow} />}
+              {bar.hidePercent ? null : <QuotaTrack bar={bar} now={quotaNow} reset={reset?.bar === bar ? reset : null} />}
               {(bar.availableResets ?? 0) > 0 ? <BankedResetButton provider={provider.provider} available={bar.availableResets!} onUpdated={onQuotaUpdated} /> : null}
             </div>
           ))}

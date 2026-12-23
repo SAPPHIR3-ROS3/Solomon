@@ -436,6 +436,7 @@ type QuotaBarForTest struct {
 	Percent         float64
 	Detail          string
 	ResetsAt        int64
+	ExpiresAt       int64
 	WindowSeconds   int64
 }
 
@@ -444,7 +445,7 @@ func QuotaBarsForTest(payload any, kind string) []QuotaBarForTest {
 	bars := quotaBarsFromPayload(payload, kind)
 	out := make([]QuotaBarForTest, len(bars))
 	for i, bar := range bars {
-		out[i] = QuotaBarForTest{Label: bar.Label, Percent: bar.Percent, Detail: bar.Detail, AvailableResets: bar.AvailableResets, ResetsAt: bar.ResetsAt, WindowSeconds: bar.WindowSeconds}
+		out[i] = QuotaBarForTest{Label: bar.Label, Percent: bar.Percent, Detail: bar.Detail, AvailableResets: bar.AvailableResets, ResetsAt: bar.ResetsAt, ExpiresAt: bar.ExpiresAt, WindowSeconds: bar.WindowSeconds}
 	}
 	return out
 }

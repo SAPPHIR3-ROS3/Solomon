@@ -15,6 +15,8 @@
   --color-success: #237a52;
   --color-quota-over: #e5605c;
   --color-quota-spare: #3fb27a;
+  --color-quota-reset: #f0b44c;
+  --color-quota-announced: #b79cf5;
   --color-info: #286c9f;
   --focus-ring: #86c9f2;
 }

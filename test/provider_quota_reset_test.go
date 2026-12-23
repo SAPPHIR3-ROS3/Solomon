@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/quota"
 )
@@ -57,5 +58,20 @@ func TestChatGPTBankedResetAvailabilityIsStructured(t *testing.T) {
 		if len(bars) != 1 || bars[0].AvailableResets != count {
 			t.Fatalf("unexpected reset availability: %#v", bars)
 		}
+	}
+}
+
+func TestChatGPTBankedResetExposesNearestExpiry(t *testing.T) {
+	bars := quota.QuotaBarsForTest(map[string]any{"available_count": 2.0, "credits": []any{
+		map[string]any{"status": "available", "expires_at": "2099-06-01T12:00:00Z"},
+		map[string]any{"status": "available", "expires_at": "2099-01-15T12:00:00Z"},
+		map[string]any{"status": "used", "expires_at": "2099-01-01T12:00:00Z"},
+	}}, "chatgpt-resets")
+	want := time.Date(2099, 1, 15, 12, 0, 0, 0, time.UTC).UnixMilli()
+	if len(bars) != 1 || bars[0].ExpiresAt != want {
+		t.Fatalf("unexpected expiry: %#v, want %d", bars, want)
+	}
+	if bars = quota.QuotaBarsForTest(map[string]any{"available_count": 2.0}, "chatgpt-resets"); bars[0].ExpiresAt != 0 {
+		t.Fatalf("unknown expiry must stay empty: %#v", bars)
 	}
 }

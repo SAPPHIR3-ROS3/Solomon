@@ -71,8 +71,8 @@ func TestClaudeBankedResetAvailability(t *testing.T) {
 		available           int
 		shown               bool
 	}{
-		{"usable", claudeResetBlock, "3 available · 2 not usable now · nearest expires ", 3, true},
-		{"none", `{"eligible":true,"grants":[]}`, "0 available", 0, true},
+		{"usable", claudeResetBlock, "nearest expires ", 3, true},
+		{"none", `{"eligible":true,"grants":[]}`, "", 0, true},
 		{"ineligible", `{"eligible":false,"ineligible_reason":"surface","grants":[]}`, "", 0, false},
 		{"malformed", `{"eligible":true,"grants":"none"}`, "", 0, false},
 		{"missing", `null`, "", 0, false},
@@ -89,8 +89,15 @@ func TestClaudeBankedResetAvailability(t *testing.T) {
 				}
 				return
 			}
-			if len(bars) != 2 || bars[1].Label != "Banked resets" || bars[1].AvailableResets != test.available || !strings.HasPrefix(bars[1].Detail, test.detail) {
+			if len(bars) != 2 || bars[1].Label != "Banked resets" || bars[1].AvailableResets != test.available || !strings.HasPrefix(bars[1].Detail, test.detail) || strings.Contains(bars[1].Detail, "Full reset") || strings.HasSuffix(bars[1].Detail, " · 2 not usable now") != (test.available > 0) {
 				t.Fatalf("unexpected bars: %#v", bars)
+			}
+			var expires int64
+			if test.available > 0 {
+				expires = time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC).UnixMilli()
+			}
+			if bars[1].ExpiresAt != expires {
+				t.Fatalf("ExpiresAt = %d, want %d", bars[1].ExpiresAt, expires)
 			}
 		})
 	}

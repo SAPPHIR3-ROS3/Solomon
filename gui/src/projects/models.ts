@@ -1,3 +1,4 @@
+import { announcedResetFromPayload, type AnnouncedReset } from "./announcedReset";
 import { reportGUIError } from "../diagnostics";
 import { reasoningFromPayload, type ReasoningCapability } from "./reasoning";
 import { getJSON, jsonErrorMessage, readJSON, sendJSON } from "../platform";
@@ -97,6 +98,7 @@ export type ModelCatalog = {
 export type QuotaBar = {
   availableResets?: number;
   detail?: string;
+  expiresAt?: number;
   hidePercent?: boolean;
   label: string;
   percent: number;
@@ -105,6 +107,7 @@ export type QuotaBar = {
 };
 
 export type ProviderQuota = {
+  announcedReset?: AnnouncedReset;
   bars: QuotaBar[];
   canRelogin: boolean;
   error: string;
@@ -171,15 +174,16 @@ function providerQuotasFromPayload(payload: unknown): ProviderQuota[] {
           const hidePercent = "hidePercent" in bar && bar.hidePercent === true;
           const availableResets = "availableResets" in bar && typeof bar.availableResets === "number" ? Math.max(0, Math.floor(bar.availableResets)) : 0;
           const resetsAt = "resetsAt" in bar && typeof bar.resetsAt === "number" ? bar.resetsAt : undefined;
+          const expiresAt = "expiresAt" in bar && typeof bar.expiresAt === "number" ? bar.expiresAt : undefined;
           const windowSeconds = "windowSeconds" in bar && typeof bar.windowSeconds === "number" ? bar.windowSeconds : undefined;
-          return [{ detail, hidePercent, label: bar.label, percent, availableResets, resetsAt, windowSeconds }];
+          return [{ detail, hidePercent, label: bar.label, percent, availableResets, expiresAt, resetsAt, windowSeconds }];
         })
       : [];
-    return [{ canRelogin: "canRelogin" in entry && entry.canRelogin === true, provider: entry.provider, error: "error" in entry && typeof entry.error === "string" ? entry.error : "", bars }];
+    return [{ announcedReset: "announcedReset" in entry ? announcedResetFromPayload(entry.announcedReset) : undefined, canRelogin: "canRelogin" in entry && entry.canRelogin === true, provider: entry.provider, error: "error" in entry && typeof entry.error === "string" ? entry.error : "", bars }];
   });
 }
 
-function formatQuotaCountdown(seconds: number): string {
+export function formatQuotaCountdown(seconds: number): string {
   if (seconds < 60) return `in ${seconds}s`;
   const minutesTotal = Math.floor(seconds / 60);
   if (minutesTotal < 60) return `in ${minutesTotal}m`;

@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	"io"
 	"net/http"
@@ -18,6 +17,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	claudeint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/claude"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/quota/announced"
 )
 
 type apiQuotaBar struct {
@@ -26,18 +26,22 @@ type apiQuotaBar struct {
 	Percent         float64 `json:"percent"`
 	Detail          string  `json:"detail,omitempty"`
 	HidePercent     bool    `json:"hidePercent,omitempty"`
+	ExpiresAt       int64   `json:"expiresAt,omitempty"`
 	ResetsAt        int64   `json:"resetsAt,omitempty"`
 	WindowSeconds   int64   `json:"windowSeconds,omitempty"`
 }
 
 type apiProviderQuota struct {
-	Provider   string        `json:"provider"`
-	Error      string        `json:"error,omitempty"`
-	CanRelogin bool          `json:"canRelogin,omitempty"`
-	Bars       []apiQuotaBar `json:"bars,omitempty"`
+	Provider       string           `json:"provider"`
+	Error          string           `json:"error,omitempty"`
+	CanRelogin     bool             `json:"canRelogin,omitempty"`
+	Bars           []apiQuotaBar    `json:"bars,omitempty"`
+	AnnouncedReset *announced.Reset `json:"announcedReset,omitempty"`
 	// rateLimited marks a wait imposed by the provider, which signing in again cannot fix.
 	rateLimited bool
 }
+
+var announcedResets announced.Cache
 
 var providerQuotaHTTPClient = &http.Client{Transport: networkhttp.NewDefaultTransport(), Timeout: 15 * time.Second}
 
@@ -64,6 +68,9 @@ func HandleQuotas(w http.ResponseWriter, r *http.Request) {
 		q := loadProviderQuota(r.Context(), cfg, &p)
 		q.Provider = p.Name
 		q.CanRelogin = (p.IsChatGPTSub() || p.IsClaudeSub() || p.IsCursorSub()) && !q.rateLimited && strings.TrimSpace(q.Error) != ""
+		if p.IsChatGPTSub() {
+			q.AnnouncedReset = announcedResets.Current(providerQuotaHTTPClient, time.Now())
+		}
 		out.Providers = append(out.Providers, q)
 	}
 	writeJSON(w, http.StatusOK, out)
@@ -327,17 +334,26 @@ func quotaBarsFromChatGPTResetCredits(payload any) []apiQuotaBar {
 		count = float64(available)
 		hasCount = true
 	}
-	detail := fmt.Sprintf("%d available", int64(count))
-	if int64(count) == 1 {
-		detail = "1 available"
+	nearest := nearestAvailableResetCreditExpiry(credits)
+	return []apiQuotaBar{{Label: "Banked resets", Detail: resetExpiryDetail(nearest, int(count)), HidePercent: true, AvailableResets: max(0, int(count)), ExpiresAt: expiryMillis(nearest)}}
+}
+
+func resetExpiryDetail(nearest time.Time, count int) string {
+	if nearest.IsZero() {
+		return ""
 	}
-	if nearest := nearestAvailableResetCreditExpiry(credits); !nearest.IsZero() {
-		detail += " · nearest expires " + nearest.Local().Format("2006-01-02 15:04")
-		if seconds := time.Until(nearest).Seconds(); seconds > 0 {
-			detail += " (" + formatDuration(int64(seconds)) + ")"
-		}
+	detail := "expires "
+	if count > 1 {
+		detail = "nearest expires "
 	}
-	return []apiQuotaBar{{Label: "Banked resets", Detail: detail, HidePercent: true, AvailableResets: max(0, int(count))}}
+	return detail + nearest.Local().Format("2006-01-02 15:04") + " (" + formatDuration(int64(time.Until(nearest).Seconds())) + ")"
+}
+
+func expiryMillis(at time.Time) int64 {
+	if at.IsZero() {
+		return 0
+	}
+	return at.UnixMilli()
 }
 
 func resetCreditsBlock(payload any) map[string]any {
