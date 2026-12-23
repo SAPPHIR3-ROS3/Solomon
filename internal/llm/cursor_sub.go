@@ -61,11 +61,8 @@ func (b *cursorSubBackend) mintCursorAgentKey(ctx context.Context) (string, erro
 	if err != nil {
 		return "", fmt.Errorf("Cursor subscription API key: %w", err)
 	}
-	b.provider.APIKey = key
-	if b.cfg != nil {
-		if err := config.Save(b.cfg); err != nil {
-			return "", fmt.Errorf("save Cursor subscription API key: %w", err)
-		}
+	if err := config.UpdateCursorCredentials(b.cfg, b.provider, func(target *config.Provider) { target.APIKey = key }); err != nil {
+		return "", fmt.Errorf("save Cursor subscription API key: %w", err)
 	}
 	return key, nil
 }

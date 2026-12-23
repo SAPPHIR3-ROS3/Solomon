@@ -124,9 +124,6 @@ func newOpenAIClient(ctx context.Context, cfg *config.Root, p *config.Provider, 
 	if p.IsChatGPTSub() && cfg != nil {
 		if ep := config.ProviderByName(cfg, p.Name); ep != nil {
 			ep.BaseURL = p.BaseURL
-			if err := config.Save(cfg); err != nil {
-				logging.Log(logging.WARNING_LOG_LEVEL, "save config after ChatGPT Sub base URL update failed", logging.LogOptions{Params: map[string]any{"err": err.Error(), "provider": p.Name}})
-			}
 		}
 	}
 	bearer, err := config.ResolveProviderBearer(ctx, cfg, p)

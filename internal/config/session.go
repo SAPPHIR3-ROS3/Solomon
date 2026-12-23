@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
 	cursorauth "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/cursor"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 )
 
 func ApplyCursorOAuthTokens(p *Provider, t cursorauth.TokenSet) {
@@ -110,12 +112,34 @@ func resolveCursorSessionBearer(ctx context.Context, r *Root, p *Provider) (stri
 		logging.Log(logging.ERROR_LOG_LEVEL, "Cursor OAuth token refresh failed", logging.LogOptions{Params: map[string]any{"provider": p.Name, "err": err.Error()}})
 		return "", fmt.Errorf("Cursor token refresh: %w", err)
 	}
-	ApplyCursorOAuthTokens(p, tokens)
-	if r != nil {
-		if err := Save(r); err != nil {
-			logging.Log(logging.ERROR_LOG_LEVEL, "save config after Cursor OAuth refresh failed", logging.LogOptions{Params: map[string]any{"provider": p.Name, "err": err.Error()}})
-			return "", err
-		}
+	if err := UpdateCursorCredentials(r, p, func(target *Provider) { ApplyCursorOAuthTokens(target, tokens) }); err != nil {
+		logging.Log(logging.ERROR_LOG_LEVEL, "save config after Cursor OAuth refresh failed", logging.LogOptions{Params: map[string]any{"provider": p.Name, "err": err.Error()}})
+		return "", err
 	}
 	return tokens.AccessToken, nil
+}
+
+func UpdateCursorCredentials(root *Root, provider *Provider, apply func(*Provider)) error {
+	kind := provider.EffectiveAuthKind()
+	apply(provider)
+	if root == nil {
+		return nil
+	}
+	if target := ProviderByName(root, provider.Name); target != nil && target != provider {
+		apply(target)
+	}
+	path, err := paths.ConfigPath()
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		return Save(root)
+	}
+	_, err = updateConfig(func(latest *Root) error {
+		if target := ProviderByName(latest, provider.Name); target != nil && target.EffectiveAuthKind() == kind {
+			apply(target)
+		}
+		return nil
+	})
+	return err
 }
