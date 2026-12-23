@@ -4,9 +4,9 @@ import { z } from "zod";
 import { nextAction, plainText, type Action, type Block, type ChatMessage, type ToolCall } from "./history.ts";
 import { ClaudeRateLimitError, isClaudeLimitNotice } from "./rateLimit.ts";
 import { TurnUsage } from "./usage.ts";
-import type { Completion, ToolDefinition } from "./server.ts";
+import type { Completion, PlanUsage, ToolDefinition } from "./server.ts";
 
-type Query = AsyncIterable<Record<string, any>> & { supportedModels(): Promise<Array<{ value: string; resolvedModel?: string; supportsEffort?: boolean; supportedEffortLevels?: string[] }>>; return(value?: unknown): Promise<unknown> };
+type Query = AsyncIterable<Record<string, any>> & { supportedModels(): Promise<Array<{ value: string; resolvedModel?: string; supportsEffort?: boolean; supportedEffortLevels?: string[] }>>; usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET(opts: { skipBehaviors: boolean }): Promise<PlanUsage>; return(value?: unknown): Promise<unknown> };
 type Event = { kind: "sdk"; message: Record<string, any> } | { kind: "tool"; call: ToolCall };
 
 const maxSessions = 8;
@@ -261,16 +261,25 @@ export class ClaudeRunner {
   }
   async models(): Promise<string[]> {
     if (this.modelNames) return this.modelNames;
+    const models = await this.ask("Claude model discovery timed out", (live) => live.supportedModels());
+    // The newest models are listed only as aliases ("opus", "sonnet"); their concrete IDs live in resolvedModel.
+    this.modelEntries = models.map((model) => ({ id: model.resolvedModel || model.value, supported_reasoning_levels: model.supportedEffortLevels ?? (model.supportsEffort === false ? [] : undefined) }));
+    this.modelNames = [...new Set(models.map((model) => model.resolvedModel || model.value).filter(Boolean))];
+    return this.modelNames;
+  }
+  async planUsage(): Promise<PlanUsage> {
+    const usage = await this.ask("Claude usage timed out", (live) => live.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true }));
+    return { subscription_type: usage.subscription_type, rate_limits_available: usage.rate_limits_available, rate_limits: usage.rate_limits };
+  }
+  private async ask<T>(timeout: string, request: (live: Query) => Promise<T>): Promise<T> {
     const input = new PushStream<Record<string, unknown>>();
     const abort = new AbortController();
     const live = query({ prompt: input as AsyncIterable<any>, options: options(this.executable, "", "", abort) }) as Query;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const models = await Promise.race([live.supportedModels(), new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Claude model discovery timed out")), 30000))]);
-      // The newest models are listed only as aliases ("opus", "sonnet"); their concrete IDs live in resolvedModel.
-      this.modelEntries = models.map((model) => ({ id: model.resolvedModel || model.value, supported_reasoning_levels: model.supportedEffortLevels ?? (model.supportsEffort === false ? [] : undefined) }));
-      this.modelNames = [...new Set(models.map((model) => model.resolvedModel || model.value).filter(Boolean))];
-      return this.modelNames;
+      return await Promise.race([request(live), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(timeout)), 30000); })]);
     } finally {
+      clearTimeout(timer);
       abort.abort();
       input.end();
       await live.return();

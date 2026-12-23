@@ -93,6 +93,13 @@ func TestClaudeCLIStatusAndLoginUseSubscription(t *testing.T) {
 	}
 	t.Setenv("PATH", bin)
 	t.Setenv("HOME", t.TempDir())
+	setSolomonHome(t, t.TempDir())
+	if err := os.MkdirAll(filepath.Dir(claude.UsageCachePath()), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(claude.UsageCachePath(), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("ANTHROPIC_API_KEY", "must-not-reach-cli")
 	// Windows reads environment names case-insensitively, so other spellings must not leak either.
 	t.Setenv("anthropic_api_key", "must-not-reach-cli")
@@ -102,6 +109,9 @@ func TestClaudeCLIStatusAndLoginUseSubscription(t *testing.T) {
 	}
 	if err := claude.Login(t.Context(), strings.NewReader(""), io.Discard); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := os.Stat(claude.UsageCachePath()); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("login kept the previous account's usage: %v", err)
 	}
 	status, err = claude.Status(t.Context())
 	if err != nil || !status.Subscription() || status.Email != "a@b.c" {

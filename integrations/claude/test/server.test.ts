@@ -178,3 +178,19 @@ test("slow streaming completions open early with empty chunks and report late er
     await once(server, "close");
   }
 });
+
+test("sidecar serves plan usage only to authorized callers", async () => {
+  const usage = { subscription_type: "pro", rate_limits_available: true, rate_limits: { five_hour: { utilization: 24, resets_at: null } } };
+  const server = createSidecar("secret", { ...runner(), async planUsage() { return usage; } });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  try {
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("no port");
+    assert.equal((await request(address.port, "wrong", "/v1/usage")).status, 401);
+    assert.deepEqual(JSON.parse((await request(address.port, "secret", "/v1/usage")).text), usage);
+  } finally {
+    server.close();
+    await once(server, "close");
+  }
+});

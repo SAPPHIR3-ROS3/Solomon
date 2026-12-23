@@ -442,7 +442,10 @@ type QuotaBarForTest struct {
 
 // QuotaBarsForTest exposes the pure parser to external package tests.
 func QuotaBarsForTest(payload any, kind string) []QuotaBarForTest {
-	bars := quotaBarsFromPayload(payload, kind)
+	return quotaBarsForTest(quotaBarsFromPayload(payload, kind))
+}
+
+func quotaBarsForTest(bars []apiQuotaBar) []QuotaBarForTest {
 	out := make([]QuotaBarForTest, len(bars))
 	for i, bar := range bars {
 		out[i] = QuotaBarForTest{Label: bar.Label, Percent: bar.Percent, Detail: bar.Detail, AvailableResets: bar.AvailableResets, ResetsAt: bar.ResetsAt, ExpiresAt: bar.ExpiresAt, WindowSeconds: bar.WindowSeconds}

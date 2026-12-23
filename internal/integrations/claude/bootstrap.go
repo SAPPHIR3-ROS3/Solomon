@@ -263,5 +263,8 @@ func Login(ctx context.Context, in io.Reader, out io.Writer) error {
 	if !status.Subscription() {
 		return fmt.Errorf("official Claude CLI login did not produce a Claude subscription session")
 	}
+	if path := UsageCachePath(); path != "" {
+		_ = os.Remove(path)
+	}
 	return nil
 }

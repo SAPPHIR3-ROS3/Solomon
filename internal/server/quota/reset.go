@@ -48,7 +48,7 @@ func HandleQuotaReset(w http.ResponseWriter, r *http.Request) {
 				writeAPIError(w, http.StatusUnauthorized, err)
 				return
 			}
-			code, err := claudeUsage.consumeReset(r.Context(), providerQuotaHTTPClient, bearer, input.IdempotencyKey, time.Now())
+			code, err := claudeResets.consume(r.Context(), providerQuotaHTTPClient, bearer, input.IdempotencyKey, time.Now())
 			if err != nil {
 				writeAPIError(w, http.StatusBadGateway, err)
 				return

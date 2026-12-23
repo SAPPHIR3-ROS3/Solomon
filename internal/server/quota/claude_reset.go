@@ -120,7 +120,7 @@ func quotaBarsFromClaudeResets(payload any) []apiQuotaBar {
 	return []apiQuotaBar{{Label: "Banked resets", Detail: detail, HidePercent: true, AvailableResets: available, ExpiresAt: expiryMillis(nearest)}}
 }
 
-func (c *claudeUsageCache) consumeReset(ctx context.Context, client *http.Client, bearer, key string, now time.Time) (string, error) {
+func (c *claudeResetCache) consume(ctx context.Context, client *http.Client, bearer, key string, now time.Time) (string, error) {
 	if !claudeRequestID.MatchString(key) {
 		return "", errors.New("invalid idempotency key")
 	}
@@ -130,8 +130,8 @@ func (c *claudeUsageCache) consumeReset(ctx context.Context, client *http.Client
 	retry := c.state.Claim != nil && c.state.Claim.Key == key
 	if !retry {
 		if c.state.Grant == "" {
-			if quota := c.loadLocked(ctx, client, bearer, now); quota.Error != "" {
-				return "", errors.New(quota.Error)
+			if _, err := c.loadLocked(ctx, client, bearer, now); err != nil {
+				return "", err
 			}
 		}
 		if c.state.Grant == "" {
@@ -166,6 +166,7 @@ func (c *claudeUsageCache) consumeReset(ctx context.Context, client *http.Client
 	}
 	c.state.Claim, c.state.Grant, c.state.Bars, c.state.FetchedAt = nil, "", nil, time.Time{}
 	_ = c.save()
+	claudeUsage.invalidate()
 	return code, err
 }
 
@@ -221,5 +222,5 @@ func claudeAccountJSON(ctx context.Context, client *http.Client, method, path, b
 }
 
 func ConsumeClaudeResetForTest(ctx context.Context, client *http.Client, bearer, key string, now time.Time) (string, error) {
-	return claudeUsage.consumeReset(ctx, client, bearer, key, now)
+	return claudeResets.consume(ctx, client, bearer, key, now)
 }

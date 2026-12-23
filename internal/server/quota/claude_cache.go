@@ -15,21 +15,13 @@ import (
 	"sync"
 	"time"
 
+	claudeint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/claude"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 )
 
-const (
-	claudeUsageURL        = claudeAPIBaseURL + "/api/oauth/usage?" + claudeResetProgram + "=1&skip_spend=1"
-	claudeUsageSchema     = 4
-	claudeUsageTTL        = 20 * time.Minute
-	claudeUsageMaxBackoff = time.Hour
-	// Bars older than this are shown together with the time they were read.
-	claudeUsageStaleAfter = 30 * time.Minute
-)
+const claudeResetsURL = claudeAPIBaseURL + "/api/oauth/usage?" + claudeResetProgram + "=1&skip_spend=1"
 
-// claudeUsageState is kept on disk so restarts and other Solomon processes share one request budget.
-type claudeUsageState struct {
-	Schema    int               `json:"schema"`
+type claudeResetState struct {
 	Token     string            `json:"token"`
 	Bars      []apiQuotaBar     `json:"bars,omitempty"`
 	FetchedAt time.Time         `json:"fetched_at"`
@@ -39,53 +31,68 @@ type claudeUsageState struct {
 	Claim     *claudeResetClaim `json:"claim,omitempty"`
 }
 
-type claudeUsageCache struct {
+type claudeResetCache struct {
 	mu    sync.Mutex
-	state claudeUsageState
+	state claudeResetState
 }
 
-var claudeUsage claudeUsageCache
+var claudeResets claudeResetCache
 
-func claudeUsagePath() string {
+func claudeResetsPath() string {
 	home, err := paths.SolomonHome()
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(home, "cache", "claude-usage.json")
+	return filepath.Join(home, "cache", "claude-resets.json")
+}
+
+func withClaudeResets(ctx context.Context, quota apiProviderQuota) apiProviderQuota {
+	if len(quota.Bars) == 0 {
+		return quota
+	}
+	bearer, err := claudeint.AccessToken(ctx)
+	if err == nil {
+		var bars []apiQuotaBar
+		bars, err = claudeResets.load(ctx, providerQuotaHTTPClient, bearer, time.Now())
+		quota.Bars = replaceOrAppendQuotaBars(quota.Bars, bars)
+	}
+	if err != nil && quota.Error == "" {
+		quota.Error, quota.noRelogin = "Banked resets unavailable: "+err.Error(), true
+	}
+	return quota
 }
 
 // load answers from the cache while it is fresh or the endpoint asked to wait, and fetches otherwise.
-func (c *claudeUsageCache) load(ctx context.Context, client *http.Client, bearer string, now time.Time) apiProviderQuota {
+func (c *claudeResetCache) load(ctx context.Context, client *http.Client, bearer string, now time.Time) ([]apiQuotaBar, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.restore(bearer)
 	return c.loadLocked(ctx, client, bearer, now)
 }
 
-func (c *claudeUsageCache) restore(bearer string) {
-	if data, err := os.ReadFile(claudeUsagePath()); err == nil {
-		var saved claudeUsageState
+func (c *claudeResetCache) restore(bearer string) {
+	if data, err := os.ReadFile(claudeResetsPath()); err == nil {
+		var saved claudeResetState
 		if json.Unmarshal(data, &saved) == nil {
 			c.state = saved
 		}
 	}
 	sum := sha256.Sum256([]byte(bearer))
 	if token := hex.EncodeToString(sum[:8]); c.state.Token != token {
-		c.state = claudeUsageState{Token: token}
+		c.state = claudeResetState{Token: token}
 	}
 }
 
-func (c *claudeUsageCache) loadLocked(ctx context.Context, client *http.Client, bearer string, now time.Time) apiProviderQuota {
+func (c *claudeResetCache) loadLocked(ctx context.Context, client *http.Client, bearer string, now time.Time) ([]apiQuotaBar, error) {
 	if now.Before(c.state.RetryAt) {
-		return c.state.limited(now)
+		return c.limited()
 	}
-	if age := now.Sub(c.state.FetchedAt); c.state.Schema == claudeUsageSchema && len(c.state.Bars) > 0 && age >= 0 && age < claudeUsageTTL {
-		return apiProviderQuota{Bars: c.state.Bars}
+	if age := now.Sub(c.state.FetchedAt); age >= 0 && age < claudeUsageTTL {
+		return c.state.Bars, nil
 	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, claudeUsageURL, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, claudeResetsURL, nil)
 	if err != nil {
-		return apiProviderQuota{Error: err.Error()}
+		return nil, err
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", quotaUserAgent("claude"))
@@ -94,69 +101,45 @@ func (c *claudeUsageCache) loadLocked(ctx context.Context, client *http.Client, 
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return apiProviderQuota{Error: err.Error()}
+		return nil, err
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode == http.StatusTooManyRequests {
 		c.state.Failures++
-		c.state.RetryAt = now.Add(claudeUsageBackoff(resp.Header.Get("Retry-After"), c.state.Failures, now))
+		c.state.RetryAt = now.Add(claudeResetBackoff(resp.Header.Get("Retry-After"), c.state.Failures, now))
 		_ = c.save()
-		return c.state.limited(now)
+		return c.limited()
 	}
 	if err != nil {
-		return apiProviderQuota{Error: err.Error()}
+		return nil, err
 	}
 	if resp.StatusCode != http.StatusOK {
-		return apiProviderQuota{Error: quotaErrorFromBody(resp.Status, body)}
+		return nil, errors.New(quotaErrorFromBody(resp.Status, body))
 	}
 	var payload any
 	if err := json.Unmarshal(body, &payload); err != nil {
-		return apiProviderQuota{Error: err.Error()}
+		return nil, err
 	}
-	bars := quotaBarsFromPayload(payload, "claude")
-	if len(bars) == 0 {
-		return apiProviderQuota{Error: "quota fields missing"}
-	}
-	c.state = claudeUsageState{Schema: claudeUsageSchema, Token: c.state.Token, Bars: bars, FetchedAt: now, Grant: claudeNextGrant(payload), Claim: c.state.Claim}
+	c.state = claudeResetState{Token: c.state.Token, Bars: quotaBarsFromClaudeResets(payload), FetchedAt: now, Grant: claudeNextGrant(payload), Claim: c.state.Claim}
 	_ = c.save()
-	return apiProviderQuota{Bars: bars}
+	return c.state.Bars, nil
 }
 
-func (c *claudeUsageCache) save() error {
-	path := claudeUsagePath()
-	if path == "" {
-		return errors.New("Solomon home is not available")
-	}
-	data, err := json.Marshal(c.state)
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	return os.WriteFile(path, data, 0o600)
+func (c *claudeResetCache) save() error {
+	return saveClaudeState(claudeResetsPath(), c.state)
 }
 
-func (s claudeUsageState) limited(now time.Time) apiProviderQuota {
-	next := s.RetryAt.Local().Format("15:04")
-	if len(s.Bars) == 0 {
-		return apiProviderQuota{Error: "Claude is limiting usage checks. Next check after " + next + ".", rateLimited: true}
+func (c *claudeResetCache) limited() ([]apiQuotaBar, error) {
+	if !c.state.FetchedAt.IsZero() {
+		return c.state.Bars, nil
 	}
-	quota := apiProviderQuota{Bars: s.Bars, rateLimited: true}
-	if now.Sub(s.FetchedAt) >= claudeUsageStaleAfter {
-		quota.Error = "Usage as of " + s.FetchedAt.Local().Format("2006-01-02 15:04") + ". Claude is limiting usage checks; next check after " + next + "."
-	}
-	return quota
+	return nil, errors.New("Claude is limiting these checks. Next check after " + c.state.RetryAt.Local().Format("15:04") + ".")
 }
 
-// claudeUsageBackoff honors Retry-After, and never retries sooner than an exponential delay.
-func claudeUsageBackoff(retryAfter string, failures int, now time.Time) time.Duration {
-	delay := claudeUsageTTL
-	for i := 1; i < failures && delay < claudeUsageMaxBackoff; i++ {
-		delay *= 2
-	}
-	delay = min(delay, claudeUsageMaxBackoff)
+// claudeResetBackoff honors Retry-After, and never retries sooner than an exponential delay.
+func claudeResetBackoff(retryAfter string, failures int, now time.Time) time.Duration {
+	delay := claudeBackoff(claudeUsageTTL, failures)
 	retryAfter = strings.TrimSpace(retryAfter)
 	if seconds, err := strconv.Atoi(retryAfter); err == nil {
 		return max(delay, time.Duration(seconds)*time.Second)
@@ -167,18 +150,7 @@ func claudeUsageBackoff(retryAfter string, failures int, now time.Time) time.Dur
 	return delay
 }
 
-// ClaudeUsageForTest loads Claude usage through client at the given time.
-func ClaudeUsageForTest(ctx context.Context, client *http.Client, bearer string, now time.Time) (bars []QuotaBarForTest, message string) {
-	quota := claudeUsage.load(ctx, client, bearer, now)
-	for _, bar := range quota.Bars {
-		bars = append(bars, QuotaBarForTest{Label: bar.Label, Percent: bar.Percent, Detail: bar.Detail})
-	}
-	return bars, quota.Error
-}
-
-// ResetClaudeUsageForTest drops the in-memory state, as a restart does.
-func ResetClaudeUsageForTest() {
-	claudeUsage.mu.Lock()
-	defer claudeUsage.mu.Unlock()
-	claudeUsage.state = claudeUsageState{}
+func ClaudeResetsForTest(ctx context.Context, client *http.Client, bearer string, now time.Time) ([]QuotaBarForTest, error) {
+	bars, err := claudeResets.load(ctx, client, bearer, now)
+	return quotaBarsForTest(bars), err
 }

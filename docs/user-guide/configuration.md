@@ -123,9 +123,11 @@ even pace would have reached by now. More than five points above it, the excess
 turns red with **Slow down**; more than five below, the gap turns green with
 **Go faster**. A full bar is red and reads **Out of usage**.
 
-Claude subscription usage is read at most once every twenty minutes. When Claude
-limits these checks, Solomon keeps showing the last values and waits before asking
-again; this does not affect chats.
+Claude subscription usage comes from the official Agent SDK and the Claude CLI
+login, and is read at most once every twenty minutes. When Claude does not return
+it, Solomon keeps showing the last values and waits before asking again; this does
+not affect chats. The SDK does not report banked resets, so Solomon reads those
+separately, and the usage bars stay available when that check fails.
 
 ```toml
 server_port = 64000

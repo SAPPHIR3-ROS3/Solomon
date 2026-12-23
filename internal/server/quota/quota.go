@@ -37,8 +37,8 @@ type apiProviderQuota struct {
 	CanRelogin     bool             `json:"canRelogin,omitempty"`
 	Bars           []apiQuotaBar    `json:"bars,omitempty"`
 	AnnouncedReset *announced.Reset `json:"announcedReset,omitempty"`
-	// rateLimited marks a wait imposed by the provider, which signing in again cannot fix.
-	rateLimited bool
+	// noRelogin marks an error that signing in again cannot fix.
+	noRelogin bool
 }
 
 var announcedResets announced.Cache
@@ -67,7 +67,7 @@ func HandleQuotas(w http.ResponseWriter, r *http.Request) {
 		}
 		q := loadProviderQuota(r.Context(), cfg, &p)
 		q.Provider = p.Name
-		q.CanRelogin = (p.IsChatGPTSub() || p.IsClaudeSub() || p.IsCursorSub()) && !q.rateLimited && strings.TrimSpace(q.Error) != ""
+		q.CanRelogin = (p.IsChatGPTSub() || p.IsClaudeSub() || p.IsCursorSub()) && !q.noRelogin && strings.TrimSpace(q.Error) != ""
 		if p.IsChatGPTSub() {
 			q.AnnouncedReset = announcedResets.Current(providerQuotaHTTPClient, time.Now())
 		}
@@ -78,12 +78,7 @@ func HandleQuotas(w http.ResponseWriter, r *http.Request) {
 
 func loadProviderQuota(ctx context.Context, cfg *config.Root, p *config.Provider) apiProviderQuota {
 	if p.IsClaudeSub() {
-		// The official CLI owns the login; an unreadable token is reported, not shown as no quota.
-		bearer, err := claudeint.AccessToken(ctx)
-		if err != nil {
-			return apiProviderQuota{Error: "Claude quota unavailable: " + err.Error()}
-		}
-		return claudeUsage.load(ctx, providerQuotaHTTPClient, bearer, time.Now())
+		return withClaudeResets(ctx, claudeUsage.load(ctx, claudeint.ReadPlanUsage, time.Now()))
 	}
 	bearer, err := config.ResolveProviderBearer(ctx, cfg, p)
 	if err != nil {

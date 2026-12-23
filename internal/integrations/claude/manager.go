@@ -60,6 +60,25 @@ func Ensure(ctx context.Context, cwd string) (baseURL, token string, err error) 
 	if running != nil && running.cwd == cwd && health(ctx, running.base, running.token) == nil {
 		return running.base, running.token, nil
 	}
+	return startLocked(ctx, cwd)
+}
+
+// ensureAny reuses the running sidecar whatever its directory, so account requests never
+// replace the one that is serving chats.
+func ensureAny(ctx context.Context) (baseURL, token string, err error) {
+	mu.Lock()
+	defer mu.Unlock()
+	if running != nil && health(ctx, running.base, running.token) == nil {
+		return running.base, running.token, nil
+	}
+	cwd, err := os.UserHomeDir()
+	if err != nil {
+		return "", "", err
+	}
+	return startLocked(ctx, cwd)
+}
+
+func startLocked(ctx context.Context, cwd string) (baseURL, token string, err error) {
 	stopLocked()
 	dir, err := sourceDir(ctx)
 	if err != nil {

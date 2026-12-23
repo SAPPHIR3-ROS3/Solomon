@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/claude"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/quota"
 )
 
@@ -126,7 +127,7 @@ func TestClaudeBankedResetRetryKeepsGrantAndRefreshesUsage(t *testing.T) {
 	}
 	stub.block = strings.Replace(claudeResetBlock, `"next_grant_id":"full"`, `"next_grant_id":"early"`, 1)
 	later := start.Add(6 * time.Minute)
-	quota.ClaudeUsageForTest(context.Background(), client, "fixture", later)
+	quota.ClaudeResetsForTest(context.Background(), client, "fixture", later)
 	quota.ResetClaudeUsageForTest()
 	got, err := quota.ConsumeClaudeResetForTest(context.Background(), client, "fixture", claudeResetKey, later)
 	if err != nil || got != "already_redeemed" {
@@ -136,10 +137,60 @@ func TestClaudeBankedResetRetryKeepsGrantAndRefreshesUsage(t *testing.T) {
 		t.Fatalf("retry changed the claim: %v", stub.claims)
 	}
 	reads := stub.usage
-	quota.ClaudeUsageForTest(context.Background(), client, "fixture", later)
+	quota.ClaudeResetsForTest(context.Background(), client, "fixture", later)
 	if stub.usage != reads+1 {
 		t.Fatal("usage was not refreshed after the reset")
 	}
+}
+
+func TestClaudeBankedResetClearsCachedUsage(t *testing.T) {
+	_, client := newClaudeResetStub(t, claudeResetBlock, `{"result":"reset"}`)
+	reads := 0
+	read := func(context.Context) (claude.PlanUsage, error) {
+		reads++
+		return claude.PlanUsage{Available: true, RateLimits: map[string]any{"five_hour": map[string]any{"utilization": 100.0}}}, nil
+	}
+	now := time.Now()
+	quota.ClaudeUsageForTest(t.Context(), read, now)
+	if _, err := quota.ConsumeClaudeResetForTest(t.Context(), client, "fixture", claudeResetKey, now); err != nil {
+		t.Fatal(err)
+	}
+	quota.ClaudeUsageForTest(t.Context(), read, now)
+	if reads != 2 {
+		t.Fatalf("reads=%d, want fresh usage after the reset", reads)
+	}
+}
+
+func TestClaudeBankedResetChecksHonorRetryAfter(t *testing.T) {
+	setSolomonHome(t, t.TempDir())
+	quota.ResetClaudeUsageForTest()
+	t.Cleanup(quota.ResetClaudeUsageForTest)
+	limits := &claudeResetLimitStub{retryAfter: "1800"}
+	client := &http.Client{Transport: limits}
+	start := time.Now()
+	if _, err := quota.ClaudeResetsForTest(t.Context(), client, "fixture", start); err == nil || !strings.Contains(err.Error(), "limiting") {
+		t.Fatalf("err=%v", err)
+	}
+	quota.ClaudeResetsForTest(t.Context(), client, "fixture", start.Add(29*time.Minute))
+	if limits.calls != 1 {
+		t.Fatalf("calls=%d, want none before Retry-After", limits.calls)
+	}
+	limits.retryAfter = "0"
+	quota.ClaudeResetsForTest(t.Context(), client, "fixture", start.Add(30*time.Minute))
+	quota.ClaudeResetsForTest(t.Context(), client, "fixture", start.Add(69*time.Minute))
+	if limits.calls != 2 {
+		t.Fatalf("calls=%d, want a second wait of 40 minutes", limits.calls)
+	}
+}
+
+type claudeResetLimitStub struct {
+	calls      int
+	retryAfter string
+}
+
+func (s *claudeResetLimitStub) RoundTrip(r *http.Request) (*http.Response, error) {
+	s.calls++
+	return &http.Response{StatusCode: http.StatusTooManyRequests, Header: http.Header{"Retry-After": {s.retryAfter}}, Body: io.NopCloser(strings.NewReader("{}")), Request: r}, nil
 }
 
 func TestClaudeBankedResetWithoutCreditSendsNoClaim(t *testing.T) {

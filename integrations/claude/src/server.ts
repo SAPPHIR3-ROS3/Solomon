@@ -7,9 +7,11 @@ import type { Usage } from "./usage.ts";
 
 export type ToolDefinition = { type?: string; function?: { name?: string; description?: string; parameters?: unknown } };
 export type Completion = { content: string; toolCalls: Array<{ id: string; name: string; arguments: string }>; finishReason: string; usage?: Usage };
+export type PlanUsage = { subscription_type: string | null; rate_limits_available: boolean; rate_limits: Record<string, unknown> | null };
 export type Runner = {
   models(): Promise<string[]>;
   modelCatalog?(): Promise<Array<{ id: string; supported_reasoning_levels?: string[] }>>;
+  planUsage?(): Promise<PlanUsage>;
   complete(input: { model: string; messages: ChatMessage[]; tools: ToolDefinition[]; reasoningEffort?: string; maxOutputTokens?: number }, onDelta: (text: string) => void, signal: AbortSignal): Promise<Completion>;
 };
 
@@ -68,6 +70,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, token: string, 
       const ids = await runner.models();
       return send(res, 200, { object: "list", data: runner.modelCatalog ? await runner.modelCatalog() : ids.map((id) => ({ id, object: "model" })) });
     }
+    if (req.method === "GET" && url.pathname === "/v1/usage" && runner.planUsage) return send(res, 200, await runner.planUsage());
     if (req.method !== "POST" || (url.pathname !== "/v1/chat/completions" && url.pathname !== "/chat/completions")) return send(res, 404, { error: { message: "not found" } });
     const request = JSON.parse(await readBody(req)) as CompletionRequest;
     const controller = new AbortController();
