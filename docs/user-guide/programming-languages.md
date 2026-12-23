@@ -33,9 +33,43 @@ Remote clients use language servers installed on the machine hosting Solomon.
 
 The integration currently supports document synchronization, server diagnostics,
 completion and hover information. Completion, hover and diagnostics can each be
-disabled per language. It does not advertise support for server-initiated workspace
-edits. Go-to-definition, project-wide rename and other refactorings are not exposed
-by this integration yet. Internal highlighting remains enabled in every mode.
+disabled per language. Internal highlighting remains enabled in every mode.
+
+The editor also navigates and renames through the daemon:
+
+| Action | Keys |
+|--------|------|
+| Go to definition | `F12`, `Ctrl`+click (`Cmd`+click on macOS) |
+| List references | `Shift+F12` |
+| Rename symbol | `F2` |
+
+`Alt`+click adds a cursor. References and multiple definitions are listed in a panel
+under the editor; select a line to open it, or press `Esc` to close the panel.
+
+To rename, press `F2`, type the new name and press `Enter` to preview every
+occurrence. Press `Enter` again to apply. The editor saves open files first and
+reloads the changed ones. If the occurrences changed after the preview, the new list
+is shown and nothing is applied. A rename cannot be undone with `Ctrl+Z`; rename
+back, or use Git.
+
+Without a usable language server the same keys use a text search, marked **Text
+search**. It finds names, not symbols, so a rename is only previewed. Definitions
+outside the project, such as a standard library, are named but not opened.
+
+The agent uses the same servers, commands and settings for definitions, references,
+call hierarchies, symbols, diagnostics, renames, formatting and code actions, even
+when no editor is open. The daemon runs one server per project for both. Internal
+fallback also turns the server off for the agent. The completion, hover and
+diagnostics switches apply only to the editor. Starting a server
+follows the chat's Usage level, and its network access follows the Web level.
+See [Language server](../architecture/native-tools.md#language-server).
+
+Without a usable server the agent still gets approximate definitions, references,
+symbols, documentation, signatures, callers and implementations from a text search.
+A rename is then only a preview: the agent checks and edits each occurrence. For
+diagnostics and formatting it is told which installed command to run, such as
+`go vet` or `gofmt`; the command follows the chat's Usage level like any other.
+See [Text fallback](../architecture/native-tools.md#text-fallback).
 
 Server settings and initialization options are JSON objects. Settings are sent in
 `workspace/didChangeConfiguration` and served through `workspace/configuration`.

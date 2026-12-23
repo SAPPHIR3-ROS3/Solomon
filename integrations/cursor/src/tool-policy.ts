@@ -105,6 +105,7 @@ export const DEFERRED_SOLOMON_TOOL_NAMES = new Set([
   "shell",
   "editFile",
   "find",
+  "languageServer",
   "listDir",
   "fetchWeb",
   "webSearch",
@@ -277,7 +278,7 @@ function redirectExtraCorrectionHint(toolName: string): string | null {
     case "generateimage":
       return "Cursor image generation is disabled. Call searchTools, then orchestrate with sdk.GenerateImage.";
     case "readlints":
-      return "Lint diagnostics: use orchestrate; Cursor ReadLints is not available on this host.";
+      return "Lint diagnostics: use orchestrate with sdk.Diagnostics; Cursor ReadLints is not available on this host.";
     case "editnotebook":
       return "Notebook edits: use orchestrate until a dedicated notebook tool ships.";
     case "todowrite":

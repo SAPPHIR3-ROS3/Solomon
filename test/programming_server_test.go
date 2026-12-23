@@ -42,7 +42,8 @@ func TestProgrammingLanguageProcess(t *testing.T) {
 		}
 		if message["method"] == "textDocument/didOpen" {
 			cwd, _ := os.Getwd()
-			response = map[string]any{"jsonrpc": "2.0", "method": "fixture/opened", "params": map[string]any{"cwd": cwd, "document": message["params"]}}
+			document := message["params"].(map[string]any)["textDocument"].(map[string]any)
+			response = map[string]any{"jsonrpc": "2.0", "method": "textDocument/publishDiagnostics", "params": map[string]any{"uri": document["uri"], "diagnostics": []any{map[string]any{"message": cwd}}}}
 		}
 		if response != nil {
 			payload, _ := json.Marshal(response)
@@ -150,13 +151,13 @@ func TestProgrammingLanguageWebSocketUsesProjectAndConfiguredProcess(t *testing.
 	if result["id"] != float64(1) || result["result"] == nil {
 		t.Fatalf("invalid initialize response: %v", result)
 	}
-	if err = connection.WriteJSON(map[string]any{"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": map[string]any{"text": "fixture"}}); err != nil {
+	if err = connection.WriteJSON(map[string]any{"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": map[string]any{"textDocument": map[string]any{"uri": programming.DocumentURI(filepath.Join(workspace, "main.fixture")), "version": 1, "text": "fixture"}}}); err != nil {
 		t.Fatal(err)
 	}
 	if err = connection.ReadJSON(&result); err != nil {
 		t.Fatal(err)
 	}
-	cwd := result["params"].(map[string]any)["cwd"].(string)
+	cwd := result["params"].(map[string]any)["diagnostics"].([]any)[0].(map[string]any)["message"].(string)
 	want, _ := filepath.EvalSymlinks(workspace)
 	if cwd != workspace && cwd != want {
 		t.Fatalf("server used wrong workspace: %q", cwd)

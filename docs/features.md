@@ -264,11 +264,13 @@ Modern shells show ghost-text suggestions from local history; coding-agent REPLs
 
 `readFile`, `editFile` (create/overwrite, patch, delete via `delete: true`, rename/move via `renameTo`), and `find` (glob + regexp) cover filesystem work in build mode today. What remains **(in the future)** is a unified **sandbox** (path jail, symlink/`..` policy) and optional confirmations — not a separate rename tool. See [Security sandbox and path policy (in the future)](#security-sandbox-and-path-policy-in-the-future).
 
-### LSP-backed code intelligence **(initial GUI support)**
+### LSP-backed code intelligence **(GUI and agent)**
 
-The GUI editor connects to installed language servers for document synchronization, diagnostics, completion, and hover. **Programming Languages** settings persist per-language server selection and options in `config.toml`; the editor status bar also offers server selection. Internal syntax highlighting remains available when no server is installed or a connection fails. See [Programming Languages](user-guide/programming-languages.md).
+The GUI editor connects to installed language servers for document synchronization, diagnostics, completion, hover, definitions, references, and rename. **Programming Languages** settings persist per-language server selection and options in `config.toml`; the editor status bar also offers server selection. Internal syntax highlighting remains available when no server is installed or a connection fails. See [Programming Languages](user-guide/programming-languages.md).
 
-Agent-context integration without an open GUI editor, symbols, definitions, references, refactoring, and shared workspace sessions/caching remain future work. The LSP item in [TODO](../TODO.md#1--lsp) therefore remains open.
+The agent uses the same servers without an open editor through the `languageServer` tool: navigation, call and type hierarchies, symbols, diagnostics, renames, formatting and code actions, over sessions kept per project. All servers run in the daemon, which shares them between the editor and the agent. Without a server, a text search gives approximate results, renames are only previewed, and diagnostics and formatting suggest the commands to run. See [Language server](architecture/native-tools.md#language-server).
+
+The editor offers go to definition, references and rename through the same daemon operations, which terminal clients can also call.
 
 ### macOS Cmd+V image paste **(in the future)**
 

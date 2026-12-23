@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	helperinstall "github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
+	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge/tunnel"
 	"os"
@@ -75,6 +76,9 @@ func resolveREPLWorkingDir(args []string) (string, error) {
 
 func main() {
 	useDaemonSecrets(os.Args)
+	if !(len(os.Args) >= 3 && os.Args[1] == "server" && os.Args[2] == "run") {
+		agenttools.LanguageServers = serverruntime.LanguageServersThroughDaemon(servercli.EnsureDaemon)
+	}
 	if len(os.Args) == 3 && os.Args[1] == "install-permission-helper" && os.Args[2] == "--local-test" {
 		if err := helperinstall.LocalTestHelper(context.Background(), os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, err)

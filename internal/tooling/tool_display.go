@@ -33,6 +33,8 @@ func FormatToolDisplayLines(name string, rawArgs json.RawMessage) []string {
 		return formatFindToolDisplayLines(m)
 	case "listDir":
 		return []string{termcolor.ToolHeaderLine("listDir", jsonDisplayString(m["path"]))}
+	case "languageServer":
+		return []string{termcolor.ToolHeaderLine("languageServer", languageServerDisplay(m))}
 	case "tree":
 		return []string{termcolor.ToolHeaderLine("tree", jsonDisplayString(m["path"]))}
 	case "editFile":
@@ -271,6 +273,19 @@ func httpRequestDisplay(m map[string]json.RawMessage) string {
 		method = "GET"
 	}
 	return strings.TrimSpace(method + " " + jsonDisplayString(m["url"]))
+}
+
+func languageServerDisplay(m map[string]json.RawMessage) string {
+	parts := []string{jsonDisplayString(m["action"])}
+	for _, key := range []string{"path", "language", "symbol", "query", "title"} {
+		if value := jsonDisplayString(m[key]); value != "" {
+			parts = append(parts, value)
+		}
+	}
+	if name := jsonDisplayString(m["newName"]); name != "" {
+		parts = append(parts, "→ "+name)
+	}
+	return strings.Join(parts, " ")
 }
 
 func cloakBrowserDisplay(m map[string]json.RawMessage) string {

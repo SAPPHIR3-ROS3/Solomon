@@ -114,6 +114,7 @@ Language and structure:
 Files:
 
 - Inspect with `sdk.ListDir`, `sdk.Tree`, `sdk.Glob`, `sdk.Grep`, `sdk.Stat`, and `sdk.ReadFile`/`sdk.ReadFileLines`. Do not assume a language or guess file names. With `sdk.ReadFileLinesInfo`, stop at the reported line count.
+- For code, prefer the language server to text search when a question is about meaning: `sdk.Definition`, `sdk.References`, `sdk.Callers`, `sdk.Symbols`, `sdk.Diagnostics`, and `sdk.RenameSymbol` for renames across files. Without a server, results are text matches with `Source` "text search": verify them. `sdk.RenameSymbol` then fails: preview with `sdk.LanguageServer` action `rename`, check every occurrence, and edit each one. If diagnostics or formatting fail, run the command named in the error with `sdk.Shell`. For the rest use `sdk.Grep`.
 - For a local edit, read the file, then call `sdk.ReplaceInFile(path, oldText, newText, intent)` with an exact, unambiguous match. For a wider change, transform the text in Go and call `sdk.WriteFile`. Use `sdk.CreateDir`, `sdk.CopyFile`, `sdk.MoveFile`, `sdk.RenameFile`, and `sdk.DeleteFile` for the rest. Never edit through the shell (`sed -i`, heredocs, redirection, inline scripts).
 - Check every mutation error and verify the resulting diff.
 

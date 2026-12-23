@@ -47,6 +47,7 @@ func BuildDeferredToolDump() (string, error) {
 	if err := appendEditFileDump(b); err != nil {
 		return "", err
 	}
+	b.addBlock("languageServer", languageServerDescription, "languageServer(action, path, language string, line, column, endLine, endColumn int, symbol, query, newName, kind, title string, apply bool, limit, timeoutSeconds int, intent string)")
 	if err := b.add(fetchWebDump, webSearchDump); err != nil {
 		return "", err
 	}

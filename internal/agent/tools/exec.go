@@ -95,7 +95,7 @@ func isInternalToolName(name string) bool {
 	case "docsRetrieval", "readChat", "searchCompaction",
 		"createPlan", "editPlan", "buildPlan", "addTodo", "todoList", "checkTodo", "removeTodo", "checkPlan", "deletePlan",
 		"shell", "readFile", "readBigMedia", "generateImage", "listImageModels", "generateVideo", "listVideoModels", "cropImage", "createWidget", "listWidgets", "exportMedia", "analyzePDFFast", "analyzePDFFull", "readPDFPage", "readPDFPages", "searchInPDF", "extractPDFImages", "annotatePDF", "editPDFPages", "mergePDFs", "deletePDFPages", "editFile", "find", "listDir", "tree", "subagent", "fetchWeb", "webSearch",
-		"deepResearch", "researchStatus", "cloakBrowser", "httpRequest", "stat", "copyFile", "createDir",
+		"deepResearch", "researchStatus", "cloakBrowser", "httpRequest", "stat", "copyFile", "createDir", "languageServer",
 		"searchTools", "orchestrate", "settings", "customizeUI", "switchMode", "listSubAgents":
 		return true
 	default:
@@ -228,6 +228,8 @@ func dispatchInternal(ctx context.Context, env *Env, mode string, inv tooling.In
 		return execReadFile(env, inv.Args)
 	case "find":
 		return execFind(ctx, env, inv.Args)
+	case "languageServer":
+		return execLanguageServer(ctx, env, inv.Args)
 	case "listDir":
 		return execListDir(env, inv.Args)
 	case "tree":

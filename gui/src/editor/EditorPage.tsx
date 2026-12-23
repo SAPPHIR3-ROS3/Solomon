@@ -13,7 +13,8 @@ import { GitBranchIcon, CheckIcon, CopyIcon, Chevron } from "./icons";
 import { EditorNotifications } from "./Notifications";
 import { ImagePreview } from "./ImagePreview";
 import { isPreviewFile } from "./previews";
-import { fileIconName } from "../fileIcons";
+import { abbreviateHomePath, baseName, displayWorkspaceName, FileIcon, statusLabel, without } from "./labels";
+import { useSymbols } from "../programming/useSymbols";
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { copyText } from "../chat/chatClipboard";
 import { AsciiBanner } from "../home/Welcome";
@@ -441,6 +442,7 @@ export function EditorPage({ bottomInset, onHome, project, initialFile, onInitia
     }
   }
 
+  const symbols = useSymbols({ projectID: project?.id, openFiles: () => sessionRef.current.files, setFiles, saveFile, openPath: (path) => openFile({ name: baseName(path), path, isDirectory: false }, files.some((file) => file.path === path) ? "replace" : "new") });
   const active = files.find((file) => file.id === activeTabId);
   const fileStatus = useMemo(() => fileBrowserStatuses(git.changes, git.staged), [git]);
   const entryMap = useMemo(() => ({ "": entries, ...children }), [entries, children]);
@@ -477,7 +479,8 @@ export function EditorPage({ bottomInset, onHome, project, initialFile, onInitia
     <main className="editor-workbench">
       {tabMenu.menu}
       {files.length ? <div className="editor-tabs-shell"><nav className="editor-tabs">{files.map((file) => { const state=statusLabel(fileStatus[file.path]); return <div className={`editor-tab status-${state}${file.id === activeTabId ? " active" : ""}`} key={file.id} onDragOver={(event) => { if (draggedTab.current) { event.preventDefault(); event.dataTransfer.dropEffect = "move"; } }} onDrop={(event) => { event.preventDefault(); moveFile(file.id); }}><button className="editor-tab-trigger" draggable title="Drag to reorder; double-click to rename" onDragStart={(event) => { draggedTab.current = file.id; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("application/x-solomon-editor-tab", file.id); }} onDragEnd={() => { draggedTab.current = null; }} onContextMenu={(event) => tabMenu.open(event, { path: file.path, name: baseName(file.path), isDirectory: false })} onKeyDown={(event) => tabMenu.openWithKeyboard(event, { path: file.path, name: baseName(file.path), isDirectory: false })} onDoubleClick={(event) => tabMenu.rename({ path: file.path, name: baseName(file.path), isDirectory: false }, event.currentTarget)} onClick={() => setActiveTabId(file.id)}><FileIcon fileName={baseName(file.path)} /><span>{baseName(file.path)}</span>{file.content !== file.saved ? <i>M</i> : state !== "clean" ? <i>{state[0].toUpperCase()}</i> : null}</button><button className="editor-tab-close" aria-label={`Close ${baseName(file.path)}`} onClick={() => closeFile(file.id)}>×</button></div>; })}</nav></div> : null}
-      {active ? <><div className="editor-breadcrumb"><FileIcon fileName={baseName(active.path)} />{active.path.split("/").map((part, index) => <span key={`${part}-${index}`}>{part}</span>)}<button aria-label="Copy relative file path" title="Copy relative file path" className="editor-path-copy" type="button" onClick={() => void copyText(active.path)}><CopyIcon /></button><div className="editor-document-controls" ref={setDocumentToolbarHost} /><button aria-label="Save file" className="editor-save" disabled={isPreviewFile(active.path) || active.content === active.saved} onClick={() => void saveFile(active.path, active.content)} type="button">Save</button></div>{isPdfFile(active.path) ? <Suspense fallback={<p role="status">Loading PDF viewer…</p>}><PdfPreview key={active.path} projectID={project.id} path={active.path} /></Suspense> : isPreviewFile(active.path) ? <ImagePreview key={`${project.id}:${active.path}`} projectID={project.id} path={active.path} /> : <DocumentView toolbarHost={documentToolbarHost} statusBar={languageStatusHost} projectID={project.id} key={active.id} viewState={viewsRef.current[active.id]} onViewState={(state) => { viewsRef.current[active.id] = state; if (project) storeEditorSession(project.id, sessionRef.current); }} file={active} onCursor={setCursor} onChange={(content) => setFiles((current) => current.map((file) => file.path === active.path ? { ...file, content } : file))} onSave={saveFile} />}</> : <div className="editor-welcome"><AsciiBanner /><strong>{workspaceName}</strong><span>Choose a file from the explorer</span></div>}
+      {active ? <><div className="editor-breadcrumb"><FileIcon fileName={baseName(active.path)} />{active.path.split("/").map((part, index) => <span key={`${part}-${index}`}>{part}</span>)}<button aria-label="Copy relative file path" title="Copy relative file path" className="editor-path-copy" type="button" onClick={() => void copyText(active.path)}><CopyIcon /></button><div className="editor-document-controls" ref={setDocumentToolbarHost} /><button aria-label="Save file" className="editor-save" disabled={isPreviewFile(active.path) || active.content === active.saved} onClick={() => void saveFile(active.path, active.content)} type="button">Save</button></div>{isPdfFile(active.path) ? <Suspense fallback={<p role="status">Loading PDF viewer…</p>}><PdfPreview key={active.path} projectID={project.id} path={active.path} /></Suspense> : isPreviewFile(active.path) ? <ImagePreview key={`${project.id}:${active.path}`} projectID={project.id} path={active.path} /> : <DocumentView toolbarHost={documentToolbarHost} statusBar={languageStatusHost} projectID={project.id} key={active.id} viewState={viewsRef.current[active.id]} onViewState={(state) => { viewsRef.current[active.id] = state; if (project) storeEditorSession(project.id, sessionRef.current); }} file={active} onCursor={setCursor} onChange={(content) => setFiles((current) => current.map((file) => file.path === active.path ? { ...file, content } : file))} onSave={saveFile} onSymbol={symbols.run} />}</> : <div className="editor-welcome"><AsciiBanner /><strong>{workspaceName}</strong><span>Choose a file from the explorer</span></div>}
+      {symbols.element}
       {message ? <div className="editor-save-message">{message}</div> : null}
     </main>
     <footer className="editor-status">
@@ -490,11 +493,4 @@ export function EditorPage({ bottomInset, onHome, project, initialFile, onInitia
       <span className="editor-status-spacer"/>{active && isPreviewFile(active.path) ? <span>{isPdfFile(active.path) ? "PDF" : "Image"} preview · Read only</span> : <><span>Ln {cursor.line}, Col {cursor.column}</span><span>Spaces: 2</span><span>UTF-8</span><div ref={setLanguageStatusHost} className="editor-language-slot" /></>}
       <EditorNotifications /></footer>
   </section></>;
-}
-
-const without=(set:Set<string>,value:string)=>{const next=new Set(set);next.delete(value);return next}; const baseName=(path:string)=>path.split(/[\\/]/).at(-1)??path; const statusLabel=(code="")=>code==="M"?"modified":code==="A"||code==="U"?"added":code==="D"?"deleted":code==="R"?"renamed":"clean";
-function displayWorkspaceName(name:string){return name && name === name.toUpperCase() ? `${name[0]}${name.slice(1).toLowerCase()}` : name;}
-function abbreviateHomePath(path:string){const normalized=path.replace(/\\/g,"/");const home=normalized.match(/^\/(?:Users|home)\/[^/]+(?=\/|$)/)?.[0];return home ? `~${normalized.slice(home.length)}` : path;}
-function FileIcon({ fileName }: { fileName: string }) {
-  return <img className="workspace-file-icon" src={`/vscode-icons/${fileIconName(fileName)}.svg`} alt="" />;
 }

@@ -261,6 +261,15 @@ func toolInput(name string, args map[string]any, raw string) string {
 		}
 		return strings.TrimSpace(method + " " + stringField(args, "url"))
 	}
+	if name == "languageServer" {
+		var parts []string
+		for _, key := range []string{"action", "path", "language", "symbol", "query", "title", "newName"} {
+			if value := stringField(args, key); value != "" {
+				parts = append(parts, value)
+			}
+		}
+		return strings.Join(parts, " ")
+	}
 	keys := []string{"source", "command", "path", "task", "query", "name", "pattern", "url", "id"}
 	for _, key := range keys {
 		if value := stringField(args, key); value != "" {

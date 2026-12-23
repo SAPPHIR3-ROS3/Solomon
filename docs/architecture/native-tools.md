@@ -45,7 +45,7 @@ Built-in OpenAI function tools implemented in Go (plan and build sets), plus rou
 | `createPlan`, `editPlan`, `buildPlan`, todos | agent when `PlanningActive` (or deferred via orchestrate) |
 | `subagent` | agent (native tool_call only; not deferred / orchestrate); optional `roleProvider` + `roleModel` from `[[roles.subagent]]` |
 | `listSubAgents` | agent (lists configured subagent role pool) |
-| `shell`, `readFile`, `editFile`, `find`, `fetchWeb`, `webSearch`, `httpRequest`, `stat`, `copyFile`, `createDir`, skills | deferred (orchestrate / legacy XML) |
+| `shell`, `readFile`, `editFile`, `find`, `fetchWeb`, `webSearch`, `httpRequest`, `stat`, `copyFile`, `createDir`, `languageServer`, skills | deferred (orchestrate / legacy XML) |
 | `generateImage`, `listImageModels`, `cropImage` | deferred (orchestrate / legacy XML); one image per call, default model from `image_model` in config |
 | `generateVideo`, `listVideoModels` | deferred (orchestrate / legacy XML); one video per call, waits for the job, default model from `video_model` in config |
 | `createWidget`, `listWidgets` | deferred (orchestrate / legacy XML); the agent shows a widget by writing its ```` ```widget ```` block in the reply |
@@ -96,6 +96,76 @@ in [Deep research](research.md).
 `sdk.Stat(path, intent)` returns existence, type, size, permission bits and UTC modification time. It inspects symlinks themselves, including broken symlinks. Missing paths return `Exists=false`; other filesystem errors remain errors.
 
 `sdk.CopyFile(path, destination, intent)` copies a regular file, including binary contents, preserving permission bits and creating parent directories. It refuses existing destinations and records checkpoint/file-change information. It does not copy directory trees or preserve ownership and timestamps. `sdk.MoveFile` aliases the existing `sdk.RenameFile`; both use the existing rename operation and refuse existing destinations. Cross-filesystem moves are not supported. `sdk.DeleteFile` already removes a file; it does not recursively delete directories. Discover all signatures through `searchTools`.
+
+## Language server
+
+`languageServer` gives the agent semantic code intelligence without an open editor. It uses the servers and settings of [Programming Languages](../user-guide/programming-languages.md) and is reached through `sdk.LanguageServer(sdk.LanguageRequest{...}, intent)` or its helpers (`Definition`, `References`, `Implementations`, `Callers`, `Hover`, `Symbols`, `WorkspaceSymbols`, `Diagnostics`, `RenameSymbol`).
+
+| Actions | Purpose |
+|---------|---------|
+| `definition`, `declaration`, `typeDefinition`, `implementation`, `references` | Navigate from a symbol |
+| `incomingCalls`, `outgoingCalls`, `supertypes`, `subtypes` | Call and type hierarchies |
+| `hover`, `signature`, `completion` | Types, documentation and candidates at a position |
+| `symbols`, `workspaceSymbols` | Outline of a file, search across the project |
+| `diagnostics` | Errors and warnings of a file, or of up to 50 files in a directory |
+| `rename`, `format`, `codeActions`, `codeAction` | Refactoring; edits are previewed unless `apply` is true |
+| `status` | Languages of the project and the state of their servers |
+
+- **Positions** are 1-based and count characters. A symbol is given as `symbol` plus `line`, as `line` plus `column`, or as `symbol` alone, which selects its declaration in the file.
+- **The daemon owns every server.** The editor, chats, `solomon exec`, ACP clients and the terminal interface use the same sessions; processes other than the daemon send their queries to `POST /__solomon/language-query` and start the daemon if it is off. The calling process keeps the permission checks and applies the edits.
+- **Sessions** belong to a project, server command, settings and permission set. They are reused across calls and chats, stop after 15 idle minutes, and are limited to eight. Before each query the session compares the project with the disk and reports created, changed and deleted files to the server.
+- **Open editors**: a file open in the editor has one copy in the server. Unsaved text takes priority over the disk, for the agent too, and the result says so. Refactoring a file with unsaved changes is refused.
+- **Incomplete results** are marked with `incomplete` while the server is still indexing. `Definition` and the other slice helpers return an error in that case.
+- **Without a server** (none is installed, starts or is allowed) the actions behave as described in [Text fallback](#text-fallback).
+- **Edits** are computed first and checked against the Files boundary. They are applied together, restored if one fails, and recorded in checkpoints and file changes. A code action that runs a server command cannot be previewed.
+- **Permissions**: starting a server is command execution. Usage read only blocks it, Ask first runs it in the sandbox after approval, Ask for execution asks once before starting it on the host, and Full starts it directly. Servers have network access only when Web is open. Full with open Web uses the editor's session. The other levels use it for queries while an editor is attached, because no new command runs; otherwise they get a session of their own.
+
+### Editor and terminal access
+
+`POST /__solomon/language?project=<id>` runs the same operations outside a chat. The body has the fields of `sdk.LanguageRequest` in camel case; `action` is always required. The reply has the fields of `sdk.LanguageResult`, or `error`. The GUI editor uses it for go to definition, references and rename, and any program that can reach the daemon can do the same:
+
+```bash
+curl -s "http://127.0.0.1:<port>/__solomon/language?project=<id>" \
+  -d '{"action":"references","path":"internal/usage/policy.go","symbol":"Check"}'
+```
+
+`GET /__solomon/projects` lists the project ids, and `solomon server status` shows the port. The endpoint acts for the user, not for the agent: chat permissions do not apply, files outside the project are neither read nor changed, and requests from other websites are refused. The daemon runs the operation over the same sessions, so an unsaved file in the editor is seen here too.
+
+Before a query the editor saves its files, sends the last text over the language server connection and waits for the reply to `solomon/synchronize`, so positions always refer to what is on screen.
+
+### Text fallback
+
+When no server can be used, the tool searches the source text instead. The search is part of Solomon, reads only files that the Files level allows, skips ignored files and files over 2 MiB, and needs no approval. It matches names, not meaning: results have `approximate` set, items have the source `text search`, and the note says why the server was not used. A server that is running but fails does not trigger it.
+
+| Action | Without a server |
+|--------|------------------|
+| `definition`, `declaration`, `references` | Declarations or occurrences with the same name, nearest files first |
+| `symbols`, `workspaceSymbols` | Declarations recognized in the text |
+| `hover` | The declaration and the comment above it, or the Python docstring, for the five nearest declarations |
+| `signature` | The same for functions only; a column inside the arguments selects the function being called |
+| `incomingCalls` | Functions that call the name, with the calling lines in `lines`; calls outside a function have no `name` |
+| `implementation` | Types that name the symbol as a parent (`extends`, `implements`, `with`, `:`, Python and Ruby base classes, Rust `impl … for`). Not available in Go and other languages where types do not declare it, nor for methods |
+| `rename` | Preview only, see below |
+| `diagnostics`, `format` | An error that names the commands to run, see below |
+| `typeDefinition`, `outgoingCalls`, `supertypes`, `subtypes`, `completion`, `codeActions`, `codeAction` | The error of the server |
+
+**Rename preview.** Every occurrence of the name is listed with its position, `kind` (`declaration`, `code` or `comment`), old and new name in `text` and `newText`, and the source line in `detail`. `files` lists the files involved. The note counts the occurrences and warns when the new name is already in use. A name declared only as a local variable is searched only in its file. Nothing is written: `apply` returns an error, and so does `RenameSymbol`, which always applies. The procedure is:
+
+1. Call `LanguageServer` with action `rename` and without `apply`.
+2. If `truncated` is set, repeat with a higher `limit`.
+3. Check that each occurrence is the same symbol, because unrelated symbols with the same name are listed too.
+4. Change the confirmed occurrences with `editFile`, which follows the usual permissions and is recorded in checkpoints.
+5. Check the result with the command that `diagnostics` suggests.
+
+**Suggested commands.** Diagnostics and formatting need the language's own tools, such as `go vet`, `tsc`, `cargo check`, `ruff` or `gofmt`. The error names up to three commands per language, written for the project root. The procedure is:
+
+1. Solomon looks for the tools in the project first (`node_modules/.bin`, `.venv`, `vendor/bin`), then in `PATH`, and suggests only installed ones. Tools that need a project file, such as `go.mod` or `tsconfig.json`, are suggested only when it exists. If none is installed, the error lists the usual ones.
+2. The agent runs a command with `shell`. Solomon never runs it by itself, so Usage, Web and Files apply as for any other command.
+3. For `format` the command only shows the changes; with `apply` the error names the command that writes them. Both format the whole file.
+
+Suggested commands never install or download anything. The error names none when Usage is read only or when the user refused to start the server. A running server that does not support diagnostics or formatting gives the same suggestions. For a directory in which only some languages have a server, they are in the note of the result.
+
+The list of commands is in `internal/programming/commands.go`.
 
 ## Subagent roles
 

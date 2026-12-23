@@ -3,10 +3,7 @@ package server
 import (
 	"errors"
 	"net/http"
-	"net/url"
-	"path/filepath"
 	"sort"
-	"strings"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming"
@@ -78,16 +75,5 @@ func handleLanguageDocument(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, 400, err)
 		return
 	}
-	uri := func(path string) string {
-		path = filepath.ToSlash(path)
-		if strings.HasPrefix(path, "//") {
-			host, tail, _ := strings.Cut(strings.TrimPrefix(path, "//"), "/")
-			return (&url.URL{Scheme: "file", Host: host, Path: "/" + tail}).String()
-		}
-		if !strings.HasPrefix(path, "/") {
-			path = "/" + path
-		}
-		return (&url.URL{Scheme: "file", Path: path}).String()
-	}
-	writeJSON(w, 200, map[string]string{"rootUri": uri(root), "uri": uri(target)})
+	writeJSON(w, 200, map[string]string{"rootUri": programming.DocumentURI(root), "uri": programming.DocumentURI(target)})
 }

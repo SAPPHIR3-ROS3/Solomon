@@ -59,8 +59,8 @@ var cursorRedirectExtra = map[string]struct{}{
 var deferredSolomonToolNames = map[string]struct{}{
 	"readFile": {}, "shell": {}, "editFile": {}, "find": {}, "listDir": {},
 	"httpRequest": {}, "stat": {}, "copyFile": {},
-	"createDir": {},
-	"fetchWeb":  {}, "webSearch": {}, "createPlan": {}, "editPlan": {}, "buildPlan": {},
+	"createDir": {}, "languageServer": {},
+	"fetchWeb": {}, "webSearch": {}, "createPlan": {}, "editPlan": {}, "buildPlan": {},
 }
 
 func isBrowserCursorTool(name string) bool {
@@ -156,7 +156,7 @@ func redirectExtraCorrectionHint(toolName string) string {
 	case "generateimage":
 		return "Cursor image generation is disabled. Call searchTools, then orchestrate with sdk.GenerateImage."
 	case "readlints":
-		return "Lint diagnostics: use orchestrate; Cursor ReadLints is not available on this host."
+		return "Lint diagnostics: use orchestrate with sdk.Diagnostics; Cursor ReadLints is not available on this host."
 	case "editnotebook":
 		return "Notebook edits: use orchestrate until a dedicated notebook tool ships."
 	case "todowrite":

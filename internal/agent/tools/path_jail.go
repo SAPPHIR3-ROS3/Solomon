@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -110,6 +111,38 @@ func absoluteProjectPath(root, p string) (string, error) {
 		}
 	}
 	return filepath.Clean(abs), nil
+}
+
+func storedPath(root, path string) string {
+	relative, err := filepath.Rel(root, path)
+	if err != nil || relative == "." || !filepath.IsLocal(relative) {
+		return path
+	}
+	current := root
+	for name := range strings.SplitSeq(relative, string(filepath.Separator)) {
+		entries, err := os.ReadDir(current)
+		if err != nil {
+			return path
+		}
+		current = filepath.Join(current, storedName(current, name, entries))
+	}
+	return current
+}
+
+func storedName(directory, name string, entries []os.DirEntry) string {
+	if slices.ContainsFunc(entries, func(entry os.DirEntry) bool { return entry.Name() == name }) {
+		return name
+	}
+	wanted, err := os.Lstat(filepath.Join(directory, name))
+	if err != nil {
+		return name
+	}
+	for _, entry := range entries {
+		if info, err := entry.Info(); err == nil && os.SameFile(wanted, info) {
+			return entry.Name()
+		}
+	}
+	return name
 }
 
 func existingRealPath(abs string) (string, error) {

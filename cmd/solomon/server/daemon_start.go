@@ -49,6 +49,10 @@ func ensureDaemon(ctx context.Context, served func(context.Context) bool, starte
 	return err
 }
 
+func EnsureDaemon(ctx context.Context) error {
+	return ensureDaemon(ctx, func(context.Context) bool { return true }, startDaemon)
+}
+
 type startedDaemon struct {
 	pid    int
 	exited <-chan error

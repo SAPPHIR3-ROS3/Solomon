@@ -15,6 +15,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/profiling"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming/broker"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/clone"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/customization"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/quota"
@@ -278,6 +279,7 @@ func Run(ctx context.Context, options Options) error {
 		return map[string]any{"server_port": port, "server.dev_mode": current.Mode == "dev", "server.dev_directory": current.DevDir}
 	}
 	defer chatAPI.browsers.Close()
+	defer broker.Close()
 	projectAPI := newProjectAPI()
 	customizationAPI := customization.New()
 	modelAPI := newModelAPI()
@@ -364,6 +366,8 @@ func Run(ctx context.Context, options Options) error {
 	mux.HandleFunc("/__solomon/programming-languages", handleProgrammingLanguages)
 	mux.HandleFunc("/__solomon/language-document", handleLanguageDocument)
 	mux.HandleFunc("/__solomon/language-server", languageServerHandler(serviceCtx))
+	mux.HandleFunc("POST "+languageQueryPath, handleLanguageQuery)
+	mux.HandleFunc("POST /__solomon/language", handleLanguage)
 	mux.HandleFunc("/__solomon/models", modelAPI.handleCatalog)
 	mux.HandleFunc("/__solomon/current-model", modelAPI.handleCurrent)
 	mux.HandleFunc("/__solomon/image-model", modelAPI.handleImageModel)

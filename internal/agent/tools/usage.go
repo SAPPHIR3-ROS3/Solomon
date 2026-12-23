@@ -18,6 +18,12 @@ func checkUsage(ctx context.Context, env *Env, inv tooling.Invocation) error {
 	case "orchestrate", "searchTools", "readChat", "searchCompaction", "readFile", "readBigMedia", "listImageModels", "listVideoModels", "listWidgets", "stat", "find", "listDir", "tree", "readPDFPage", "readPDFPages", "analyzePDFFast", "analyzePDFFull", "searchInPDF", "docsRetrieval", "fetchWeb", "httpRequest", "webSearch", "researchStatus", "searchSkill", "loadSkill", "todoList", "checkPlan", "listSubAgents", "subagent", "switchMode", "buildPlan", "deepResearch", "cloakBrowser":
 		return nil
 	}
+	if inv.Name == "languageServer" {
+		var query languageServerArgs
+		if json.Unmarshal(inv.Args, &query) == nil && !query.mutates() {
+			return nil
+		}
+	}
 	if inv.Name == "settings" {
 		var query struct {
 			Action string `json:"action"`

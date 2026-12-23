@@ -6,6 +6,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/desktopgit"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming/broker"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/project"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/research"
 	"net/http"
@@ -376,6 +377,7 @@ func removeRegisteredProject(projectID string, removeData bool) error {
 					return errors.New("refusing to remove home directory")
 				}
 			}
+			broker.Leave(clean)
 			if err := os.RemoveAll(clean); err != nil {
 				return fmt.Errorf("remove project directory: %w", err)
 			}

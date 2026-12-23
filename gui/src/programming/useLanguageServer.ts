@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { Compartment } from "@codemirror/state";
 import { EditorView, ViewPlugin } from "@codemirror/view";
 import { serverEndpoint } from "../platform";
@@ -12,6 +12,8 @@ export function useLanguageServer(viewRef: RefObject<EditorView | null>, project
   const [status, setStatus] = useState("Internal fallback");
   const [revision, setRevision] = useState(0);
   const save = useRef<(() => void) | null>(null);
+  const deliver = useRef<(() => Promise<void>) | null>(null);
+  const synchronize = useCallback(async () => { await deliver.current?.().catch(() => undefined); }, []);
   useEffect(() => {
     const changed = () => setRevision(value => value + 1);
     window.addEventListener("solomon:language-settings", changed);
@@ -69,6 +71,7 @@ export function useLanguageServer(viewRef: RefObject<EditorView | null>, project
         });
         previous = text;
       };
+      deliver.current = () => { flush(); return client.request("solomon/synchronize", {}); };
       const extensions = [...languageFeatureTheme, ViewPlugin.fromClass(class {
         update(update: import("@codemirror/view").ViewUpdate) {
           if (!update.docChanged) return;
@@ -88,12 +91,12 @@ export function useLanguageServer(viewRef: RefObject<EditorView | null>, project
       setStatus(`${label} · LSP: ${settings.server.command?.[0].split(/[\\/]/).at(-1) ?? "connected"}`);
     })().catch(error => { fallback(error instanceof Error ? error.message : "Language server unavailable"); connection?.close(); });
     return () => {
-      disposed = true; save.current = null;
+      disposed = true; save.current = null; deliver.current = null;
       if (timer !== undefined) clearTimeout(timer);
       connection?.close();
       if (viewRef.current === view) view.dispatch({ effects: languageServerCompartment.reconfigure([]) });
     };
   }, [projectID, fileID, path, revision, viewRef]);
   useEffect(() => { save.current?.(); }, [saved]);
-  return status;
+  return { status, synchronize };
 }

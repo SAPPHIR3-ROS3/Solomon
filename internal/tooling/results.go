@@ -77,6 +77,22 @@ func formatToolResultBody(toolName string, m map[string]json.RawMessage) string 
 			return fmt.Sprintf("→ %d matches", n)
 		}
 		return "→ done"
+	case "languageServer":
+		n, ok := jsonDisplayInt(m["count"])
+		if !ok {
+			return "→ done"
+		}
+		body := fmt.Sprintf("→ %d results", n)
+		if jsonDisplayBool(m["applied"]) {
+			body += " • applied"
+		}
+		if jsonDisplayBool(m["approximate"]) {
+			body += " • approximate"
+		}
+		if jsonDisplayBool(m["incomplete"]) {
+			body += " • incomplete"
+		}
+		return body
 	case "listDir":
 		if n, ok := jsonDisplayInt(m["count"]); ok {
 			return fmt.Sprintf("→ %d entries", n)

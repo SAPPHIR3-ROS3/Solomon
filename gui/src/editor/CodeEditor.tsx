@@ -15,25 +15,28 @@ import type { OpenFile, EditorViewState } from "./editorSession";
 import { indentationGuides } from "./indentationGuides";
 
 import { languageServerCompartment, useLanguageServer } from "../programming/useLanguageServer";
+import { symbolExtension, useRevealedSymbol, type SymbolTarget } from "../programming/symbols";
 
 const histories = new Map<string, EditorState>();
 
-export function CodeEditor({ statusBar, projectID, file, onChange, onCursor, onSave, viewState, onViewState }: {
+export function CodeEditor({ statusBar, projectID, file, onChange, onCursor, onSave, onSymbol, viewState, onViewState }: {
   statusBar?: HTMLElement | null;
   projectID: string;
   file: OpenFile;
   onChange: (content: string) => void;
   onCursor: (cursor: { line: number; column: number }) => void;
   onSave: (path: string, content: string) => void;
+  onSymbol?: (target: SymbolTarget) => void;
   viewState?: EditorViewState;
   onViewState: (state: EditorViewState) => void;
 }) {
   const viewRef = useRef<EditorView | null>(null);
-  const languageStatus = useLanguageServer(viewRef, projectID, file.id, file.path, file.saved);
+  const { status: languageStatus, synchronize } = useLanguageServer(viewRef, projectID, file.id, file.path, file.saved);
+  useRevealedSymbol(viewRef, projectID, file.path);
   useGitMarkers(viewRef, projectID, file.path, file.content);
   const host = useRef<HTMLDivElement>(null);
-  const callbacks = useRef({ onChange, onCursor, onSave, onViewState });
-  callbacks.current = { onChange, onCursor, onSave, onViewState };
+  const callbacks = useRef({ onChange, onCursor, onSave, onSymbol, onViewState });
+  callbacks.current = { onChange, onCursor, onSave, onSymbol, onViewState };
   useLayoutEffect(() => {
     if (!host.current) return;
     const historyKey = JSON.stringify([projectID, file.id, file.path]);
@@ -56,6 +59,7 @@ export function CodeEditor({ statusBar, projectID, file, onChange, onCursor, onS
         EditorState.allowMultipleSelections.of(true),
         drawSelection(),
         languageServerCompartment.of([]),
+        ...(onSymbol ? [symbolExtension((action, symbol) => callbacks.current.onSymbol?.({ action, ...symbol, path: file.path, firstLine: viewRef.current?.state.doc.line(1).text ?? "", synchronize }))] : []),
         indentationGuides(file.path),
         history(),
         ...(cached ? [historyField.init(() => cached.field(historyField))] : []),
@@ -138,7 +142,11 @@ export function CodeEditor({ statusBar, projectID, file, onChange, onCursor, onS
   }, [projectID, file.id, file.path]);
   useEffect(() => {
     const view = viewRef.current;
-    if (view && view.state.doc.toString() !== file.content) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: file.content }, annotations: Transaction.addToHistory.of(false) });
+    if (!view || view.state.doc.toString() === file.content) return;
+    const { head } = view.state.selection.main, line = view.state.doc.lineAt(head), top = view.scrollDOM.scrollTop;
+    const content = view.state.toText(file.content), target = content.line(Math.min(line.number, content.lines));
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: content }, selection: { anchor: Math.min(target.to, target.from + head - line.from) }, annotations: Transaction.addToHistory.of(false) });
+    view.scrollDOM.scrollTop = top;
   }, [file.content]);
   return <div className="editor-code-container"><div className="editor-code" ref={host} />{statusBar ? createPortal(<LanguageStatus path={file.path} firstLine={file.content.split("\n", 1)[0]} status={languageStatus} />, statusBar) : null}</div>;
 }
