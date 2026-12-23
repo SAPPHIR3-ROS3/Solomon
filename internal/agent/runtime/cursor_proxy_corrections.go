@@ -59,7 +59,7 @@ func chatProxyToolCorrectionMessage(blocked []string, names map[string]struct{})
 		case strings.HasSuffix(name, ":missing_intent"):
 			parts = append(parts, "Every Solomon tool call requires a non-empty intent string; include intent in the arguments.")
 		case key == "generateimage":
-			parts = append(parts, "Image generation is unavailable; describe the image in plain text.")
+			parts = append(parts, "Image generation is unavailable in CHAT mode. "+switchHint)
 		case key == "await":
 			parts = append(parts, "Background workspace tasks are unavailable in CHAT mode. "+switchHint)
 		case key == "applypatch":

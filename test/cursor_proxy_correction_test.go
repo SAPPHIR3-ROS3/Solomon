@@ -49,6 +49,19 @@ func TestCursorProxyToolCorrectionMessage_subagentRedirect(t *testing.T) {
 	}
 }
 
+func TestCursorProxyToolCorrectionMessage_imageRedirect(t *testing.T) {
+	for _, name := range []string{"GenerateImage", "generate_image", "generateImage"} {
+		msg := agentruntime.CursorProxyToolCorrectionMessageForTest([]string{name})
+		if !strings.Contains(msg, "sdk.GenerateImage") || !strings.Contains(msg, "searchTools") {
+			t.Fatalf("%s: wrong image recovery: %s", name, msg)
+		}
+	}
+	msg := agentruntime.ChatProxyToolCorrectionMessageForTest([]string{"GenerateImage"}, []string{"switchMode"})
+	if !strings.Contains(msg, "Call native switchMode") {
+		t.Fatal(msg)
+	}
+}
+
 func TestCursorProxyToolCorrectionMessage_hardDenyOmitsFooter(t *testing.T) {
 	msg := agentruntime.CursorProxyToolCorrectionMessageForTest([]string{"AskQuestion"})
 	if !strings.Contains(msg, "plain text instead of AskQuestion") {

@@ -162,6 +162,7 @@ const POLICY_MATRIX: PolicyMatrixRow[] = [
   { id: "redirect-ListMcpResources", tool: "ListMcpResources", class: "redirect", hintIncludes: "searchTools", orchestrateFooter: true },
   { id: "redirect-WebFetch", tool: "WebFetch", class: "redirect", hintIncludes: "sdk.FetchWeb", orchestrateFooter: true },
   { id: "redirect-WebSearch", tool: "WebSearch", class: "redirect", hintIncludes: "sdk.WebSearch", orchestrateFooter: true },
+  { id: "redirect-GenerateImage", tool: "GenerateImage", class: "redirect", hintIncludes: "sdk.GenerateImage", orchestrateFooter: true },
   { id: "redirect-mcp-deferred", tool: "mcp:editFile", class: "redirect", blockedLabel: "mcp:editFile", hintIncludes: "searchTools", orchestrateFooter: true },
   { id: "deferred-readFile", tool: "readFile", class: "deferredBlock", hintIncludes: "", orchestrateFooter: true },
   { id: "deferred-editFile", tool: "editFile", class: "deferredBlock", hintIncludes: "", orchestrateFooter: true },
@@ -169,7 +170,6 @@ const POLICY_MATRIX: PolicyMatrixRow[] = [
   { id: "hardDeny-AskQuestion", tool: "AskQuestion", class: "hardDeny", hintIncludes: "plain text", orchestrateFooter: false },
   { id: "hardDeny-browser", tool: "browser_navigate", class: "hardDeny", hintIncludes: "browser tools", orchestrateFooter: false },
   { id: "hardDeny-mcp-external", tool: "mcp:external", class: "hardDeny", blockedLabel: "mcp:external", hintIncludes: "External MCP", orchestrateFooter: false },
-  { id: "hardDeny-GenerateImage", tool: "GenerateImage", class: "hardDeny", hintIncludes: "image generation", orchestrateFooter: false },
   { id: "hardDeny-Await", tool: "Await", class: "hardDeny", hintIncludes: "orchestrate or subagent", orchestrateFooter: false },
   { id: "hardDeny-ApplyPatch", tool: "ApplyPatch", class: "hardDeny", hintIncludes: "ApplyPatch is not supported", orchestrateFooter: false },
 ];

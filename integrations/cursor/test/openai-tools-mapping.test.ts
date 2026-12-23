@@ -68,7 +68,7 @@ test("deferred MCP blocks get orchestrate guidance (2.5)", () => {
 });
 
 test("policy marks cursor built-ins for redirect block (2.3)", () => {
-  for (const name of ["Read", "StrReplace", "Shell", "Grep", "Task", "WebSearch", "TodoWrite"]) {
+  for (const name of ["Read", "StrReplace", "Shell", "Grep", "Task", "WebSearch", "TodoWrite", "GenerateImage"]) {
     assert.equal(shouldRedirectCursorTool(name), true, name);
   }
   assert.equal(shouldRedirectCursorTool("orchestrate"), false);
@@ -81,7 +81,6 @@ test("policy marks cursor built-ins for redirect block (2.3)", () => {
 test("policy hard-denies cursor-only tools (2.4)", () => {
   for (const name of [
     "AskQuestion",
-    "GenerateImage",
     "Await",
     "ApplyPatch",
     "browser_navigate",
@@ -422,7 +421,7 @@ test("internal tools mode still hard-blocks browser tools (2.4)", () => {
   assert.deepEqual(native, []);
 });
 
-test("blocks hard-deny tools on stream path (2.4)", () => {
+test("blocks hard-deny and image tools on stream path (2.4)", () => {
   for (const [name, args] of [
     ["AskQuestion", { questions: [{ id: "q1", prompt: "Pick one", options: [{ id: "a", label: "A" }] }] }],
     ["GenerateImage", { description: "icon", filename: "icon.png" }],
@@ -453,7 +452,7 @@ test("blocks hard-deny tools on stream path (2.4)", () => {
   }
 });
 
-test("native XML blocks hard-deny tool names (2.4)", () => {
+test("native XML blocks Cursor image generation (2.4)", () => {
   const parsed = nativeInvocationsFromText(
     '<tool_calls><tool name="GenerateImage"><args>{"description":"logo"}</args></tool></tool_calls>',
     { allowedNames: new Set(["orchestrate"]), parallelToolCalls: true },
@@ -928,7 +927,7 @@ test("chat web corrections and hard deny recovery respect restricted catalogs (3
     const withSwitch = proxyToolCorrectionMessage([blocked], new Set(["fetchWeb", "switchMode"]));
     assert.ok(!/orchestrate|searchTools|subagent/.test(withSwitch), withSwitch);
   }
-  for (const blocked of ["ApplyPatch", "Await", "CallMcpTool", "mcp:editFile"]) {
+  for (const blocked of ["ApplyPatch", "Await", "GenerateImage", "CallMcpTool", "mcp:editFile"]) {
     assert.ok(proxyToolCorrectionMessage([blocked], new Set(["switchMode"])).includes("native switchMode"));
   }
 });

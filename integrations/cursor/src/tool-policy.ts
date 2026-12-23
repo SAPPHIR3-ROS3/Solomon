@@ -117,9 +117,6 @@ export const CURSOR_HARD_DENY_TOOLS = new Set([
   "AskQuestion",
   "ask_question",
   "askQuestion",
-  "GenerateImage",
-  "generate_image",
-  "generateImage",
   "Await",
   "await",
   "ApplyPatch",
@@ -157,6 +154,9 @@ export function shouldHardDenyCursorTool(name: string): boolean {
 }
 
 export const CURSOR_REDIRECT_EXTRA = new Set([
+  "GenerateImage",
+  "generate_image",
+  "generateImage",
   "ReadLints",
   "read_lints",
   "readLints",
@@ -252,8 +252,6 @@ export function hardDenyCorrectionHint(toolName: string): string | null {
   switch (key) {
     case "askquestion":
       return "Ask the user in plain text instead of AskQuestion.";
-    case "generateimage":
-      return "Describe the image in text or use an orchestrate workaround; image generation is not available.";
     case "await":
       return "Use synchronous orchestrate or subagent async polling instead of Await.";
     case "applypatch":
@@ -276,6 +274,8 @@ export function missingIntentCorrectionHint(toolName: string): string | null {
 function redirectExtraCorrectionHint(toolName: string): string | null {
   const key = toolName.replace(/_/g, "").toLowerCase();
   switch (key) {
+    case "generateimage":
+      return "Cursor image generation is disabled. Call searchTools, then orchestrate with sdk.GenerateImage.";
     case "readlints":
       return "Lint diagnostics: use orchestrate; Cursor ReadLints is not available on this host.";
     case "editnotebook":
@@ -349,9 +349,9 @@ function chatCorrectionHintForBlockedTool(toolName: string, allowedNames: Set<st
   const switchHint = allowedNames?.has("switchMode")
     ? "Call native switchMode before workspace implementation."
     : "Workspace implementation is unavailable in this request; continue in plain text.";
-  // Agent recovery for these hard-denied tools is not available in chat.
+  // Agent recovery for these tools is not available in chat.
   if (key === "generateimage") {
-    return "Image generation is unavailable; describe the image in plain text.";
+    return "Image generation is unavailable in CHAT mode. " + switchHint;
   }
   if (key === "await") {
     return "Background workspace tasks are unavailable in CHAT mode. " + switchHint;
@@ -393,7 +393,7 @@ export function correctionHintForBlockedTool(
   // A forced/restricted agent catalog may lack its normal execution entry point.
   if (allowedNames && !allowedNames.has("orchestrate")) {
     const key = toolName.trim().replace(/_/g, "").toLowerCase();
-    if (key === "generateimage") return "Image generation is unavailable; describe the image in plain text.";
+    if (key === "generateimage") return "Image generation is unavailable in this request; continue in plain text.";
     if (key === "await" || key === "applypatch") return "This workspace operation is unavailable in this request; continue in plain text.";
     if (shouldRedirectCursorTool(toolName) || shouldBlockDeferredSolomonTool(toolName) || toolName.startsWith("mcp:")) {
       return hardDenyCorrectionHint(toolName) ?? "This tool is unavailable in this request; use only exposed native tools or continue in plain text.";

@@ -42,12 +42,12 @@ var cursorNativeAliases = map[string]string{
 
 var cursorHardDenyTools = map[string]struct{}{
 	"AskQuestion": {}, "ask_question": {}, "askQuestion": {},
-	"GenerateImage": {}, "generate_image": {}, "generateImage": {},
 	"Await": {}, "await": {},
 	"ApplyPatch": {}, "apply_patch": {}, "applyPatch": {},
 }
 
 var cursorRedirectExtra = map[string]struct{}{
+	"GenerateImage": {}, "generate_image": {}, "generateImage": {},
 	"ReadLints": {}, "read_lints": {}, "readLints": {},
 	"EditNotebook": {}, "edit_notebook": {}, "editNotebook": {},
 	"TodoWrite": {}, "todo_write": {}, "todoWrite": {},
@@ -138,8 +138,6 @@ func hardDenyCorrectionHint(toolName string) string {
 	switch key {
 	case "askquestion":
 		return "Ask the user in plain text instead of AskQuestion."
-	case "generateimage":
-		return "Describe the image in text or use an orchestrate workaround; image generation is not available."
 	case "await":
 		return "Use synchronous orchestrate or subagent async polling instead of Await."
 	case "applypatch":
@@ -155,6 +153,8 @@ func hardDenyCorrectionHint(toolName string) string {
 func redirectExtraCorrectionHint(toolName string) string {
 	key := strings.ToLower(strings.ReplaceAll(toolName, "_", ""))
 	switch key {
+	case "generateimage":
+		return "Cursor image generation is disabled. Call searchTools, then orchestrate with sdk.GenerateImage."
 	case "readlints":
 		return "Lint diagnostics: use orchestrate; Cursor ReadLints is not available on this host."
 	case "editnotebook":
