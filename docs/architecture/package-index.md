@@ -34,6 +34,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/server/customization/` | Customization HTTP APIs for rules, skills, models, and agents | [Local server](server.md) |
 | `internal/server/httpx/` | Shared HTTP request decoding and response helpers | [Local server](server.md) |
 | `internal/server/quota/` | Provider quota parsing and reset APIs | [Local server](server.md) |
+| `internal/server/quota/announced/` | Announced ChatGPT reset tracking and source agreement | [Local server](server.md) |
 | `internal/server/sleepinhibitor/` | Platform sleep inhibition during active runs | [Local server](server.md) |
 | `internal/server/terminal/` | Terminal sessions, process adapters, and HTTP endpoints | [Local server](server.md) |
 | `internal/server/clone/` | Git repository cloning and discovery of GitHub, Git credential helper, and SSH identities | [Local server](server.md) |
