@@ -152,7 +152,8 @@ Get-Content -LiteralPath 'unzipped\m.txt'
 				local("child-processes", func(t *testing.T) {
 					expect(t, run(t, time.Minute, `
 cmd.exe /c echo cmd-ok
-$p = Start-Process -FilePath cmd.exe -ArgumentList '/c','exit 7' -Wait -PassThru -NoNewWindow
+# Start-Process fails when the child ends before it opens it: ping keeps it alive.
+$p = Start-Process -FilePath cmd.exe -ArgumentList '/c','ping -n 2 127.0.0.1 >nul & exit 7' -Wait -PassThru -NoNewWindow
 "exit-$($p.ExitCode)"`), "cmd-ok", "exit-7")
 				})
 				local("background-jobs", func(t *testing.T) {

@@ -13,8 +13,9 @@ latest=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagNam
 current=$(mktemp -d)
 gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern checksums.txt --dir "$current"
 cmp "$current/checksums.txt" backup/checksums.txt || { echo "::error::The manifest of $TAG changed; run the helper release again"; exit 1; }
+grep -F "solomonh-${TAG}-r${REVISION}-" dist/checksums.txt > "$current/tried"
+(cd dist && sha256sum -c "$current/tried")
 rm -rf "$current"
-(cd dist && grep -F "solomonh-${TAG}-r${REVISION}-" checksums.txt | sha256sum --check --strict)
 
 # From here a failure needs the rollback.
 echo "started=true" >> "${GITHUB_OUTPUT:?Step output required}"
