@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
@@ -25,6 +26,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	logging.LogInit(logging.INFO_LOG_LEVEL)
 	if len(os.Args) >= 2 && os.Args[1] == "web-proxy-child" {
 		os.Exit(webbridge.RunProxyChild(os.Args[2:]))
 	}

@@ -14,7 +14,12 @@ import (
 )
 
 func TestVaultLockDirRefusesRedirection(t *testing.T) {
-	base := t.TempDir()
+	// The service gets long paths from the registry; TEMP may hold a short one
+	// (C:\Users\RUNNER~1), which would look like a redirection.
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	real := filepath.Join(base, "real")
 	if err := os.Mkdir(real, 0o700); err != nil {
 		t.Fatal(err)
