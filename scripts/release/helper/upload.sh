@@ -23,7 +23,9 @@ current=$(mktemp -d)
 gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern checksums.txt --dir "$current"
 cmp "$current/checksums.txt" backup/checksums.txt || { echo "::error::The manifest of $TAG changed; run the workflow again with Helper revision"; exit 1; }
 grep -F "solomonh-${TAG}-r${REVISION}-" dist/checksums.txt > "$current/tried"
-(cd dist && sha256sum -c "$current/tried")
+# macOS before 15 has only shasum.
+if command -v sha256sum >/dev/null; then sha256=(sha256sum); else sha256=(shasum -a 256); fi
+(cd dist && "${sha256[@]}" -c "$current/tried")
 rm -rf "$current"
 
 # From here a failure needs the rollback.

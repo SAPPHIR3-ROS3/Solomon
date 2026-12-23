@@ -13,6 +13,8 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+
 	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
 )
 
@@ -36,6 +38,11 @@ func desktopCLI() (string, error) {
 	if configured := os.Getenv("SOLOMON_BINARY"); configured != "" {
 		cli = configured
 	} else if _, err := os.Stat(cli); err != nil {
+		if recorded := updater.DesktopCLI(executable); recorded != "" {
+			if _, err := os.Stat(recorded); err == nil {
+				return recorded, nil
+			}
+		}
 		cli, err = exec.LookPath(name)
 		if err != nil {
 			return "", fmt.Errorf("Solomon CLI is missing: install %s next to solomon-desktop or set SOLOMON_BINARY", name)

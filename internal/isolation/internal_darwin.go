@@ -12,7 +12,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge/tunnel"
 )
@@ -38,13 +40,17 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 		}
 		_ = os.RemoveAll(scratch)
 	}
-	profile := `(version 1)(deny default)(allow process-exec process-fork sysctl-read mach-lookup)(allow process-info* signal (target same-sandbox))(allow file-read-metadata)(allow file-read* (literal "/") (subpath "/usr") (subpath "/System") (subpath "/Library") (subpath "/bin") (subpath "/sbin") (subpath "/private/etc") (subpath "/usr/local") (subpath "/opt/homebrew") (subpath "/opt/local"))(allow file-read* file-write* (literal "/dev/null") (literal "/dev/zero"))`
+	profile := `(version 1)(deny default)(allow process-exec process-fork sysctl-read mach-lookup)(allow process-info* signal (target same-sandbox))(allow file-read-metadata)(allow file-read* (literal "/") (subpath "/usr") (subpath "/System") (subpath "/Library") (subpath "/bin") (subpath "/sbin") (subpath "/private/etc") (subpath "/usr/local") (subpath "/opt/homebrew") (subpath "/opt/local"))(allow file-read* file-write* (literal "/dev/null") (literal "/dev/zero") (literal "/dev/stdin") (literal "/dev/stdout") (literal "/dev/stderr") (subpath "/dev/fd"))(allow file-read* (literal "/dev/random") (literal "/dev/urandom"))`
+	// Without these services mktemp and here-documents use TMPDIR, not the
+	// temporary directory that every application of the user shares. Either one
+	// alone is enough for them to find that directory, so both are denied.
+	profile += `(deny mach-lookup (global-name "com.apple.bsd.dirhelper") (global-name "com.apple.system.opendirectoryd.membership"))`
 	profile += fmt.Sprintf("(allow file-read* file-write* (subpath %s))(allow file-read* (literal %s))", strconv.Quote(scratch), strconv.Quote(cmd.Path))
 	home := scratch
 	if real := sandboxHome(policy); real != "" {
 		home = real
 	}
-	cmd.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "HOME=" + home, "TMPDIR=" + scratch}
+	cmd.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "HOME=" + home, "TMPDIR=" + scratch, "TMPPREFIX=" + filepath.Join(scratch, "zsh")}
 	for _, root := range roots {
 		profile += fmt.Sprintf("(allow file-read* file-write* (subpath %s))", strconv.Quote(root))
 	}
@@ -95,7 +101,7 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 			profile += fmt.Sprintf("(allow network-outbound (remote ip \"localhost:%s\"))", port)
 		}
 		profile += `(allow network-bind (local ip "localhost:*"))(allow network-inbound (local ip "localhost:*"))`
-		if executable, err := os.Executable(); err == nil {
+		if executable, err := childproc.Executable(); err == nil {
 			profile += fmt.Sprintf("(allow file-read* (literal %s))", strconv.Quote(executable))
 		}
 		if shims := policy.Environment[tunnel.ShimEnv]; shims != "" {
@@ -103,7 +109,9 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 		}
 	}
 	if webbridge.DirectApproved(ctx) {
-		profile += "(allow network*)"
+		// Direct network does not include solomonh, which starts daemons
+		// outside the sandbox.
+		profile += fmt.Sprintf("(allow network*)(deny network-outbound (remote unix-socket (path-literal %s)))", strconv.Quote(vault.SocketPath))
 	}
 	args := []string{"-p", profile, cmd.Path}
 	args = append(args, cmd.Args[1:]...)

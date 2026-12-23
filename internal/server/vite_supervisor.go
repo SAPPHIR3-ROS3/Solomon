@@ -96,7 +96,7 @@ func superviseVite(args []string) error {
 }
 
 func startSupervisedVite(command *exec.Cmd) (*exec.Cmd, error) {
-	executable, err := os.Executable()
+	executable, err := childproc.Executable()
 	if err != nil {
 		return nil, err
 	}

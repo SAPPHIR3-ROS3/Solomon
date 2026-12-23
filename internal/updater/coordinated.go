@@ -23,7 +23,7 @@ func LaunchPreparedUpdate(tag, staged, target string) error {
 }
 
 func launchUpdateCoordinator(tag, staged, target string) error {
-	executable, err := os.Executable()
+	executable, err := childproc.Executable()
 	if err != nil {
 		return err
 	}
@@ -59,7 +59,7 @@ func launchUpdateCoordinator(tag, staged, target string) error {
 // output goes to log, so it outlives the daemon and the PTY that requested it.
 // On Windows it runs from a copy because the installed executable is replaced.
 func StartDetachedHelper(args, env []string, log *os.File) (int, error) {
-	executable, err := os.Executable()
+	executable, err := childproc.Executable()
 	if err != nil {
 		return 0, err
 	}

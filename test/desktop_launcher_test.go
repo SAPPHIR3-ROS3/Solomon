@@ -7,6 +7,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 )
 
 func TestDesktopLauncher(t *testing.T) {
@@ -44,7 +46,7 @@ func TestDesktopLauncher(t *testing.T) {
 					t.Fatalf("%v: %v\n%s", args, err, output)
 				}
 			}
-			for _, file := range []string{desktop + ".install.json", filepath.Join(dir, "xdg-data", "applications", "solomon.desktop")} {
+			for _, file := range []string{updater.DesktopMarkerPath(desktop), filepath.Join(dir, "xdg-data", "applications", "solomon.desktop")} {
 				if _, err := os.Stat(file); !os.IsNotExist(err) {
 					t.Fatalf("version changed desktop registration at %s: %v", file, err)
 				}

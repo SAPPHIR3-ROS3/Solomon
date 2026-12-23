@@ -147,7 +147,7 @@ func TestDesktopRegistrationFailureRestoresInstalledGUIAndMarker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	marker, err := os.ReadFile(target + ".install.json")
+	marker, err := os.ReadFile(updater.DesktopMarkerPath(target))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +162,7 @@ func TestDesktopRegistrationFailureRestoresInstalledGUIAndMarker(t *testing.T) {
 	if err != nil || !bytes.Equal(before, after) {
 		t.Fatalf("registration failure lost previous GUI: %v", err)
 	}
-	afterMarker, err := os.ReadFile(target + ".install.json")
+	afterMarker, err := os.ReadFile(updater.DesktopMarkerPath(target))
 	if err != nil || !bytes.Equal(marker, afterMarker) {
 		t.Fatalf("registration failure lost previous marker: %v", err)
 	}
@@ -318,7 +318,7 @@ func TestBuiltDesktopRegistrationFailureRestoresPreviousInstallation(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	marker, err := os.ReadFile(target + ".install.json")
+	marker, err := os.ReadFile(updater.DesktopMarkerPath(target))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -341,7 +341,7 @@ func TestBuiltDesktopRegistrationFailureRestoresPreviousInstallation(t *testing.
 	if err := updater.InstallBuiltDesktop(context.Background(), "v2026.1005.1", cli, source, io.Discard); err == nil {
 		t.Fatal("registration failure reported success")
 	}
-	for path, want := range map[string][]byte{target: original, target + ".install.json": marker} {
+	for path, want := range map[string][]byte{target: original, updater.DesktopMarkerPath(target): marker} {
 		got, err := os.ReadFile(path)
 		if err != nil || !bytes.Equal(got, want) {
 			t.Fatalf("rollback %s: %q, %v", path, got, err)

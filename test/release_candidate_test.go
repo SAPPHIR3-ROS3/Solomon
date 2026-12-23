@@ -121,7 +121,7 @@ esac
 					t.Fatal(err)
 				}
 			}
-			list := exec.Command(installerBash(t), "-c", "cd dist && sha256sum solomonh-v2026.1.0-r2-linux-amd64 >> checksums.txt")
+			list := exec.Command(installerBash(t), "-c", "cd dist && { sha256sum solomonh-v2026.1.0-r2-linux-amd64 2>/dev/null || shasum -a 256 solomonh-v2026.1.0-r2-linux-amd64; } >> checksums.txt")
 			list.Dir = dir
 			if output, err := list.CombinedOutput(); err != nil {
 				t.Fatalf("%v %s", err, output)

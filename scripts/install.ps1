@@ -850,8 +850,8 @@ function Install-Solomon {
         $script:InstallOperation = "Provision desktop application and OS registration using $bin init"
         & $bin init
         if (-not $? -or $LASTEXITCODE -ne 0) { throw "Solomon desktop setup failed (solomon init exit code $LASTEXITCODE). See the error above for desktop download, checksum, WebView2 or registration details. CLI: $bin" }
-        $script:InstallOperation = "Validate installed CLI using $bin version"
-        & $bin version
+        $script:InstallOperation = "Validate installed CLI using $bin version --binary"
+        & $bin version --binary
         if ($LASTEXITCODE -ne 0) { throw "Installed Solomon version check failed (exit code $LASTEXITCODE; binary: $bin). See the command output above." }
         try {
             & $bin install-permission-helper

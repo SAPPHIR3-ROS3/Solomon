@@ -4,19 +4,11 @@ package vaultsvc
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
-	"fmt"
-	"io"
 	"os"
 	"path/filepath"
-	"runtime"
-	"strings"
-	"sync"
 	"unsafe"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
 	"golang.org/x/sys/windows"
 )
@@ -25,24 +17,11 @@ import (
 // users and AppContainer sandboxes may only read and run them.
 const daemonDirSDDL = "O:BAD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;BU)(A;OICI;0x1200a9;;;AC)"
 
-// Launcher starts Solomon daemons from verified, protected copies and
-// remembers them: only these processes may use the vault.
-type Launcher struct {
-	Root string
-	// Unsigned accepts any binary and skips process hardening. It is set only
-	// for the protected local test helper, so development daemons can be
-	// debugged.
-	Unsigned bool
-	// Manifests holds the signed checksum manifests binaries are checked
-	// against.
-	Manifests *Manifests
-
-	// launching serializes installs with cleanup, so a fresh copy is never
-	// removed before its daemon is registered.
-	launching sync.Mutex
-	mu        sync.Mutex
-	daemons   map[uint32]*daemon
-}
+// DaemonDirectory is the directory of the daemon copies, next to solomonh.exe.
+const (
+	DaemonDirectory = "daemon"
+	imageName       = "solomon.exe"
+)
 
 type daemon struct {
 	process windows.Handle
@@ -50,28 +29,6 @@ type daemon struct {
 	digest  string
 	// unsigned: started without hardening by the local test helper.
 	unsigned bool
-}
-
-// NewLauncher serves daemons from <dir of solomonh>\daemon.
-func NewLauncher(unsigned bool) (*Launcher, error) {
-	executable, err := os.Executable()
-	if err != nil {
-		return nil, err
-	}
-	root := filepath.Join(filepath.Dir(executable), "daemon")
-	launcher := &Launcher{
-		Root:     root,
-		Unsigned: unsigned,
-		Manifests: &Manifests{
-			Dir:    filepath.Join(root, ".manifests"),
-			Fetch:  updater.ReleaseManifest,
-			Verify: updater.VerifyManifestSignature,
-			MkDir:  ensureDir,
-		},
-		daemons: map[uint32]*daemon{},
-	}
-	launcher.adopt()
-	return launcher, nil
 }
 
 // Caller returns the user of a daemon this launcher started, if pid is one.
@@ -106,7 +63,7 @@ func (l *Launcher) Launch(ctx context.Context, pipe windows.Handle, request *vau
 	if err != nil {
 		return 0, err
 	}
-	image := filepath.Join(l.Root, digest, "solomon.exe")
+	image := l.image(digest, l.Unsigned)
 	if !l.Unsigned {
 		if err := client.protect(); err != nil {
 			return 0, err
@@ -137,64 +94,14 @@ func (l *Launcher) watch(pid uint32, process windows.Handle) {
 	l.launching.Unlock()
 }
 
-// cleanupLocked removes daemon copies that no running daemon of any user
-// uses. The caller holds l.launching.
-func (l *Launcher) cleanupLocked() {
-	l.mu.Lock()
-	used := map[string]bool{}
-	for _, current := range l.daemons {
-		used[current.digest] = true
-	}
-	l.mu.Unlock()
-	entries, err := os.ReadDir(l.Root)
-	if err != nil {
-		return
-	}
-	for _, entry := range entries {
-		if !used[entry.Name()] && !strings.HasPrefix(entry.Name(), ".") {
-			_ = os.RemoveAll(filepath.Join(l.Root, entry.Name()))
-		}
-	}
+// image is the file a daemon runs from.
+func (l *Launcher) image(digest string, _ bool) string {
+	return filepath.Join(l.Root, digest, imageName)
 }
 
-// install copies the binary from the caller's open handle while hashing it,
-// so the verified bytes are exactly the bytes that run.
-func (l *Launcher) install(ctx context.Context, source *os.File, version string) (string, error) {
-	if err := ensureDir(l.Root); err != nil {
-		return "", err
-	}
-	stage, err := os.CreateTemp(l.Root, ".stage-*")
-	if err != nil {
-		return "", err
-	}
-	defer os.Remove(stage.Name())
-	hash := sha256.New()
-	if _, err := io.Copy(io.MultiWriter(stage, hash), source); err != nil {
-		_ = stage.Close()
-		return "", err
-	}
-	if err := stage.Close(); err != nil {
-		return "", err
-	}
-	digest := hex.EncodeToString(hash.Sum(nil))
-	if !l.Unsigned {
-		allowed, err := l.Manifests.Allows(ctx, strings.TrimSpace(version), "windows", runtime.GOARCH, digest)
-		if err != nil {
-			return "", fmt.Errorf("verify Solomon %s: %w", version, err)
-		}
-		if !allowed {
-			return "", &vault.Error{Code: vault.CodeDenied, Message: fmt.Sprintf("this solomon.exe is not a signed release binary of %s", version)}
-		}
-	}
-	dir := filepath.Join(l.Root, digest)
-	target := filepath.Join(dir, "solomon.exe")
-	if _, err := os.Lstat(target); err == nil {
-		return digest, nil
-	}
-	if err := ensureDir(dir); err != nil {
-		return "", err
-	}
-	return digest, os.Rename(stage.Name(), target)
+// place moves a verified copy to dir.
+func (l *Launcher) place(stage, dir string) error {
+	return os.Rename(stage, filepath.Join(dir, imageName))
 }
 
 func ensureDir(dir string) error {

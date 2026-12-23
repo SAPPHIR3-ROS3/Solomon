@@ -179,6 +179,9 @@ func relayErrorFrom(response *http.Response) error {
 		Error string `json:"error"`
 	}
 	if json.Unmarshal(data, &body) == nil && body.Error != "" {
+		if body.Error == vault.ErrLocked.Error() {
+			return vault.ErrLocked
+		}
 		return fmt.Errorf("%w: %s", errRelayRefused, body.Error)
 	}
 	return fmt.Errorf("%w: %s", errRelayRefused, response.Status)

@@ -18,7 +18,7 @@ import (
 
 // Vault management for the CLI and GUI. Values never leave through these
 // routes: they report status and key names, lock and unlock, delete keys,
-// change the master password (after UAC) and move encrypted backups.
+// change the master password (after an administrator's consent) and move encrypted backups.
 // Export and import need the master password, enforced by solomonh.
 
 func registerVaultAPI(mux *http.ServeMux) {
@@ -51,6 +51,9 @@ type vaultBody struct {
 	Master   string `json:"master,omitempty"`
 	Backup   string `json:"backup,omitempty"`
 	Data     []byte `json:"data,omitempty"`
+	// Authorized says solomonh already has the administrator's consent; it
+	// checks that itself.
+	Authorized bool `json:"authorized,omitempty"`
 }
 
 var vaultClient = vault.Default
@@ -154,13 +157,15 @@ func handleVaultDelete(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// handleVaultPassword first asks Windows for administrator consent through
-// solomonh (UAC), then changes the password; the consent is the proof that the
+// handleVaultPassword first asks the system for administrator consent through
+// solomonh, unless the terminal already did, then changes the password; the consent is the proof that the
 // user, not another process, requested the change.
 func handleVaultPassword(w http.ResponseWriter, r *http.Request) {
 	vaultAction(w, r, func(ctx context.Context, body vaultBody) (any, error) {
-		if err := authorizeVaultPasswordChange(ctx); err != nil {
-			return nil, err
+		if !body.Authorized {
+			if err := authorizeVaultPasswordChange(ctx); err != nil {
+				return nil, err
+			}
 		}
 		return nil, vaultClient().SetPassword(ctx, body.Current, body.Next)
 	})

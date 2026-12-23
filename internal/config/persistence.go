@@ -56,6 +56,9 @@ func load(secrets bool) (*Root, error) {
 		logging.Log(logging.ERROR_LOG_LEVEL, "config path resolve failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
 		return nil, err
 	}
+	if err := paths.KeepPrivate(cfgPath); err != nil {
+		logging.Log(logging.WARNING_LOG_LEVEL, "config file is open to other users", logging.LogOptions{Params: map[string]any{"path": cfgPath, "err": err.Error()}})
+	}
 	b, err := os.ReadFile(cfgPath)
 	if err != nil {
 		if !os.IsNotExist(err) {

@@ -30,7 +30,7 @@ func PermissionHelper(ctx context.Context, output io.Writer) error {
 	}
 	if installed, err := agentpermissions.InstalledHelper(); err == nil {
 		if digest, err := updater.FileSHA256(installed); err == nil && digest == release.Digest {
-			return ensureFilterService(ctx, installed, output)
+			return ensureService(ctx, installed, output)
 		}
 	}
 	return Update(ctx, release, TerminalElevation, output)
@@ -42,6 +42,7 @@ func Update(ctx context.Context, release Release, elevation Elevation, output io
 		return err
 	}
 	defer os.Remove(staged)
+	defer removeOnInterrupt(staged)()
 	fmt.Fprintln(output, "Installing the signed solomonh helper requires administrator authorization.")
 	if err := InstallStaged(ctx, staged, release, elevation, output); err != nil {
 		return err

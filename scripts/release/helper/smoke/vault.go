@@ -1,3 +1,5 @@
+//go:build windows || linux || darwin
+
 package main
 
 import (
@@ -21,7 +23,7 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/wfp"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/service"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
@@ -61,7 +63,7 @@ func newVaultCheck(ctx context.Context, tag string, manifest []byte) (*vaultChec
 	if err != nil {
 		return nil, err
 	}
-	if !bytes.Contains(data, []byte(vaultRoute)) {
+	if !bytes.Contains(data, []byte(vaultMarker())) {
 		fmt.Printf("Solomon %s has no vault: only the helper itself is checked.\n", tag)
 		return check, nil
 	}
@@ -82,7 +84,11 @@ func newVaultCheck(ctx context.Context, tag string, manifest []byte) (*vaultChec
 }
 
 func downloadSolomon(ctx context.Context, tag string, manifest []byte) (string, error) {
-	asset := fmt.Sprintf("solomon-%s-windows-%s.exe", tag, runtime.GOARCH)
+	suffix := ""
+	if runtime.GOOS == "windows" {
+		suffix = ".exe"
+	}
+	asset := fmt.Sprintf("solomon-%s-%s-%s%s", tag, runtime.GOOS, runtime.GOARCH, suffix)
 	response, err := updater.DownloadReleaseAsset(ctx, tag, asset)
 	if err != nil {
 		return "", err
@@ -95,8 +101,8 @@ func downloadSolomon(ctx context.Context, tag string, manifest []byte) (string, 
 	if err != nil {
 		return "", err
 	}
-	path := filepath.Join(dir, "solomon.exe")
-	file, err := os.Create(path)
+	path := filepath.Join(dir, "solomon"+suffix)
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY, 0o755)
 	if err != nil {
 		return "", err
 	}
@@ -114,8 +120,27 @@ func downloadSolomon(ctx context.Context, tag string, manifest []byte) (string, 
 	return path, nil
 }
 
+// vaultMarker is in every Solomon that uses the vault on this system.
+func vaultMarker() string {
+	switch runtime.GOOS {
+	case "linux":
+		return "/run/solomon/vault.sock"
+	case "darwin":
+		return "/private/var/db/solomon/vault.sock"
+	}
+	return vaultRoute
+}
+
+// hasService reports whether the helper has a service: on Linux and macOS the
+// first ones had none.
+func hasService(helper string) bool {
+	data, err := os.ReadFile(helper)
+	return err == nil && bytes.Contains(data, []byte(service.InstallCommand))
+}
+
 func (v *vaultCheck) servedBy(release install.Release) bool {
-	return v.solomon != "" && (release.Tag == v.tag || updater.IsNewerRelease(release.Tag, lastCurrentOnly))
+	installed, err := agentpermissions.InstalledHelper()
+	return v.solomon != "" && err == nil && hasService(installed) && (release.Tag == v.tag || updater.IsNewerRelease(release.Tag, lastCurrentOnly))
 }
 
 func (v *vaultCheck) check(ctx context.Context) error {
@@ -276,9 +301,12 @@ func daemonLog() string {
 }
 
 func serviceReady(installed string) error {
+	if !hasService(installed) {
+		return nil
+	}
 	var err error
 	for attempt := 0; attempt < 20; attempt++ {
-		if err = wfp.Ready(installed); err == nil {
+		if err = service.Ready(installed); err == nil {
 			return nil
 		}
 		time.Sleep(time.Second)
@@ -291,7 +319,13 @@ func restartService() error {
 	if err != nil {
 		return err
 	}
-	output, err := exec.Command(installed, "services", "restart").CombinedOutput()
+	line := []string{installed, "services", "restart"}
+	if runtime.GOOS != "windows" {
+		if line, err = agentpermissions.RootCommand(line...); err != nil {
+			return err
+		}
+	}
+	output, err := exec.Command(line[0], line[1:]...).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("%w\n%s", err, output)
 	}

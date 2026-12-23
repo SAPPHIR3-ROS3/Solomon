@@ -38,7 +38,7 @@ func repairDesktopForDaemonStart() error {
 		return err
 	}
 	var marker struct{ Tag, CLI string }
-	if data, err := os.ReadFile(desktop + ".install.json"); err == nil {
+	if data, err := os.ReadFile(updater.DesktopMarkerPath(desktop)); err == nil {
 		_ = json.Unmarshal(data, &marker)
 	}
 	if marker.Tag == version && marker.CLI == cli {
@@ -54,7 +54,7 @@ func requireDesktopWebView() error {
 	}
 	switch runtime.GOOS {
 	case "linux":
-		return fmt.Errorf("solomon desktop cannot open its window because WebKitGTK 4.1 is not installed.\nInstall it, then run solomon desktop again:\n  Debian, Ubuntu: sudo apt-get install libgtk-3-0 libwebkit2gtk-4.1-0\n  Fedora: sudo dnf install gtk3 webkit2gtk4.1\nUntil then, run solomon for the terminal, or solomon server start and open the printed http://127.0.0.1 URL in a browser")
+		return fmt.Errorf("solomon desktop cannot open its window because WebKitGTK 4.1 is not installed.\nInstall it, then run solomon desktop again:\n  Debian, Ubuntu: sudo apt-get install libgtk-3-0 libwebkit2gtk-4.1-0\n  Fedora: sudo dnf install gtk3 webkit2gtk4.1\n  Alpine: doas apk add gtk+3.0 webkit2gtk-4.1\nUntil then, run solomon for the terminal, or solomon server start and open the printed http://127.0.0.1 URL in a browser")
 	case "windows":
 		return fmt.Errorf("solomon desktop cannot open its window because the Microsoft Edge WebView2 Runtime is not installed.\nInstall the Evergreen Runtime from https://developer.microsoft.com/microsoft-edge/webview2/ and run solomon desktop again.\nUntil then, run solomon for the terminal, or solomon server start and open the printed http://127.0.0.1 URL in a browser")
 	case "darwin":

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
 	"time"
 )
 
@@ -101,11 +102,20 @@ func (c *Client) ProxyCA(ctx context.Context) ([]byte, error) {
 
 // Launch asks solomonh to start the daemon; it returns the daemon PID.
 func (c *Client) Launch(ctx context.Context, launch Launch) (int, error) {
-	response, err := c.do(ctx, Request{Op: OpLaunch, Launch: &launch})
+	files, err := launchFiles(launch)
+	if err != nil {
+		return 0, err
+	}
+	defer func() {
+		for _, file := range files {
+			_ = file.Close()
+		}
+	}()
+	response, err := c.do(ctx, Request{Op: OpLaunch, Launch: &launch}, files...)
 	return response.PID, err
 }
 
-func (c *Client) do(ctx context.Context, request Request) (Response, error) {
+func (c *Client) do(ctx context.Context, request Request, files ...*os.File) (Response, error) {
 	if c.Timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, c.Timeout)
@@ -118,6 +128,9 @@ func (c *Client) do(ctx context.Context, request Request) (Response, error) {
 	defer conn.Close()
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
+	if carrier, ok := conn.(interface{ attach([]*os.File) }); ok {
+		carrier.attach(files)
+	}
 	request.Protocol = ProtocolVersion
 	if err := WriteMessage(conn, request); err != nil {
 		return Response{}, err

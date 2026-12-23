@@ -154,7 +154,7 @@ func init(){ if address:=os.Getenv("SOLOMON_UPGRADE_FIXTURE"); address!="" { bas
 			os.WriteFile(desktop, []byte("fixture"), 0700)
 			for _, tag := range []string{oldTag} {
 				marker, _ := json.Marshal(map[string]string{"tag": tag, "cli": binary})
-				os.WriteFile(desktop+".install.json", marker, 0600)
+				os.WriteFile(updater.DesktopMarkerPath(desktop), marker, 0600)
 			}
 			config := fmt.Sprintf("user_name='Fixture'\nautoupdate=%t\n[current]\nprovider='fixture'\nmodel='fixture'\n[providers.fixture]\nbase_url='%s'\napi_key='fixture-not-a-secret'\n", mode == "autoupdate", fixture.URL)
 			if err := os.WriteFile(filepath.Join(appHome, "config.toml"), []byte(config), 0600); err != nil {

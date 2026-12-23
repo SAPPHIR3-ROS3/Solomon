@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"runtime"
 
 	servercli "github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomon/server"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
@@ -12,6 +11,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
 )
 
 // ensureVaultDaemon starts the daemon for a command that runs on its own. The
@@ -25,9 +25,10 @@ func ensureVaultDaemon(ctx context.Context) {
 // useDaemonSecrets lets every Solomon process but the daemon work with secrets
 // that live in the vault: it sees placeholders and sends requests that need a
 // secret through the daemon. The daemon enables the vault itself
-// (serverruntime.EnableVaultSecrets). Only Windows has the vault service yet.
+// (serverruntime.EnableVaultSecrets). Without the vault service this process
+// reads its secrets from the configuration files.
 func useDaemonSecrets(args []string) {
-	if runtime.GOOS != "windows" || (len(args) >= 3 && args[1] == "server" && args[2] == "run") {
+	if !vault.Installed() || (len(args) >= 3 && args[1] == "server" && args[2] == "run") {
 		return
 	}
 	config.SetSecretBackend(&serverruntime.RelayBackend{})

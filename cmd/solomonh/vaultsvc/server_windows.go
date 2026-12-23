@@ -100,14 +100,6 @@ func respond(ctx context.Context, h windows.Handle, request vault.Request, servi
 	return service.Handle(Caller{User: user, Dir: dir}, request)
 }
 
-func errorResponse(err error) vault.Response {
-	var coded *vault.Error
-	if errors.As(err, &coded) {
-		return failure(coded.Code, coded.Message)
-	}
-	return failure(vault.CodeInternal, err.Error())
-}
-
 type pipeConn struct{ h windows.Handle }
 
 func (p *pipeConn) Read(b []byte) (int, error) {

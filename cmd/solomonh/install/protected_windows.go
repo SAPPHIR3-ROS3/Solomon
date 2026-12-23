@@ -100,7 +100,7 @@ try {
 	return runElevated(ctx, script, output)
 }
 
-func ensureFilterService(ctx context.Context, installed string, output io.Writer) error {
+func ensureService(ctx context.Context, installed string, output io.Writer) error {
 	if wfp.Ready(installed) == nil {
 		return nil
 	}

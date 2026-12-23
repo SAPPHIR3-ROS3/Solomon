@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"sync"
 	"time"
 	"unsafe"
@@ -18,6 +19,13 @@ import (
 const PipeName = `\\.\pipe\solomon-vault`
 
 const serviceName = "SolomonWFP"
+
+// Installed reports whether this system has the vault service: Solomon always
+// comes with it.
+func Installed() bool { return true }
+
+// launchFiles sends none: the service opens the files as the calling user.
+func launchFiles(Launch) ([]*os.File, error) { return nil, nil }
 
 func dialService(ctx context.Context) (io.ReadWriteCloser, error) {
 	return dial(ctx, windows.SECURITY_IDENTIFICATION)

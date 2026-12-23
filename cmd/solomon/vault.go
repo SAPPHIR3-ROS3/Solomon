@@ -11,12 +11,17 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
 	"golang.org/x/term"
 )
 
@@ -44,15 +49,23 @@ func runVault(args []string, stdout io.Writer) error {
 		printVaultStatus(stdout, status)
 		return nil
 	case args[0] == "lock" && len(args) == 1:
-		var status serverruntime.VaultStatus
-		if err := vaultRequest(ctx, http.MethodGet, "", nil, &status); err != nil {
+		status, err := availableVault(ctx)
+		if err != nil {
 			return err
 		}
-		if status.Available && !status.Password {
+		if !status.Password {
 			return errors.New("the vault has no master password: it would open again by itself; set one with solomon vault password")
 		}
 		return vaultDone(stdout, "Vault locked.", vaultRequest(ctx, http.MethodPost, "/lock", nil, nil))
 	case args[0] == "unlock" && len(args) == 1:
+		status, err := availableVault(ctx)
+		if err != nil {
+			return err
+		}
+		if !status.Locked {
+			fmt.Fprintln(stdout, "The vault is already unlocked.")
+			return nil
+		}
 		password, err := readSecret("Master password: ")
 		if err != nil {
 			return err
@@ -103,12 +116,37 @@ func printVaultStatus(stdout io.Writer, status serverruntime.VaultStatus) {
 	}
 }
 
-func vaultPassword(ctx context.Context, stdout io.Writer, remove bool) error {
+// availableVault returns the state of the vault, or why there is none to use;
+// commands call it before asking for a password.
+func availableVault(ctx context.Context) (serverruntime.VaultStatus, error) {
 	var status serverruntime.VaultStatus
 	if err := vaultRequest(ctx, http.MethodGet, "", nil, &status); err != nil {
+		return status, err
+	}
+	if !status.Available {
+		return status, fmt.Errorf("vault unavailable: %s", status.Error)
+	}
+	return status, nil
+}
+
+// passwordVault is availableVault for commands that need the master password.
+func passwordVault(ctx context.Context) error {
+	status, err := availableVault(ctx)
+	if err == nil && !status.Password {
+		err = vault.ErrNoPassword
+	}
+	return err
+}
+
+func vaultPassword(ctx context.Context, stdout io.Writer, remove bool) error {
+	status, err := availableVault(ctx)
+	if err != nil {
 		return err
 	}
-	body := map[string]string{}
+	if status.Locked {
+		return errors.New("the vault is locked; unlock it with: solomon vault unlock")
+	}
+	body := map[string]any{}
 	if status.Password {
 		current, err := readSecret("Current master password: ")
 		if err != nil {
@@ -125,7 +163,15 @@ func vaultPassword(ctx context.Context, stdout io.Writer, remove bool) error {
 		}
 		body["next"] = next
 	}
-	fmt.Fprintln(stdout, "Confirm the administrator prompt to authorize the change.")
+	authorized, err := authorizeInTerminal(ctx)
+	if err != nil {
+		return err
+	}
+	if authorized {
+		body["authorized"] = true
+	} else {
+		fmt.Fprintln(stdout, "Confirm the administrator prompt to authorize the change.")
+	}
 	message := "Master password set."
 	if remove {
 		message = "Master password removed."
@@ -134,6 +180,9 @@ func vaultPassword(ctx context.Context, stdout io.Writer, remove bool) error {
 }
 
 func vaultExport(ctx context.Context, stdout io.Writer, path string) error {
+	if err := passwordVault(ctx); err != nil {
+		return err
+	}
 	master, err := readSecret("Master password: ")
 	if err != nil {
 		return err
@@ -160,6 +209,9 @@ func vaultImport(ctx context.Context, stdout io.Writer, path string) error {
 	if err != nil {
 		return err
 	}
+	if err := passwordVault(ctx); err != nil {
+		return err
+	}
 	master, err := readSecret("Master password: ")
 	if err != nil {
 		return err
@@ -170,6 +222,33 @@ func vaultImport(ctx context.Context, stdout io.Writer, path string) error {
 	}
 	body := map[string]any{"master": master, "backup": backup, "data": data}
 	return vaultDone(stdout, "Backup imported.", vaultRequest(ctx, http.MethodPost, "/import", body, nil))
+}
+
+// authorizeInTerminal has an administrator authorize the change with sudo or
+// doas, and reports whether that happened: Windows, and systems without them,
+// ask with a graphical prompt instead.
+func authorizeInTerminal(ctx context.Context) (bool, error) {
+	if runtime.GOOS == "windows" {
+		return false, nil
+	}
+	helper, err := agentpermissions.InstalledHelper()
+	if err != nil {
+		return false, fmt.Errorf("solomonh is not installed: %w", err)
+	}
+	line, err := agentpermissions.RootCommand(helper, "vault", "authorize", strconv.Itoa(os.Getuid()))
+	if errors.Is(err, agentpermissions.ErrNoRootTool) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	fmt.Fprintln(os.Stderr, "An administrator must authorize the change.")
+	command := childproc.CommandContext(ctx, line[0], line[1:]...)
+	command.Stdin, command.Stdout, command.Stderr = os.Stdin, os.Stdout, os.Stderr
+	if err := command.Run(); err != nil {
+		return false, fmt.Errorf("administrator authorization failed: %w", err)
+	}
+	return true, nil
 }
 
 func vaultDone(stdout io.Writer, message string, err error) error {

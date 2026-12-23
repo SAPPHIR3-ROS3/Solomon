@@ -146,7 +146,7 @@ func testCoordinatedDaemonUpdate(t *testing.T, mode string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(desktop+".install.json", marker, 0600); err != nil {
+	if err := os.WriteFile(updater.DesktopMarkerPath(desktop), marker, 0600); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(target)

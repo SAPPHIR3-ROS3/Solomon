@@ -12,4 +12,4 @@ func installProtected(context.Context, string, string, bool, Elevation, io.Write
 	return fmt.Errorf("protected helper installation is unavailable on this system")
 }
 
-func ensureFilterService(context.Context, string, io.Writer) error { return nil }
+func ensureService(context.Context, string, io.Writer) error { return nil }

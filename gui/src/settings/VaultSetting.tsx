@@ -31,7 +31,8 @@ export function VaultSetting() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const refresh = useCallback(() => vaultRequest<VaultStatus>("").then(setStatus).catch(reason => setError(String(reason instanceof Error ? reason.message : reason))), []);
+  const [failure, setFailure] = useState("");
+  const refresh = useCallback(() => vaultRequest<VaultStatus>("").then(next => { setStatus(next); setFailure(""); }).catch(reason => { setStatus(null); setFailure(reason instanceof Error ? reason.message : String(reason)); }), []);
   useEffect(() => { void refresh(); }, [refresh]);
 
   function open(next: Form) { setForm(next); setFields({}); setFile(null); setError(""); setNotice(""); }
@@ -82,14 +83,15 @@ export function VaultSetting() {
       : form === "remove" ? !!fields.current
         : form === "export" ? !!fields.master && repeatMatches("backup")
           : form === "import" ? !!fields.master && !!fields.backup && !!file : false;
-  const state = !status ? "Loading…" : !ready ? "Unavailable" : status.locked ? "Locked" : status.password ? "Unlocked · master password" : "Unlocked · no master password";
+  const problem = failure || (status && !ready ? status.error || "The vault service does not answer." : "");
+  const state = !status && !failure ? "Loading…" : !ready ? "Unavailable" : status.locked ? "Locked" : status.password ? "Unlocked · master password" : "Unlocked · no master password";
 
   return <div className="settings-vault">
     <div className="settings-model-row settings-dev-header">
       <div className="settings-model-row-copy">
         <div className="settings-dev-heading"><strong>Vault</strong><span className={`settings-dev-state${ready && !status?.locked ? " is-live" : ""}`}>{state}</span></div>
-        <small>Secrets kept by solomonh, encrypted and readable only by the Solomon daemon. Values are never shown here.</small>
-        {status && !ready && status.error ? <small className="settings-dev-error">{status.error}</small> : null}
+        <small>{problem ? "Secrets are kept by solomonh, encrypted; it does not answer now." : "Secrets kept by solomonh, encrypted and readable only by the Solomon daemon. Values are never shown here."}</small>
+        {problem ? <small className="settings-dev-error">{problem}</small> : null}
         {notice ? <small aria-live="polite">{notice}</small> : null}
         {error ? <small className="settings-dev-error" role="alert">{error}</small> : null}
       </div>
@@ -109,9 +111,9 @@ export function VaultSetting() {
         {status?.password ? field("current", "Current master password") : null}
         {field("next", "New master password")}
         {field("nextRepeat", "Repeat new master password")}
-        <small>Windows asks for administrator consent before the change.</small>
+        <small>The system asks for administrator consent before the change.</small>
       </> : null}
-      {form === "remove" ? <>{field("current", "Current master password")}<small>Windows asks for administrator consent before the change.</small></> : null}
+      {form === "remove" ? <>{field("current", "Current master password")}<small>The system asks for administrator consent before the change.</small></> : null}
       {form === "export" ? <>{field("master", "Master password")}{field("backup", "Backup password")}{field("backupRepeat", "Repeat backup password")}</> : null}
       {form === "import" ? <>
         <label className="settings-vault-field"><span>Backup file</span><input disabled={busy} onChange={event => setFile(event.target.files?.[0] ?? null)} type="file" /></label>
@@ -122,7 +124,7 @@ export function VaultSetting() {
         <button className="settings-dev-browse" disabled={busy} onClick={() => open("")} type="button">Cancel</button>
       </div>
     </form> : null}
-    {ready ? Object.entries(status.problems ?? {}).map(([name, problem]) => <small key={name} role="alert">{name}: {problem}</small>) : null}
+    {ready ? Object.entries(status.problems ?? {}).map(([name, reason]) => <small key={name} role="alert">{name}: {reason}</small>) : null}
     {ready && !status.locked ? <ul className="settings-vault-keys" aria-label="Stored secrets">
       {status.keys.length === 0 ? <li><small>No stored secrets.</small></li> : status.keys.map(key => <li key={key}>
         <span><code>{key}</code>{status.addresses?.[key] ? <small> → {status.addresses[key]}</small> : null}</span>

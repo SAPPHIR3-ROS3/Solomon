@@ -100,6 +100,26 @@ func TestDarwinNative(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "result.txt")); err != nil {
 		t.Fatal(err)
 	}
+	// Python and shells need the random and standard stream devices.
+	out, err = run("workspace", "/bin/bash", "-c", `head -c 4 /dev/urandom >/dev/null && echo to-stderr >/dev/stderr && cat <(echo substituted)`)
+	if err != nil || !strings.Contains(out, "to-stderr") || !strings.Contains(out, "substituted") {
+		t.Fatalf("devices: %v %s", err, out)
+	}
+	// Temporary files stay in the directory of the command, not in the one that
+	// all applications of the user share.
+	out, err = run("workspace", "/bin/bash", "-c", `set -e
+for file in "$(mktemp)" "$(mktemp -d)" "$(mktemp -t name)"; do
+  case "$file" in "$TMPDIR"/*) echo inside ;; *) echo "outside: $file" ;; esac
+done
+/bin/bash -c 'cat <<X
+document
+X'
+/bin/zsh -c 'cat <<X
+document
+X' `)
+	if err != nil || strings.Count(out, "inside") != 3 || strings.Count(out, "document") != 2 {
+		t.Fatalf("temporary files: %v %s", err, out)
+	}
 	for _, files := range []string{"none", "workspace", "user", "system"} {
 		t.Run(files, func(t *testing.T) {
 			for _, path := range []string{attached, neighbor, external, userFile} {

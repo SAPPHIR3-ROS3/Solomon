@@ -1,5 +1,11 @@
 #!/usr/bin/env bash
+if [ -z "${BASH_VERSION:-}" ]; then
+  echo 'The Solomon installer needs bash. Install it (Alpine: apk add bash) and run the installer with bash.' >&2
+  exit 1
+fi
 set -euo pipefail
+# apk and ldconfig live there; not every user has them on PATH.
+export PATH="${PATH}:/usr/sbin:/sbin"
 
 GO_REQUIRED="1.27.3"
 NODE_REQUIRED="22.0.0"
@@ -381,11 +387,33 @@ ensure_go() {
   ensure_go_bin_in_path
 }
 
+# Runs a command as root, asking with sudo or doas.
+as_root() {
+  if (( EUID == 0 )); then
+    "$@"
+  elif command -v sudo >/dev/null; then
+    sudo "$@"
+  elif command -v doas >/dev/null; then
+    doas "$@"
+  else
+    echo "[install] Administrator permissions are needed, and neither sudo nor doas is installed. As root, run: $*" >&2
+    return 1
+  fi
+}
+
+# Alpine and other systems built on musl instead of glibc.
+is_musl() {
+  local version
+  [[ "$(uname -s)" == Linux ]] || return 1
+  version="$(ldd --version 2>&1 || true)"
+  [[ "$version" == *musl* ]]
+}
+
 # Shared by the standalone installer and source builds.
 ensure_linux_desktop_libraries() {
   [[ "$(uname -s)" == Linux ]] || return 0
   local mode="$1" cache manager libraries_ready=false
-  local -a packages elevate=()
+  local -a packages
   case "$mode" in
     runtime)
       cache="$(ldconfig -p 2>/dev/null || true)"
@@ -400,6 +428,10 @@ ensure_linux_desktop_libraries() {
       ;;
     *) return 2 ;;
   esac
+  # The ldconfig of musl does not list libraries.
+  if [[ "$mode" == runtime && -e /usr/lib/libgtk-3.so.0 && -e /usr/lib/libwebkit2gtk-4.1.so.0 ]]; then
+    libraries_ready=true
+  fi
 
   if [[ "$libraries_ready" == true ]] && command -v bwrap >/dev/null; then
     return 0
@@ -423,6 +455,10 @@ ensure_linux_desktop_libraries() {
     manager=zypper
     packages=(libgtk-3-0 libwebkit2gtk-4_1-0)
     [[ "$mode" != build ]] || packages=(pkg-config gtk3-devel webkit2gtk4.1-devel)
+  elif command -v apk >/dev/null; then
+    manager=apk
+    packages=(gtk+3.0 webkit2gtk-4.1 font-dejavu)
+    [[ "$mode" != build ]] || packages=(pkgconf gtk+3.0-dev webkit2gtk-4.1-dev)
   else
     echo '[install] No supported Linux package manager found. Install Bubblewrap, GTK3 and WebKitGTK 4.1 manually (including development packages for a source build).' >&2
     return 1
@@ -431,19 +467,13 @@ ensure_linux_desktop_libraries() {
   [[ "$libraries_ready" != true ]] || packages=()
   command -v bwrap >/dev/null || packages+=(bubblewrap)
 
-  if (( EUID != 0 )); then
-    if ! command -v sudo >/dev/null; then
-      echo "[install] sudo is unavailable. Ask an administrator to install: ${packages[*]}" >&2
-      return 1
-    fi
-    elevate=(sudo)
-  fi
   echo "[install] Installing Linux desktop dependencies ($mode): ${packages[*]}" >&2
   case "$manager" in
-    apt-get) "${elevate[@]}" apt-get update && "${elevate[@]}" apt-get install -y "${packages[@]}" ;;
-    dnf) "${elevate[@]}" dnf install -y "${packages[@]}" ;;
-    pacman) "${elevate[@]}" pacman -S --needed --noconfirm "${packages[@]}" ;;
-    zypper) "${elevate[@]}" zypper --non-interactive install "${packages[@]}" ;;
+    apt-get) as_root apt-get update && as_root apt-get install -y "${packages[@]}" ;;
+    dnf) as_root dnf install -y "${packages[@]}" ;;
+    pacman) as_root pacman -S --needed --noconfirm "${packages[@]}" ;;
+    zypper) as_root zypper --non-interactive install "${packages[@]}" ;;
+    apk) as_root apk add "${packages[@]}" ;;
   esac || return $?
   if ! command -v bwrap >/dev/null; then
     echo '[install] Bubblewrap was installed but bwrap is still unavailable on PATH.' >&2
@@ -457,7 +487,7 @@ ensure_linux_desktop_libraries() {
 
 linux_install_packages() {
   local id="" id_like="" pkgs=("$@")
-  INSTALL_OPERATION="Install Linux packages: ${pkgs[*]} (check package-manager output and sudo permissions)"
+  INSTALL_OPERATION="Install Linux packages: ${pkgs[*]} (check package-manager output and administrator permissions)"
   if [[ -f /etc/os-release ]]; then
     id="$(grep -E '^ID=' /etc/os-release | cut -d= -f2- | tr -d '"')"
     id_like="$(grep -E '^ID_LIKE=' /etc/os-release | cut -d= -f2- | tr -d '"' || true)"
@@ -467,41 +497,41 @@ linux_install_packages() {
 
   case "$id" in
     alpine)
-      sudo apk add "${pkgs[@]}"
+      as_root apk add "${pkgs[@]}"
       ;;
     arch | manjaro | endeavouros)
-      sudo pacman -S --needed --noconfirm "${pkgs[@]}"
+      as_root pacman -S --needed --noconfirm "${pkgs[@]}"
       ;;
     fedora | rhel | centos | rocky | almalinux)
-      sudo dnf install -y "${pkgs[@]}"
+      as_root dnf install -y "${pkgs[@]}"
       ;;
     opensuse-tumbleweed | opensuse-leap)
-      sudo zypper install -y "${pkgs[@]}"
+      as_root zypper install -y "${pkgs[@]}"
       ;;
     ubuntu | debian | linuxmint | pop)
-      sudo apt-get update && sudo apt-get install -y "${pkgs[@]}"
+      as_root apt-get update && as_root apt-get install -y "${pkgs[@]}"
       ;;
     *)
       if [[ "$id" == opensuse* ]]; then
-        sudo zypper install -y "${pkgs[@]}"
+        as_root zypper install -y "${pkgs[@]}"
       elif [[ "$id_like" == *fedora* || "$id_like" == *rhel* ]]; then
-        sudo dnf install -y "${pkgs[@]}"
+        as_root dnf install -y "${pkgs[@]}"
       elif [[ "$id_like" == *debian* || "$id_like" == *ubuntu* ]]; then
-        sudo apt-get update && sudo apt-get install -y "${pkgs[@]}"
+        as_root apt-get update && as_root apt-get install -y "${pkgs[@]}"
       elif command -v apt-get >/dev/null 2>&1; then
-        sudo apt-get update && sudo apt-get install -y "${pkgs[@]}"
+        as_root apt-get update && as_root apt-get install -y "${pkgs[@]}"
       elif command -v apt >/dev/null 2>&1; then
-        sudo apt update && sudo apt install -y "${pkgs[@]}"
+        as_root apt update && as_root apt install -y "${pkgs[@]}"
       elif command -v dnf >/dev/null 2>&1; then
-        sudo dnf install -y "${pkgs[@]}"
+        as_root dnf install -y "${pkgs[@]}"
       elif command -v yum >/dev/null 2>&1; then
-        sudo yum install -y "${pkgs[@]}"
+        as_root yum install -y "${pkgs[@]}"
       elif command -v pacman >/dev/null 2>&1; then
-        sudo pacman -S --needed --noconfirm "${pkgs[@]}"
+        as_root pacman -S --needed --noconfirm "${pkgs[@]}"
       elif command -v zypper >/dev/null 2>&1; then
-        sudo zypper install -y "${pkgs[@]}"
+        as_root zypper install -y "${pkgs[@]}"
       elif command -v apk >/dev/null 2>&1; then
-        sudo apk add "${pkgs[@]}"
+        as_root apk add "${pkgs[@]}"
       else
         echo "No supported Linux package manager found (distribution: ${id:-unknown}; requested packages: ${pkgs[*]}). Install these packages manually, then rerun." >&2
         return 1
@@ -577,7 +607,7 @@ install_make_darwin() {
 install_make_linux() {
   linux_install_packages make || {
     local status=$?
-    echo "GNU Make package installation failed (exit code $status). See package-manager error above for repository, sudo, lock or package availability details; install make manually and rerun." >&2
+    echo "GNU Make package installation failed (exit code $status). See package-manager error above for repository, permission, lock or package availability details; install make manually and rerun." >&2
     exit "$status"
   }
 }
@@ -653,7 +683,7 @@ install_node_darwin() {
 install_node_linux_fallback() {
   linux_install_packages nodejs npm || {
     local status=$?
-    echo "Node.js/npm package installation failed (exit code $status). See package-manager error above for repository, sudo, lock or package availability details; install Node.js LTS and npm from https://nodejs.org/ and rerun." >&2
+    echo "Node.js/npm package installation failed (exit code $status). See package-manager error above for repository, permission, lock or package availability details; install Node.js LTS and npm from https://nodejs.org/ and rerun." >&2
     exit "$status"
   }
 }
@@ -665,8 +695,8 @@ install_node_linux() {
   if command -v curl >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1; then
     INSTALL_OPERATION="Configure NodeSource repository https://deb.nodesource.com/setup_${major}.x and install nodejs"
     echo "Installing Node.js LTS (${major}.x) via NodeSource..."
-    if curl -fsSL "https://deb.nodesource.com/setup_${major}.x" | sudo bash -; then
-      if sudo apt-get install -y nodejs && command -v node >/dev/null 2>&1; then
+    if curl -fsSL "https://deb.nodesource.com/setup_${major}.x" | as_root bash -; then
+      if as_root apt-get install -y nodejs && command -v node >/dev/null 2>&1; then
         return 0
       fi
     fi
@@ -732,6 +762,10 @@ cloakbrowser_ready() {
   cloak_cache="${cloak_dir}/cache"
   [[ -f "${cloak_dir}/node_modules/cloakbrowser/package.json" ]] || return 1
   [[ -f "${cloak_dir}/node_modules/playwright-core/package.json" ]] || return 1
+  if is_musl; then
+    command -v chromium >/dev/null 2>&1
+    return
+  fi
   case "$(uname -s | tr '[:upper:]' '[:lower:]')" in
     darwin)
       browser="$(find "$cloak_cache" -type f -path '*/Chromium.app/Contents/MacOS/Chromium' -perm -111 -print -quit 2>/dev/null || true)"
@@ -766,8 +800,15 @@ install_cloakbrowser() {
     INSTALL_OPERATION="Install npm packages cloakbrowser and playwright-core in $cloak_dir"
     npm install --ignore-scripts --no-audit --no-fund cloakbrowser@0.6.5 playwright-core
     INSTALL_OPERATION="Download, verify and extract CloakBrowser into $cloak_cache"
-    CLOAKBROWSER_CACHE_DIR="$cloak_cache" npx --no-install cloakbrowser install
+    if ! is_musl; then
+      CLOAKBROWSER_CACHE_DIR="$cloak_cache" npx --no-install cloakbrowser install
+    fi
   )
+  # The CloakBrowser build needs glibc: there its wrapper drives the Chromium
+  # of the system.
+  if is_musl && ! command -v chromium >/dev/null; then
+    linux_install_packages chromium font-dejavu
+  fi
   echo "CloakBrowser ready: ${cloak_dir}"
 }
 
@@ -1111,8 +1152,8 @@ install_solomon() (
     echo "solomon installed: ${solomon_bin}"
     INSTALL_OPERATION="Provision desktop application and OS registration using $solomon_bin init"
     "$solomon_bin" init
-    INSTALL_OPERATION="Validate installed CLI using $solomon_bin version"
-    "$solomon_bin" version
+    INSTALL_OPERATION="Validate installed CLI using $solomon_bin version --binary"
+    "$solomon_bin" version --binary
     if ! "$solomon_bin" install-permission-helper; then
       echo "Agent Permissions unchanged. The signed helper may require a newer Solomon release or administrator authorization." >&2
     fi
@@ -1132,13 +1173,15 @@ setup_path_only() {
 
 main() {
   installer_enable_diagnostics
-  if [[ "$(uname -s)" == Darwin ]]; then
+  # Homebrew no longer installs on Intel Macs: there it is needed only when a
+  # tool below is missing.
+  if [[ "$(uname -s)" == Darwin && "$(uname -m)" != x86_64 ]]; then
     installer_step 'Homebrew setup' 'Resolve the Homebrew error above; check administrator access and Xcode Command Line Tools.'
     ensure_homebrew || return $?
   fi
   installer_step 'Go toolchain setup' 'Check the reported download URL, Go version, permissions and available disk space.'
   ensure_go
-  installer_step 'GNU Make setup' 'Check the package-manager error, repository access, sudo permissions and PATH.'
+  installer_step 'GNU Make setup' 'Check the package-manager error, repository access, administrator permissions and PATH.'
   ensure_make
   installer_step 'CloakBrowser setup' 'Check Node/npm and the reported download, timeout, checksum or extraction error; check proxy and cache permissions.'
   install_cloakbrowser
@@ -1147,7 +1190,7 @@ main() {
   installer_step 'Runtime configuration' 'Correct the reported port or JSON error; check configuration directory permissions.'
   configure_runtime_defaults
   if [[ "$(uname -s)" == Linux ]]; then
-    installer_step 'Linux system dependencies' 'Check sudo permissions and that Bubblewrap, GTK3 and WebKitGTK 4.1 are available in the enabled repositories.'
+    installer_step 'Linux system dependencies' 'Check administrator permissions and that Bubblewrap, GTK3 and WebKitGTK 4.1 are available in the enabled repositories.'
     ensure_linux_desktop_libraries runtime
   fi
   installer_step 'Solomon CLI and desktop setup' 'Check the reported release URL, checksum, active daemon or desktop setup error. Use solomon upgrade if Solomon is running.'

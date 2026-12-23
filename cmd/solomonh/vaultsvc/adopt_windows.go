@@ -14,11 +14,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// recordName lists the running daemons, so a restarted service (update,
-// reinstall) still recognizes them. It lives in the protected daemon
-// directory, which only administrators and SYSTEM can write.
-const recordName = ".daemons.json"
-
 type daemonRecord struct {
 	PID uint32 `json:"pid"`
 	// Created is the process creation time: with the PID it names one process.
@@ -45,23 +40,6 @@ func (l *Launcher) recordLocked() {
 	if err := l.writeRecords(records); err != nil {
 		log.Printf("record running daemons: %v", err)
 	}
-}
-
-func (l *Launcher) writeRecords(records []daemonRecord) error {
-	data, err := json.Marshal(records)
-	if err != nil {
-		return err
-	}
-	stage, err := os.CreateTemp(l.Root, ".stage-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(stage.Name())
-	_, err = stage.Write(data)
-	if err = errors.Join(err, stage.Close()); err != nil {
-		return err
-	}
-	return os.Rename(stage.Name(), filepath.Join(l.Root, recordName))
 }
 
 // adopt takes back the daemons an earlier run of the service started.
@@ -122,7 +100,7 @@ func (l *Launcher) verify(process windows.Handle, record daemonRecord) error {
 	if err != nil {
 		return err
 	}
-	if want := filepath.Join(l.Root, record.Digest, "solomon.exe"); !strings.EqualFold(image, want) {
+	if want := filepath.Join(l.Root, record.Digest, imageName); !strings.EqualFold(image, want) {
 		return fmt.Errorf("it runs %s, not %s", image, want)
 	}
 	user, err := processUser(process)

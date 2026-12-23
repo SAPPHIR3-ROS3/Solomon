@@ -116,7 +116,7 @@ func container(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket s
 		args = append(args, "--env", "SOLOMON_WEB_SOCKET="+socket)
 	}
 	if runtime.GOOS == "linux" {
-		if executable, err := os.Executable(); err == nil {
+		if executable, err := childproc.Executable(); err == nil {
 			if err := bind(executable, "/tmp/solomon-tools/solomon", true); err != nil {
 				return err
 			}

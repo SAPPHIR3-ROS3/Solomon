@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/musl"
 	"github.com/gofrs/flock"
 )
 
@@ -35,6 +36,8 @@ func SetDesktopRegistrar(fn func(context.Context, string, string, string, io.Wri
 	return func() { desktopRegistrar = previous }
 }
 
+// DesktopAssetName names the desktop of a release. Linux has two: the one for
+// glibc and, on systems such as Alpine, the one for musl.
 func DesktopAssetName(tag, goos, arch string) (string, error) {
 	if !desktopReleaseTag.MatchString(tag) || (arch != "amd64" && arch != "arm64") {
 		return "", fmt.Errorf("unsupported desktop release or architecture: %s/%s", tag, arch)
@@ -46,6 +49,9 @@ func DesktopAssetName(tag, goos, arch string) (string, error) {
 	case "darwin":
 		return name + ".app.tar.gz", nil
 	case "linux":
+		if musl.System() {
+			name += "-musl"
+		}
 		return name, nil
 	default:
 		return "", fmt.Errorf("unsupported desktop OS: %s", goos)
@@ -90,10 +96,12 @@ func EnsureDesktop(ctx context.Context, version, cli string, progress io.Writer)
 	release := desktopReleaseTag.MatchString(tag)
 	info, statErr := os.Stat(target)
 	installed := statErr == nil && !info.IsDir()
-	var recorded desktopInstallation
-	if data, err := os.ReadFile(target + ".install.json"); err == nil {
-		_ = json.Unmarshal(data, &recorded)
+	if installed {
+		if err := sealDesktop(target); err != nil {
+			return "", err
+		}
 	}
+	recorded := readDesktopMarker(target)
 	if installed && recorded.CLI == cli && ((!release && recorded.Tag != "") || recorded.Tag == tag) {
 		return target, nil
 	}
@@ -158,7 +166,7 @@ func InstallBuiltDesktop(ctx context.Context, version, cli, source string, progr
 	destination := target
 	executable := source
 	if runtime.GOOS == "darwin" {
-		destination = filepath.Dir(filepath.Dir(filepath.Dir(target)))
+		destination = desktopBundle(target)
 		executable = filepath.Join(source, "Contents", "MacOS", "solomon-desktop")
 	}
 	if err := validateDesktopExecutable(executable); err != nil {
@@ -173,11 +181,7 @@ func InstallBuiltDesktop(ctx context.Context, version, cli, source string, progr
 	if err := copyInstallationPath(source, staged); err != nil {
 		return err
 	}
-	backupPaths := []string{destination, target + ".install.json"}
-	if runtime.GOOS == "darwin" {
-		backupPaths = []string{destination}
-	}
-	backup, err := BackupInstallation(backupPaths...)
+	backup, err := BackupInstallation(destination, DesktopMarkerPath(target))
 	if err != nil {
 		return err
 	}
@@ -194,7 +198,7 @@ func InstallBuiltDesktop(ctx context.Context, version, cli, source string, progr
 func lockDesktopInstallation(ctx context.Context, target string) (*flock.Flock, error) {
 	path := target + ".install.lock"
 	if runtime.GOOS == "darwin" {
-		bundle := filepath.Dir(filepath.Dir(filepath.Dir(target)))
+		bundle := desktopBundle(target)
 		// The lock must survive replacing the whole .app directory.
 		path = filepath.Join(filepath.Dir(bundle), ".solomon-desktop.install.lock")
 	}
@@ -266,9 +270,9 @@ func installDesktop(ctx context.Context, tag, cli string, progress io.Writer) (e
 	if err := verifyAssetChecksum(ctx, tag, asset, tmp.Name(), progress, true); err != nil {
 		return err
 	}
-	backupPaths := []string{target, target + ".install.json"}
+	backupPaths := []string{target, DesktopMarkerPath(target)}
 	if runtime.GOOS == "darwin" {
-		backupPaths = []string{filepath.Dir(filepath.Dir(filepath.Dir(target)))}
+		backupPaths[0] = desktopBundle(target)
 	}
 	backup, err := BackupInstallation(backupPaths...)
 	if err != nil {
@@ -306,7 +310,10 @@ func finishDesktopInstallation(ctx context.Context, tag, cli, target string, pro
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(target+".install.json", data, 0o600)
+	if err := os.WriteFile(DesktopMarkerPath(target), data, 0o600); err != nil {
+		return err
+	}
+	return sealDesktop(target)
 }
 
 func replaceDesktopPath(source, target string) error {
@@ -325,7 +332,7 @@ func validateDesktopExecutable(path string) error {
 }
 
 func installDesktopBundle(archive, executable string) error {
-	bundle := filepath.Dir(filepath.Dir(filepath.Dir(executable)))
+	bundle := desktopBundle(executable)
 	stage, err := os.MkdirTemp(filepath.Dir(bundle), ".solomon-app-*")
 	if err != nil {
 		return err

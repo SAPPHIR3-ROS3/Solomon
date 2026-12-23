@@ -198,9 +198,9 @@ Persisted REPL settings map to `config.toml` and slash commands: `/name` and `/l
 
 These entries are **not** ranked by fame. They describe behavior that is implemented today and either has no close equivalent among Claude Code, Codex, OpenCode, OpenClaw, Pi, Hermes-style agents, and Cursor CLI, or stitches together workflows that elsewhere live in separate products. If a capability also appears in the [Features](#features) list above, this section explains what is different about Solomon’s version.
 
-### Encrypted secrets vault (Windows)
+### Encrypted secrets vault
 
-API keys, OAuth tokens, web search keys, MCP credentials and the proxy CA key live in an encrypted vault served by the `solomonh` helper only to the daemon it started. Other Solomon processes see placeholders. Each secret is bound to the address it was entered for, so editing a configuration file cannot send it elsewhere. Manage it with `solomon vault` or Settings > Advanced. See [Vault](architecture/vault.md).
+API keys, OAuth tokens, web search keys, MCP credentials and, on Windows, the proxy CA key live in an encrypted vault served by the `solomonh` helper only to the daemon it started, on Windows, Linux and macOS. Other Solomon processes see placeholders. Each secret is bound to the address it was entered for, so editing a configuration file cannot send it elsewhere. Manage it with `solomon vault` or Settings > Advanced. See [Vault](architecture/vault.md).
 
 ### Checkpoint rewind with branch suffixes
 

@@ -56,7 +56,7 @@ func TestReleaseUpdateCommitsCLIAndDesktopTogether(t *testing.T) {
 			if err := os.MkdirAll(filepath.Dir(desktop), 0755); err != nil {
 				t.Fatal(err)
 			}
-			originals := map[string][]byte{cli: []byte("original CLI"), desktop: []byte("old desktop"), desktop + ".install.json": []byte("old marker")}
+			originals := map[string][]byte{cli: []byte("original CLI"), desktop: []byte("old desktop"), updater.DesktopMarkerPath(desktop): []byte("old marker")}
 			for path, data := range originals {
 				if err := os.WriteFile(path, data, 0700); err != nil {
 					t.Fatal(err)
@@ -140,7 +140,7 @@ func TestReleaseUpdateCommitsCLIAndDesktopTogether(t *testing.T) {
 					}
 					if scenario != "standalone" {
 						var marker struct{ Tag string }
-						data, err := os.ReadFile(desktop + ".install.json")
+						data, err := os.ReadFile(updater.DesktopMarkerPath(desktop))
 						if err != nil || json.Unmarshal(data, &marker) != nil || marker.Tag != tag {
 							t.Fatal("desktop not aligned with release before restart")
 						}

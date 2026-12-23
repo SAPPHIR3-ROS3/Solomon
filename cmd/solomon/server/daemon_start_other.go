@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build !windows && !linux && !darwin
 
 package server
 
@@ -7,7 +7,7 @@ import (
 	"os"
 )
 
-// EnsureVaultDaemon does nothing: only Windows has the vault service yet.
+// EnsureVaultDaemon does nothing: this system has no vault service.
 func EnsureVaultDaemon(context.Context) error { return nil }
 
 func startDaemon(executable string, args []string, logFile *os.File, _ string) (startedDaemon, error) {

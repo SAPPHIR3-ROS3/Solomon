@@ -51,9 +51,9 @@ func HotInstallWithProgress(ctx context.Context, target, defaultDevDir string, i
 	if err != nil {
 		return err
 	}
-	backupPaths := []string{target, desktop, desktop + ".install.json"}
+	backupPaths := []string{target, desktop, updater.DesktopMarkerPath(desktop)}
 	if strings.HasSuffix(desktop, filepath.Join("Contents", "MacOS", "solomon-desktop")) {
-		backupPaths = []string{target, filepath.Dir(filepath.Dir(filepath.Dir(desktop)))}
+		backupPaths[1] = filepath.Dir(filepath.Dir(filepath.Dir(desktop)))
 	}
 	standalone := filepath.Join(filepath.Dir(target), "solomon-standalone"+filepath.Ext(target))
 	if standalone != target {

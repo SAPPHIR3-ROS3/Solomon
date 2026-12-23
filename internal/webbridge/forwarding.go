@@ -5,11 +5,12 @@ import (
 	"os/exec"
 	"runtime"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge/tunnel"
 )
 
 func configureForwarding(cmd *exec.Cmd, socksAddr, udpAddr, parent string, prependPath bool) (func(), error) {
-	executable, err := os.Executable()
+	executable, err := childproc.Executable()
 	if err != nil {
 		return nil, err
 	}

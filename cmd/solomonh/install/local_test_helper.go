@@ -21,6 +21,7 @@ func LocalTestHelper(ctx context.Context, output io.Writer) error {
 		return err
 	}
 	defer os.RemoveAll(stage)
+	defer removeOnInterrupt(stage)()
 	path := filepath.Join(stage, "solomonh")
 	if runtime.GOOS == "windows" {
 		path += ".exe"

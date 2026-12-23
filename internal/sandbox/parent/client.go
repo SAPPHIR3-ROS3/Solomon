@@ -77,10 +77,11 @@ func workerExecutablePath() (string, error) {
 	}
 	if argv0 := strings.TrimSpace(os.Args[0]); argv0 != "" {
 		if path, err := exec.LookPath(argv0); err == nil {
-			return filepath.Abs(path)
+			path, err = filepath.Abs(path)
+			return childproc.Readable(path), err
 		}
 	}
-	return os.Executable()
+	return childproc.Executable()
 }
 
 func (c *Client) pingIfIdle(ctx context.Context) (bool, error) {

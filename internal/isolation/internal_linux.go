@@ -2,6 +2,7 @@ package isolation
 
 import (
 	"context"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 	"os"
@@ -66,7 +67,7 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 	if socket != "" {
 		args = append(args, "--ro-bind", filepath.Dir(socket), filepath.Dir(socket), "--setenv", "SOLOMON_WEB_SOCKET", socket)
 	}
-	if executable, err := os.Executable(); err == nil {
+	if executable, err := childproc.Executable(); err == nil {
 		args = append(args, "--ro-bind", executable, "/tmp/solomon-tools/solomon")
 	}
 	if _, err := os.Stat(cmd.Dir); err == nil {

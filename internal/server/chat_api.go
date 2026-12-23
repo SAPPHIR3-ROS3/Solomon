@@ -5,7 +5,6 @@ import (
 
 	"context"
 	"crypto/sha256"
-	"errors"
 	"fmt"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/atmention"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/cloak"
@@ -121,8 +120,8 @@ func loadChatRuntimeConfig() (*config.Root, *config.Provider, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	if config.NeedsOnboard(cfg) {
-		return nil, nil, errors.New("config not set up; use /onboard")
+	if err := config.SetupError(cfg); err != nil {
+		return nil, nil, err
 	}
 	prov, err := config.ResolveProvider(cfg)
 	if err != nil {

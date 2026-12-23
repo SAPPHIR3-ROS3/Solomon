@@ -10,11 +10,9 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
@@ -36,8 +34,6 @@ type SecretBackend interface {
 
 // ErrDaemonOff is the error of a backend that needs a daemon that is not running.
 var ErrDaemonOff = errors.New("the Solomon daemon is not running")
-
-var lastSecretError atomic.Value
 
 var secretBackend struct {
 	sync.Mutex
@@ -178,7 +174,8 @@ func hydrateSecrets(r *Root) bool {
 	if err != nil {
 		// Loads are frequent; report each new reason once. A daemon that is off,
 		// as during an installation, is not a fault.
-		if lastSecretError.Swap(err.Error()) != err.Error() {
+		last, _ := lastSecretError.Swap(secretFailure{err}).(secretFailure)
+		if last.err == nil || last.err.Error() != err.Error() {
 			level := logging.WARNING_LOG_LEVEL
 			if errors.Is(err, ErrDaemonOff) {
 				level = logging.DEBUG_LOG_LEVEL
@@ -187,7 +184,7 @@ func hydrateSecrets(r *Root) bool {
 		}
 		return false
 	}
-	lastSecretError.Store("")
+	lastSecretError.Store(secretFailure{})
 	pending := pendingSecrets(r)
 	rewrite := len(r.PendingVaultSecrets) > 0
 	changes := map[string]string{}
@@ -327,8 +324,8 @@ func storeSecrets(r *Root) bool {
 		return false
 	}
 	backend := CurrentSecretBackend()
-	// Only Windows has a vault so far; elsewhere config.toml is the store.
-	if backend == nil && runtime.GOOS != "windows" {
+	// Without the vault service config.toml is the store.
+	if backend == nil && !vault.Installed() {
 		return false
 	}
 	known := r.secretSnapshot

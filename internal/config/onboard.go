@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
 )
 
 var ErrOnboardProviderSkipped = errors.New("onboard provider skipped")
@@ -95,6 +96,42 @@ func NeedsOnboard(r *Root) bool {
 	return false
 }
 
+// SetupError says why r cannot reach a model yet, or nil. Credentials that are
+// in the vault but cannot be read now, or are withheld because the address
+// changed, are not an incomplete setup.
+func SetupError(r *Root) error {
+	if !NeedsOnboard(r) {
+		if p := lookupProvider(r, r.Current.Provider); p.SecretProblem != "" {
+			return fmt.Errorf("%s: %s", p.Name, p.SecretProblem)
+		}
+		return nil
+	}
+	if err := CredentialsUnavailable(r); err != nil {
+		return err
+	}
+	return errors.New("config not set up; use /onboard")
+}
+
+// CredentialsUnavailable is not nil when the credentials are all that is
+// missing from r and the last load could not read the stored ones.
+func CredentialsUnavailable(r *Root) error {
+	reason := SecretsUnavailable()
+	if reason == nil || r == nil || strings.TrimSpace(r.Current.Model) == "" {
+		return nil
+	}
+	p := lookupProvider(r, r.Current.Provider)
+	if p == nil || strings.TrimSpace(p.BaseURL) == "" || ProviderCredentialsReady(p) {
+		return nil
+	}
+	switch {
+	case errors.Is(reason, vault.ErrLocked):
+		return errors.New("the vault with your credentials is locked; unlock it with: solomon vault unlock")
+	case errors.Is(reason, ErrDaemonOff):
+		return errors.New("the vault with your credentials needs the Solomon daemon; start it with: solomon server start")
+	}
+	return fmt.Errorf("the credentials of %s are unavailable: %w", p.Name, reason)
+}
+
 func lookupProvider(r *Root, name string) *Provider {
 	if r == nil || len(r.Providers) == 0 {
 		return nil
@@ -111,6 +148,10 @@ func lookupProvider(r *Root, name string) *Provider {
 
 func WriteConfigSetupWarning(w io.Writer, r *Root) {
 	if w == nil || !NeedsOnboard(r) {
+		return
+	}
+	if err := CredentialsUnavailable(r); err != nil {
+		fmt.Fprintf(w, "warning: %v\n", err)
 		return
 	}
 	var missing []string

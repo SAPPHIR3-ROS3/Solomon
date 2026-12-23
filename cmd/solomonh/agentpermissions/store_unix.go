@@ -24,6 +24,12 @@ func installedPaths() (string, string) {
 	return "/usr/local/libexec/solomon/solomonh", "/etc/solomon-agent-permissions"
 }
 
+// StoreDirectory holds the Agent Permissions policy.
+func StoreDirectory() string {
+	_, directory := installedPaths()
+	return directory
+}
+
 func protectedUnixPath(path string, directory bool) error {
 	info, err := os.Lstat(path)
 	if err != nil {

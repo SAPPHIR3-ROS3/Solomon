@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build !windows && !linux && !darwin
 
 package server
 
@@ -8,7 +8,7 @@ import (
 	"net/http"
 )
 
-var errVaultPlatform = errors.New("the vault is not available on this platform yet")
+var errVaultPlatform = errors.New("the vault is not available on this platform")
 
 func vaultPeerIsCurrentUser(*http.Request) error { return errVaultPlatform }
 

@@ -73,6 +73,8 @@ type Launch struct {
 	Env        []string `json:"env"`
 	Dir        string   `json:"dir"`
 	Log        string   `json:"log"`
+	// Umask is the file mode mask of the calling process (Linux, macOS).
+	Umask int `json:"umask,omitempty"`
 }
 
 // Response answers one Request.

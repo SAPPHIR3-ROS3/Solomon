@@ -71,6 +71,12 @@ func LoadConfig() (*Config, error) {
 		return nil, err
 	}
 	alignVault(p)
+	// A file chosen with SOLOMON_MCP_CONFIG may be shared on purpose.
+	if standard, err := paths.DefaultMCPConfigPath(); err == nil && p == standard {
+		if err := paths.KeepPrivate(p); err != nil {
+			logging.Log(logging.WARNING_LOG_LEVEL, "MCP config file is open to other users", logging.LogOptions{Params: map[string]any{"path": p, "err": err.Error()}})
+		}
+	}
 	b, err := os.ReadFile(p)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {

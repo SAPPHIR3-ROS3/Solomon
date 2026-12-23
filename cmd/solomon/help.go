@@ -30,6 +30,7 @@ Usage:
   solomon temp exec [options] <prompt>
   solomon access [<interface> <ipv4> <on|off>]
   solomon server <command>
+  solomon vault <command>
   solomon support [--note <text>] [--print]
   solomon image [options] <file>
   solomon instructions restore-global
@@ -48,6 +49,7 @@ Commands:
   add                             Install a skill
   remove skill <name>             Remove a skill
   server start|status|stop|...    Manage the local server
+  vault status|lock|unlock|...    Manage the stored secrets and the master password
   support                         Send an anonymous diagnostic report (--print shows it only)
 
 Options:

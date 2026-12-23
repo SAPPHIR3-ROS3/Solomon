@@ -33,7 +33,7 @@ func PrepareDesktopUpdate(ctx context.Context, tag, cli string, progress io.Writ
 	}
 	destination := target
 	if runtime.GOOS == "darwin" {
-		destination = filepath.Dir(filepath.Dir(filepath.Dir(target)))
+		destination = desktopBundle(target)
 	}
 	if err := os.MkdirAll(filepath.Dir(destination), 0755); err != nil {
 		return nil, err
@@ -97,10 +97,7 @@ func (p *PreparedDesktop) BackupPaths() []string {
 	if p == nil {
 		return nil
 	}
-	if runtime.GOOS == "darwin" {
-		return []string{p.target}
-	}
-	return []string{p.target, p.executable + ".install.json"}
+	return []string{p.target, DesktopMarkerPath(p.executable)}
 }
 
 // Commit participates in the coordinator's transaction, which owns rollback.

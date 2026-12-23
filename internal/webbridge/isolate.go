@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"sync"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge/tunnel"
 )
@@ -48,7 +49,7 @@ func Isolate(ctx context.Context, cmd *exec.Cmd) (func(), error) {
 	var stack cleanups
 	fail := func(err error) (func(), error) { stack.run(); return nil, err }
 	if runtime.GOOS == "linux" {
-		executable, err := os.Executable()
+		executable, err := childproc.Executable()
 		if err != nil {
 			return nil, err
 		}

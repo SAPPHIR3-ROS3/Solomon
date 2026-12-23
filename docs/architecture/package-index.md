@@ -26,6 +26,8 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `cmd/solomonh/install/` | Protected installation of the signed or locally built helper, and verification against the signed release | [Agent permissions](../user-guide/configuration.md#agent-permissions) |
 | `cmd/solomonh/wfp/` | Windows Filtering Platform service run by the helper, and the client the web proxy uses | [Agent permissions](../user-guide/configuration.md#agent-permissions) |
 | `cmd/solomonh/vaultsvc/` | Secrets vault service in the helper: per-user vaults, protected daemon launch, caller verification | [Vault](vault.md) |
+| `cmd/solomonh/vaultsvc/machosign/` | Ad-hoc signature with the hardened runtime for the macOS daemon copy | [Vault](vault.md#hardening) |
+| `cmd/solomonh/service/` | Runs and installs the system service of the helper: Windows service, systemd unit, OpenRC script, start on request, launchd daemon | [Vault](vault.md) |
 | `internal/acp/` | ACP transport, session lifecycle, model configuration and client integration | [ACP integration](../user-guide/acp.md) |
 | `internal/modelreasoning/` | Automatic provider reasoning capability decoding and model-scoped metadata cache | [ACP integration](../user-guide/acp.md) |
 | `internal/server/` | Local HTTP host: health, Vite reverse proxy, process lifecycle | [Local server](server.md) |
@@ -142,10 +144,12 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/logging/` | File logs under `~/.solomon/logs` | [Supporting packages](supporting-packages.md) |
 | `internal/fifolock/` | Context-aware mutexes that serve waiters in arrival order | [Agent turn pipeline](agent-turn-pipeline.md#tool-call-batches) |
 | `internal/support/` | Daemon-independent anonymous diagnostic report for `solomon support`; `launcher/` runs it as a separate process | [Local server](server.md#lifecycle) |
+| `internal/musl/` | Tells musl systems such as Alpine from glibc ones, for the desktop asset and the browser | [Supporting packages](supporting-packages.md) |
 | `internal/memoryprofile/` | Bounded anonymous memory metrics for the daemon and verified Solomon desktop processes | [Memory diagnostics](../development/memory-diagnostics.md) |
 | `internal/systemlanguage/` | Detects the operating system language used as the default reply language | [Configuration](../user-guide/configuration.md) |
 | `internal/termcolor/` | Lipgloss palette, usage line, `NO_COLOR` | [Supporting packages](supporting-packages.md) |
-| `internal/childproc/` | Starts child processes with the ordinary user token when the Windows daemon is hardened | [Vault](vault.md#hardening) |
+| `internal/peercred/` | Process and user at the other end of a Unix socket | [Vault](vault.md) |
+| `internal/childproc/` | Starts ordinary child processes when the daemon is hardened: with the user token on Windows, from the readable copy on Linux | [Vault](vault.md#hardening) |
 | `internal/clipboard/` | Cross-platform image paste in REPL | [Supporting packages](supporting-packages.md) |
 | `internal/programming/` | Language server command discovery, automatic server catalog and protocol message framing | [Local server](server.md) |
 | `internal/desktopgit/` | Machine-readable Git history and status parsing for the desktop bridge | [Supporting packages](supporting-packages.md) |
@@ -206,6 +210,8 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `cmd/solomonh/install/` | Integration |
 | `cmd/solomonh/wfp/` | Feature |
 | `cmd/solomonh/vaultsvc/` | Feature |
+| `cmd/solomonh/vaultsvc/machosign/` | Support |
+| `cmd/solomonh/service/` | Integration |
 | `internal/agent/` | Core |
 | `internal/agent/cievents/` | Feature |
 | `internal/agent/commands/` | Feature |
@@ -239,6 +245,7 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/checkpoint/` | Feature |
 | `internal/checkpoint/staging/` | Feature |
 | `internal/childproc/` | Support |
+| `internal/peercred/` | Support |
 | `internal/clipboard/` | Support |
 | `internal/config/` | Core |
 | `internal/database/` | Core |
@@ -266,6 +273,7 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/logging/` | Support |
 | `internal/logo/` | Support |
 | `internal/mcp/` | Feature |
+| `internal/musl/` | Support |
 | `internal/memoryprofile/` | Support |
 | `internal/support/` | Support |
 | `internal/support/launcher/` | Support |

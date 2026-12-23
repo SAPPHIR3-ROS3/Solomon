@@ -197,7 +197,7 @@ A push to `main` that changes `cmd/solomonh/` or `internal/vault/` publishes a h
 Nothing is published before it was tried:
 
 1. `helper_candidate` builds and signs the binaries and keeps them as a workflow artifact, with the previous signed manifest.
-2. `helper_smoke` installs that candidate on Linux, Windows and macOS over the published helper, with the client code path, then goes back to the published helper and returns to the candidate. Each step checks the digest, `version`, the service and that Agent Permissions did not change. On Windows it also stores a key through the signed Solomon of the release and follows it after every step, a service restart and a daemon restart: the key is no longer in `config.toml`, reaches its provider, and stays closed to other processes. A release whose Solomon has no vault skips this part. The program is `scripts/release/helper/smoke`; it runs only on a CI runner.
+2. `helper_smoke` installs that candidate on Linux, Windows and macOS over the published helper, with the client code path, then goes back to the published helper and returns to the candidate. Each step checks the digest, `version`, the service and that Agent Permissions did not change. It also stores a key through the signed Solomon of the release and follows it after every step, a service restart and a daemon restart: the key is no longer in `config.toml`, reaches its provider, and stays closed to other processes. A release whose Solomon has no vault on that system, or a helper without the service, skips this part. The program is `scripts/release/helper/smoke`; it runs only on a CI runner.
 3. `helper_publish` waits for the tests of the same run, then uploads the same binaries, the assets before the manifest. It stops if the latest release or its manifest changed in the meantime, and leaves the revision to a newer push when there is one.
 4. `helper_published` installs the revision as a client. If publishing or this check fails, `helper_rollback` restores the saved manifest and deletes that revision's assets. Clients stop accepting the revision as soon as the manifest is restored. The rollback then downloads the manifest again and fails loudly if it is unsigned or still lists the revision.
 
@@ -236,6 +236,9 @@ This installs `solomon` and `solomon-desktop` in `BIN_DIR` (the Go binary
 directory by default), plus the Solomon icon and launcher under
 `${XDG_DATA_HOME:-~/.local/share}`. Open **Solomon** from **Show Applications**.
 `desktop-install` uses the coordinated runtime handoff and preserves the daemon's prior mode after restart.
+A release carries two Linux desktops per architecture: the glibc one and, for
+Alpine, `solomon-desktop-<tag>-linux-<arch>-musl`, built in a container by
+`scripts/release/desktop_musl.sh`.
 The desktop gateway adapts native WebView requests for older running daemons.
 
 On Linux, `make hot-install` updates the CLI, web frontend, integrations and

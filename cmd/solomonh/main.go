@@ -5,12 +5,11 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"runtime"
 	"strconv"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/wfp"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/service"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault/proxyca"
 	"golang.org/x/term"
@@ -36,22 +35,25 @@ func run(args []string) error {
 	if !agentpermissions.IsAdministrator() {
 		return fmt.Errorf("solomonh requires an elevated administrator session")
 	}
-	if len(args) == 1 && args[0] == "wfp-service" {
-		return wfp.RunService(context.Background())
+	if len(args) == 1 && args[0] == "daemon-exec" {
+		return service.ExecDaemon()
 	}
-	if len(args) == 1 && args[0] == "wfp-install" {
-		if runtime.GOOS != "windows" {
-			return fmt.Errorf("wfp-install is only supported on Windows")
-		}
+	if len(args) == 1 && args[0] == service.RunCommand {
+		return service.Run(context.Background())
+	}
+	if len(args) == 1 && args[0] == service.InstallCommand {
 		installed, err := installedCopy()
 		if err != nil {
 			return err
 		}
-		return wfp.Install(installed)
+		return service.Install(installed)
+	}
+	if len(args) == 1 && args[0] == "uninstall" {
+		return service.Uninstall()
 	}
 	if len(args) == 3 && args[0] == "vault" && args[1] == "authorize" {
-		// Elevated by Solomon through UAC: lets the user change its master
-		// password for a short time.
+		// Elevated by Solomon (UAC, sudo, system dialog): lets the user
+		// change its master password for a short time.
 		return vault.Default().Authorize(context.Background(), args[2])
 	}
 	if len(args) == 2 && args[0] == "proxy-ca" && args[1] == "remove" {
@@ -64,7 +66,7 @@ func run(args []string) error {
 		if err != nil {
 			return err
 		}
-		return wfp.Restart(installed)
+		return service.Restart(installed)
 	}
 	if len(args) < 3 || len(args) > 5 || args[0] != "permission" || (args[1] != "files" && args[1] != "web" && args[1] != "usage" && args[1] != "backend") {
 		return fmt.Errorf("usage: solomonh permission <files|web|usage|backend> <level> [default|maximum]")

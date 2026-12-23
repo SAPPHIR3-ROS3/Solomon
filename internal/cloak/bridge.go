@@ -10,6 +10,7 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/musl"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 )
 
@@ -152,6 +153,13 @@ func (c *Client) childEnvironment() []string {
 		"CLOAKBROWSER_CACHE_DIR="+c.cacheDir,
 		"CLOAKBROWSER_AUTO_UPDATE=false",
 	)
+	// CloakBrowser is built for glibc: on musl its wrapper drives the Chromium
+	// of the system.
+	if musl.System() {
+		if chromium, err := exec.LookPath("chromium"); err == nil {
+			env = append(env, "CLOAKBROWSER_BINARY_PATH="+chromium)
+		}
+	}
 	if c.webPolicy && c.obscuraPath != "" && c.managed == nil && c.cdpURL == "" {
 		env = append(env, "SOLOMON_OBSCURA_BIN="+c.obscuraPath)
 	}

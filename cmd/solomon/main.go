@@ -276,18 +276,8 @@ func main() {
 	if kind, _ := detectExecSubcommand(os.Args); kind != execNone {
 		ensureVaultDaemon(ctx)
 	}
-	cfg, configExisted, err := config.LoadStartup()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
+	// Loading the configuration already logs, when the vault does not answer.
 	logging.LogInit(logging.INFO_LOG_LEVEL)
-	if cfg != nil && cfg.LogLevel != "" {
-		if lvl, err := logging.ParseLevel(cfg.LogLevel); err == nil {
-			_ = logging.SetGlobalLevel(lvl)
-		}
-	}
-	termcolor.Init(termcolor.InitOptions{Out: os.Stdout})
 	if err := logging.Configure(logging.Config{
 		DatabaseHome: lroot,
 		Dir:          filepath.Join(lroot, "logs"), WriteConsole: false, WriteFile: true, Retention: 7,
@@ -296,6 +286,17 @@ func main() {
 		logging.Log(logging.ERROR_LOG_LEVEL, "configure logging failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
 		os.Exit(1)
 	}
+	cfg, configExisted, err := config.LoadStartup()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	if cfg != nil && cfg.LogLevel != "" {
+		if lvl, err := logging.ParseLevel(cfg.LogLevel); err == nil {
+			_ = logging.SetGlobalLevel(lvl)
+		}
+	}
+	termcolor.Init(termcolor.InitOptions{Out: os.Stdout})
 	logging.Log(logging.INFO_LOG_LEVEL, "Solomon starting")
 	if kind, rest := detectExecSubcommand(os.Args); kind != execNone {
 		runExecCLI(ctx, kind, rest, cfg)

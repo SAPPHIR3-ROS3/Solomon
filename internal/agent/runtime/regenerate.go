@@ -12,7 +12,10 @@ import (
 )
 
 func (r *Runtime) regenerate(ctx context.Context) (turnErr error) {
-	if config.NeedsOnboard(r.Cfg) || r.Prov == nil {
+	if err := config.SetupError(r.Cfg); err != nil {
+		return err
+	}
+	if r.Prov == nil {
 		return fmt.Errorf("config not set up; use /onboard")
 	}
 	if err := r.ensureReplSessionFileLock(); err != nil {

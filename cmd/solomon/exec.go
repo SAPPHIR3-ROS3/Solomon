@@ -65,6 +65,10 @@ func runExecCLI(ctx context.Context, kind execKind, argRest []string, preloaded 
 		}
 	} else {
 		cfg = preloaded
+		if err := config.CredentialsUnavailable(cfg); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			exitExec(cievents.ExitConfig, "config")
+		}
 		if config.NeedsOnboard(cfg) {
 			fmt.Fprintln(os.Stderr, "config not set up; run solomon and use /onboard")
 			exitExec(cievents.ExitConfig, "config")
@@ -123,9 +127,11 @@ func runExecCLI(ctx context.Context, kind execKind, argRest []string, preloaded 
 		rt.FailOnToolError = opts.FailOnToolError
 	}
 	rt.InitMCP(ctx)
-	defer rt.Close()
 	logging.Log(logging.INFO_LOG_LEVEL, "one-shot exec session", logging.LogOptions{Params: map[string]any{"machine": machine, "jsonl": opts.JSONL}})
-	if err := rt.RunPromptOnce(ctx, opts.Prompt); err != nil {
+	err = rt.RunPromptOnce(ctx, opts.Prompt)
+	// Leaving the process skips deferred calls.
+	_ = rt.Close()
+	if err != nil {
 		if !machine {
 			fmt.Fprintln(os.Stderr, err)
 		}

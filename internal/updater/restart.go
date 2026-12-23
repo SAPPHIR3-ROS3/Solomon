@@ -152,7 +152,7 @@ func writeUnixChecksumVerify(b *strings.Builder) {
 	b.WriteString("    rm -f \"$tmp\" \"$checksums\"\n")
 	b.WriteString("    exit 1\n")
 	b.WriteString("  fi\n")
-	b.WriteString("  actual=\"$(sha256sum \"$tmp\" | awk '{print $1}')\"\n")
+	b.WriteString("  actual=\"$({ sha256sum \"$tmp\" 2>/dev/null || shasum -a 256 \"$tmp\"; } | awk '{print $1}')\"\n")
 	b.WriteString("  if [[ \"$expected\" != \"$actual\" ]]; then\n")
 	b.WriteString("    echo \"checksum mismatch for $ASSET (expected $expected, got $actual)\" >&2\n")
 	b.WriteString("    rm -f \"$tmp\" \"$checksums\"\n")

@@ -166,8 +166,12 @@ func (handler) Execute(_ []string, requests <-chan svc.ChangeRequest, status cha
 }
 
 // serveAll runs the network filter and the secrets vault in the service
-// process. A vault failure is logged and does not stop the filter.
+// process. A vault failure is logged and does not stop the filter. A filter on
+// a pipe of its own is a test: the vault belongs to the installed service.
 func serveAll(ctx context.Context) error {
+	if pipeName() != defaultPipe {
+		return serve(ctx)
+	}
 	go func() {
 		executable, err := os.Executable()
 		if err == nil {

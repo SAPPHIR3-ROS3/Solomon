@@ -360,7 +360,7 @@ if ([IO.File]::ReadAllText($original) -ne 'previous binary') { throw 'Failed des
 
 func TestLinuxInstallerInstallsMissingBubblewrap(t *testing.T) {
 	bash, installer := installerBash(t), installerScriptFixture(t)
-	for _, manager := range []string{"apt-get", "dnf", "pacman", "zypper"} {
+	for _, manager := range []string{"apt-get", "dnf", "pacman", "zypper", "apk"} {
 		for _, mode := range []string{"runtime", "build"} {
 			t.Run(manager+"/"+mode, func(t *testing.T) {
 				cmd := exec.Command(bash, "-c", `
@@ -375,7 +375,7 @@ pkg-config() { return 0; }
 command() {
   case "$2" in
     bwrap) [[ "$installed" == true ]] ;;
-    apt-get|dnf|pacman|zypper) [[ "$2" == "$fixture_manager" ]] ;;
+    apt-get|dnf|pacman|zypper|apk) [[ "$2" == "$fixture_manager" ]] ;;
     *) builtin command "$@" ;;
   esac
 }
@@ -386,7 +386,7 @@ install_package() {
   for package; do
     case "$package" in
       bubblewrap) installed=true; calls=$((calls + 1)) ;;
-      install|-y|-S|--needed|--noconfirm|--non-interactive) ;;
+      install|add|-y|-S|--needed|--noconfirm|--non-interactive) ;;
       *) return 1 ;;
     esac
   done
@@ -395,6 +395,7 @@ apt-get() { install_package "$@"; }
 dnf() { install_package "$@"; }
 pacman() { install_package "$@"; }
 zypper() { install_package "$@"; }
+apk() { install_package "$@"; }
 ensure_linux_desktop_libraries "$mode" && [[ "$installed" == true && "$calls" == 1 ]] &&
   ensure_linux_desktop_libraries "$mode" && [[ "$calls" == 1 ]]
 `, "bash", installer, manager, mode)
@@ -403,5 +404,44 @@ ensure_linux_desktop_libraries "$mode" && [[ "$installed" == true && "$calls" ==
 				}
 			})
 		}
+	}
+}
+
+func TestLinuxInstallerOnAlpine(t *testing.T) {
+	cmd := exec.Command(installerBash(t), "-c", `
+source "$1"
+log=""; tools=" doas "
+uname() { echo Linux; }
+ldd() { echo 'musl libc (x86_64)'; return 1; }
+command() {
+  case "$2" in
+    sudo|doas|bwrap|chromium) [[ "$tools" == *" $2 "* ]] ;;
+    apt-get|dnf|pacman|zypper) return 1 ;;
+    apk) return 0 ;;
+    *) builtin command "$@" ;;
+  esac
+}
+sudo() { log="$log|sudo $*"; }
+doas() { log="$log|doas $*"; tools="$tools bwrap "; }
+ensure_node() { :; }
+npm() { :; }
+npx() { echo 'the CloakBrowser build needs glibc' >&2; exit 90; }
+linux_install_packages() { log="$log|packages $*"; }
+if (( EUID == 0 )); then exit 0; fi
+
+ensure_linux_desktop_libraries runtime
+[[ "$log" == '|doas apk add gtk+3.0 webkit2gtk-4.1 font-dejavu bubblewrap' ]]
+log=""
+install_cloakbrowser
+[[ "$log" == '|packages chromium font-dejavu' ]]
+tools=" sudo doas "; log=""
+as_root true
+[[ "$log" == '|sudo true' ]]
+tools=" "
+if as_root true; then echo 'ran without administrator permissions' >&2; exit 91; fi
+`, "bash", filepath.ToSlash(installerScriptFixture(t)))
+	cmd.Env = append(os.Environ(), "SOLOMON_HOME="+t.TempDir())
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("installer on Alpine: %v\n%s", err, out)
 	}
 }

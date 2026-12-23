@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 )
 
 const (
@@ -99,7 +100,7 @@ func (m *Manager) CreateTUI(requestedCwd string, cols, rows int, resumeID ...str
 		return nil, err
 	}
 	cols, rows = normalizeTerminalSize(cols, rows)
-	executable, err := os.Executable()
+	executable, err := childproc.Executable()
 	if err != nil {
 		return nil, err
 	}

@@ -3,11 +3,11 @@ package test
 import (
 	"errors"
 	"os"
-	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
 )
 
 const pendingConfig = `[providers.sub]
@@ -120,8 +120,8 @@ func TestProviderRemovedWhileVaultIsAway(t *testing.T) {
 }
 
 func TestSecretChangedWithoutVaultAccessWins(t *testing.T) {
-	if runtime.GOOS != "windows" {
-		t.Skip("the vault exists only on Windows")
+	if !vault.Installed() {
+		t.Skip("solomonh is not installed with the vault service")
 	}
 	path, key, backend := pendingSetup(t)
 	config.SetSecretBackend(nil)

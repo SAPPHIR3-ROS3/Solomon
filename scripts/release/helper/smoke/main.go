@@ -55,7 +55,7 @@ type helper struct {
 }
 
 // candidate installs the signed helper in dir over the published one, goes
-// back and returns, checking on Windows that the vault keeps working.
+// back and returns, checking that the vault keeps working.
 func candidate(ctx context.Context, dir, tag string) error {
 	next, manifest, err := readCandidate(dir, tag)
 	if err != nil {

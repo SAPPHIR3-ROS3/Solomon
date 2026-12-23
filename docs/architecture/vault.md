@@ -1,11 +1,11 @@
 # Vault
 
-Status: phases 1–3 implemented on Windows (vault, daemon launch through `solomonh`, persistent proxy CA, secrets moved out of `config.toml` and `mcp.json`), verified with the local test helper. Not yet verified with a signed release helper. Phase 4 (Linux, macOS) not started.
+Status: implemented on Windows, Linux and macOS: vault, daemon launch through `solomonh`, secrets moved out of `config.toml` and `mcp.json`. The persistent proxy CA exists only on Windows, the only system that needs it. Every helper release is tried on the three systems before publication (`scripts/release/helper/smoke`).
 
 ## Phase 1 implementation notes
 
 - The vault runs inside the existing `SolomonWFP` service process on `\\.\pipe\solomon-vault`; no second service to install. The client checks that the pipe server is that service.
-- `solomon server start` on Windows asks `solomonh` to launch the daemon (`launch` request, impersonation level). If the helper refuses or is missing (development builds, helper not installed), the daemon starts directly without vault access and the reason goes to the daemon log.
+- `solomon server start` asks `solomonh` to launch the daemon (`launch` request, impersonation level). If the helper refuses or is missing (development builds, helper not installed), the daemon starts directly without vault access and the reason goes to the daemon log.
 - The launched daemon gets `SOLOMON_BINARY` set to the user's installed binary, so updates and restarts keep targeting it rather than the protected copy.
 - An unreadable vault is renamed `secrets.vault.unreadable-<time>` (with its key file) before a new one is created, so damage never silently deletes data. Set-aside files older than 30 days are removed the next time the service loads that vault. A key rotation stages `key.next` first.
 - `solomonh` records the daemons it started in `daemon\.daemons.json` (admin-only writable: PID, creation time, user, copy). After a restart or reinstall it takes back those still running, if PID, creation time, program path and user all match; a release helper ignores daemons started by the unsigned test helper.
@@ -47,6 +47,19 @@ Status: phases 1–3 implemented on Windows (vault, daemon launch through `solom
 - The vault belongs to the standard home: a daemon with a custom `SOLOMON_HOME` keeps its secrets in its own files.
 - Without a running daemon, other processes have no access to vault secrets. The terminal starts it; `solomon exec` and `solomon acp` do too (`EnsureVaultDaemon`), silently and only through `solomonh`: without the helper, or with a custom `SOLOMON_HOME`, they go on without the vault. A failed start is a warning on stderr.
 
+## Phase 4 implementation notes (Linux, macOS)
+
+- `solomonh` runs as a root service of its own: the systemd unit `solomonh.service`, the OpenRC script `/etc/init.d/solomonh` (Alpine, Gentoo), the launchd daemon `org.solomon.solomonh` (`cmd/solomonh/service`). Installing the helper installs it. `solomonh uninstall`, run as root, removes the service, the helper, the daemon copies and the Agent Permissions; vaults stay in the Solomon homes.
+- Linux with neither systemd nor OpenRC running (runit, SysV, containers, WSL without systemd) starts nothing at boot. `solomon server start` and the terminal then ask an administrator, with `sudo` or `doas`, to start the service, once per boot (`cmd/solomon/server/vault_service_linux.go`). Without a terminal they print the command and the daemon runs without the vault. To avoid the question the system runs `/usr/local/libexec/solomon/start-vault` as root at boot; on WSL that is `command=` in the `[boot]` section of `/etc/wsl.conf`. A crashed service is started again the same way.
+- A helper older than the service (up to `v2026.1215.0 r6`) has no vault: secrets stay in the configuration files.
+- The socket is `/run/solomon/vault.sock` (Linux) or `/private/var/db/solomon/vault.sock` (macOS). Clients talk to it only if root serves it; the service identifies clients by the credentials of the connection (`internal/peercred`).
+- A launch request carries the binary and the log as open files, so the root service opens no path a user names. `solomonh daemon-exec` then gives up its privileges and becomes the daemon, with the user's groups, umask, directory and environment.
+- Daemon copies live in `/usr/local/libexec/solomon/daemon` (Linux) and `/Library/PrivilegedHelperTools/org.solomon.daemon` (macOS).
+- The vault directory is `~/.solomon/vault`, owned by root with mode 0700. The service keeps it open and reaches its files through that handle (`/proc/self/fd`, `/.vol`), so moving or replacing it in the user's home leads nowhere else.
+- Linux: the daemon starts in the client's cgroup, so it belongs to the user's session. A client in another user or network namespace, as a sandboxed command is, may not start one.
+- macOS: the daemon starts in the user's launchd domain (`launchctl asuser`). The sandbox profile closes the vault socket even when direct network access is approved.
+- Changing the master password from a terminal asks for the administrator password with `sudo` or `doas`; from the GUI, with the system dialog (polkit, macOS authorization).
+
 ## Goals
 
 - Every user secret (provider API keys, OAuth tokens, web search keys, MCP credentials, Solomon settings that need protection, Windows proxy CA private key) lives in one encrypted vault, never in `config.toml`.
@@ -59,10 +72,10 @@ Status: phases 1–3 implemented on Windows (vault, daemon launch through `solom
 
 `solomon vault` (CLI) and Settings > Advanced > Vault (GUI) manage the vault through daemon routes under `/__solomon/vault` (`internal/server/vault_api.go`); only the daemon may talk to `solomonh`. These routes never return a secret value.
 
-- The routes accept only loopback requests from a process of the user running the daemon: the daemon looks up the peer process in the Windows TCP table and compares its user. Other OS users and remote devices can reach the daemon port, and any program can forge `Origin`, so the usual UI checks are not enough. Browser requests must also come from the Solomon UI origin.
+- The routes accept only loopback requests from a process of the user running the daemon: the daemon looks up the peer in the TCP table of the system and compares its user. Other OS users and remote devices can reach the daemon port, and any program can forge `Origin`, so the usual UI checks are not enough. Browser requests must also come from the Solomon UI origin.
 - `status`, key list, `lock`, `unlock` and `delete` have no further check.
 - `export` and `import` need the master password, checked by `solomonh`. Without a master password they are refused: any process of the user could otherwise ask the daemon for a backup with a password of its choice.
-- Setting, changing or removing the master password needs administrator consent: the daemon runs the installed `solomonh vault authorize <SID>` elevated (UAC), which lets that user change the password once within two minutes. A change also needs the current master password. A same-user process cannot pass the UAC prompt silently.
+- Setting, changing or removing the master password needs administrator consent: the installed `solomonh vault authorize <SID or UID>` runs elevated (UAC, `sudo`, polkit or the macOS dialog) and lets that user change the password once within two minutes. A change also needs the current master password. A same-user process cannot give that consent silently.
 
 ## CI mode
 
@@ -132,8 +145,8 @@ The service accepts a request only from the installed Solomon executable. No pai
 - Process path per platform:
   - Windows: named pipe, `GetNamedPipeClientProcessId` → `QueryFullProcessImageName`.
   - Linux: Unix socket, `SO_PEERCRED` → `/proc/<pid>/exe`.
-  - macOS: Unix socket, `LOCAL_PEERTOKEN` audit token → process path.
-- Pipe/socket DACL limited to the interactive user; AppContainer SIDs denied.
+  - macOS: Unix socket, `LOCAL_PEERPID` and `LOCAL_PEERCRED` → process path.
+- Windows: pipe DACL limited to the interactive user, AppContainer SIDs denied. Linux and macOS: every user may connect, and the service decides by process and user.
 
 ## Ephemeral keys
 
@@ -162,11 +175,15 @@ Only the daemon (the process that holds secrets) is hardened. GUI clients, WebKi
   - The daemon token has integrity level "medium plus" (`0x2100`), above the user's ordinary processes. Windows labels every thread with it, so they cannot open the threads the daemon creates later either; a label on the token itself also stops them from copying it. Launch requests from below medium integrity are refused.
   - Child processes stay at the user's ordinary level: `solomonh` passes the daemon an ordinary token as an inherited handle, and `internal/childproc` starts every child with it. Code the daemon can reach must not use `exec.Command` directly (`test/childproc_usage_test.go`).
   - A restricted default DACL on the token was tried instead and rejected: it also closes the daemon's own pipes, consoles and token to the daemon itself.
-- Linux: the daemon calls `prctl(PR_SET_DUMPABLE, 0)` at startup. On every request the vault also checks the caller's `/proc/<pid>/status`: `TracerPid: 0` (not started or attached under a debugger) and not dumpable; otherwise refused. The memory monitor reads the daemon's own usage without the `/proc/<pid>` owner check (`internal/memoryprofile/processes_linux.go`), which fails once the daemon is not dumpable.
-- macOS: daemon binary ad-hoc signed with hardened runtime.
+- Linux: the daemon runs from a copy that only root can read (mode 0711), so the kernel closes its memory, descriptors and environment from the first instruction. On every request the vault also checks that no debugger traces the caller and that its `/proc` entries belong to root; otherwise refused.
+  - Its children run the readable copy next to it (`childproc.Executable`) and stay ordinary processes.
+  - Such a parent cannot map the identity of a new user namespace, so `web-browser-child` maps its own.
+  - `solomon-standalone` is linked to the C library, which would load what `LD_PRELOAD` and similar variables name: `solomonh` removes them from its environment. The static `solomon` ignores them.
+  - The memory monitor reads the daemon's own usage without the `/proc/<pid>` owner check (`internal/memoryprofile/processes_linux.go`), which fails once the daemon is not dumpable.
+- macOS: `solomonh` signs the daemon copy ad hoc with the hardened runtime (`cmd/solomonh/vaultsvc/machosign`; `codesign` would need the developer tools). macOS then refuses debuggers and injected libraries, and shows Apple's own inspection tools only read-only memory. The vault checks on every request that the runtime is still enforced.
 - Development builds are exempt so debuggers keep working.
 - Vault and key file paths added to the sandbox protected list (`internal/isolation/attachments.go`).
-- `config/backup.go` and `config/export.go` never write secrets.
+- `config/export.go` never writes secrets. A backup copies `config.toml` as it is (`config/backup.go`), so it holds only secrets that were still waiting for the vault.
 
 ## Limits
 
@@ -175,6 +192,8 @@ Only the daemon (the process that holds secrets) is hardened. GUI clients, WebKi
 - The address of a stdio MCP server is `local`: a same-user process that edits its command in `mcp.json` can still have its keys given to another program.
 - Values passed to MCP servers and other child processes live in those processes, outside the vault's protection.
 - Master password mode asks for the password at every service start.
+- A key entered while the vault is locked stays in `config.toml` until it is unlocked.
+- Do not synchronize `config.toml` and `mcp.json` between computers: their secrets are in the vault of one of them. Use an encrypted export instead.
 
 ## Migration
 
@@ -188,4 +207,4 @@ The vault is authoritative. For each secret in `config.toml`:
 1. Vault format and `internal/vault` client; Windows service, named pipe; daemon launched by `solomonh` from the protected copy (caller check).
 2. Proxy CA in the vault and Windows root store; strict smoke test.
 3. Secrets read from the vault (providers, OAuth, web search, MCP); migration from `config.toml`; backup and export cleanup.
-4. Linux and macOS services.
+4. Linux and macOS services (done).

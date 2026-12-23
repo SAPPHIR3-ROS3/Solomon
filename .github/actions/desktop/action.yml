@@ -57,3 +57,6 @@ runs:
           fi
           CGO_ENABLED=1 go build -tags "$tags" -o "$standalone" ./cmd/solomon
         fi
+        if [[ "$PLATFORM" == linux/* ]]; then
+          bash scripts/release/desktop_musl.sh "desktop-dist/solomon-desktop-${ASSET}-musl"
+        fi

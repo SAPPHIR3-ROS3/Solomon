@@ -74,6 +74,9 @@ func RunInitialSetup(pio config.PromptIO, errOut io.Writer, cfg *config.Root, co
 	if !config.NeedsOnboard(cfg) {
 		return nil
 	}
+	if err := config.CredentialsUnavailable(cfg); err != nil {
+		return err
+	}
 	if !configExists {
 		fmt.Fprintln(out, "Welcome to Solomon. Set up your LLM provider to get started.")
 		fmt.Fprintln(out)

@@ -5,8 +5,12 @@ import (
 	"golang.org/x/sys/unix"
 	"os"
 	"os/exec"
+	"runtime"
+	"strings"
 	"sync"
 	"syscall"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 )
 
 var namespaceLoopback = func(mode namespace) bool {
@@ -60,26 +64,49 @@ func isolateWithNamespaces(cmd *exec.Cmd, mode namespace) error {
 	}
 	attr := cmd.SysProcAttr
 	attr.Cloneflags |= syscall.CLONE_NEWUSER | syscall.CLONE_NEWNET
-	attr.UidMappings = []syscall.SysProcIDMap{{ContainerID: os.Geteuid(), HostID: os.Geteuid(), Size: 1}}
-	attr.GidMappings = []syscall.SysProcIDMap{{ContainerID: os.Getegid(), HostID: os.Getegid(), Size: 1}}
-	attr.GidMappingsEnableSetgroups = false
+	// The child maps its own IDs (mapIdentity). os/exec would do it from this
+	// process, which Linux refuses to the daemon solomonh starts: its memory
+	// is closed, and until the child executes it is a copy of the daemon.
+	attr.AmbientCaps = append(attr.AmbientCaps, unix.CAP_SYS_ADMIN, unix.CAP_NET_ADMIN, unix.CAP_SETPCAP)
+	uid, gid := os.Geteuid(), os.Getegid()
+	identity := fmt.Sprintf("%s%d %d 1:%d %d 1", identityArgument, uid, uid, gid, gid)
 	if mode == namespaceBrowser {
-		attr.UidMappings[0].ContainerID = 0
-		attr.GidMappings[0].ContainerID = 0
-		attr.Credential = &syscall.Credential{NoSetGroups: true}
-	} else {
-		attr.AmbientCaps = append(attr.AmbientCaps, unix.CAP_NET_ADMIN)
+		identity = fmt.Sprintf("%s0 %d 1:0 %d 1", identityArgument, uid, gid)
 	}
-	executable, err := os.Executable()
+	executable, err := childproc.Executable()
 	if err != nil {
 		return err
 	}
-	cmd.Args = append([]string{executable, "web-browser-child", cmd.Path}, cmd.Args[1:]...)
+	cmd.Args = append([]string{executable, "web-browser-child", identity, cmd.Path}, cmd.Args[1:]...)
 	cmd.Path = executable
 	return nil
 }
 
+// identityArgument carries the lines of uid_map and gid_map.
+const identityArgument = "--identity="
+
+func mapIdentity(argument string) error {
+	users, groups, ok := strings.Cut(strings.TrimPrefix(argument, identityArgument), ":")
+	if !ok {
+		return fmt.Errorf("invalid identity %q", argument)
+	}
+	for _, entry := range [][2]string{{"setgroups", "deny"}, {"gid_map", groups}, {"uid_map", users}} {
+		if err := os.WriteFile("/proc/self/"+entry[0], []byte(entry[1]), 0); err != nil {
+			return fmt.Errorf("map the user into the network namespace: %w", err)
+		}
+	}
+	return nil
+}
+
 func RunBrowserChild(args []string) error {
+	// Capabilities belong to the thread that executes the command.
+	runtime.LockOSThread()
+	if len(args) > 0 && strings.HasPrefix(args[0], identityArgument) {
+		if err := mapIdentity(args[0]); err != nil {
+			return err
+		}
+		args = args[1:]
+	}
 	if len(args) == 0 {
 		return fmt.Errorf("browser child command is missing")
 	}
@@ -100,7 +127,7 @@ func RunBrowserChild(args []string) error {
 		return fmt.Errorf("enable browser namespace loopback: %w", err)
 	}
 	if os.Getuid() != 0 {
-		if err := unix.Prctl(unix.PR_CAP_AMBIENT, unix.PR_CAP_AMBIENT_CLEAR_ALL, 0, 0, 0); err != nil {
+		if err := clearAmbient(); err != nil {
 			return err
 		}
 		return unix.Exec(args[0], args, os.Environ())
@@ -110,5 +137,12 @@ func RunBrowserChild(args []string) error {
 	if err := unix.Prctl(unix.PR_SET_SECUREBITS, secureNoRoot|secureNoRootLocked, 0, 0, 0); err != nil {
 		return err
 	}
+	if err := clearAmbient(); err != nil {
+		return err
+	}
 	return unix.Exec(args[0], args, os.Environ())
+}
+
+func clearAmbient() error {
+	return unix.Prctl(unix.PR_CAP_AMBIENT, unix.PR_CAP_AMBIENT_CLEAR_ALL, 0, 0, 0)
 }
