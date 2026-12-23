@@ -31,7 +31,7 @@
   <br/><sub>The real app running a scripted demo model. Waits are shortened.</sub>
 </p>
 
-Solomon reads your project, edits files, runs commands, searches the web and hands work to other agents. Connect the ChatGPT, Claude or Cursor subscription you already pay for, any OpenAI-compatible or Anthropic API, or a model running on your own hardware. Chats, plans and settings stay on your computer in `~/.solomon`.
+Solomon reads your project, edits files, runs commands, searches the web and hands work to other agents. Connect any OpenAI-compatible or Anthropic API, a model running on your own hardware, or your ChatGPT, Claude or Cursor account. Chats, plans and settings stay on your computer in `~/.solomon`.
 
 > [!WARNING]
 > **Early release.** Commands, behavior and file formats can still change. Please [report what breaks](https://github.com/SAPPHIR3-ROS3/Solomon/issues).
