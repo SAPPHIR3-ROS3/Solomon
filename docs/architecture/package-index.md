@@ -97,6 +97,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/tooloutput/process/` | Cross-process temp cleanup coordination | [Supporting packages](supporting-packages.md) |
 | `internal/imagegen/` | Image generation through provider image APIs | [LLM layer](llm-layer.md) |
 | `internal/videogen/` | Video generation through asynchronous video APIs and video model detection | [LLM layer](llm-layer.md) |
+| `internal/widgets/pages/` | HTML pages for charts, forms, mockups, calculators, explainers and comparisons | [Sessions and storage](sessions-and-storage.md#ready-made-pages) |
 | `internal/widgets/` | Chat widgets: hashed copies of media shown inside replies | [Sessions and storage](sessions-and-storage.md) |
 | `internal/imagepreview/` | Fractional block image rendering | [Image previews](../user-guide/image-previews.md) |
 | `internal/mediaartifact/` | Media descriptors and persistent snapshots | [Image previews](../user-guide/image-previews.md) |
@@ -316,6 +317,7 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/webfetch/` | Support |
 | `internal/weblimit/` | Support |
 | `internal/widgets/` | Feature |
+| `internal/widgets/pages/` | Feature |
 | `internal/tooling/` | Feature |
 | `internal/tooloutput/` | Feature |
 | `internal/tooloutput/process/` | Feature |

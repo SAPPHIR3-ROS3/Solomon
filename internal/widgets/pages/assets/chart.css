@@ -1,0 +1,29 @@
+:root{--series-1:#338ced;--series-2:#e76624;--series-3:#00a888;--series-4:#d28e05;--series-5:#e24d8b;--series-6:#0aac23;--series-7:#9887ef;--series-8:#eb6263}
+.legend{gap:4px;margin-bottom:8px}
+.legend button,.legend .item{display:inline-flex;align-items:center;gap:7px;padding:3px 8px;border:0;border-radius:6px;background:transparent;font-size:12.5px}
+.legend button:hover{background:var(--color-surface-raised)}
+.legend button[aria-pressed=false]{opacity:.45;text-decoration:line-through}
+.key{flex:none;display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--key)}
+.plot{position:relative}
+.plot svg{display:block;width:100%;overflow:visible;outline-offset:4px;border-radius:4px}
+.plot text{fill:var(--color-text-muted);font-size:11.5px;font-variant-numeric:tabular-nums}
+.plot text.value{fill:var(--color-text);font-weight:550}
+.grid{stroke:var(--color-border);stroke-width:1;opacity:.6}
+.axis{stroke:var(--color-border);stroke-width:1}
+.cursor{stroke:var(--color-text-muted);stroke-width:1;pointer-events:none}
+.band{fill:var(--color-text);opacity:.05;pointer-events:none}
+.dot{stroke:var(--color-canvas);stroke-width:2}
+.tip{position:absolute;z-index:2;max-width:260px;padding:8px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface-raised);box-shadow:0 6px 20px #0006;font-size:12.5px;pointer-events:none}
+.tip>b{display:block;margin-bottom:3px;overflow-wrap:anywhere}
+.tip div{display:flex;align-items:center;gap:7px}
+.tip div strong{margin-left:auto;padding-left:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pie{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px 28px}
+.pie svg{width:230px;flex:none}
+.pie .legend{display:grid;margin:0}
+.pie .item strong{margin-left:auto;padding-left:18px;font-variant-numeric:tabular-nums}
+details{margin-top:10px;font-size:12.5px}
+summary{width:fit-content;color:var(--color-text-muted);cursor:pointer}
+.table{max-height:280px;margin-top:8px;overflow:auto}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:4px 14px 4px 0;border-bottom:1px solid var(--color-border);text-align:right}
+th:first-child,td:first-child{text-align:left}

@@ -33,6 +33,9 @@ func BuildDeferredToolDump() (string, error) {
 	b.addBlock("generateImage", generateImageDescription, "GenerateImage(req ImageRequest, intent string) (ImageResult, error)")
 	b.addBlock("cropImage", cropImageDescription, "CropImage(req CropRequest, intent string) (CropResult, error)")
 	b.addBlock("createWidget", createWidgetDescription, "CreateWidget(req WidgetRequest, intent string) (Widget, error)")
+	for _, tool := range visualTools {
+		b.addBlock(tool.name, tool.description, tool.sdkCall)
+	}
 	b.addBlock("listWidgets", listWidgetsDescription, "ListWidgets(intent string) (Widgets, error)")
 	b.addBlock("exportMedia", exportMediaDescription, "ExportMedia(req ExportRequest, intent string) (ExportResult, error)")
 	b.addBlock("generateVideo", generateVideoDescription, "GenerateVideo(req VideoRequest, intent string) (VideoResult, error)")

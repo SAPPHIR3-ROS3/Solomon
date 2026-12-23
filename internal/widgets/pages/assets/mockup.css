@@ -1,0 +1,12 @@
+.toolbar{margin-bottom:12px}
+.toolbar .layout{margin-left:auto;padding:7px 9px;line-height:0}
+.toolbar svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8}
+.variants{display:grid;gap:16px;align-items:start}
+.variants.is-grid{grid-template-columns:repeat(auto-fit,minmax(min(var(--variant-width,240px),100%),1fr))}
+.variant{min-width:0;margin:0}
+.variant header{display:flex;align-items:center;gap:8px;min-height:34px;margin-bottom:8px}
+.variant header b{min-width:0;overflow-wrap:anywhere}
+.variant header button{margin-left:auto;flex:none}
+.variant .notes{margin-top:8px;color:var(--color-text-muted);font-size:13px;white-space:pre-line}
+.screen{overflow-x:auto;border:1px solid var(--color-border);border-radius:12px;background:var(--color-canvas)}
+.screen.is-fixed{width:fit-content;max-width:100%;margin-inline:auto}

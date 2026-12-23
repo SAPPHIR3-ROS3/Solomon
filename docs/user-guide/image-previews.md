@@ -72,7 +72,8 @@ shows `+N`. Replays from `/resume`, checkpoints and `/regenerate` render widgets
 the same way. A widget whose stored files changed, or an unknown ID, prints a
 warning line instead.
 
-HTML widgets (mockups and small interactive pages) run inside the reply in the
+HTML widgets (charts, forms, mockups, calculators, step-by-step explanations,
+before-and-after comparisons and other small interactive pages) run inside the reply in the
 web GUI and desktop app, with a button to expand them. Choosing something in one
 can fill the message box, which you review and send. The terminal prints the
 path of the page to open in a browser.

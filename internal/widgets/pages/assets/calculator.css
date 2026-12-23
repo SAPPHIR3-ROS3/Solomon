@@ -1,0 +1,9 @@
+.panel{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;align-items:start}
+.inputs{display:grid;gap:14px}
+.inputs label{display:flex;justify-content:space-between;gap:10px;margin-bottom:5px;font-weight:550}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) 96px;align-items:center;gap:12px}
+.pair .field{padding:5px 8px;text-align:right;font-variant-numeric:tabular-nums}
+.outputs{display:grid;gap:12px;padding:16px;border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface)}
+.outputs strong{display:block;font-size:22px;font-weight:620;line-height:1.25;overflow-wrap:anywhere}
+.outputs .failed{color:var(--color-text-muted);font-size:13px;font-weight:400}
+@media (max-width:560px){.panel{grid-template-columns:minmax(0,1fr)}}

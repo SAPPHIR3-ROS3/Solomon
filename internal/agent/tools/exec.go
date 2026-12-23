@@ -99,7 +99,8 @@ func isInternalToolName(name string) bool {
 		"searchTools", "orchestrate", "settings", "customizeUI", "switchMode", "listSubAgents":
 		return true
 	default:
-		return false
+		_, visual := visualToolByName(name)
+		return visual
 	}
 }
 
@@ -274,6 +275,9 @@ func dispatchInternal(ctx context.Context, env *Env, mode string, inv tooling.In
 	case "listSubAgents":
 		return execListSubAgents(env, inv.Args)
 	default:
+		if tool, ok := visualToolByName(inv.Name); ok {
+			return execVisual(env, tool, inv.Args)
+		}
 		err := fmt.Errorf("unknown tool %q", inv.Name)
 		logging.Log(logging.WARNING_LOG_LEVEL, "unknown tool", logging.LogOptions{Params: map[string]any{"tool": inv.Name}})
 		return nil, err

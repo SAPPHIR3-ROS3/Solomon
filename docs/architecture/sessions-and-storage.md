@@ -88,6 +88,21 @@ The agent shows a widget by writing a fenced block with language `widget` and th
 
 HTML widgets show mockups and small interactive pages. `createWidget` takes the page as text in `html` (stored as `page.html`, up to 8 MiB) or as one `.html` item. The GUI fetches it and [`page.ts`](../../gui/src/chat/widgets/page.ts) prepends a Content-Security-Policy without network access, the theme's CSS variables and a small bridge, then [`PageWidget`](../../gui/src/chat/widgets/PageWidget.tsx) runs it in an `iframe` sandboxed to scripts and forms with an opaque origin. The bridge reports the content height (the frame grows until it fills the space between the top bar and the composer, then scrolls inside), hands `http(s)` and `mailto:` links to the browser, and provides `solomon.reply(text)`, which writes text in the chat's composer without sending it. Replies and links need a recent user action. A page that navigates away is closed. The page state lives only while the widget is mounted. The server sends stored items with `Content-Security-Policy: sandbox`, so opening their URL directly runs no script. The terminal prints the path of the stored page, or of each stored video, instead of a preview.
 
+### Ready-made pages
+
+Six deferred tools in [`visuals.go`](../../internal/agent/tools/visuals.go) build an HTML widget from data, so the agent does not write the page. [`internal/widgets/pages/`](../../internal/widgets/pages/) validates the request and joins it, as JSON, with the embedded script and style in `assets/`.
+
+| Tool | Page | Reply to the composer |
+|------|------|-----------------------|
+| `createChart` | line, area, bar, horizontal, stacked, pie or scatter chart with tooltips, legend and data table | none |
+| `createForm` | choices and fields; a single choice answers with one click | `Label: value` lines |
+| `createMockup` | HTML variants in isolated frames, in tabs or side by side, optionally at a fixed viewport width | `Title: Variant` |
+| `createCalculator` | inputs and formulas recomputed live; formulas accept only declared names, arithmetic and `Math` functions | values and results, when `Submit` is set |
+| `createExplainer` | steps with text, static HTML or SVG, and code | none |
+| `createComparison` | two images or two pages under a draggable divider | none |
+
+The system prompt suggests them only on the web and desktop surfaces. `createWidget` remains the tool for galleries, videos and custom pages.
+
 ## Chat media
 
 `generateImage`, `cropImage` and `generateVideo` keep their results in `chats/<chat>/media/`, next to the chat's widgets, so the project folder is not touched. Tools name these files `chat://<name>`: the scheme always resolves to the media of the current conversation (delegated chats share their main chat's folder), survives the rename of a new chat, and works at every Files access level. File tools can read such a path, `createWidget` and `cropImage` accept it, and every tool that writes refuses it; the shell does not know it.

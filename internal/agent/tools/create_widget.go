@@ -11,8 +11,8 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets"
 )
 
-const createWidgetDescription = "Create a widget shown to the user inside your reply. Give either HTML or Items, plus an optional title. " +
-	"HTML is one self-contained page (or fragment) shown live in the chat: use it for UI mockups and prototypes, and for small interactive pieces such as choices, forms, sliders or calculators. It runs isolated and without network: inline all CSS and JavaScript and embed images as data URIs. It starts from the app's dark theme with a transparent background and the CSS variables --color-canvas, --color-surface, --color-surface-raised, --color-border, --color-text, --color-text-muted, --color-accent, --color-accent-contrast, --color-danger and --color-success; a mockup with its own look must set its own background and colors. The frame follows the content height until it fills the visible chat area (often 500 to 800px), then scrolls inside, so size the page in px rather than vh, and make it work from 320px wide. The page has no margin, so add padding when the content should not touch the frame. From a click or other user action, the page can call solomon.reply(text) to put text in the message box, which the user reviews and sends; the page state is not saved. " +
+const createWidgetDescription = "Create a widget shown to the user inside your reply from media files or from a page you write. For common pages prefer the dedicated tools, which need only data: createChart, createForm, createMockup, createCalculator, createExplainer and createComparison. Give either HTML or Items, plus an optional title. " +
+	"HTML is one self-contained page (or fragment) shown live in the chat, for interactive pieces that no dedicated tool covers, such as a small game, a custom editor or a dashboard. It runs isolated and without network: inline all CSS and JavaScript and embed images as data URIs. It starts from the app's dark theme with a transparent background and the CSS variables --color-canvas, --color-surface, --color-surface-raised, --color-border, --color-text, --color-text-muted, --color-accent, --color-accent-contrast, --color-danger and --color-success; a mockup with its own look must set its own background and colors. The frame follows the content height until it fills the visible chat area (often 500 to 800px), then scrolls inside, so size the page in px rather than vh, and make it work from 320px wide. The page has no margin, so add padding when the content should not touch the frame. From a click or other user action, the page can call solomon.reply(text) to put text in the message box, which the user reviews and sends; the page state is not saved. " +
 	"Items are file paths in display order, including the chat:// paths returned by generateImage, cropImage and generateVideo: images, shown as a gallery with a carousel, videos (MP4 or WebM), shown as players, or a single .html file. All items must be the same kind of media, otherwise the call fails. " +
 	"Contents are copied into the conversation, not into the project, and pinned by SHA-256, so the widget always shows exactly these contents; if a copy changes the widget becomes invalid and must be created again. Use exportMedia to save a widget as files. Nothing is shown until you write the returned embed block on its own lines in your reply, where you want it to appear: ```widget, then the ID, then ```. An ID can be shown again anywhere later in the same conversation, including delegated chats. WidgetRequest fields: Items []string, HTML, Title. Widget fields: ID, Type, Title, CreatedAt, Embed, Items []WidgetItem{Name, Path, MIME, Width, Height, SizeBytes, SHA256}."
 
@@ -63,6 +63,10 @@ func execCreateWidget(_ context.Context, env *Env, raw json.RawMessage) (any, er
 	if err != nil {
 		return nil, fmt.Errorf("createWidget: %w", err)
 	}
+	return createdWidget(env, widget), nil
+}
+
+func createdWidget(env *Env, widget widgets.Widget) map[string]any {
 	result := widgetToResult(env, widget)
 	return map[string]any{
 		"id":         result.ID,
@@ -72,7 +76,7 @@ func execCreateWidget(_ context.Context, env *Env, raw json.RawMessage) (any, er
 		"embed":      result.Embed,
 		"items":      result.Items,
 		"content":    fmt.Sprintf("Created %s widget %s with %d item(s). To show it, write this block on its own lines in your reply:\n%s", widget.Type, widget.ID, len(widget.Items), result.Embed),
-	}, nil
+	}
 }
 
 func createWidget(env *Env, projectHex, chatID string, args createWidgetArgs) (widgets.Widget, error) {

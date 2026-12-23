@@ -21,7 +21,7 @@ type deferredTool struct {
 }
 
 func deferredCatalog() []deferredTool {
-	return []deferredTool{
+	return append([]deferredTool{
 		cloakDeferredTool(),
 		{Name: "createDir", Description: "Create a directory and any missing parents with permission bits 0755 subject to the host umask. Succeeds if the directory already exists; fails if a path component is a file. Does not change permissions of existing directories. Empty directories are not tracked by Git checkpoints.", SDKCall: "CreateDir(path, intent string) error", Mode: "deferred", SearchTerms: "create directory dir folder mkdir parents empty"},
 		{Name: "httpRequest", Description: "Use this for raw HTTP(S) APIs, including localhost. It sends requests through Solomon's Web policy without requiring a shell client. With managed Web access, each redirect is checked separately. Returns HTTP status, headers, bounded body and truncation even for non-2xx status codes. Use status to detect API errors. The transport timeout excludes approval waits.", SDKCall: "HTTPRequest(options HTTPRequestOptions, intent string) (HTTPResponse, error); HTTPRequestOptions{URL, Method string; Headers map[string]string; Body, BodyBase64 string; TimeoutSeconds int; MaxBytes int64}; HTTPResponse{URL string; Status int; Headers map[string][]string; Body []byte; Bytes int; Truncated bool}", Mode: "deferred", SearchTerms: "http request api rest get post put patch delete headers json raw network localhost"},
@@ -70,7 +70,7 @@ func deferredCatalog() []deferredTool {
 		{Name: "parallel", Description: parallelDescription, SDKCall: "Parallel[T any](n int, fn func(i int) (T, error)) ([]BranchResult[T], error); BranchResult[T]{Value T; Err error; Output string}", Mode: "deferred", SearchTerms: "parallel concurrent concurrency branches fan out simultaneous at once batch speed faster many images requests"},
 		{Name: "shared", Description: sharedDescription, SDKCall: "SharedSet(key string, value any) error; SharedGet[T any](key string) (T, bool, error); SharedDelete(key string) error; SharedUpdate[T any](key string, fn func(current T, found bool) (T, error)) error; SharedLock(key string) error; SharedUnlock(key string) error", Mode: "deferred", SearchTerms: "shared memory store state variables between parallel branches atomic update lock unlock mutex counter"},
 		{Name: "researchStatus", Description: "Get status of a deep research job by jobId", SDKCall: "ResearchStatus(jobID, intent string) (map[string]any, error)", Mode: "deferred", SearchTerms: "research status job progress report"},
-	}
+	}, visualDeferredTools()...)
 }
 
 func sdkQuickReference() map[string]any {

@@ -1,0 +1,17 @@
+form{display:grid;gap:16px;max-width:680px}
+fieldset{margin:0;padding:0;border:0;min-width:0}
+.label{display:block;margin-bottom:6px;padding:0;font-weight:600}
+.help{margin:-4px 0 6px;color:var(--color-text-muted);font-size:12.5px}
+.required{color:var(--color-accent)}
+.options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:8px}
+.option{display:flex;align-items:flex-start;gap:9px;width:100%;padding:10px 12px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface);text-align:left;cursor:pointer}
+.option:hover{background:var(--color-surface-raised)}
+.option:has(:checked){border-color:var(--color-accent);background:var(--color-surface-raised)}
+.option input{margin:4px 0 0;flex:none}
+.option b{display:block;font-weight:550;overflow-wrap:anywhere}
+.option small{color:var(--color-text-muted);font-size:12.5px}
+textarea{min-height:84px;resize:vertical}
+.slider{display:flex;align-items:center;gap:12px}
+.slider output{min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}
+.toggle{display:flex;align-items:center;gap:9px;font-weight:600;cursor:pointer}
+input[type=color]{width:52px;height:34px;padding:3px}

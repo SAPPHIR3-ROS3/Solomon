@@ -19,6 +19,7 @@ Built-in OpenAI function tools implemented in Go (plan and build sets), plus rou
 | `docs_retrieval.go` | Embedded docs BM25 search (`docsRetrieval`) |
 | `generate_image.go`, `list_image_models.go`, `crop_image.go` | Image generation (`generateImage`), image model listing (`listImageModels`) and aspect ratio cropping (`cropImage`) |
 | `generate_video.go`, `list_video_models.go` | Video generation (`generateVideo`) and video model listing with limits and prices (`listVideoModels`) |
+| `visuals.go` | Ready-made HTML widgets (`createChart`, `createForm`, `createMockup`, `createCalculator`, `createExplainer`, `createComparison`) built by [`internal/widgets/pages/`](../../internal/widgets/pages/) |
 | `create_widget.go` | Chat widgets (`createWidget`, `listWidgets`) backed by [`internal/widgets/`](../../internal/widgets/) |
 | `chat_media.go`, `export_media.go` | `chat://` paths of conversation media and saving copies as files (`exportMedia`) |
 | `exec.go` | `Exec`, `resolveToolInvocation`, dispatch |
@@ -48,6 +49,7 @@ Built-in OpenAI function tools implemented in Go (plan and build sets), plus rou
 | `generateImage`, `listImageModels`, `cropImage` | deferred (orchestrate / legacy XML); one image per call, default model from `image_model` in config |
 | `generateVideo`, `listVideoModels` | deferred (orchestrate / legacy XML); one video per call, waits for the job, default model from `video_model` in config |
 | `createWidget`, `listWidgets` | deferred (orchestrate / legacy XML); the agent shows a widget by writing its ```` ```widget ```` block in the reply |
+| `createChart`, `createForm`, `createMockup`, `createCalculator`, `createExplainer`, `createComparison` | deferred (orchestrate / legacy XML); build an HTML widget from data, see [Ready-made pages](sessions-and-storage.md#ready-made-pages) |
 | `exportMedia` | deferred (orchestrate / legacy XML); copies widgets or `chat://` images to the project folder, or wherever the Files access level allows |
 | `deepResearch`, `researchStatus` | chat native; deferred in agent mode (orchestrate / legacy XML) |
 | `searchTools`, `orchestrate`, `switchMode` | agent |
