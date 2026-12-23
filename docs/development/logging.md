@@ -46,7 +46,8 @@ notifications. The existing seven-day retention remains in effect.
 
 ## Diagnostic reports
 
-`solomon support` reads the log database read-only. Errors and warnings get
+The optional note is sent as written, so it can carry a contact; everything else
+in the report is redacted. `solomon support` reads the log database read-only. Errors and warnings get
 most of the 32 KiB log budget and info lines fill the rest, so a burst of info
 cannot push out the cause of a failure. Lines that differ only in numbers or
 identifiers are collapsed into the newest one with

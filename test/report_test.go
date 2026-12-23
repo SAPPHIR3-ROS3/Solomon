@@ -88,7 +88,7 @@ func TestSupportReportPostsAnonymizedBodyWithoutDaemon(t *testing.T) {
 	if err := json.Unmarshal([]byte(got["memory"]), &memory); err != nil {
 		t.Fatalf("missing memory metrics: %v", err)
 	}
-	if got["note"] != "see <email>" || strings.Contains(got["logs"], "sk-abcdefghijklmnopqrstuvwxyz") || strings.Contains(got["logs"], "/tmp/secret-path") {
+	if got["note"] != "see a@b.co" || strings.Contains(got["logs"], "sk-abcdefghijklmnopqrstuvwxyz") || strings.Contains(got["logs"], "/tmp/secret-path") {
 		t.Fatalf("payload %#v", got)
 	}
 	for _, want := range []string{"failed at", "[gui] ", "Unable to load chat", "daemon state: missing", "daemon exited during startup"} {

@@ -18,7 +18,7 @@ func BuildPayload(note, logs string, memory memoryprofile.Report) ([]byte, error
 		"sentAt":  logging.ReportStamp(),
 		"version": Version(),
 		"os":      runtime.GOOS + "/" + runtime.GOARCH,
-		"note":    logging.RedactReport(note),
+		"note":    note,
 		"logs":    logs,
 		"memory":  metrics,
 	}
