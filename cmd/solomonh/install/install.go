@@ -50,6 +50,20 @@ func Update(ctx context.Context, release Release, elevation Elevation, output io
 	return nil
 }
 
+// UpdateWithSolomon installs an outdated helper as part of a Solomon update.
+// It runs before Solomon restarts, so the new daemon meets the new helper. A
+// failure or a refused authorization does not stop the Solomon update.
+func UpdateWithSolomon(ctx context.Context, output io.Writer) {
+	status, err := Check(ctx)
+	if err == nil && status.UpdateAvailable {
+		fmt.Fprintf(output, "Installing solomonh helper %s...\n", status.Release.Label())
+		err = Update(ctx, status.Release, TerminalElevation, output)
+	}
+	if err != nil {
+		fmt.Fprintf(output, "The solomonh helper was not updated: %v\nSolomon is updated anyway; run solomon upgrade again to retry the helper.\n", err)
+	}
+}
+
 func (r Release) Label() string {
 	if r.Revision > 1 {
 		return fmt.Sprintf("%s r%d", r.Tag, r.Revision)

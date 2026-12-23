@@ -1,3 +1,5 @@
+// Command smoke tries signed solomonh binaries on a CI runner with the client
+// code users run: candidate before they are published, published afterwards.
 package main
 
 import (
@@ -5,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -12,7 +15,10 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 )
+
+const usage = "usage: smoke candidate <assets-dir> <tag> | smoke published <tag> <revision>"
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -22,51 +28,154 @@ func main() {
 }
 
 func run(args []string) error {
-	if len(args) != 2 {
-		return fmt.Errorf("usage: smoke <tag> <revision>")
+	if os.Getenv("GITHUB_ACTIONS") != "true" {
+		return fmt.Errorf("this check replaces the installed helper and runs only on a CI runner")
 	}
-	tag := args[0]
-	revision, err := strconv.Atoi(args[1])
+	if len(args) != 3 {
+		return fmt.Errorf("%s", usage)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Minute)
+	defer cancel()
+	switch args[0] {
+	case "candidate":
+		return candidate(ctx, args[1], args[2])
+	case "published":
+		revision, err := strconv.Atoi(args[2])
+		if err != nil {
+			return err
+		}
+		return published(ctx, args[1], revision)
+	}
+	return fmt.Errorf("%s", usage)
+}
+
+type helper struct {
+	release install.Release
+	path    string
+}
+
+// candidate installs the signed helper in dir over the published one, goes
+// back and returns, checking on Windows that the vault keeps working.
+func candidate(ctx context.Context, dir, tag string) error {
+	next, manifest, err := readCandidate(dir, tag)
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
-	defer cancel()
+	if err := checkVersion(next.path, next.release); err != nil {
+		return fmt.Errorf("candidate: %w", err)
+	}
+	// What users have now: the newest published helper.
+	if err := install.PermissionHelper(ctx, os.Stdout); err != nil {
+		return fmt.Errorf("install the published helper: %w", err)
+	}
+	release, err := install.Latest(ctx)
+	if err != nil {
+		return err
+	}
+	previous := helper{release: release}
+	if previous.path, err = executable(install.Download(ctx, release, nil)); err != nil {
+		return err
+	}
+	defer os.Remove(previous.path)
+	policy, err := agentpermissions.Read()
+	if err != nil {
+		return err
+	}
+	vault, err := newVaultCheck(ctx, tag, manifest)
+	if err != nil {
+		return err
+	}
+	defer vault.close()
+	check := func(step string, installed helper) error {
+		if err := checkInstalled(installed); err != nil {
+			return fmt.Errorf("%s: %w", step, err)
+		}
+		if current, err := agentpermissions.Read(); err != nil || current.Digest() != policy.Digest() {
+			return fmt.Errorf("%s: Agent Permissions changed: %v", step, err)
+		}
+		if !vault.servedBy(installed.release) {
+			fmt.Printf("%s: ok\n", step)
+			return nil
+		}
+		if err := vault.check(ctx); err != nil {
+			return fmt.Errorf("%s: %w", step, err)
+		}
+		fmt.Printf("%s: ok, with the vault\n", step)
+		return nil
+	}
+	replace := func(step string, item helper) error {
+		if err := install.InstallStaged(ctx, item.path, item.release, install.TerminalElevation, os.Stdout); err != nil {
+			return fmt.Errorf("%s: %w", step, err)
+		}
+		return check(step, item)
+	}
+	if err := check("published "+previous.release.Label(), previous); err != nil {
+		return err
+	}
+	if err := replace("update to "+next.release.Label(), next); err != nil {
+		return err
+	}
+	if err := restartService(); err != nil {
+		return fmt.Errorf("restart the service: %w", err)
+	}
+	if err := check("service restart", next); err != nil {
+		return err
+	}
+	if err := vault.restartDaemon(ctx); err != nil {
+		return fmt.Errorf("restart the daemon: %w", err)
+	}
+	if err := check("daemon restart", next); err != nil {
+		return err
+	}
+	if previous.release.Digest == next.release.Digest {
+		return nil
+	}
+	if err := replace("back to "+previous.release.Label(), previous); err != nil {
+		return err
+	}
+	return replace("again to "+next.release.Label(), next)
+}
+
+// readCandidate verifies the manifest in dir and returns its newest helper for
+// this platform, which must be in dir too.
+func readCandidate(dir, tag string) (helper, []byte, error) {
+	manifest, err := os.ReadFile(filepath.Join(dir, "checksums.txt"))
+	if err != nil {
+		return helper{}, nil, err
+	}
+	signature, err := os.ReadFile(filepath.Join(dir, "checksums.txt.sig"))
+	if err != nil {
+		return helper{}, nil, err
+	}
+	if err := updater.VerifyManifestSignature(manifest, signature); err != nil {
+		return helper{}, nil, err
+	}
+	release, ok := install.ParseRelease(tag, manifest, runtime.GOOS, runtime.GOARCH)
+	if !ok {
+		return helper{}, nil, fmt.Errorf("the candidate has no %s/%s helper", runtime.GOOS, runtime.GOARCH)
+	}
+	path, err := filepath.Abs(filepath.Join(dir, release.Asset))
+	if err != nil {
+		return helper{}, nil, err
+	}
+	if digest, err := updater.FileSHA256(path); err != nil || digest != release.Digest {
+		return helper{}, nil, fmt.Errorf("%s does not match the signed manifest: %v", release.Asset, err)
+	}
+	return helper{release, path}, manifest, os.Chmod(path, 0o755)
+}
+
+// published checks that clients see the revision, with the digests that were
+// tried as candidate.
+func published(ctx context.Context, tag string, revision int) error {
 	release, err := waitForRevision(ctx, tag, revision)
 	if err != nil {
 		return err
 	}
-	staged, err := install.Download(ctx, release, nil)
-	if err != nil {
-		return err
-	}
-	defer os.Remove(staged)
-	if runtime.GOOS == "windows" {
-		if err := os.Rename(staged, staged+".exe"); err != nil {
-			return err
-		}
-		staged += ".exe"
-		defer os.Remove(staged)
-	}
-	if err := os.Chmod(staged, 0o755); err != nil {
-		return err
-	}
-	want := fmt.Sprintf("solomonh %s r%d", tag, revision)
-	if err := checkVersion(staged, want); err != nil {
-		return fmt.Errorf("downloaded helper: %w", err)
-	}
 	if err := install.PermissionHelper(ctx, os.Stdout); err != nil {
 		return fmt.Errorf("install helper: %w", err)
 	}
-	installed, err := agentpermissions.InstalledHelper()
-	if err != nil {
+	if err := checkInstalled(helper{release: release}); err != nil {
 		return err
-	}
-	if err := install.VerifyInstalled(ctx, installed); err != nil {
-		return err
-	}
-	if err := checkVersion(installed, want); err != nil {
-		return fmt.Errorf("installed helper: %w", err)
 	}
 	status, err := install.Check(ctx)
 	if err != nil {
@@ -75,7 +184,7 @@ func run(args []string) error {
 	if status.UpdateAvailable || status.CurrentRevision != revision {
 		return fmt.Errorf("installed helper reports revision %d, update available %t", status.CurrentRevision, status.UpdateAvailable)
 	}
-	fmt.Printf("Helper %s verified on %s/%s\n", release.Label(), runtime.GOOS, runtime.GOARCH)
+	fmt.Printf("Published helper %s verified\n", release.Label())
 	return nil
 }
 
@@ -96,13 +205,42 @@ func waitForRevision(ctx context.Context, tag string, revision int) (install.Rel
 	return install.Release{}, last
 }
 
-func checkVersion(path, want string) error {
+func checkInstalled(want helper) error {
+	installed, err := agentpermissions.InstalledHelper()
+	if err != nil {
+		return err
+	}
+	if digest, err := updater.FileSHA256(installed); err != nil || digest != want.release.Digest {
+		return fmt.Errorf("the installed helper is not %s: %v", want.release.Label(), err)
+	}
+	if err := checkVersion(installed, want.release); err != nil {
+		return err
+	}
+	return serviceReady(installed)
+}
+
+func checkVersion(path string, release install.Release) error {
 	output, err := exec.Command(path, "version").Output()
 	if err != nil {
 		return err
 	}
+	want := fmt.Sprintf("solomonh %s r%d", release.Tag, release.Revision)
 	if got := strings.TrimSpace(string(output)); got != want {
 		return fmt.Errorf("version %q, want %q", got, want)
 	}
 	return nil
+}
+
+// executable makes a downloaded file runnable.
+func executable(path string, err error) (string, error) {
+	if err != nil {
+		return "", err
+	}
+	if runtime.GOOS == "windows" {
+		if err := os.Rename(path, path+".exe"); err != nil {
+			return "", err
+		}
+		path += ".exe"
+	}
+	return path, os.Chmod(path, 0o755)
 }

@@ -17,7 +17,7 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/proxyca"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault/proxyca"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"

@@ -159,16 +159,19 @@ func (a *helperUpdateAPI) refresh() {
 func (a *helperUpdateAPI) startDownload() {
 	a.status.Phase, a.status.Error = "downloading", ""
 	a.status.Downloaded, a.status.Total = 0, 0
-	go a.runDownload(a.release)
+	go a.runDownload(a.release, nil)
 }
 
-func (a *helperUpdateAPI) runDownload(release install.Release) {
+func (a *helperUpdateAPI) runDownload(release install.Release, progress func(done, total int64)) {
 	ctx, cancel := context.WithTimeout(a.ctx, 10*time.Minute)
 	defer cancel()
 	staged, err := a.download(ctx, release, func(done, total int64) {
 		a.mu.Lock()
 		a.status.Downloaded, a.status.Total = done, total
 		a.mu.Unlock()
+		if progress != nil {
+			progress(done, total)
+		}
 	})
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -183,6 +186,60 @@ func (a *helperUpdateAPI) runDownload(release install.Release) {
 	a.discardStaged()
 	a.staged = staged
 	a.status.Phase = "ready"
+}
+
+// fetch downloads the helper of release tag, if the installed one is outdated,
+// for an update of Solomon itself. It returns the label of the helper that is
+// ready to install, or nothing: Solomon is updated without it then.
+func (a *helperUpdateAPI) fetch(ctx context.Context, tag string, progress func(done, total int64)) string {
+	status, err := a.check(ctx)
+	if err != nil || !status.UpdateAvailable || status.Release.Tag != tag {
+		if err != nil {
+			logging.Log(logging.WARNING_LOG_LEVEL, "helper check for the Solomon update failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
+		}
+		return ""
+	}
+	a.mu.Lock()
+	switch {
+	case a.staged != "" && a.release.Digest == status.Release.Digest:
+		a.mu.Unlock()
+		return status.Release.Label()
+	case a.status.Phase == "downloading" || a.status.Phase == "installing":
+		a.mu.Unlock()
+		return ""
+	}
+	a.discardStaged()
+	a.checked, a.release = time.Now(), status.Release
+	a.status.Tag, a.status.CurrentRevision, a.status.LatestRevision = status.Tag, status.CurrentRevision, status.LatestRevision
+	a.status.Phase, a.status.Error = "downloading", ""
+	a.status.Downloaded, a.status.Total = 0, 0
+	a.mu.Unlock()
+	a.runDownload(status.Release, progress)
+	if !a.ready() {
+		return ""
+	}
+	return status.Release.Label()
+}
+
+func (a *helperUpdateAPI) ready() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.status.Phase == "ready"
+}
+
+// installReady installs the downloaded helper and waits for the result, which
+// is also in the helper status.
+func (a *helperUpdateAPI) installReady() {
+	a.mu.Lock()
+	if a.status.Phase != "ready" {
+		a.mu.Unlock()
+		return
+	}
+	a.attempted[a.release.Digest] = true
+	a.status.Phase, a.status.Error = "installing", ""
+	staged, release := a.staged, a.release
+	a.mu.Unlock()
+	a.runInstall(staged, release)
 }
 
 func (a *helperUpdateAPI) runInstall(staged string, release install.Release) {

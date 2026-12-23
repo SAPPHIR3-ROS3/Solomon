@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 
+	helperinstall "github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/repl"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/slash"
@@ -119,6 +120,7 @@ func (r *Runtime) slashDeps(ctx context.Context) commands.Deps {
 		},
 		InstallUpdate: func(tag string) error {
 			r.setPendingUpdateTag(tag)
+			helperinstall.UpdateWithSolomon(ctx, r.Out)
 			return updater.RunSystemInstall(ctx, tag, nil)
 		},
 		CheckHelperUpdate:   func() (string, error) { return r.checkHelperUpdate(ctx) },

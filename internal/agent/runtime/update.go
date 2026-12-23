@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 
+	helperinstall "github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 )
@@ -45,6 +46,7 @@ func (r *Runtime) tryAutoUpdateInstall(ctx context.Context) (tag string, ok bool
 	if notice == nil || r.Cfg == nil || !r.Cfg.AutoUpdateEnabled() {
 		return "", false
 	}
+	helperinstall.UpdateWithSolomon(ctx, r.Out)
 	err := updater.RunSystemInstall(ctx, notice.Latest, io.Discard)
 	if errors.Is(err, updater.ErrRestartScheduled) {
 		return notice.Latest, true

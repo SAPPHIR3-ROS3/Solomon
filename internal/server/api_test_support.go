@@ -77,6 +77,9 @@ func (a *UpdateAPIForTest) SetLaunch(launch func(string, string, string) error) 
 	a.api.launch = launch
 }
 
+// SetHelper updates the helper served by helper together with Solomon.
+func (a *UpdateAPIForTest) SetHelper(helper *HelperUpdateAPIForTest) { a.api.helper = helper.api }
+
 func (a *UpdateAPIForTest) Status() (phase, message string) {
 	a.api.mu.Lock()
 	defer a.api.mu.Unlock()

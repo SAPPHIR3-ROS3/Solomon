@@ -6,9 +6,10 @@ type UpdateStatus = {
   downloaded?: number;
   total?: number;
   latest?: string;
-  phase: "idle" | "checking" | "available" | "downloading" | "ready" | "restarting";
+  phase: "idle" | "checking" | "available" | "downloading" | "ready" | "installing" | "restarting";
   error?: string;
   notice?: string;
+  helper?: string;
 };
 
 // Bound both the response and its body: a connection left open during restart
@@ -107,9 +108,9 @@ export function useUpdateEndpoint<T extends { phase: string; error?: string }>(p
 }
 
 export function useAppUpdate() {
-  const update = useUpdateEndpoint<UpdateStatus>("/__solomon/update", ["checking", "downloading", "restarting"], 30_000, 2000, "Unable to update Solomon. Try again.");
+  const update = useUpdateEndpoint<UpdateStatus>("/__solomon/update", ["checking", "downloading", "installing", "restarting"], 30_000, 2000, "Unable to update Solomon. Try again.");
   const { status } = update;
-  const busy = update.pending || status?.phase === "downloading" || status?.phase === "restarting";
+  const busy = update.pending || status?.phase === "downloading" || status?.phase === "installing" || status?.phase === "restarting";
 
   async function act() {
     if (!status || busy) return;

@@ -127,7 +127,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/docs/` | Embedded docs corpus, BM25 retrieval for `docsRetrieval` and `/docs` | [Supporting packages](supporting-packages.md) |
 | `internal/bm25/` | BM25 tokenizer and ranking shared by docs and skill search | [Supporting packages](supporting-packages.md) |
 | `internal/versionkey/` | Numeric version keys extracted from model and release names | [Supporting packages](supporting-packages.md) |
-| `internal/proxyca/` | Persistent proxy CA: per-user root and short-lived intermediates, Windows `LocalMachine\Root` store | [Vault](vault.md) |
+| `internal/vault/proxyca/` | Persistent proxy CA: per-user root and short-lived intermediates, Windows `LocalMachine\Root` store | [Vault](vault.md) |
 | `internal/vault/` | Solomon client and protocol for the solomonh secrets vault, daemon cache, placeholders | [Vault](vault.md) |
 | `internal/vault/vaultfile/` | Encrypted `secrets.vault` format, master password, export and import | [Vault](vault.md) |
 
@@ -232,7 +232,7 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/auth/openai/codex/chat/` | Support |
 | `internal/bm25/` | Support |
 | `internal/versionkey/` | Support |
-| `internal/proxyca/` | Support |
+| `internal/vault/proxyca/` | Support |
 | `internal/vault/` | Feature |
 | `internal/vault/vaultfile/` | Support |
 | `internal/chatstore/` | Core |

@@ -33,8 +33,9 @@ type Launcher struct {
 	// for the protected local test helper, so development daemons can be
 	// debugged.
 	Unsigned bool
-	// Manifest returns the verified checksum manifest of a release tag.
-	Manifest func(ctx context.Context, tag string) ([]byte, error)
+	// Manifests holds the signed checksum manifests binaries are checked
+	// against.
+	Manifests *Manifests
 
 	// launching serializes installs with cleanup, so a fresh copy is never
 	// removed before its daemon is registered.
@@ -57,12 +58,15 @@ func NewLauncher(unsigned bool) (*Launcher, error) {
 	if err != nil {
 		return nil, err
 	}
+	root := filepath.Join(filepath.Dir(executable), "daemon")
 	launcher := &Launcher{
-		Root:     filepath.Join(filepath.Dir(executable), "daemon"),
+		Root:     root,
 		Unsigned: unsigned,
-		Manifest: func(ctx context.Context, tag string) ([]byte, error) {
-			_, manifest, err := updater.SignedManifest(ctx, tag)
-			return manifest, err
+		Manifests: &Manifests{
+			Dir:    filepath.Join(root, ".manifests"),
+			Fetch:  updater.ReleaseManifest,
+			Verify: updater.VerifyManifestSignature,
+			MkDir:  ensureDir,
 		},
 		daemons: map[uint32]*daemon{},
 	}
@@ -174,11 +178,11 @@ func (l *Launcher) install(ctx context.Context, source *os.File, version string)
 	}
 	digest := hex.EncodeToString(hash.Sum(nil))
 	if !l.Unsigned {
-		manifest, err := l.Manifest(ctx, strings.TrimSpace(version))
+		allowed, err := l.Manifests.Allows(ctx, strings.TrimSpace(version), "windows", runtime.GOARCH, digest)
 		if err != nil {
 			return "", fmt.Errorf("verify Solomon %s: %w", version, err)
 		}
-		if !manifestAllows(manifest, strings.TrimSpace(version), "windows", runtime.GOARCH, digest) {
+		if !allowed {
 			return "", &vault.Error{Code: vault.CodeDenied, Message: fmt.Sprintf("this solomon.exe is not a signed release binary of %s", version)}
 		}
 	}

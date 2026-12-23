@@ -4,11 +4,9 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
-	"crypto/x509"
 	_ "embed"
 	"encoding/hex"
 	"encoding/json"
-	"encoding/pem"
 	"fmt"
 	"io"
 	"net/http"
@@ -107,28 +105,23 @@ func currentSignedManifest(ctx context.Context, version string) (string, []byte,
 		return "", nil, fmt.Errorf("build %s is not the currently authorized release", tag)
 	}
 
-	manifest, err := downloadReleaseProof(ctx, tag, checksumsAsset, 1<<20)
+	manifest, _, err := downloadSignedManifest(ctx, tag)
 	if err != nil {
 		return "", nil, err
 	}
-	signature, err := downloadReleaseProof(ctx, tag, checksumsAsset+".sig", ed25519.SignatureSize)
-	if err != nil {
-		return "", nil, err
-	}
-	block, _ := pem.Decode(releaseSigningKey)
-	if block == nil {
-		return "", nil, fmt.Errorf("invalid release verification key")
-	}
-	key, err := x509.ParsePKIXPublicKey(block.Bytes)
-	if err != nil {
-		return "", nil, err
-	}
-	public, ok := key.(ed25519.PublicKey)
-	if !ok || !ed25519.Verify(public, manifest, signature) {
-		return "", nil, fmt.Errorf("invalid release manifest signature")
-	}
-
 	return tag, manifest, nil
+}
+
+func downloadSignedManifest(ctx context.Context, tag string) (manifest, signature []byte, err error) {
+	manifest, err = downloadReleaseProof(ctx, tag, checksumsAsset, 1<<20)
+	if err != nil {
+		return nil, nil, err
+	}
+	signature, err = downloadReleaseProof(ctx, tag, checksumsAsset+".sig", ed25519.SignatureSize)
+	if err != nil {
+		return nil, nil, err
+	}
+	return manifest, signature, VerifyManifestSignature(manifest, signature)
 }
 
 func downloadReleaseProof(ctx context.Context, tag, asset string, limit int64) ([]byte, error) {

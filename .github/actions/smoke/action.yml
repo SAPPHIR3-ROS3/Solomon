@@ -1,5 +1,5 @@
 name: Release smoke checks
-description: Verify published installation, desktop assets and upgrades
+description: Verify installation, desktop assets and the helper of a release
 runs:
   using: composite
   steps:
@@ -151,15 +151,6 @@ runs:
         $app = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Solomon'
         if ($app.DisplayName -ne 'Solomon') { throw 'Solomon missing from Windows apps' }
 
-    - name: Smoke test upgrade path (macOS / Linux)
-      if: runner.os != 'Windows'
-      shell: bash
-      env:
-        RELEASE_TAG: ${{ env.RELEASE_TAG }}
-        GITHUB_REPOSITORY: ${{ github.repository }}
-        GH_TOKEN: ${{ github.token }}
-      run: bash scripts/check_upgrade_smoke.sh
-
     - name: Verify go install completes the desktop package (macOS / Linux)
       if: runner.os != 'Windows'
       shell: bash
@@ -208,15 +199,6 @@ runs:
         $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Solomon\Solomon.lnk'
         $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
         if ($shortcut.TargetPath -ne $desktop) { throw 'go install did not register the GUI' }
-
-    - name: Smoke test upgrade path (Windows)
-      if: runner.os == 'Windows'
-      shell: pwsh
-      env:
-        RELEASE_TAG: ${{ env.RELEASE_TAG }}
-        GITHUB_REPOSITORY: ${{ github.repository }}
-        GH_TOKEN: ${{ github.token }}
-      run: ./scripts/check_upgrade_smoke.ps1
 
     - id: asset_meta_unix
       name: Resolve release asset name (macOS / Linux)
@@ -298,3 +280,14 @@ runs:
           throw "Downloaded asset not found at $exe"
         }
         & $exe version
+
+    - name: Try the signed solomonh helper and the vault
+      shell: bash
+      env:
+        RELEASE_TAG: ${{ env.RELEASE_TAG }}
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir helper-candidate \
+          --pattern 'solomonh-*' --pattern checksums.txt --pattern checksums.txt.sig
+        go run ./scripts/release/helper/smoke candidate helper-candidate "$RELEASE_TAG"

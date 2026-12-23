@@ -14,7 +14,7 @@ Status: phases 1–3 implemented on Windows (vault, daemon launch through `solom
 
 ## Phase 2 implementation notes (proxy CA)
 
-- `internal/proxyca` builds the root and intermediates and manages `LocalMachine\Root`; `cmd/solomonh/vaultsvc/proxyca.go` serves `proxy_ca` requests.
+- `internal/vault/proxyca` builds the root and intermediates and manages `LocalMachine\Root`; `cmd/solomonh/vaultsvc/proxyca.go` serves `proxy_ca` requests.
 - `proxy_ca.cert`, `proxy_ca.key` and `proxy_ca.previous` are reserved vault entries: never returned, set, deleted, listed, exported or imported. A daemon that could set them would choose a root trusted machine-wide.
 - On every `proxy_ca` request `solomonh` checks the root (regenerated if missing, damaged or 30 days old), reinstalls it if someone removed it from the store, removes the previous root after the 7-day overlap and any other root of that user, and signs a new intermediate.
 - The daemon (`internal/webbridge/persistent_ca.go`) caches the intermediate and asks again 2 days before it expires. Leaves are signed by the intermediate; the environment variable bundles hold the root. Other processes (terminal REPL, tests, CI, other platforms) get `ErrDenied` or no service and keep the ephemeral one-day CA.
@@ -126,7 +126,7 @@ Exception: `proxy_ca.key` is never served. `solomonh` signs the short-lived inte
 The service accepts a request only from the installed Solomon executable. No paid signing (no Authenticode certificate, no Apple Developer ID). Identity reuses the release signature already in place: the Ed25519-signed checksum manifest (`internal/updater/signed_release.go`) that `solomonh` already checks for itself (`cmd/solomonh/install/release.go`).
 
 - `solomonh` launches the daemon itself (no path trust): it hashes the user's `solomon.exe`, requires that hash in the Ed25519-signed manifest of the release the binary declares, copies it to `C:\Program Files\Solomon\daemon\<sha256>\solomon.exe` (admin-only, shared by all users and versions), starts it in the caller's session with the caller's non-elevated token, and keeps a process handle. The vault serves only processes it launched this way; the open handle prevents PID reuse. A `daemon\<sha256>` folder is removed when no daemon of any user runs from it.
-- No version pinning: any signed release is accepted, older or newer than `solomonh`. Verified manifests are cached per tag next to the service state, so checks work offline (signatures are verified locally). Compatibility between Solomon and `solomonh` rests on a protocol version in every pipe message, not on matching releases.
+- No version pinning: any signed release is accepted, older or newer than `solomonh`. The signed manifests of the last five releases used are kept in `daemon\.manifests` (admin-only), so a known release starts offline; the signature is checked on every read, and a binary the kept manifest does not list is looked up online again. Compatibility between Solomon and `solomonh` rests on a protocol version in every pipe message, not on matching releases.
 - `solomonh` can update itself as a service (download, verify the signed manifest, replace, restart) so updates need no UAC after the first install; updating stays optional.
 - Development builds: allowed only through the existing local test helper path (`cmd/solomonh/install/local_test_helper.go`), never in release builds.
 - Process path per platform:

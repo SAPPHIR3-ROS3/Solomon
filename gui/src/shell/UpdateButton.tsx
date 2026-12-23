@@ -40,9 +40,10 @@ export function UpdateButton({ update }: { update: AppUpdate }) {
   if (!status || status.phase === "idle" || status.phase === "checking") return null;
   const label = status.phase === "ready" ? "Restart to update"
     : status.phase === "downloading" ? "Downloading update…"
+    : status.phase === "installing" ? "Waiting for system authorization…"
     : status.phase === "restarting" ? "Restarting to update…"
     : "Download update";
-  const icon = status.phase === "ready" || status.phase === "restarting" ? <>
+  const icon = status.phase === "ready" || status.phase === "installing" || status.phase === "restarting" ? <>
     <svg viewBox="0 0 24 24">
       <path d="M3 11a9 9 0 1 1 2.6 6.4M3 4v7h7" />
     </svg>
@@ -57,5 +58,5 @@ export function UpdateButton({ update }: { update: AppUpdate }) {
   </>;
   return <UpdateControl label={label} busy={busy} act={act} icon={icon} status={status}
     progressAria="Downloading update" message={error || status.error}
-    title={`${label}${status.latest ? ` (${status.latest})` : ""}${status.notice ? `\n${status.notice}` : ""}`} />;
+    title={`${label}${status.latest ? ` (${status.latest})` : ""}${status.notice ? `\n${status.notice}` : ""}${status.helper ? `\nIncludes solomonh ${status.helper}, which requires administrator authorization.` : ""}`} />;
 }

@@ -11,8 +11,8 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/wfp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/proxyca"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault/proxyca"
 	"golang.org/x/term"
 )
 

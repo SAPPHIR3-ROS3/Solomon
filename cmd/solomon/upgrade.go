@@ -62,6 +62,7 @@ func runUpgradeCLI() {
 		os.Exit(0)
 	}
 	notice := res.Notice()
+	helperinstall.UpdateWithSolomon(ctx, os.Stdout)
 	fmt.Fprintf(os.Stdout, "Installing %s...\n", notice.Latest)
 	err = updater.RunSystemInstall(ctx, notice.Latest, os.Stdout)
 	if errors.Is(err, updater.ErrRestartScheduled) {

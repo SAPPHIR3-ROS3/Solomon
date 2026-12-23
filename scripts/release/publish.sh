@@ -26,6 +26,8 @@ if [ -z "$notes" ]; then
     done
   } > "$notes"
 fi
+# Clients follow the latest release: this one is tried first, then promoted.
 gh release create "$VER" dist/* \
+  --prerelease --latest=false \
   --title "$VER" \
   --notes-file "$notes"

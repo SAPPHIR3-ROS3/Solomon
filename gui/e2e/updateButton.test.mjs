@@ -83,9 +83,9 @@ test("retries failures, rejects duplicate actions and reconnects after restart",
         const { action } = route.request().postDataJSON();
         actions.push(action);
         if (failure === action) return route.fulfill({ status: 500, json: { error: action === "download" ? "Checksum mismatch" : "Coordinator unavailable" } });
-        phase = action === "download" ? "downloading" : "restarting";
+        phase = action === "download" ? "downloading" : "installing";
       }
-      return route.fulfill({ json: { current: "v1", latest: "v2", phase, downloaded: 25, total: 100 } });
+      return route.fulfill({ json: { current: "v1", latest: "v2", phase, downloaded: 25, total: 100, helper: "v2 r3" } });
     });
     await page.goto(`${server.resolvedUrls.local[0]}__update`);
     await page.waitForFunction(() => document.querySelector("output")?.textContent === "available");
@@ -107,7 +107,11 @@ test("retries failures, rejects duplicate actions and reconnects after restart",
     await page.getByRole("alert").filter({ hasText: "Coordinator unavailable" }).waitFor();
     assert.equal(await restart.isEnabled(), true);
     failure = "";
+    assert.match(await restart.getAttribute("title"), /Includes solomonh v2 r3/);
     await restart.evaluate(button => { button.click(); button.click(); });
+    await page.getByRole("button", { name: "Waiting for system authorization…", exact: true }).waitFor();
+    phase = "restarting";
+    await page.clock.fastForward(2000);
     await page.getByRole("button", { name: "Restarting to update…", exact: true }).waitFor();
     assert.deepEqual(actions, ["download", "download", "install", "install"]);
     disconnected = true;

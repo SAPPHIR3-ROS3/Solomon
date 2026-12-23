@@ -428,7 +428,8 @@ export function SidePanel({
               {userName || "User"}
             </button>
             <UpdateButton update={appUpdate} />
-            <HelperUpdateButton update={helperUpdate} />
+            {/* An app update installs the helper too. */}
+            {!appUpdate.status || appUpdate.status.phase === "idle" ? <HelperUpdateButton update={helperUpdate} /> : null}
             <button aria-label="User settings" className="side-panel-user-settings" onClick={onOpenSettings} title="User settings" type="button">
               <SettingsIcon />
             </button>

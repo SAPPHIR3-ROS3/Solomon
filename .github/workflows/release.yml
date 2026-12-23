@@ -354,27 +354,7 @@ jobs:
       - name: Build release executables
         env:
           VER: ${{ steps.version.outputs.ver }}
-        run: |
-          set -e
-          # Capture the source tree before creating release outputs or stamping versions.
-          SOURCE_TREE=$(go run ./scripts/source_identity)
-          COMMIT_TREE=$(git rev-parse 'HEAD^{tree}')
-          COMMIT=$(git rev-parse HEAD)
-          mkdir -p dist
-          for spec in linux/amd64 linux/arm64 windows/amd64 windows/arm64 darwin/amd64 darwin/arm64; do
-            goos="${spec%/*}"
-            goarch="${spec#*/}"
-            out="dist/solomon-${VER}-${goos}-${goarch}"
-            if [ "$goos" = "windows" ]; then
-              out="${out}.exe"
-            fi
-            CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -trimpath -ldflags="-s -w -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.version=$VER -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.commit=$COMMIT -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.sourceTree=$SOURCE_TREE -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.commitTree=$COMMIT_TREE" -o "$out" ./cmd/solomon
-            helper="dist/solomonh-${VER}-${goos}-${goarch}"
-            if [ "$goos" = "windows" ]; then
-              helper="${helper}.exe"
-            fi
-            CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -trimpath -ldflags="-s -w -X main.version=$VER" -o "$helper" ./cmd/solomonh
-          done
+        run: bash scripts/release/build.sh
 
       - uses: actions/download-artifact@v8
         with:
@@ -382,53 +362,71 @@ jobs:
           path: desktop-dist
           merge-multiple: true
 
-      - name: Collect native desktop executables
+      - name: Collect native desktop executables and checksums
         env:
           VER: ${{ steps.version.outputs.ver }}
-        run: |
-          set -e
-          for asset in desktop-dist/solomon-desktop-*; do
-            [ -e "$asset" ] || continue
-            suffix=${asset##*/solomon-desktop-}
-            cp "$asset" "dist/solomon-desktop-${VER}-${suffix}"
-          done
-          for asset in desktop-dist/solomon-standalone-*; do
-            [ -e "$asset" ] || continue
-            suffix=${asset##*/solomon-standalone-}
-            cp "$asset" "dist/solomon-standalone-${VER}-${suffix}"
-          done
-
-      - name: Generate release checksums
-        env:
-          VER: ${{ steps.version.outputs.ver }}
-        run: |
-          set -e
-          (
-            cd dist
-            sha256sum solomon-* solomonh-* > checksums.txt
-          )
+        run: bash scripts/release/collect.sh
 
       - name: Sign release checksums
         env:
           SOLOMON_RELEASE_SIGNING_KEY: ${{ secrets.SOLOMON_RELEASE_SIGNING_KEY }}
         run: bash scripts/release/sign.sh
 
-      - name: Create GitHub release
+      - name: Create GitHub prerelease
         env:
           VER: ${{ steps.version.outputs.ver }}
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
         run: |
           bash scripts/release/publish.sh
 
-  post_release_smoke:
+  # Tries the real assets while clients still get the previous release.
+  candidate_smoke:
     if: |
       always() &&
       github.event_name == 'workflow_dispatch' &&
       (needs.release.result == 'success' || inputs.smoke_release_tag != '')
     needs: release
     permissions:
+      contents: read
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: ./.github/actions/smoke
+        env:
+          RELEASE_TAG: ${{ inputs.smoke_release_tag || needs.release.outputs.ver }}
+
+  promote:
+    if: ${{ always() && needs.release.result == 'success' && needs.candidate_smoke.result == 'success' }}
+    needs: [release, candidate_smoke]
+    runs-on: ubuntu-latest
+    permissions:
       contents: write
-      actions: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Make the checked release the latest
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+          RELEASE_TAG: ${{ needs.release.outputs.ver }}
+          PREVIOUS_TAG: ${{ needs.release.outputs.previous_tag }}
+        run: bash scripts/release/promote.sh
+
+  # Older versions update only to the latest release.
+  post_release_smoke:
+    if: |
+      always() &&
+      github.event_name == 'workflow_dispatch' &&
+      (needs.promote.result == 'success' || (inputs.smoke_release_tag != '' && needs.candidate_smoke.result == 'success'))
+    needs: [release, candidate_smoke, promote]
+    permissions:
+      contents: read
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -442,19 +440,24 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - uses: ./.github/actions/smoke
-        env:
-          RELEASE_TAG: ${{ inputs.smoke_release_tag || needs.release.outputs.ver }}
-
-      - name: Clean failed release build artifacts
-        if: ${{ always() && (failure() || cancelled()) && inputs.smoke_release_tag == '' }}
+      - name: Upgrade from earlier releases (macOS / Linux)
+        if: runner.os != 'Windows'
         shell: bash
         env:
+          RELEASE_TAG: ${{ inputs.smoke_release_tag || needs.release.outputs.ver }}
           GH_TOKEN: ${{ github.token }}
-        run: bash scripts/release/cleanup.sh
+        run: bash scripts/check_upgrade_smoke.sh
+
+      - name: Upgrade from earlier releases (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ inputs.smoke_release_tag || needs.release.outputs.ver }}
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/check_upgrade_smoke.ps1
 
   rollback:
-    needs: [release, post_release_smoke]
+    needs: [release, candidate_smoke, promote, post_release_smoke]
     if: ${{ always() && needs.release.result == 'success' && inputs.smoke_release_tag == '' && needs.post_release_smoke.result != 'success' }}
     runs-on: ubuntu-latest
     permissions:
@@ -469,7 +472,7 @@ jobs:
         run: bash scripts/release/rollback.sh
 
   cleanup:
-    needs: [desktop_assets, release, post_release_smoke, rollback]
+    needs: [desktop_assets, release, candidate_smoke, promote, post_release_smoke, rollback]
     if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.smoke_release_tag == '' }}
     runs-on: ubuntu-latest
     permissions:
