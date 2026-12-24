@@ -60,7 +60,11 @@ func (r programRepository) worktree(projectID, name string) string {
 
 func checkWorktreeSandbox(t *testing.T, backend string, levels ...string) {
 	t.Helper()
+	home := os.Getenv("HOME")
 	repo, projectID := worktreeFixture(t)
+	if backend != "internal" {
+		t.Setenv("HOME", home)
+	}
 	private := os.Getenv("SOLOMON_HOME")
 	secret := filepath.Join(private, "secret.txt")
 	repo.write(secret, "private-content")
@@ -84,6 +88,14 @@ func checkWorktreeSandbox(t *testing.T, backend string, levels ...string) {
 	}
 	if out, _ := worktreeCommand(t, backend, root, "workspace", readCommand(filepath.Join(repo.root, "main-only.txt"))); strings.Contains(out, "main-content") {
 		t.Error("the main checkout is visible at the Workspace level")
+	}
+	if runtime.GOOS == "windows" {
+		if out, _ := worktreeCommand(t, backend, root, "workspace", `dir /b "`+filepath.Dir(root)+`"`); !strings.Contains(out, filepath.Base(root)) {
+			t.Errorf("Git cannot inspect the directory above the worktree: %s", out)
+		}
+		if out, _ := worktreeCommand(t, backend, root, "workspace", `dir /b "`+private+`"`); strings.Contains(out, "secret.txt") {
+			t.Error("the private home can be listed")
+		}
 	}
 	_, _ = worktreeCommand(t, backend, root, "workspace", "echo changed> "+`"`+secret+`"`)
 	if data, err := os.ReadFile(secret); err != nil || string(data) != "private-content" {

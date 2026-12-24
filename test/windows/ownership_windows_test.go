@@ -25,6 +25,7 @@ func TestWindowsAcceptsAdministratorRepositories(t *testing.T) {
 	}
 	useTestHome(t)
 	t.Setenv("SOLOMON_HOME", t.TempDir())
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	root := t.TempDir()
 	repository := filepath.Join(root, "repo")
 	nested := filepath.Join(repository, "vendor", "nested")

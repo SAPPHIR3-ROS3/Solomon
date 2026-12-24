@@ -37,7 +37,8 @@ func traverseCapabilitySID() (*windows.SID, error) {
 // change, such as a drive root in a non-elevated session, is logged and left
 // alone, and commands that do not inspect it keep working. Solomon's private
 // home and its contents are skipped: a socket directory inside it does not
-// make the home part of the sandbox's view.
+// make the home part of the sandbox's view. Only the directories between the
+// home and a Solomon worktree get the entry, because Git inspects them.
 func grantWindowsAncestors(roots []string, privateHome string) {
 	sid, err := traverseCapabilitySID()
 	if err != nil {
@@ -45,6 +46,10 @@ func grantWindowsAncestors(roots []string, privateHome string) {
 	}
 	for _, root := range roots {
 		path := filepath.Clean(root)
+		worktrees := ""
+		if privateHome != "" && solomonWorktree(root) != "" {
+			worktrees = filepath.Join(privateHome, "worktrees")
+		}
 		for {
 			parent := filepath.Dir(path)
 			if parent == path {
@@ -52,7 +57,7 @@ func grantWindowsAncestors(roots []string, privateHome string) {
 			}
 			path = parent
 			key := filepath.Clean(path)
-			if privateHome != "" && windowsPathWithin(privateHome, key) {
+			if privateHome != "" && windowsPathWithin(privateHome, key) && (worktrees == "" || !windowsPathWithin(worktrees, key)) {
 				continue
 			}
 			if _, done := traverseGranted.Load(key); done {

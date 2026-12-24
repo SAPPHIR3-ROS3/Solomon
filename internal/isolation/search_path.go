@@ -33,6 +33,13 @@ func sandboxView(roots []string, backend string) (visible, masked []string) {
 				visible = append(visible, path)
 			}
 		}
+		for _, paths := range [][]string{visible, masked} {
+			for i, path := range paths {
+				if real, err := filepath.EvalSymlinks(path); err == nil {
+					paths[i] = real
+				}
+			}
+		}
 	}
 	return visible, masked
 }
@@ -74,6 +81,9 @@ func reachable(dir string, visible, masked []string) bool {
 	real, err := filepath.EvalSymlinks(dir)
 	if err != nil {
 		return false
+	}
+	if runtime.GOOS == "windows" {
+		dir = real
 	}
 	for _, path := range []string{dir, real} {
 		if !within(path, visible) || within(path, masked) {
