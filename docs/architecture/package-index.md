@@ -132,6 +132,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/pathglob/` | Glob `**` matching for `find` | [Native tools](native-tools.md) |
 | `internal/plan/` | Plan file read, write, sections, todos, status | [Plan vs build](plan-vs-build.md) |
 | `internal/gitignore/` | `.gitignore` matcher for `find` | [Native tools](native-tools.md) |
+| `internal/licenses/` | Embedded catalog of third-party licenses for `/license` and Settings → Licenses | [Supporting packages](supporting-packages.md#third-party-licenses) |
 | `internal/atmention/` | `@` file/folder tags and picker scoring | [Runtime — REPL](runtime-repl.md) |
 | `internal/docs/` | Embedded docs corpus, BM25 retrieval for `docsRetrieval` and `/docs` | [Supporting packages](supporting-packages.md) |
 | `internal/bm25/` | BM25, BM25F and BM25+ ranking shared by docs, skill search and tool output compression | [Supporting packages](supporting-packages.md) |
@@ -267,6 +268,7 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/fifolock/` | Support |
 | `internal/filechanges/` | Feature |
 | `internal/gitignore/` | Feature |
+| `internal/licenses/` | Support |
 | `internal/gitrun/` | Support |
 | `internal/imagegen/` | Feature |
 | `internal/videogen/` | Feature |

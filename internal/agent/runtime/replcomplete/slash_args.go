@@ -1,6 +1,10 @@
 package replcomplete
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/licenses"
+)
 
 func reasoningCompletionArgs(line []rune, start, end int) (int, []string) {
 	args := string(line[start:end])
@@ -20,6 +24,14 @@ func reasoningEffortCandidates() []string {
 	return []string{"none", "low", "med", "medium", "high", "xhigh", "extra-high", "max"}
 }
 
+func licenseCandidates() []string {
+	catalog, err := licenses.Load()
+	if err != nil {
+		return []string{"list"}
+	}
+	return append([]string{"list"}, catalog.Names()...)
+}
+
 func slashStaticArgCandidates(cmd string) []string {
 	switch cmd {
 	case "thinking", "terminal", "fast", "anonymizeprompt", "cursortools":
@@ -30,6 +42,8 @@ func slashStaticArgCandidates(cmd string) []string {
 		return []string{"error", "warning", "info", "debug", "result"}
 	case "add":
 		return []string{"rule", "projectrule", "skill"}
+	case "license", "licenses":
+		return licenseCandidates()
 	case "remove":
 		return []string{"rule", "projectrule", "skill"}
 	default:

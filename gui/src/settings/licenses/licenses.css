@@ -1,0 +1,100 @@
+.settings-licenses-intro {
+  color: var(--color-text-muted);
+  font-size: 14px;
+  margin: 0 0 16px;
+}
+
+.settings-models-content > .settings-models-search {
+  flex: none;
+}
+
+.settings-licenses-group h2 {
+  color: var(--color-text);
+  font-size: 15px;
+  font-weight: 500;
+  margin: 28px 0 8px;
+}
+
+.settings-licenses-group h2 span {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
+.settings-licenses-group ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.settings-license {
+  border-top: 1px solid var(--color-border);
+}
+
+.settings-license-row {
+  align-items: center;
+  display: flex;
+  gap: 14px;
+  padding: 10px 0;
+}
+
+.settings-license-name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.settings-license-name strong {
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.settings-license-name span {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.settings-license-row a,
+.settings-license-row button {
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  flex: none;
+  font: inherit;
+  font-size: 13px;
+  padding: 5px 8px;
+  text-decoration: none;
+}
+
+.settings-license-row a:hover,
+.settings-license-row button:hover {
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.settings-license-row a:focus-visible,
+.settings-license-row button:focus-visible,
+.settings-license pre:focus-visible {
+  outline: 2px solid var(--focus-ring);
+}
+
+.settings-license pre {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-text);
+  font: 12px/1.5 "Geist Mono", ui-monospace, monospace;
+  margin: 0 0 14px;
+  max-height: 420px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 14px;
+  user-select: text;
+  -webkit-user-select: text;
+  white-space: pre-wrap;
+}

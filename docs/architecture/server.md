@@ -41,6 +41,7 @@ across projects.
 | `GET /__solomon/projects/<project>/research/<id>/report` | Return the persisted HTML report for a research job. |
 | `GET /__solomon/home-directories?path=...` | List one directory level under the user home. |
 | `GET /__solomon/filesystem-directories?path=...` | Browse the local filesystem for the new-project folder picker. |
+| `GET /__solomon/licenses` | Return the embedded license catalog of the direct dependencies. |
 
 Customization, model and terminal routes are also daemon-owned:
 

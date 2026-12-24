@@ -128,6 +128,7 @@ func getSlashBuiltins() []slashBuiltin {
 			return Deactivate(d, parts[1:])
 		}},
 		{[]string{"version"}, "/version", "print installed Solomon version", nil, func(d Deps, parts []string) error { return Version(d) }},
+		{[]string{"license", "licenses"}, "/license, /licenses", "/license list | /license <name> — licenses of the projects Solomon uses directly", nil, func(d Deps, parts []string) error { return License(d, parts) }},
 		{[]string{"update"}, "/update", "check GitHub releases; clear screen and refresh welcome banner (does not install)", nil, func(d Deps, parts []string) error { return Update(d) }},
 		{[]string{"autoupdate"}, "/autoupdate", "/autoupdate [helper] [on|off] — auto-install newer releases or solomonh revisions (config.toml)", nil, func(d Deps, parts []string) error { return AutoUpdate(d, parts) }},
 		{[]string{"upgrade"}, "/upgrade", "/upgrade — install the available release, or the newest solomonh helper revision", nil, func(d Deps, parts []string) error { return Upgrade(d) }},

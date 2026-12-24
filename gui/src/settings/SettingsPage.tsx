@@ -9,60 +9,32 @@ import { NetworkSettings } from "./NetworkSettings";
 import { AccessSettings, accessSettingsMatch } from "./AccessSettings";
 import { prefetchDeviceLinks } from "./DeviceLinks";
 import { ChatSettings } from "./ChatSettings";
+import { forgetRequestedLicense, requestedLicense } from "./location";
 import "./layout.css";
+
+export { hideSettings, isSettingsPath, showSettings, subscribeSettingsLocation } from "./location";
 
 const ModelsPage = lazy(() => import("./ModelsPage").then(module => ({ default: module.ModelsPage })));
 
 // DocsViewer embeds the full manual; keep it out of the home/settings startup.
 const DocsViewer = lazy(() => import("./DocsViewer").then(module => ({ default: module.DocsViewer })));
+const LicensesPage = lazy(() => import("./licenses/LicensesPage").then(module => ({ default: module.LicensesPage })));
 
 type SettingsPageProps = {
   onHome: () => void;
 };
 
-type SettingsSection = "programming-languages" | "network" | "access" | "general" | "projects" | "chat" | "models" | "advanced" | "docs";
-
-const locationEvent = "solomon-settings-location";
-
-function normalizedPathname(pathname = window.location.pathname) {
-  return pathname.replace(/\/+$/, "") || "/";
-}
-
-export function isSettingsPath(pathname = window.location.pathname) {
-  return normalizedPathname(pathname) === "/settings";
-}
-
-export function subscribeSettingsLocation(onChange: () => void) {
-  window.addEventListener("popstate", onChange);
-  window.addEventListener(locationEvent, onChange);
-  return () => {
-    window.removeEventListener("popstate", onChange);
-    window.removeEventListener(locationEvent, onChange);
-  };
-}
-
-function publishLocation() {
-  window.dispatchEvent(new Event(locationEvent));
-}
-
-export function showSettings() {
-  if (!isSettingsPath()) window.history.pushState(null, "", "/settings");
-  publishLocation();
-}
-
-export function hideSettings() {
-  if (!isSettingsPath()) return;
-  window.history.pushState(null, "", "/");
-  publishLocation();
-}
+type SettingsSection = "programming-languages" | "network" | "access" | "general" | "projects" | "chat" | "models" | "advanced" | "docs" | "licenses";
 
 export function SettingsPage({ onHome }: SettingsPageProps) {
   const [query, setQuery] = useState("");
-  const [section, setSection] = useState<SettingsSection>("general");
+  const [license] = useState(requestedLicense);
+  const [section, setSection] = useState<SettingsSection>(license === null ? "general" : "licenses");
   const isSearching = query.trim().length > 0;
   const accessPage = isSearching ? accessSettingsMatch(query) : undefined;
 
   useEffect(() => {
+    forgetRequestedLicense();
     prefetchProviderQuotas();
     prefetchDeviceLinks();
   }, []);
@@ -165,6 +137,15 @@ export function SettingsPage({ onHome }: SettingsPageProps) {
             <DocsIcon />
             <span>Docs</span>
           </button>
+          <button
+            aria-current={section === "licenses" ? "page" : undefined}
+            className="settings-section-link"
+            onClick={() => { setQuery(""); setSection("licenses"); }}
+            type="button"
+          >
+            <LicensesIcon />
+            <span>Licenses</span>
+          </button>
         </nav>
 
         <div className="settings-sidebar-footer">
@@ -191,6 +172,9 @@ export function SettingsPage({ onHome }: SettingsPageProps) {
         ) : null}
         {!isSearching && section === "docs" ? (
           <Suspense fallback={<p role="status">Loading documentation…</p>}><DocsViewer /></Suspense>
+        ) : null}
+        {(isSearching ? "licenses third-party open source projects libraries".includes(query.trim().toLowerCase()) : section === "licenses") ? (
+          <Suspense fallback={<p role="status">Loading licenses…</p>}><LicensesPage name={license ?? ""} /></Suspense>
         ) : null}
       </main>
     </section>
@@ -228,6 +212,14 @@ function DocsIcon() {
     <svg aria-hidden="true" viewBox="0 0 24 24">
       <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
       <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" />
+    </svg>
+  );
+}
+
+function LicensesIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <path d="M12 4v16M7 20h10M5 7h14M5 7l-3 7a3.2 3.2 0 0 0 6 0Zm14 0-3 7a3.2 3.2 0 0 0 6 0Z" />
     </svg>
   );
 }

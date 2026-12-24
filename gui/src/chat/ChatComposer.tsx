@@ -6,7 +6,8 @@ import { ReasoningControl } from "./ReasoningControl";
 import { PermissionsControl } from "./PermissionsControl";
 import { type ReasoningCapability } from "../projects/reasoning";
 import { clearSentComposerDraft, composerDraftKey, readComposerDraft, useComposerCanSend, useComposerDraft, useComposerDraftActions } from "./composerDrafts";
-import { isSlashCommand } from "./slashCommands";
+import { isSlashCommand, licenseRequest } from "./slashCommands";
+import { showLicenses } from "../settings/location";
 import { sendProjectCommand } from "./chatClient";
 import { notifyError } from "../notifications/store";
 import { useEffect, useRef, useState, type ComponentProps, type Ref } from "react";
@@ -252,6 +253,12 @@ export function ChatComposer({
     const content = text.trim();
     const isCommand = isSlashCommand(content);
     if (isSending || permissionsRequest.current || modeSwitchPending || (!content && images.length === 0) || (!onSend && !isCommand)) return;
+    const license = licenseRequest(content);
+    if (license !== null && !images.length && !clips.length) {
+      clearSentComposerDraft(key, sent);
+      showLicenses(license);
+      return;
+    }
     if ((content === "/agent" || content === "/chat") && !images.length && !clips.length) {
       setMode(content === "/agent" ? "agent" : "chat");
     }

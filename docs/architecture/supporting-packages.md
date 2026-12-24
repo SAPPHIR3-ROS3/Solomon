@@ -27,6 +27,7 @@ Map of `internal/` packages that support the REPL, tools, auth, and UX but are n
 | `integrations/cursor` | `internal/integrations/cursor/` | Cursor sidecar install dir, health, ensure configured |
 | `updater` | `internal/updater/` | GitHub release check, download/install, in-process restart |
 | `pathglob`, `gitignore` | `internal/pathglob/`, `internal/gitignore/` | Glob `**` matching and `.gitignore` for `find` |
+| `licenses` | `internal/licenses/` | Embedded catalog of third-party licenses |
 | `prompt` (shellutils) | `internal/prompt/shellutils/` | Platform-specific shell hints in templates |
 
 ## Key entry points
@@ -53,6 +54,12 @@ Map of `internal/` packages that support the REPL, tools, auth, and UX but are n
 ## Tool output spill
 
 When a tool result exceeds `[tool_output]` limits, `tooloutput.Service` keeps a truncated summary for the model and writes the full body under `~/.solomon/projects/<id>/temp/`. The file name carries the owning chat ID, so spills stay readable after a restart; they are removed only with their chat. Deleting a chat records it in `chat_deletion` in the same transaction, and the server retries any removal that did not finish at its next start. User guide: [Data layout — Tool output spill](../user-guide/data-layout.md#tool-output-spill-temp). Tests: [`test/tooloutput_test.go`](../../test/tooloutput_test.go), [`test/tool_output_integration_test.go`](../../test/tool_output_integration_test.go).
+
+## Third-party licenses
+
+[`internal/licenses/catalog.json`](../../internal/licenses/catalog.json) holds the licenses of the direct dependencies only: the Go modules that `go.mod` does not mark as indirect, the `dependencies` of the GUI and of the Claude and Cursor integrations, and code or data copied into the repository (Headroom, icons, grammars). Transitive and development dependencies are left out. It is embedded in the binary and read by `/license` and by `GET /__solomon/licenses`, which feeds Settings → Licenses.
+
+After adding or removing a dependency, install the npm dependencies of the GUI and of both integrations, then run `go run ./scripts/licenses` from the repository root. Copied code must be added by hand to [`scripts/licenses/components.go`](../../scripts/licenses/components.go). [`test/license_catalog_test.go`](../../test/license_catalog_test.go) fails when the catalog differs from the direct Go modules and npm packages.
 
 ## ChatGPT Sub auth
 

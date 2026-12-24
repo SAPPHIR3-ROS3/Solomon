@@ -352,6 +352,7 @@ func Run(ctx context.Context, options Options) error {
 	mux.HandleFunc("GET /__solomon/worktree-directory", handleWorktreeDirectory)
 	mux.HandleFunc("PATCH /__solomon/worktree-directory", handleWorktreeDirectory)
 	mux.HandleFunc("/__solomon/network-interfaces", handleNetworkInterfaces)
+	mux.HandleFunc("GET /__solomon/licenses", handleLicenses)
 	removeWebApprovalToken, err := chatAPI.registerWebAccess(mux)
 	if err != nil {
 		_ = listener.Close()
