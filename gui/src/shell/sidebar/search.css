@@ -1,0 +1,38 @@
+.thread-search {
+  position: fixed;
+  inset: calc(var(--top-bar-height) + 16px) 0 auto;
+  width: min(680px, calc(100% - 32px));
+  max-width: none;
+  max-height: calc(100dvh - var(--top-bar-height) - 32px);
+  margin: 0 auto;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  box-shadow: 0 16px 48px rgb(0 0 0 / 35%);
+}
+
+.thread-search::backdrop {
+  background: rgb(0 0 0 / 58%);
+}
+
+.thread-search-content {
+  padding: 12px;
+}
+
+.thread-search .right-side-panel-search {
+  margin: 0;
+  padding-inline: 12px;
+}
+
+.thread-search .right-side-panel-search input {
+  height: 48px;
+  font-size: 16px;
+}
+
+.thread-search-project {
+  padding: 12px 6px 6px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}

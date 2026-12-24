@@ -282,6 +282,11 @@ export async function expandProjectSidebar(chatLimit: number): Promise<ProjectSi
   return fetchProjectSidebarData();
 }
 
+export async function fetchSidebarSearchProjects(chatLimit: number): Promise<Project[]> {
+  const payload = await getJSON(`/__solomon/projects?chat_limit=${chatLimit}`, "Unable to load chats");
+  return projectSidebarDataFromPayload(payload).projects;
+}
+
 function startProjectSidebarRequest(): Promise<ProjectSidebarData> {
   if (projectSidebarRequest) return projectSidebarRequest;
   const stale = projectSidebarCache;

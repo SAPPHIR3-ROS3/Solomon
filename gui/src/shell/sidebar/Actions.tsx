@@ -1,8 +1,8 @@
 import { ActiveAgentsIcon, SearchIcon, CustomizationIcon } from "./elements";
 
-type Props = { isActiveAgentsOpen: boolean; isCustomizationOpen: boolean; onToggleActiveAgents: () => void; onToggleCustomization: () => void };
+type Props = { isSearchOpen: boolean; onToggleSearch: () => void; isActiveAgentsOpen: boolean; isCustomizationOpen: boolean; onToggleActiveAgents: () => void; onToggleCustomization: () => void };
 
-export function Actions({ isActiveAgentsOpen, isCustomizationOpen, onToggleActiveAgents, onToggleCustomization }: Props) {
+export function Actions({ isActiveAgentsOpen, isCustomizationOpen, onToggleActiveAgents, onToggleCustomization, isSearchOpen, onToggleSearch }: Props) {
   return (
       <div className="side-panel-actions">
         <button
@@ -16,7 +16,7 @@ export function Actions({ isActiveAgentsOpen, isCustomizationOpen, onToggleActiv
           </span>
           <span className="side-panel-action-label">Active agents</span>
         </button>
-        <button className="side-panel-action" type="button">
+        <button aria-expanded={isSearchOpen} className={`side-panel-action${isSearchOpen ? " is-active" : ""}`} onClick={onToggleSearch} type="button">
           <span aria-hidden="true" className="side-panel-action-icon">
             <SearchIcon />
           </span>

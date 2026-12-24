@@ -3,6 +3,7 @@ import { awaitingInputMarkers, type AwaitingInput } from "./sidebar/awaitingInpu
 import { ShowMoreChats } from "./ShowMoreChats";
 import { RemovalDialog } from "./sidebar/RemovalDialog";
 import { useProjectScroll } from "./sidebar/useProjectScroll";
+import { Search } from "./sidebar/Search";
 import { Actions } from "./sidebar/Actions";
 import { ChatListButton, formatRelativeTime, FolderIcon, PlusIcon, ProjectTerminalIcon, SettingsIcon, CloseIcon } from "./sidebar/elements";
 export { ChatListButton } from "./sidebar/elements";
@@ -79,6 +80,7 @@ export function SidePanel({
   width,
 }: SidePanelProps) {
   const helperUpdate = useHelperUpdate();
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [projects, setProjects] = useState<Project[]>(() => applyProjectChatActivity(getCachedProjectSidebarData()?.projects ?? []));
   const [activeAgentChatIDs, setActiveAgentChatIDs] = useState<ReadonlySet<string>>(() => new Set());
   const [awaitingInput, setAwaitingInput] = useState<AwaitingInput[]>([]);
@@ -274,7 +276,8 @@ export function SidePanel({
     >
       <SidePanelResizeHandle onWidthChange={onWidthChange} side="left" width={width} />
       <div className="side-panel-head" />
-      <Actions isActiveAgentsOpen={isActiveAgentsOpen} isCustomizationOpen={isCustomizationOpen} onToggleActiveAgents={onToggleActiveAgents} onToggleCustomization={onToggleCustomization} />
+      <Actions isSearchOpen={isSearchOpen} onToggleSearch={() => setIsSearchOpen((open) => !open)} isActiveAgentsOpen={isActiveAgentsOpen} isCustomizationOpen={isCustomizationOpen} onToggleActiveAgents={onToggleActiveAgents} onToggleCustomization={onToggleCustomization} />
+      {isSearchOpen ? <Search projects={projects} onClose={() => setIsSearchOpen(false)} onOpenChat={onOpenProjectChat} /> : null}
       <div
         className="side-panel-section-label"
         style={{ "--side-panel-scroll-shadow-opacity": projectScrollShadowOpacity } as CSSProperties}
