@@ -132,7 +132,10 @@ func (s *Server) serve(conn net.Conn) {
 }
 
 func (s *Server) connect(conn net.Conn, req request) {
-	if err := Allowed(s.policy, "tcp", req.target()); err != nil {
+	_ = conn.SetDeadline(time.Time{})
+	err := Allowed(s.policy, "tcp", req.target())
+	_ = conn.SetDeadline(time.Now().Add(2 * handshakeTimeout))
+	if err != nil {
 		_ = writeReply(conn, replyNotAllowed, netip.AddrPort{})
 		return
 	}

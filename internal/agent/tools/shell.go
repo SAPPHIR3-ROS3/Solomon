@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
@@ -95,7 +96,7 @@ func runShell(ctx context.Context, env *Env, rawMap map[string]json.RawMessage, 
 	if p, err := filepath.Abs(env.ProjRoot); err == nil {
 		wd = p
 	}
-	cctx, cancel := context.WithTimeout(ctx, timeout)
+	cctx, cancel := approvalwait.WithTimeout(ctx, timeout)
 	defer cancel()
 	c := newShellCommand(cctx, wd, command, shellutils.ModelShell())
 	var trueShell bool

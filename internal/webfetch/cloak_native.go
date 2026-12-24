@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/cloak"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/weblimit"
 )
@@ -53,7 +54,7 @@ func (f *NativeCloakFetcher) Fetch(ctx context.Context, req Request) (Result, er
 		intent = "web fetch fallback: " + rawURL
 	}
 
-	requestCtx, cancel := context.WithTimeout(ctx, fetchTimeout(req))
+	requestCtx, cancel := approvalwait.WithTimeout(ctx, fetchTimeout(req))
 	defer cancel()
 	tabID, err := f.browser.NewTab(requestCtx, intent)
 	if err != nil {

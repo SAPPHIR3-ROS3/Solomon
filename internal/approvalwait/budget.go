@@ -1,11 +1,11 @@
-package run
+package approvalwait
 
 import (
 	"sync"
 	"time"
 )
 
-type budget struct {
+type Budget struct {
 	mu      sync.Mutex
 	limit   time.Duration
 	used    time.Duration
@@ -17,11 +17,11 @@ type budget struct {
 	fire    func()
 }
 
-func newBudget(limit time.Duration, fire func()) *budget {
-	return &budget{limit: limit, fire: fire}
+func NewBudget(limit time.Duration, fire func()) *Budget {
+	return &Budget{limit: limit, fire: fire}
 }
 
-func (b *budget) start() {
+func (b *Budget) Start() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.running || b.stopped {
@@ -33,7 +33,7 @@ func (b *budget) start() {
 	}
 }
 
-func (b *budget) pause() {
+func (b *Budget) Pause() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.paused++
@@ -44,7 +44,7 @@ func (b *budget) pause() {
 	}
 }
 
-func (b *budget) resume() {
+func (b *Budget) Resume() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.paused == 0 {
@@ -56,7 +56,7 @@ func (b *budget) resume() {
 	}
 }
 
-func (b *budget) stop() {
+func (b *Budget) Stop() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.stopped = true
@@ -66,7 +66,7 @@ func (b *budget) stop() {
 	}
 }
 
-func (b *budget) resumeLocked() {
+func (b *Budget) resumeLocked() {
 	if b.stopped {
 		return
 	}

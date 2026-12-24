@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
 )
 
 const (
@@ -46,7 +48,7 @@ func (f *ExaFetcher) Fetch(ctx context.Context, req Request) (Result, error) {
 	if maxCharacters <= 0 {
 		maxCharacters = defaultExaCharacters
 	}
-	callCtx, cancel := context.WithTimeout(ctx, fetchTimeout(req))
+	callCtx, cancel := approvalwait.WithTimeout(ctx, fetchTimeout(req))
 	defer cancel()
 	raw, err := f.caller.CallInternalTool(callCtx, f.server, f.fetchTool, intent, map[string]any{
 		"urls":          []string{pageURL},

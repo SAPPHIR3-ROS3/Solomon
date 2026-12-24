@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -24,7 +25,7 @@ func (m *Manager) Subscribe(ctx context.Context, serverName, uri string) error {
 		return err
 	}
 	ss.markSubscriptionDesired(uri)
-	callCtx, cancel := context.WithTimeout(ctx, timeoutFor(ss.cfg, m.callTimeout))
+	callCtx, cancel := approvalwait.WithTimeout(ctx, timeoutFor(ss.cfg, m.callTimeout))
 	defer cancel()
 	if usesModernProtocol(ss) {
 		if err := m.subscribeModern(callCtx, ss, uri); err != nil {
@@ -52,7 +53,7 @@ func (m *Manager) Unsubscribe(ctx context.Context, serverName, uri string) error
 		return err
 	}
 	ss.unmarkSubscriptionDesired(uri)
-	callCtx, cancel := context.WithTimeout(ctx, timeoutFor(ss.cfg, m.callTimeout))
+	callCtx, cancel := approvalwait.WithTimeout(ctx, timeoutFor(ss.cfg, m.callTimeout))
 	defer cancel()
 	if usesModernProtocol(ss) {
 		return m.unsubscribeModern(callCtx, ss, uri)
@@ -165,7 +166,7 @@ func (m *Manager) restoreSubscriptions(ctx context.Context, ss *serverSession) e
 			if !ss.subscriptionDesired(uri) {
 				continue
 			}
-			subscribeCtx, cancel := context.WithTimeout(ctx, timeoutFor(ss.cfg, m.callTimeout))
+			subscribeCtx, cancel := approvalwait.WithTimeout(ctx, timeoutFor(ss.cfg, m.callTimeout))
 			err := m.subscribeModern(subscribeCtx, ss, uri)
 			cancel()
 			if err != nil {
@@ -181,7 +182,7 @@ func (m *Manager) restoreSubscriptions(ctx context.Context, ss *serverSession) e
 		if !ss.subscriptionDesired(uri) || session == nil {
 			continue
 		}
-		subscribeCtx, cancel := context.WithTimeout(ctx, timeoutFor(ss.cfg, m.callTimeout))
+		subscribeCtx, cancel := approvalwait.WithTimeout(ctx, timeoutFor(ss.cfg, m.callTimeout))
 		err := session.Subscribe(subscribeCtx, &sdkmcp.SubscribeParams{URI: uri})
 		cancel()
 		if err != nil {

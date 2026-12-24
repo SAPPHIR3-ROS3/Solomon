@@ -18,6 +18,7 @@ type ChatListButtonProps = {
   chatID: string;
   projectID?: string;
   dateTime?: string;
+  isAwaitingInput?: boolean;
   isWorking?: boolean;
   isUnreadCompleted?: boolean;
   onClick: () => void;
@@ -30,10 +31,11 @@ type ChatListButtonProps = {
   title: string;
 };
 
-export function ChatListButton({ chatID, dateTime, isWorking = false, isUnreadCompleted = false, onClick, onContextMenu, onContextMenuKey, onLongPress, onSwipeDelete, projectID, timeLabel, timeTitle, title }: ChatListButtonProps) {
+export function ChatListButton({ chatID, dateTime, isAwaitingInput = false, isWorking = false, isUnreadCompleted = false, onClick, onContextMenu, onContextMenuKey, onLongPress, onSwipeDelete, projectID, timeLabel, timeTitle, title }: ChatListButtonProps) {
   const suppressClick = useRef(false);
   const hold = useRef<{ timer: number; x: number; y: number; startX: number; startY: number; fired: boolean; moved: boolean; swiped: boolean } | null>(null);
   const showUnreadCompleted = isUnreadCompleted && !isWorking;
+  const statusLabel = isAwaitingInput ? `${title}, input required` : showUnreadCompleted ? `${title}, completed, unread` : undefined;
 
   function finishHold(kind: "up" | "cancel") {
     const gesture = hold.current;
@@ -96,7 +98,7 @@ export function ChatListButton({ chatID, dateTime, isWorking = false, isUnreadCo
   }
 
   return (
-    <button aria-busy={isWorking || undefined} aria-label={showUnreadCompleted ? `${title}, completed, unread` : undefined} className={`side-panel-chat${isWorking ? " is-working" : showUnreadCompleted ? " is-unread-completed" : ""}`} key={chatID}
+    <button aria-busy={isWorking || undefined} aria-label={statusLabel} className={`side-panel-chat${isWorking ? " is-working" : showUnreadCompleted ? " is-unread-completed" : ""}${isAwaitingInput ? " is-awaiting-input" : ""}`} key={chatID}
       draggable={Boolean(projectID)}
       onDragStart={(event) => {
         if (!projectID) return;

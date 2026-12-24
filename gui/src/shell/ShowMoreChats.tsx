@@ -1,6 +1,7 @@
 import { expandProjectSidebar, type Project } from "../projects/projects";
 
-export function ShowMoreChats({ project, visible, step, onProjects, onCount }: {
+export function ShowMoreChats({ isAwaitingInput = false, project, visible, step, onProjects, onCount }: {
+  isAwaitingInput?: boolean;
   project: Project;
   visible: number;
   step: number;
@@ -19,5 +20,5 @@ export function ShowMoreChats({ project, visible, step, onProjects, onCount }: {
     if (loaded > visible) onCount(Math.min(next, loaded));
   }
 
-  return <button className="side-panel-show-more" onClick={() => void showMore().catch(() => {})} type="button">Show more</button>;
+  return <button aria-label={isAwaitingInput ? "Show more, input required" : undefined} className={`side-panel-show-more${isAwaitingInput ? " is-awaiting-input" : ""}`} onClick={() => void showMore().catch(() => {})} type="button">Show more</button>;
 }

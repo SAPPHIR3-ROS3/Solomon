@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/host"
 	"github.com/tetratelabs/wazero"
 )
@@ -44,22 +45,22 @@ type instance struct {
 	forked   bool
 	stdout   *gate
 	stderr   *gate
-	budget   *budget
-	parent   *budget
+	budget   *approvalwait.Budget
+	parent   *approvalwait.Budget
 	cancel   context.CancelCauseFunc
 	result   *branchResult
 	failure  error
 }
 
 func (inst *instance) onWait(waiting bool) {
-	for _, b := range []*budget{inst.budget, inst.parent} {
+	for _, b := range []*approvalwait.Budget{inst.budget, inst.parent} {
 		if b == nil {
 			continue
 		}
 		if waiting {
-			b.pause()
+			b.Pause()
 		} else {
-			b.resume()
+			b.Resume()
 		}
 	}
 }
@@ -70,7 +71,7 @@ type session struct {
 	name     string
 	caller   host.ToolCaller
 	shared   *sharedStore
-	budget   *budget
+	budget   *approvalwait.Budget
 	stdout   *bytes.Buffer
 	log      []logEntry
 	forks    int
@@ -107,7 +108,7 @@ func (s *session) replay(inst *instance, hash [sha256.Size]byte) []byte {
 	inst.forked = true
 	inst.stdout.open()
 	inst.stderr.open()
-	inst.budget.start()
+	inst.budget.Start()
 	return respondJSON(map[string]int{"branch": inst.branch})
 }
 

@@ -166,7 +166,7 @@ async function navigate(args) {
   await ensureContext();
   const tabID = String(args?.tabID ?? "");
   const page = pageFor(tabID);
-  const timeoutMs = Number.isFinite(args?.timeoutMs) && args.timeoutMs > 0
+  const timeoutMs = web.managed ? 0 : Number.isFinite(args?.timeoutMs) && args.timeoutMs > 0
     ? args.timeoutMs
     : 30000;
   const response = await page.goto(navigation.safeURL(String(args?.url ?? "")), {

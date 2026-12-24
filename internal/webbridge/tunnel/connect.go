@@ -50,6 +50,7 @@ func RunConnect(args []string) error {
 	if _, err := conn.Write(append([]byte{socksVersion, commandConnect, 0}, address...)); err != nil {
 		return err
 	}
+	_ = conn.SetDeadline(time.Time{})
 	code, err := readReply(conn)
 	if err != nil {
 		return err
@@ -57,7 +58,6 @@ func RunConnect(args []string) error {
 	if code != replySucceeded {
 		return fmt.Errorf("connection denied by Solomon Web policy (code %d)", code)
 	}
-	_ = conn.SetDeadline(time.Time{})
 	go func() {
 		_, _ = io.Copy(conn, os.Stdin)
 		closeWrite(conn)

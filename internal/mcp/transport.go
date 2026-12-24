@@ -132,7 +132,7 @@ type persistentSSETransport struct {
 }
 
 func (t *persistentSSETransport) Connect(ctx context.Context) (sdkmcp.Connection, error) {
-	transportCtx, cancel := context.WithCancel(context.Background())
+	transportCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	relayDone := make(chan struct{})
 	go func() {
 		select {

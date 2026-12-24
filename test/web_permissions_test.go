@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -391,6 +392,9 @@ api_protocol = "anthropic"
 	if visits.Load() != 0 || pending[0].URL != target.URL+"/docs/start" || pending[0].Mode != "ask-new-links" {
 		t.Fatalf("approval before request = %+v, visits=%d", pending, visits.Load())
 	}
+	if waiting := chatsAwaitingInputForTest(t, client, daemon.URL); !slices.Equal(waiting, []string{project.Project.ID + "/" + chat.ID}) {
+		t.Fatalf("chats awaiting input = %v, want %s", waiting, chat.ID)
+	}
 	payload, err := json.Marshal(map[string]string{"id": pending[0].ID, "action": "link"})
 	if err != nil {
 		t.Fatal(err)
@@ -433,6 +437,9 @@ api_protocol = "anthropic"
 	}
 	if visits.Load() != 1 {
 		t.Fatalf("approved page visits = %d", visits.Load())
+	}
+	if waiting := chatsAwaitingInputForTest(t, client, daemon.URL); len(waiting) != 0 {
+		t.Fatalf("chats still awaiting input = %v", waiting)
 	}
 }
 

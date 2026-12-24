@@ -1,4 +1,5 @@
 import { useResearchContextMenu } from "../research/ContextMenu";
+import { awaitingInputFromPayload, type AwaitingInput } from "./sidebar/awaitingInput";
 import { useEffect, useState } from "react";
 import { serverEndpoint } from "../platform";
 
@@ -24,6 +25,11 @@ export type ActiveAgentProject = {
   name: string;
 };
 
+export type ActiveAgentsSnapshot = {
+  awaitingInput: AwaitingInput[];
+  projects: ActiveAgentProject[];
+};
+
 type ActiveAgentsPageProps = {
   onOpenAgent: (projectID: string, projectName: string, node: ActiveAgentNode) => void;
 };
@@ -31,8 +37,8 @@ type ActiveAgentsPageProps = {
 const ACTIVE_AGENT_STATUSES = new Set(["running", "queued"]);
 const POLL_MS = 1000;
 
-let activeAgentsCache: ActiveAgentProject[] | null = null;
-let activeAgentsRequest: Promise<ActiveAgentProject[]> | null = null;
+let activeAgentsCache: ActiveAgentsSnapshot | null = null;
+let activeAgentsRequest: Promise<ActiveAgentsSnapshot> | null = null;
 
 export function activeAgentChatIDsFromProjects(projects: ActiveAgentProject[]): Set<string> {
   const chatIDs = new Set<string>();
@@ -45,12 +51,13 @@ export function activeAgentChatIDsFromProjects(projects: ActiveAgentProject[]): 
   return chatIDs;
 }
 
-export async function fetchActiveAgentChatIDs(_signal?: AbortSignal): Promise<Set<string>> {
-  return activeAgentChatIDsFromProjects(await refreshActiveAgents());
+export async function fetchChatActivity(): Promise<{ activeChatIDs: Set<string>; awaitingInput: AwaitingInput[] }> {
+  const { awaitingInput, projects } = await refreshActiveAgents();
+  return { activeChatIDs: activeAgentChatIDsFromProjects(projects), awaitingInput };
 }
 
 export function getCachedActiveAgents(): ActiveAgentProject[] | null {
-  return activeAgentsCache;
+  return activeAgentsCache?.projects ?? null;
 }
 
 export function prefetchActiveAgents(): void {
@@ -59,7 +66,7 @@ export function prefetchActiveAgents(): void {
   });
 }
 
-async function refreshActiveAgents(): Promise<ActiveAgentProject[]> {
+async function refreshActiveAgents(): Promise<ActiveAgentsSnapshot> {
   if (activeAgentsRequest) return activeAgentsRequest;
   activeAgentsRequest = requestActiveAgents()
     .then((next) => {
@@ -84,7 +91,7 @@ export function ActiveAgentsPage({ onOpenAgent }: ActiveAgentsPageProps) {
       if (requestInFlight) return;
       requestInFlight = true;
       try {
-        const next = await refreshActiveAgents();
+        const { projects: next } = await refreshActiveAgents();
         if (!cancelled) {
           setProjects(next);
           setError("");
@@ -158,16 +165,22 @@ export function AgentTreeItem({ node, onOpen, depth = 0 }: { node: ActiveAgentNo
   );
 }
 
-async function requestActiveAgents(signal?: AbortSignal): Promise<ActiveAgentProject[]> {
+async function requestActiveAgents(signal?: AbortSignal): Promise<ActiveAgentsSnapshot> {
   const response = await fetch(await serverEndpoint("/__solomon/active-agents"), { cache: "no-store", signal });
   if (!response.ok) throw new Error(`Unable to load active agents: ${response.status}`);
-  const payload: unknown = await response.json();
-  const record = payload && typeof payload === "object" && !Array.isArray(payload) ? payload as { projects?: unknown } : {};
-  if (!Array.isArray(record.projects)) return [];
-  return record.projects.flatMap((entry) => {
-    const project = agentProjectFromPayload(entry);
-    return project ? [project] : [];
-  });
+  return activeAgentsSnapshotFromPayload(await response.json());
+}
+
+export function activeAgentsSnapshotFromPayload(payload: unknown): ActiveAgentsSnapshot {
+  const record = payload && typeof payload === "object" && !Array.isArray(payload) ? payload as { awaitingInput?: unknown; projects?: unknown } : {};
+  const projects = Array.isArray(record.projects) ? record.projects : [];
+  return {
+    awaitingInput: awaitingInputFromPayload(record.awaitingInput),
+    projects: projects.flatMap((entry) => {
+      const project = agentProjectFromPayload(entry);
+      return project ? [project] : [];
+    }),
+  };
 }
 
 function agentProjectFromPayload(value: unknown): ActiveAgentProject | null {

@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/modelcontextprotocol/go-sdk/auth"
@@ -249,7 +250,7 @@ func (m *Manager) openAndInstallSession(ctx context.Context, ss *serverSession, 
 	if m.options.WebPolicy != nil {
 		connectTimeout = defaultCallTimeout
 	}
-	connectCtx, cancel := context.WithTimeout(ctx, timeoutFor(ss.cfg, connectTimeout))
+	connectCtx, cancel := approvalwait.WithTimeout(ctx, timeoutFor(ss.cfg, connectTimeout))
 	defer cancel()
 	if m.lifecycleCtx != nil {
 		stop := context.AfterFunc(m.lifecycleCtx, cancel)

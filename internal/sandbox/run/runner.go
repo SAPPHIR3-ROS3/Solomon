@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/host"
 	"github.com/tetratelabs/wazero"
@@ -109,11 +110,11 @@ func (rn *Runner) Run(ctx context.Context, wasm []byte) (output string, err erro
 		shared:   newSharedStore(),
 		stdout:   &stdout,
 	}
-	sess.budget = newBudget(rn.cfg.Timeout, func() {
+	sess.budget = approvalwait.NewBudget(rn.cfg.Timeout, func() {
 		cancel(&TimeoutError{Scope: "orchestrate script", Limit: rn.cfg.Timeout})
 	})
-	sess.budget.start()
-	defer sess.budget.stop()
+	sess.budget.Start()
+	defer sess.budget.Stop()
 	main := &instance{branch: -1, budget: sess.budget, cancel: cancel}
 	instCtx := context.WithValue(context.WithValue(runCtx, sessionKey{}, sess), instanceKey{}, main)
 	cfg := wazero.NewModuleConfig().

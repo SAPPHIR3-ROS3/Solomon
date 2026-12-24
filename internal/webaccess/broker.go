@@ -105,6 +105,19 @@ func (b *Broker) Pending(chat string) []Pending {
 	return slices.DeleteFunc(slices.Clone(b.pending[chat]), func(p Pending) bool { return p.ctx.Err() != nil })
 }
 
+func (b *Broker) PendingChats() []string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	chats := make([]string, 0, len(b.pending))
+	for chat, requests := range b.pending {
+		if slices.ContainsFunc(requests, func(p Pending) bool { return p.ctx.Err() == nil }) {
+			chats = append(chats, chat)
+		}
+	}
+	slices.Sort(chats)
+	return chats
+}
+
 func (b *Broker) Decide(chat, id, action, section string) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()

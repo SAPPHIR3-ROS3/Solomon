@@ -383,7 +383,7 @@ export function App() {
           onWidthChange={resizeLeftPanel}
           runningTerminalProjectIds={runningTerminalProjectIds}
           streamingChatIDs={streamingChatIDs}
-          unreadCompletedChatIDs={chatRuntime.unreadCompletedChatIDs}
+          unreadCompletedChatIDs={chatRuntime.unreadCompletedChatIDs} focusedChatID={isActiveAgentsOpen || isCustomizationOpen ? null : chatRuntime.selectedChatID}
           temporaryWorkspace={temporaryWorkspace}
           width={renderedLeftPanelWidth}
         />

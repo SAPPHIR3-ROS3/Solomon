@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -320,7 +321,7 @@ func (m *Manager) ReadResource(ctx context.Context, serverName, uri string) (*sd
 		return nil, err
 	}
 	result, err := withSessionCall(m, ctx, ss, "resources/read", func(session *sdkmcp.ClientSession) (*sdkmcp.ReadResourceResult, error) {
-		callCtx, cancel := context.WithTimeout(ctx, timeoutFor(ss.cfg, m.callTimeout))
+		callCtx, cancel := approvalwait.WithTimeout(ctx, timeoutFor(ss.cfg, m.callTimeout))
 		defer cancel()
 		return session.ReadResource(callCtx, &sdkmcp.ReadResourceParams{URI: uri})
 	})
@@ -352,7 +353,7 @@ func (m *Manager) GetPrompt(ctx context.Context, serverName, name string, argume
 		return nil, err
 	}
 	result, err := withSessionCall(m, ctx, ss, "prompts/get", func(session *sdkmcp.ClientSession) (*sdkmcp.GetPromptResult, error) {
-		callCtx, cancel := context.WithTimeout(ctx, timeoutFor(ss.cfg, m.callTimeout))
+		callCtx, cancel := approvalwait.WithTimeout(ctx, timeoutFor(ss.cfg, m.callTimeout))
 		defer cancel()
 		return session.GetPrompt(callCtx, &sdkmcp.GetPromptParams{Name: name, Arguments: arguments})
 	})
@@ -369,7 +370,7 @@ func (m *Manager) Complete(ctx context.Context, serverName string, params *sdkmc
 		return nil, fmt.Errorf("MCP server %q does not advertise completions", serverName)
 	}
 	result, err := withSessionCall(m, ctx, ss, "completion/complete", func(session *sdkmcp.ClientSession) (*sdkmcp.CompleteResult, error) {
-		callCtx, cancel := context.WithTimeout(ctx, timeoutFor(ss.cfg, m.callTimeout))
+		callCtx, cancel := approvalwait.WithTimeout(ctx, timeoutFor(ss.cfg, m.callTimeout))
 		defer cancel()
 		return session.Complete(callCtx, params)
 	})
@@ -391,7 +392,7 @@ func (m *Manager) Ping(ctx context.Context, serverName string) error {
 		return fmt.Errorf("MCP server %q does not support ping in protocol %s", serverName, version)
 	}
 	_, err = withSessionCall(m, ctx, ss, "ping", func(session *sdkmcp.ClientSession) (struct{}, error) {
-		callCtx, cancel := context.WithTimeout(ctx, timeoutFor(ss.cfg, m.callTimeout))
+		callCtx, cancel := approvalwait.WithTimeout(ctx, timeoutFor(ss.cfg, m.callTimeout))
 		defer cancel()
 		return struct{}{}, session.Ping(callCtx, nil)
 	})
@@ -414,7 +415,7 @@ func (m *Manager) SetLoggingLevel(ctx context.Context, serverName string, level 
 		return fmt.Errorf("MCP server %q does not support logging level in protocol %s", serverName, version)
 	}
 	_, err = withSessionCall(m, ctx, ss, "logging/setLevel", func(session *sdkmcp.ClientSession) (struct{}, error) {
-		callCtx, cancel := context.WithTimeout(ctx, timeoutFor(ss.cfg, m.callTimeout))
+		callCtx, cancel := approvalwait.WithTimeout(ctx, timeoutFor(ss.cfg, m.callTimeout))
 		defer cancel()
 		return struct{}{}, session.SetLoggingLevel(callCtx, &sdkmcp.SetLoggingLevelParams{Level: level})
 	})

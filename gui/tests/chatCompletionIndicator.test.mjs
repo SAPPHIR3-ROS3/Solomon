@@ -9,6 +9,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const server = await createServer({ root, configFile: false, server: { middlewareMode: true, hmr: false }, esbuild: { jsx: "automatic" } });
 const { markChatCompletionRead, markChatCompletionUnread, shouldMarkChatCompletionUnread } = await server.ssrLoadModule("/src/chat/unreadCompletion.ts");
+const { activeAgentsSnapshotFromPayload } = await server.ssrLoadModule("/src/shell/ActiveAgentsPage.tsx");
+const { awaitingInputMarkers } = await server.ssrLoadModule("/src/shell/sidebar/awaitingInput.ts");
 const { ChatListButton } = await server.ssrLoadModule("/src/shell/SidePanel.tsx");
 
 const base = { chatID: "chat-1", currentCursor: 8, eventSequence: 9, eventType: "run_end", isReplay: false, selectedChatID: null };
@@ -60,6 +62,39 @@ test("activity pulse excludes completed sidebar indicators", async () => {
   assert.match(pulseCSS, /\.app-shell \.side-panel-chat-working-dot:not\(\.is-completed\),/);
   assert.doesNotMatch(pulseCSS, /\.app-shell \.side-panel-chat-working-dot\s*[,\{]/);
   assert.match(stylesCSS, /\.side-panel-chat-working-dot\.is-completed\s*\{[^}]*animation: none;[^}]*opacity: 1;/);
+});
+
+test("marks a chat that needs input alongside its working state", async () => {
+  const props = { chatID: "chat-1", isWorking: true, onClick: () => {}, onContextMenu: () => {}, onContextMenuKey: () => {}, timeLabel: "now", title: "Build" };
+  const waiting = renderToStaticMarkup(createElement(ChatListButton, { ...props, isAwaitingInput: true }));
+  assert.match(waiting, /side-panel-chat is-working is-awaiting-input/);
+  assert.match(waiting, /Build, input required/);
+  assert.doesNotMatch(renderToStaticMarkup(createElement(ChatListButton, props)), /is-awaiting-input|input required/);
+  const pulseCSS = await readFile(new URL("../src/pulse.css", import.meta.url), "utf8");
+  assert.equal(pulseCSS.match(/\.app-shell \.is-awaiting-input::after,/g)?.length, 2);
+});
+
+test("reads chats awaiting input and tolerates daemons that do not report them", () => {
+  const waiting = { chatID: "chat-1", projectID: "project" };
+  assert.deepEqual(activeAgentsSnapshotFromPayload({ projects: [], awaitingInput: [waiting, "chat-2", null] }).awaitingInput, [waiting]);
+  assert.deepEqual(activeAgentsSnapshotFromPayload({ projects: [] }).awaitingInput, []);
+  assert.deepEqual(activeAgentsSnapshotFromPayload(null).projects, []);
+});
+
+test("moves the input marker to the closest visible row", () => {
+  const base = { awaitingInput: [{ chatID: "a", projectID: "p" }], focusedChatID: null, hasMoreChats: true, isProjectOpen: true, projectID: "p", visibleChatIDs: ["a"] };
+  const markers = (change) => {
+    const { chatIDs, folder, showMore } = awaitingInputMarkers({ ...base, ...change });
+    return { chats: [...chatIDs], folder, showMore };
+  };
+  assert.deepEqual(markers({}), { chats: ["a"], folder: false, showMore: false });
+  assert.deepEqual(markers({ visibleChatIDs: ["b"] }), { chats: [], folder: false, showMore: true });
+  assert.deepEqual(markers({ visibleChatIDs: ["b"], hasMoreChats: false }), { chats: [], folder: true, showMore: false });
+  assert.deepEqual(markers({ isProjectOpen: false }), { chats: [], folder: true, showMore: false });
+  assert.deepEqual(markers({ isProjectOpen: false, focusedChatID: "a" }), { chats: [], folder: false, showMore: false });
+  assert.deepEqual(markers({ isProjectOpen: false, projectID: "other" }), { chats: [], folder: false, showMore: false });
+  const both = [...base.awaitingInput, { chatID: "c", projectID: "p" }];
+  assert.deepEqual(markers({ awaitingInput: both }), { chats: ["a"], folder: false, showMore: true });
 });
 
 await server.close();

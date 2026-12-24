@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"strings"
 
@@ -215,7 +216,7 @@ func (m *Manager) refreshTools(ctx context.Context, ss *serverSession) error {
 		var all []*sdkmcp.Tool
 		cursor := ""
 		for {
-			listCtx, cancel := context.WithTimeout(ctx, timeoutFor(ss.cfg, defaultConnectTimeout))
+			listCtx, cancel := approvalwait.WithTimeout(ctx, timeoutFor(ss.cfg, defaultConnectTimeout))
 			res, err := session.ListTools(listCtx, &sdkmcp.ListToolsParams{Cursor: cursor})
 			cancel()
 			if err != nil {
@@ -263,7 +264,7 @@ func (m *Manager) refreshResources(ctx context.Context, ss *serverSession) error
 		var resources []*sdkmcp.Resource
 		cursor := ""
 		for {
-			listCtx, cancel := context.WithTimeout(ctx, timeoutFor(ss.cfg, defaultConnectTimeout))
+			listCtx, cancel := approvalwait.WithTimeout(ctx, timeoutFor(ss.cfg, defaultConnectTimeout))
 			res, err := session.ListResources(listCtx, &sdkmcp.ListResourcesParams{Cursor: cursor})
 			cancel()
 			if err != nil {
@@ -302,7 +303,7 @@ func (m *Manager) refreshResourceTemplates(ctx context.Context, ss *serverSessio
 		var templates []*sdkmcp.ResourceTemplate
 		cursor := ""
 		for {
-			listCtx, cancel := context.WithTimeout(ctx, timeoutFor(ss.cfg, defaultConnectTimeout))
+			listCtx, cancel := approvalwait.WithTimeout(ctx, timeoutFor(ss.cfg, defaultConnectTimeout))
 			res, err := session.ListResourceTemplates(listCtx, &sdkmcp.ListResourceTemplatesParams{Cursor: cursor})
 			cancel()
 			if err != nil {
@@ -341,7 +342,7 @@ func (m *Manager) refreshPrompts(ctx context.Context, ss *serverSession) error {
 		var prompts []*sdkmcp.Prompt
 		cursor := ""
 		for {
-			listCtx, cancel := context.WithTimeout(ctx, timeoutFor(ss.cfg, defaultConnectTimeout))
+			listCtx, cancel := approvalwait.WithTimeout(ctx, timeoutFor(ss.cfg, defaultConnectTimeout))
 			res, err := session.ListPrompts(listCtx, &sdkmcp.ListPromptsParams{Cursor: cursor})
 			cancel()
 			if err != nil {

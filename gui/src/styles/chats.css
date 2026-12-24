@@ -21,6 +21,19 @@
   padding: 7px 9px 7px 9px;
 }
 
+.is-awaiting-input {
+  position: relative;
+}
+
+.is-awaiting-input::after {
+  border: 1.5px solid var(--color-crown-gold);
+  border-radius: inherit;
+  content: "";
+  inset: 1.5px 0;
+  pointer-events: none;
+  position: absolute;
+}
+
 .side-panel-chat.is-working,
 .side-panel-chat.is-unread-completed {
   grid-template-columns: auto minmax(0, 1fr) auto;

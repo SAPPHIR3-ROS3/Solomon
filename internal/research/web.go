@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/search"
@@ -19,7 +20,7 @@ func runSearch(ctx context.Context, cfg *config.Root, engine, query string, maxR
 	if engine == "" {
 		engine = cfg.EffectiveWebSearchEngine()
 	}
-	reqCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	reqCtx, cancel := approvalwait.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	request := search.Request{
 		Query:      query,

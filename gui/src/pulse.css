@@ -19,6 +19,7 @@
 .app-shell .active-agents-node.is-running > button .active-agents-status,
 .app-shell .active-agents-node.is-queued > button .active-agents-status,
 .app-shell .side-panel-chat-working-dot:not(.is-completed),
+.app-shell .is-awaiting-input::after,
 .app-shell .right-side-panel-research-item.is-running > svg {
   animation: chat-activity-pulse 1.6s ease-in-out infinite;
 }
@@ -37,6 +38,7 @@
   .app-shell .active-agents-node.is-running > button .active-agents-status,
   .app-shell .active-agents-node.is-queued > button .active-agents-status,
   .app-shell .side-panel-chat-working-dot:not(.is-completed),
+  .app-shell .is-awaiting-input::after,
   .app-shell .right-side-panel-research-item.is-running > svg {
     animation: none;
     opacity: .8;

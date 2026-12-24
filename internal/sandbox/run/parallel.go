@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/host"
 	"github.com/tetratelabs/wazero"
 )
@@ -83,10 +84,10 @@ func (s *session) runBranch(ctx context.Context, index int, replay []logEntry, h
 		parent:   s.budget,
 		cancel:   cancel,
 	}
-	inst.budget = newBudget(BranchTimeout, func() {
+	inst.budget = approvalwait.NewBudget(BranchTimeout, func() {
 		cancel(&TimeoutError{Scope: fmt.Sprintf("branch %d", index), Limit: BranchTimeout})
 	})
-	defer inst.budget.stop()
+	defer inst.budget.Stop()
 	defer s.shared.releaseAll(inst)
 	cfg := wazero.NewModuleConfig().
 		WithStdout(inst.stdout).

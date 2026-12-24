@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagepreview"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
@@ -257,7 +258,7 @@ func (m *Manager) callToolBinding(ctx context.Context, name string, binding *rem
 		return nil, err
 	}
 	call := func(session *sdkmcp.ClientSession) (*sdkmcp.CallToolResult, error) {
-		callCtx, cancel := context.WithTimeout(ctx, timeoutFor(binding.server.cfg, m.callTimeout))
+		callCtx, cancel := approvalwait.WithTimeout(ctx, timeoutFor(binding.server.cfg, m.callTimeout))
 		defer cancel()
 		return session.CallTool(callCtx, &sdkmcp.CallToolParams{Name: binding.tool.ToolName, Arguments: args})
 	}

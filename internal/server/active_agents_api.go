@@ -60,7 +60,22 @@ func (a *chatAPI) handleActiveAgents(w http.ResponseWriter, r *http.Request) {
 		}
 		projects = append(projects, apiActiveAgentProject{ID: project.ID, Name: project.Name, Agents: agents})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"projects": projects})
+	writeJSON(w, http.StatusOK, map[string]any{"projects": projects, "awaitingInput": a.chatsAwaitingInput()})
+}
+
+type apiAwaitingInput struct {
+	ProjectID string `json:"projectID"`
+	ChatID    string `json:"chatID"`
+}
+
+func (a *chatAPI) chatsAwaitingInput() []apiAwaitingInput {
+	chats := []apiAwaitingInput{}
+	for _, key := range a.webAccess.PendingChats() {
+		if projectID, chatID, ok := strings.Cut(key, "\x00"); ok {
+			chats = append(chats, apiAwaitingInput{ProjectID: projectID, ChatID: chatID})
+		}
+	}
+	return chats
 }
 
 func activeAgentProjectSummaries() ([]apiProject, error) {

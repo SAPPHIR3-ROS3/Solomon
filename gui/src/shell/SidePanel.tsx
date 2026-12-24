@@ -1,4 +1,5 @@
 import { chatFolderOverrides, saveFolderState } from "../projects/folders";
+import { awaitingInputMarkers, type AwaitingInput } from "./sidebar/awaitingInput";
 import { ShowMoreChats } from "./ShowMoreChats";
 import { RemovalDialog } from "./sidebar/RemovalDialog";
 import { useProjectScroll } from "./sidebar/useProjectScroll";
@@ -13,7 +14,7 @@ import { cacheUserName, fetchProjectRemovalInfo, fetchProjectSidebarData, getCac
 import { applyProjectChatActivity, PROJECT_CHAT_ACTIVITY_EVENT } from "../projects/chatActivity";
 import type { TemporaryWorkspace } from "../projects/temporaryWorkspace";
 import { SidePanelResizeHandle } from "./SidePanelResizeHandle";
-import { fetchActiveAgentChatIDs } from "./ActiveAgentsPage";
+import { fetchChatActivity } from "./ActiveAgentsPage";
 import type { AppUpdate } from "./useAppUpdate";
 import { UpdateButton } from "./UpdateButton";
 import { HelperUpdateButton } from "./HelperUpdateButton";
@@ -32,6 +33,7 @@ type SidePanelProps = {
   appUpdate: AppUpdate;
   armedTerminalProjectIds: string[];
   bottomInset: number;
+  focusedChatID: string | null;
   isActiveAgentsOpen: boolean;
   isCustomizationOpen: boolean;
   onNewProjectChat: (project: Project) => void;
@@ -56,6 +58,7 @@ export function SidePanel({
   appUpdate,
   armedTerminalProjectIds,
   bottomInset,
+  focusedChatID,
   isActiveAgentsOpen,
   isCustomizationOpen,
   onNewProjectChat,
@@ -78,6 +81,7 @@ export function SidePanel({
   const helperUpdate = useHelperUpdate();
   const [projects, setProjects] = useState<Project[]>(() => applyProjectChatActivity(getCachedProjectSidebarData()?.projects ?? []));
   const [activeAgentChatIDs, setActiveAgentChatIDs] = useState<ReadonlySet<string>>(() => new Set());
+  const [awaitingInput, setAwaitingInput] = useState<AwaitingInput[]>([]);
   const [projectContextMenu, setProjectContextMenu] = useState<ProjectContextMenu | null>(null);
   const [projectRemovalDialog, setProjectRemovalDialog] = useState<ProjectRemovalDialog | null>(null);
   const [projectRemovalError, setProjectRemovalError] = useState("");
@@ -97,24 +101,24 @@ export function SidePanel({
   useEffect(() => {
     let cancelled = false;
     let requestInFlight = false;
-    const controller = new AbortController();
-    const loadActiveAgentChatIDs = async () => {
+    const loadChatActivity = async () => {
       if (requestInFlight) return;
       requestInFlight = true;
       try {
-        const next = await fetchActiveAgentChatIDs(controller.signal);
-        if (!cancelled) setActiveAgentChatIDs(next);
+        const next = await fetchChatActivity();
+        if (cancelled) return;
+        setActiveAgentChatIDs(next.activeChatIDs);
+        setAwaitingInput(next.awaitingInput);
       } catch {
         // Preserve the last confirmed active state during a transient daemon outage.
       } finally {
         requestInFlight = false;
       }
     };
-    void loadActiveAgentChatIDs();
-    const timer = window.setInterval(() => void loadActiveAgentChatIDs(), ACTIVE_AGENT_POLL_MS);
+    void loadChatActivity();
+    const timer = window.setInterval(() => void loadChatActivity(), ACTIVE_AGENT_POLL_MS);
     return () => {
       cancelled = true;
-      controller.abort();
       window.clearInterval(timer);
     };
   }, []);
@@ -312,11 +316,14 @@ export function SidePanel({
           const visibleChatCount = visibleChatCounts.get(project.id) ?? INITIAL_CHAT_LIMIT;
           const visibleChats = [...project.chats].sort((left, right) => (Date.parse(right.lastMessageAt) || 0) - (Date.parse(left.lastMessageAt) || 0)).slice(0, visibleChatCount);
           const remainingChatCount = Math.max(project.chatCount, project.chats.length) - visibleChats.length;
+          const hasMoreChats = remainingChatCount > 0 && visibleChats.length < 10000;
+          const markers = awaitingInputMarkers({ awaitingInput, focusedChatID, hasMoreChats, isProjectOpen, projectID: project.id, visibleChatIDs: visibleChats.map((chat) => chat.id) });
 
           return (
             <section className="side-panel-project" key={project.id} onContextMenu={(event) => handleProjectContextMenu(event, project)}>
-              <div className="side-panel-project-head">
+              <div className={`side-panel-project-head${markers.folder ? " is-awaiting-input" : ""}`}>
                 <button
+                  aria-label={markers.folder ? `${project.name}, input required` : undefined}
                   aria-expanded={isProjectOpen}
                   className="side-panel-project-trigger"
                   onClick={() => {
@@ -360,6 +367,7 @@ export function SidePanel({
                       projectID={project.id}
                       dateTime={chat.lastMessageAt}
                       isWorking={streamingChatIDs?.has(chat.id) || activeAgentChatIDs.has(chat.id)}
+                      isAwaitingInput={markers.chatIDs.has(chat.id)}
                       isUnreadCompleted={unreadCompletedChatIDs?.has(chat.id)}
                       key={chat.id}
                       onClick={() => onOpenProjectChat(project, chat.id)}
@@ -372,8 +380,8 @@ export function SidePanel({
                       title={chat.title}
                     />
                   ))}
-                  {remainingChatCount > 0 && visibleChats.length < 10000 ? (
-                    <ShowMoreChats project={project} visible={visibleChats.length} step={INITIAL_CHAT_LIMIT}
+                  {hasMoreChats ? (
+                    <ShowMoreChats isAwaitingInput={markers.showMore} project={project} visible={visibleChats.length} step={INITIAL_CHAT_LIMIT}
                       onProjects={(items) => setProjects(applyProjectChatActivity(items))}
                       onCount={(count) => setVisibleChatCounts((counts) => new Map(counts).set(project.id, count))} />
                   ) : null}

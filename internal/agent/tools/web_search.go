@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 
 	"context"
@@ -109,7 +110,7 @@ func execWebSearch(ctx context.Context, env *Env, raw json.RawMessage) (any, err
 		}
 	}
 
-	reqCtx, cancel := context.WithTimeout(ctx, time.Duration(sec)*time.Second)
+	reqCtx, cancel := approvalwait.WithTimeout(ctx, time.Duration(sec)*time.Second)
 	defer cancel()
 
 	var cfg *config.Root

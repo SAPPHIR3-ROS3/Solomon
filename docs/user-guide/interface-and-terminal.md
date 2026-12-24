@@ -53,6 +53,8 @@ Le impostazioni si aprono dal side panel all'indirizzo `/settings`. Chat, modell
 
 Le chat persistite vengono lette e aggiornate dal daemon locale: la selezione nella sidebar apre la sessione Solomon esistente, il primo invio in un nuovo progetto crea la sessione e il turno viene trasmesso alla GUI con eventi incrementali. Se la GUI viene ricaricata durante un turno, il daemon continua l'esecuzione e la GUI si riaggancia alla sessione tramite replay degli eventi.
 
+Quando una chat non aperta attende un'approvazione, la sua voce nella sidebar mostra un contorno giallo pulsante finché la richiesta non viene risolta o la chat non viene aperta. Se la chat è nascosta, il contorno compare su "Show more" oppure sulla cartella chiusa del progetto. Il timeout dei tool resta in pausa durante l'attesa dell'approvazione.
+
 La sezione Docs, dentro `/settings`, carica i file Markdown inclusi nella cartella `docs/` e li rende navigabili e leggibili senza uscire dall'applicazione.
 
 Nell'app desktop i link web e gli indirizzi email si aprono con l'applicazione predefinita del sistema. Puoi selezionare e copiare il testo della chat, incluso il ragionamento, senza richiuderlo durante la selezione. Il menu del tasto destro permette di copiare il testo selezionato e incollare nei campi di input; restano disponibili le scorciatoie standard e i pulsanti per copiare messaggi interi e blocchi di codice.

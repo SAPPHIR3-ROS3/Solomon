@@ -1,5 +1,6 @@
 import { installDiagnostics, reportGUIError } from "./diagnostics";
 import { reportPageLoad } from "./reloadDiagnostics";
+import { watchPulseAnimations } from "./animationSync";
 import { installTextHistory } from "./textHistory";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -26,6 +27,7 @@ document.addEventListener("keydown", (event) => {
 }, true);
 
 installTextHistory();
+watchPulseAnimations();
 
 createRoot(document.getElementById("root")!, {
  onUncaughtError: (error) => reportGUIError(error, "react-uncaught"),
