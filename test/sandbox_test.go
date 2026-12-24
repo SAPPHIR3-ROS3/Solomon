@@ -343,13 +343,12 @@ func TestSearchToolsExcludesSubagent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, ok := out.(map[string]any)
-	if !ok {
-		t.Fatalf("got %T", out)
+	raw, err := json.Marshal(out)
+	if err != nil {
+		t.Fatal(err)
 	}
-	count, _ := m["count"].(int)
-	if count != 0 {
-		t.Fatalf("subagent should not appear in deferred catalog, count=%d", count)
+	if !strings.Contains(string(raw), `"name":"listChats"`) || strings.Contains(string(raw), `"name":"subagent"`) {
+		t.Fatalf("subagent should not appear in deferred catalog: %s", raw)
 	}
 }
 

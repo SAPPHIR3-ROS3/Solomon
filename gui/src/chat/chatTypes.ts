@@ -1,3 +1,4 @@
+import type { ToolTable } from "./toolData";
 import type { FileAccessLevel, WebAccessLevel, UsageAccessLevel } from "./permissionDefaults";
 /** Transcript model returned by the real daemon chat API. */
 export type ChatSource = "daemon";
@@ -50,6 +51,7 @@ export type ChatToolResult = {
   subchatId?: string;
   summary?: string;
   status: "error" | "success";
+  table?: ToolTable;
   title?: string;
   todoItems?: ChatTodoItem[];
   truncated?: boolean;

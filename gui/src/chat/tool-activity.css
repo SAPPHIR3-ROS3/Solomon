@@ -16,3 +16,17 @@
 @media (prefers-reduced-motion: reduce) {
   .chat-tool-loading { animation: none; }
 }
+
+.chat-tool-table { color: var(--color-text); font: 400 12px/1.45 "Geist Mono", ui-monospace, monospace; min-width: 0; }
+.chat-tool-result .chat-tool-table { padding-top: 4px; }
+.chat-code-mode-result .chat-tool-table { margin: 8px 0; }
+.chat-tool-table.chat-tool-table p { color: var(--color-text-muted); font: inherit; margin: 6px 0 0; }
+.chat-tool-table-scroll { width: fit-content; max-width: 100%; border: 1px solid color-mix(in srgb, var(--color-border) 72%, transparent); border-radius: 6px; max-height: 320px; overflow: auto; }
+.chat-tool-table-scroll:focus-visible { outline: 1px solid var(--focus-ring); outline-offset: 1px; }
+.chat-tool-table .chat-tool-table-scroll table { border: 0; border-collapse: collapse; font: inherit; margin: 0; table-layout: auto; width: auto; }
+.chat-tool-table .chat-tool-table-scroll th,
+.chat-tool-table .chat-tool-table-scroll td { border: 0; border-bottom: 1px solid color-mix(in srgb, var(--color-border) 40%, transparent); font: inherit; max-width: 420px; overflow-wrap: anywhere; padding: 4px 10px; text-align: left; vertical-align: top; white-space: pre-wrap; }
+.chat-tool-table .chat-tool-table-scroll th { background: var(--color-surface); color: var(--color-text-muted); font-weight: 600; position: sticky; top: 0; white-space: nowrap; }
+.chat-tool-table .chat-tool-table-scroll td { min-width: 64px; }
+.chat-tool-table .chat-tool-table-scroll .is-number { text-align: right; white-space: nowrap; }
+.chat-tool-table .chat-tool-table-scroll tr:last-child td { border-bottom: 0; }

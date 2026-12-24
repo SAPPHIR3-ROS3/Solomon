@@ -27,7 +27,7 @@ func ExternalToolBridgeChatInvocationSyntax() string {
 	return strings.TrimSpace(`Cursor proxy: invoke chat tools via native API tool_calls (function calling) only. Tool names and JSON argument schemas match ## Available tools below. Do not emit Cursor IDE built-ins, <tool_calls> XML blocks, Tool: lines, markdown pseudo-calls, or plain-text tool narration — only API tool_calls execute on the host.
 
 Rules:
-- Chat native tools: docsRetrieval, readChat, searchCompaction, fetchWeb, webSearch, deepResearch, researchStatus, and switchMode.
+- Chat native tools: docsRetrieval, readChat, searchCompaction, listChats, searchChats, queryChats, chatStats, fetchWeb, webSearch, deepResearch, researchStatus, and switchMode.
 - Chat has no direct workspace read, edit, shell, find, plan, skill, subagent, or MCP tool surface.
 - Use switchMode to move to agent mode before workspace implementation; after the switch, follow the agent/orchestrate workflow.
 - Use exact tool names from ## Available tools below.

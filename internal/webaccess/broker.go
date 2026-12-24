@@ -45,7 +45,7 @@ func (b *Broker) ApproverWithPrompt(chat string, prompt func(context.Context, Pe
 
 func (b *Broker) approve(ctx context.Context, chat string, req Request, mode string, prompt func(context.Context, Pending) (string, error)) error {
 	b.mu.Lock()
-	if req.Reusable && (mode == "ask-new-links" || (mode == "usage" && req.Command != "")) {
+	if req.Reusable && (mode == "ask-new-links" || (mode == "usage" && (req.Command != "" || req.AllChats))) {
 		grants, err := readGrants()
 		if err != nil {
 			b.mu.Unlock()
@@ -138,8 +138,11 @@ func (b *Broker) Decide(chat, id, action, section string) error {
 	var grant Grant
 	switch action {
 	case "deny":
-	case "command-link", "command":
-		grant = Grant{URL: pending.URL, Command: pending.Command, Host: pending.Host}
+	case "command-link", "command", "all-chats", "all-chats-here":
+		grant = Grant{URL: pending.URL, Command: pending.Command, Host: pending.Host, AllChats: pending.AllChats}
+		if action == "all-chats-here" {
+			grant.Chat = chat
+		}
 		if err := updateGrants(pending.ctx, func(grants []Grant) ([]Grant, bool) {
 			if slices.Contains(grants, grant) {
 				return grants, false
@@ -234,6 +237,9 @@ func revokeGrants(match func(Grant) bool) error {
 }
 
 func usageGrantAction(pending Pending, action string) bool {
+	if pending.AllChats {
+		return pending.Reusable && (action == "all-chats" || action == "all-chats-here")
+	}
 	if pending.Command == "" || !pending.Reusable {
 		return false
 	}

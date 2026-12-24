@@ -24,3 +24,27 @@ func StoredTranscript(project, id string) (transcript any, found bool, err error
 	}
 	return nil, false, nil
 }
+
+func StoredProjects(id string) ([]string, error) {
+	db, _, err := openChatDatabase()
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	rows, err := db.Query(`
+SELECT project_id FROM chat_legacy_alias WHERE chat_id = ? AND session_id IS NOT NULL
+UNION SELECT project_id FROM agent_session WHERE agent_id = ?`, id, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var projects []string
+	for rows.Next() {
+		var project string
+		if err := rows.Scan(&project); err != nil {
+			return nil, err
+		}
+		projects = append(projects, project)
+	}
+	return projects, rows.Err()
+}

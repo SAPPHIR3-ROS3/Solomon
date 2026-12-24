@@ -28,7 +28,7 @@ func runApprovedLinks(out io.Writer, args []string) error {
 		}
 		urls := make([]string, len(grants))
 		for i, g := range grants {
-			urls[i] = g.URL
+			urls[i] = g.Label()
 		}
 		matches := docs.BestTextMatches(urls, strings.Join(args[1:], " "), 5)
 		selected := make([]webaccess.Grant, 0, len(matches))
@@ -42,7 +42,7 @@ func runApprovedLinks(out io.Writer, args []string) error {
 		}
 		target := strings.Join(args[1:], " ")
 		for _, grant := range grants {
-			if grant.URL == target {
+			if grant.Label() == target || (grant.URL != "" && grant.URL == target) {
 				if err := broker.Revoke(grant); err != nil {
 					return err
 				}
@@ -57,8 +57,10 @@ func runApprovedLinks(out io.Writer, args []string) error {
 		scope := "link"
 		if grant.Section {
 			scope = "section"
+		} else if grant.AllChats || grant.URL == "" {
+			scope = "permission"
 		}
-		if _, err := fmt.Fprintf(out, "%s %s\n", scope, grant.URL); err != nil {
+		if _, err := fmt.Fprintf(out, "%s %s\n", scope, grant.Label()); err != nil {
 			return err
 		}
 	}

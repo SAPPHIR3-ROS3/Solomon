@@ -13,7 +13,7 @@ func NativeToolParamsWithPermissions(ctx context.Context, mode string) ([]openai
 	var tools []openai.ChatCompletionToolUnionParam
 	switch normalizeMode(mode) {
 	case "chat":
-		tools = []openai.ChatCompletionToolUnionParam{
+		tools = append([]openai.ChatCompletionToolUnionParam{
 			fetchWebOpenAI(),
 			webSearchOpenAI(),
 			deepResearchOpenAI(),
@@ -21,7 +21,7 @@ func NativeToolParamsWithPermissions(ctx context.Context, mode string) ([]openai
 			switchModeOpenAI(),
 			settingsOpenAI(),
 			customizeUIOpenAI(),
-		}
+		}, savedChatsOpenAI()...)
 	default:
 		tools = []openai.ChatCompletionToolUnionParam{
 			searchSkillOpenAI(),

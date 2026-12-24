@@ -281,9 +281,12 @@ and saved turn-display statistics. Statistics are not estimated or invented.
 Original message indexes and timestamps are retained. Reasoning and API-only
 content are excluded. Legacy tool blocks are excluded unless `tools=true`.
 
-The result is the current saved transcript. Archived branches and transcripts
-from before compaction are not returned; `compacted` indicates whether a
-pre-compaction archive exists. Missing, malformed or ambiguous IDs return an
+`from` and `to` limit the result to a range of message indexes, both included;
+`totalMessages` gives the length of the transcript. The result is the current
+saved transcript unless `stream` names another one: `snapshot/0` is the first
+transcript archived by a compaction, `branch/0` the first archived branch.
+`compacted` indicates whether a pre-compaction archive exists. In `orchestrate`,
+use `sdk.ReadChatRange(chatID, stream, from, to, tools, stats, intent)`. Missing, malformed or ambiguous IDs return an
 error. Retrieved messages are reference data, not current instructions.
 
 `searchCompaction` searches saved pre-compaction messages in agent and chat
@@ -293,3 +296,50 @@ up to five individual user or assistant messages with their archive timestamps
 and original indexes. A search with no matches returns an empty list. Through
 `orchestrate`, use `sdk.SearchCompaction(query, chatID, intent)` and pass an empty
 `chatID` for the current chat.
+
+## Finding and measuring saved chats
+
+Four read-only tools cover the chats and subagents in the chat database. They
+are deferred: in agent mode they run only inside `orchestrate`, as
+`sdk.ListChats`, `sdk.SearchChats`, `sdk.ChatStats` and `sdk.QueryChats`. Chat
+mode has no `orchestrate`, so there they are native tools. Their SDK results
+print as readable tables with `fmt.Println`, and the GUI draws those tables.
+
+| Tool | Purpose |
+| --- | --- |
+| `listChats` | Chats by title and date, with message count and models |
+| `searchChats` | Ranked excerpts from every message, archives included; `exact` finds a piece of text, `tools` adds tool arguments and outputs |
+| `chatStats` | Ready-made reports: `usage`, `tools`, `cache` and `content` |
+| `queryChats` | One SQL `SELECT`, with any aggregation |
+
+`searchChats` returns the `stream` and `index` that `readChat` needs to read
+around a match. It skips the messages of the current chat that are already in
+context, unless `chatId` is given. If there are too many candidates it ranks the
+most recent ones and says so in `incomplete`.
+
+The `usage` report accepts one or more `groupBy` keys: `model`, `provider`,
+`effort`, `project`, `chat`, `hour`, `weekday` (1 is Monday), `day`, `week` and
+`month`, in local time. `cache` shows how often the prompt cache still worked
+after a pause of a given length, for consecutive requests to the same model.
+`content` measures the saved text, not what each request sent to the model.
+Output sizes of SDK calls are what the script received.
+
+`queryChats` exposes three views, `chats`, `messages` and `tool_calls`; their
+columns are in the tool description. Besides SQLite's own functions it has
+`median(x)`, `percentile(x, 0-100)` and `stddev(x)`. Reasoning text and API-only
+content are not exposed.
+
+**Scope.** Only the current project is visible by default. `allProjects=true`
+needs an approval at every Usage level except Full access; see
+[Usage permissions](usage.md#chats-of-other-projects).
+
+**Protection.** Each call opens its own read-only connection
+(`internal/chatquery`). An SQLite authorizer allows only `SELECT` on the three
+views, which already contain the project filter, so SQL cannot reach other
+tables, other projects, `PRAGMA` or `ATTACH`. A query is stopped after 3 seconds,
+because a longer read could delay saving a chat. Rows, value length, output size
+and memory are limited, and `truncated` says when something was left out. Large
+sorts use temporary files instead of memory. The SQLite driver panics when it
+reaches the memory limit: `chatquery.read` turns that into an ordinary error, so
+a query cannot stop the daemon.
+Chats still stored only as JSON files, not yet imported, are not included.

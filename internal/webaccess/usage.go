@@ -11,24 +11,53 @@ import (
 )
 
 func (b *Broker) UsageApprover(chat string) usage.Approver {
+	return b.UsageApproverWithPrompt(chat, nil)
+}
+
+func (b *Broker) UsageApproverWithPrompt(chat string, prompt func(context.Context, Pending) (string, error)) usage.Approver {
 	return func(ctx context.Context, req usage.Request) error {
 		base := Request{Kind: "usage", Tool: req.Tool, Arguments: req.Arguments, ToolCallID: req.ToolCallID, ParentTool: req.ParentTool, Host: req.Host}
 		base.Intent, base.Command, base.Summary = usageDisplay(req.Tool, req.Arguments)
+		if req.AllChats {
+			base.AllChats, base.Reusable, base.Summary = true, true, allChatsSummary(req.Arguments)
+			return b.approve(ctx, chat, base, "usage", prompt)
+		}
 		network := parseShellNetwork(base.Command)
 		if len(network.Links) == 0 {
 			base.Reusable = base.Command != ""
-			return b.approve(ctx, chat, base, "usage", nil)
+			return b.approve(ctx, chat, base, "usage", prompt)
 		}
 		base.Program = network.Program
 		for _, link := range network.Links {
 			pending := base
 			pending.URL, pending.Reusable = link, true
-			if err := b.approve(ctx, chat, pending, "usage", nil); err != nil {
+			if err := b.approve(ctx, chat, pending, "usage", prompt); err != nil {
 				return err
 			}
 		}
 		return nil
 	}
+}
+
+func allChatsSummary(raw json.RawMessage) string {
+	lines := []string{"Read the chats of all projects"}
+	var args map[string]any
+	if json.Unmarshal(raw, &args) != nil {
+		return lines[0]
+	}
+	for _, field := range [][2]string{{"sql", ""}, {"report", "report"}, {"groupBy", "by"}, {"query", "text"}, {"title", "title"}, {"chatId", "chat"}, {"since", "from"}, {"until", "to"}} {
+		value := ""
+		switch content := args[field[0]].(type) {
+		case string:
+			value = strings.TrimSpace(content)
+		case []any:
+			value = strings.Trim(strings.Join(strings.Fields(fmt.Sprint(content...)), ", "), "[]")
+		}
+		if value != "" {
+			lines = append(lines, strings.TrimPrefix(field[1]+": "+value, ": "))
+		}
+	}
+	return strings.Join(lines, "\n")
 }
 
 func usageDisplay(tool string, raw json.RawMessage) (intent, command, summary string) {

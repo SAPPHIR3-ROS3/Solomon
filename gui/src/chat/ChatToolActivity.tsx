@@ -11,6 +11,8 @@ import { ChatVideos } from "./ChatVideos";
 import { HammerIcon } from "./ChatIcons";
 import "./tool-activity.css";
 import { EditFileDiffCard, ToolResultCard } from "./ChatToolResults";
+import { outputBlocks } from "./toolData";
+import { ToolTableView } from "./ToolTableView";
 import { toolCheckpoint } from "./chatMessageUtils";
 import { serverEndpoint } from "../platform";
 const MISSING_TOOL_INTENT_LABEL = "Intent missing";
@@ -285,6 +287,8 @@ function OrchestrateResult({ images, result, status }: { images?: ChatToolCall["
   const videos = images?.filter(image => image.kind === "video") ?? [];
   const stills = images?.filter(image => image.kind !== "video") ?? [];
   const body = detail || (error ? "" : result.summary || (status === "success" ? "Script completed without printed output." : "No result output."));
+  const blocks = outputBlocks(body);
+  const hasTable = blocks.some((block) => "table" in block);
 
   return (
     <div className={`chat-code-mode-result is-${result.status}`}>
@@ -292,7 +296,8 @@ function OrchestrateResult({ images, result, status }: { images?: ChatToolCall["
         <span className="chat-code-mode-result-label">Result</span>
         {result.truncated ? <span className="chat-code-mode-result-truncated">truncated</span> : null}
       </div>
-      <pre>{error ? <span className="chat-code-mode-result-error">{error}</span> : null}{error && body ? "\n" : null}{body}</pre>
+      {error || !hasTable ? <pre>{error ? <span className="chat-code-mode-result-error">{error}</span> : null}{error && body && !hasTable ? "\n" : null}{hasTable ? null : body}</pre> : null}
+      {hasTable ? blocks.map((block, index) => "table" in block ? <ToolTableView key={index} table={block.table} /> : <pre key={index}>{block.text}</pre>) : null}
       {stills.length ? <div className="chat-code-mode-result-images"><ChatImageAttachments fit images={stills} /></div> : null}
       {videos.length ? <div className="chat-code-mode-result-images"><ChatVideos videos={videos} /></div> : null}
     </div>

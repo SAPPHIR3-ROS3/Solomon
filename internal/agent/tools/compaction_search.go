@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatquery"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/docs"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/openai/openai-go/v2"
 )
 
@@ -73,7 +73,7 @@ func execSearchCompaction(ctx context.Context, env *Env, raw json.RawMessage) (a
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
-			content := archivedMessageText(message)
+			content := chatquery.MessageText(message)
 			if strings.TrimSpace(content) == "" {
 				continue
 			}
@@ -93,19 +93,4 @@ func execSearchCompaction(ctx context.Context, env *Env, raw json.RawMessage) (a
 		result.Matches = append(result.Matches, candidates[index])
 	}
 	return result, nil
-}
-
-func archivedMessageText(message chatstore.Message) string {
-	switch message.Role {
-	case "user":
-		if !message.GUIHidden && !strings.HasPrefix(strings.TrimSpace(message.Content), "tool_result(") {
-			return message.Content
-		}
-	case "assistant":
-		if !message.GUIHidden && !chatstore.IsCompactionSummary(message) {
-			_, content := chatstore.AssistantDisplayParts(message)
-			return tooling.LegacyProseOutsideToolCalls(content)
-		}
-	}
-	return ""
 }

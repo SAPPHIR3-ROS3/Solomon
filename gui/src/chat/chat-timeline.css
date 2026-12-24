@@ -70,6 +70,10 @@
   margin-left: 0;
 }
 
+.chat-assistant-timeline.has-tool-activity > .chat-tool-activity-controls:not(.is-collapsed) {
+  margin-top: 8px;
+}
+
 .chat-assistant-timeline.has-tool-activity .chat-tool-activity-controls.is-collapsed .chat-tool-collapsed-summary {
   align-items: center;
   display: flex;

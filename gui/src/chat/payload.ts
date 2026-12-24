@@ -1,5 +1,6 @@
 import type { Chat, ChatImage, ChatMessage, ChatStats, ChatTodoItem, ChatToolCall, ChatToolResult } from "./chatTypes";
 import type { ChatStreamEvent } from "./chatClient";
+import { readableArguments, readableInput, resultTable } from "./toolData";
 
 export function messageFromPayload(payload: unknown, index: number, imageOrigin: string): ChatMessage | null {
   const record = objectValue(payload);
@@ -63,7 +64,7 @@ export function toolCallFromPayload(payload: unknown, index: number, imageOrigin
     full: Boolean(record.full),
     id: stringValue(record.id) || `tool-${index}`,
     images: imagesFromPayload(record.images, imageOrigin),
-    input: stringValue(record.input) || firstString(args, ["source", "command", "path", "task", "query", "name", "pattern", "url", "id"]),
+    input: readableInput(stringValue(record.input)) || firstString(args, ["source", "command", "path", "task", "query", "name", "pattern", "url", "id"]) || readableArguments(args),
     intent: stringValue(record.intent) || stringValue(args.intent),
     mode: stringValue(record.mode) as ChatToolCall["mode"],
     name,
@@ -130,6 +131,8 @@ export function normalizeToolResult(payload: unknown, error = ""): ChatToolResul
   if (typeof sdkCalls === "number" && Number.isFinite(sdkCalls)) result.sdkCalls = sdkCalls;
   else if (Array.isArray(sdkCalls)) result.sdkCalls = sdkCalls.length;
   if (typeof record.output === "string") result.output = record.output;
+  const table = resultTable(record);
+  if (table) result.table = table;
   if (typeof record.summary === "string") result.summary = record.summary;
   if (typeof record.subchatId === "string") result.subchatId = record.subchatId;
   if (typeof record.subchat_id === "string") result.subchatId = record.subchat_id;

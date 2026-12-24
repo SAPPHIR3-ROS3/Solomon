@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
@@ -92,7 +93,7 @@ func resolveToolInvocation(ctx context.Context, env *Env, mode string, inv tooli
 
 func isInternalToolName(name string) bool {
 	switch name {
-	case "docsRetrieval", "readChat", "searchCompaction",
+	case "docsRetrieval", "readChat", "searchCompaction", "listChats", "searchChats", "queryChats", "chatStats",
 		"createPlan", "editPlan", "buildPlan", "addTodo", "todoList", "checkTodo", "removeTodo", "checkPlan", "deletePlan",
 		"shell", "readFile", "readBigMedia", "generateImage", "listImageModels", "generateVideo", "listVideoModels", "cropImage", "createWidget", "listWidgets", "exportMedia", "analyzePDFFast", "analyzePDFFull", "readPDFPage", "readPDFPages", "searchInPDF", "extractPDFImages", "annotatePDF", "editPDFPages", "mergePDFs", "deletePDFPages", "editFile", "find", "listDir", "tree", "subagent", "fetchWeb", "webSearch",
 		"deepResearch", "researchStatus", "cloakBrowser", "httpRequest", "stat", "copyFile", "createDir", "languageServer",
@@ -146,7 +147,7 @@ func modeAllowed(env *Env, mode, tool string) bool {
 		case "fetchWeb", "webSearch", "settings", "customizeUI", "switchMode", "deepResearch", "researchStatus":
 			return true
 		default:
-			return false
+			return isSavedChatsTool(tool)
 		}
 	default:
 		return false
@@ -155,6 +156,9 @@ func modeAllowed(env *Env, mode, tool string) bool {
 
 func rejectMode(tool, mode string) error {
 	err := fmt.Errorf("tool %s not available in %s mode", tool, normalizeMode(mode))
+	if isSavedChatsTool(tool) {
+		err = fmt.Errorf("%w outside orchestrate: call sdk.%s in a script", err, strings.ToUpper(tool[:1])+tool[1:])
+	}
 	logging.Log(logging.WARNING_LOG_LEVEL, "tool rejected: wrong session mode", logging.LogOptions{Params: map[string]any{"tool": tool, "mode": mode}})
 	return err
 }
@@ -170,6 +174,8 @@ func dispatchInternal(ctx context.Context, env *Env, mode string, inv tooling.In
 		return execReadChat(ctx, inv.Args)
 	case "searchCompaction":
 		return execSearchCompaction(ctx, env, inv.Args)
+	case "listChats", "searchChats", "queryChats", "chatStats":
+		return execSavedChats(ctx, env, inv)
 	case "createPlan":
 		return execCreatePlan(env, inv.Args)
 	case "editPlan":

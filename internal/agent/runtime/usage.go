@@ -3,10 +3,13 @@ package agentruntime
 import (
 	"context"
 	"fmt"
+	"strings"
+
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/repl"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 )
 
 func (r *Runtime) usageContext(ctx context.Context) context.Context {
@@ -22,9 +25,32 @@ func (r *Runtime) usageContext(ctx context.Context) context.Context {
 	return usage.WithPolicy(ctx, usage.Policy{Level: level, Backend: policy.Backend, Root: r.ProjRoot, Files: r.FileAccess, Allowed: sessionAllowedPaths(r.Session), Approve: approve})
 }
 
+var allChats webaccess.Broker
+
+func (r *Runtime) terminalChatsPrompt(_ context.Context, pending webaccess.Pending) (string, error) {
+	fmt.Fprintf(r.Out, "%s\nUsage approval · %s\n%s\n", pending.Intent, pending.Tool, pending.Summary)
+	answer, err := repl.Prompt(r.RL, "Allow? [yes/chat/always/no] ")
+	if err != nil {
+		return "", err
+	}
+	switch strings.TrimSpace(answer) {
+	case "yes":
+		return "once", nil
+	case "chat":
+		return "all-chats-here", nil
+	case "always":
+		return "all-chats", nil
+	default:
+		return "deny", nil
+	}
+}
+
 func (r *Runtime) terminalUsageApproval(ctx context.Context, req usage.Request) error {
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	if req.AllChats {
+		return allChats.UsageApproverWithPrompt(r.ProjHex+"\x00"+r.Session.ID, r.terminalChatsPrompt)(ctx, req)
 	}
 	where := "sandbox"
 	if req.Host {

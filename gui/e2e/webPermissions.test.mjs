@@ -185,6 +185,49 @@ test('Usage popup for a network command shows command, link and command grant', 
  } finally {await page.unroute(endpoint);}
 });
 
+test('reading the chats of all projects can be allowed for the chat or always', async () => {
+ const endpoint = '**/__solomon/web-access/pending?*';
+ let pending;
+ let decision;
+ await page.route(endpoint, async (route) => {
+  if (route.request().method() === 'POST') {decision = route.request().postDataJSON();pending = undefined;await route.fulfill({status: 204});}
+  else await route.fulfill({json: pending ? [pending] : []});
+ });
+ try {
+  for (const [label, action] of [['Allow for this chat', 'all-chats-here'], ['Always allow', 'all-chats']]) {
+   pending = {id: action, mode: 'usage', kind: 'usage', tool: 'queryChats', reusable: true, allChats: true, intent: 'count the chats', summary: 'Read the chats of all projects\nSELECT count(*) FROM chats', arguments: {sql: 'SELECT count(*) FROM chats', allProjects: true, limit: 5}};
+   await load();
+   const popup = page.getByRole('region', {name: 'Usage approval request'});
+   await popup.waitFor();
+   assert.equal(await popup.locator('pre').innerText(), 'queryChats → Read the chats of all projects\nSELECT count(*) FROM chats');
+   assert.doesNotMatch(await popup.innerText(), /[{}]|allProjects/);
+   assert.deepEqual(await popup.getByRole('button').allInnerTexts(), ['Allow once', 'Allow for this chat', 'Always allow', 'Deny']);
+   await popup.getByRole('button', {name: label}).click();
+   await popup.waitFor({state: 'detached'});
+   assert.deepEqual(decision, {id: action, action, section: ''});
+  }
+ } finally {await page.unroute(endpoint);}
+});
+
+test('the permission to read the chats of all projects can be revoked', async () => {
+ const endpoint = '**/__solomon/web-access/grants?*';
+ const grant = {url: '', section: false, allChats: true};
+ let removed;
+ await page.route(endpoint, async (route) => {
+  if (route.request().method() === 'DELETE') {removed = route.request().postDataJSON();await route.fulfill({status: 204});}
+  else await route.fulfill({json: {domains: 0, matches: removed ? [] : [grant]}});
+ });
+ try {
+  await load();
+  await page.evaluate(() => window.showWebGrants());
+  await page.getByRole('button', {name: '0 approved domains'}).click();
+  await page.getByText('Read the chats of all projects').waitFor();
+  await page.getByRole('button', {name: 'Revoke'}).click();
+  await page.getByText('Read the chats of all projects').waitFor({state: 'detached'});
+  assert.deepEqual(removed, grant);
+ } finally {await page.unroute(endpoint);}
+});
+
 test('Usage popup falls back to arguments when display fields are missing', async () => {
  const endpoint = '**/__solomon/web-access/pending?*';
  let pending = {id: 'legacy', mode: 'usage', kind: 'usage', tool: 'shell', host: true, arguments: {command: 'ls -la ~/projects', trueshell: true, intent: 'list project folders'}};

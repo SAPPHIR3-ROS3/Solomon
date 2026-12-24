@@ -12,6 +12,7 @@ func BuildAgentToolDump() (string, error) {
 func BuildChatToolDump() (string, error) {
 	b := &dumpBuilder{}
 	appendSessionToolDumps(b)
+	appendSavedChatsDump(b)
 	if err := b.add(docsRetrievalDump, fetchWebDump, webSearchDump, deepResearchDump, researchStatusDump, switchModeDump); err != nil {
 		return "", err
 	}

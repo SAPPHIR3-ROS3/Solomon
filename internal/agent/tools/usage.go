@@ -14,6 +14,9 @@ func checkUsage(ctx context.Context, env *Env, inv tooling.Invocation) error {
 	if !managed {
 		return nil
 	}
+	if isSavedChatsTool(inv.Name) {
+		return checkSavedChatsUsage(ctx, env, inv)
+	}
 	switch inv.Name {
 	case "orchestrate", "searchTools", "readChat", "searchCompaction", "readFile", "readBigMedia", "listImageModels", "listVideoModels", "listWidgets", "stat", "find", "listDir", "tree", "readPDFPage", "readPDFPages", "analyzePDFFast", "analyzePDFFull", "searchInPDF", "docsRetrieval", "fetchWeb", "httpRequest", "webSearch", "researchStatus", "searchSkill", "loadSkill", "todoList", "checkPlan", "listSubAgents", "subagent", "switchMode", "buildPlan", "deepResearch", "cloakBrowser":
 		return nil
@@ -47,9 +50,13 @@ func checkUsage(ctx context.Context, env *Env, inv tooling.Invocation) error {
 		}
 	}
 	req := usage.Request{Tool: inv.Name, Arguments: append(json.RawMessage(nil), inv.Args...), ToolCallID: inv.ToolCallID, Host: args.TrueShell || inv.Name == "installSkill"}
+	return usage.Check(ctx, withParentTool(env, req))
+}
+
+func withParentTool(env *Env, req usage.Request) usage.Request {
 	if env != nil && env.ParentToolName == "orchestrate" {
 		req.ParentTool = "orchestrate"
 		req.ToolCallID = env.ParentToolCallID
 	}
-	return usage.Check(ctx, req)
+	return req
 }

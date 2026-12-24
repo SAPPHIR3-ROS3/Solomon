@@ -13,6 +13,7 @@ type Request struct {
 	ToolCallID string          `json:"toolCallId"`
 	ParentTool string          `json:"parentTool,omitempty"`
 	Host       bool            `json:"host"`
+	AllChats   bool            `json:"allChats,omitempty"`
 }
 
 type Approver func(context.Context, Request) error
@@ -54,13 +55,16 @@ func Check(ctx context.Context, req Request) error {
 	}
 	switch policy.Level {
 	case "read-only":
+		if req.AllChats {
+			break
+		}
 		return fmt.Errorf("Usage read only blocks modifications and command execution")
 	case "ask":
 		if req.Host {
 			return fmt.Errorf("Usage Ask first permits execution only inside the sandbox")
 		}
 	case "ask-execution":
-		if !req.Host {
+		if !req.Host && !req.AllChats {
 			return nil
 		}
 	case "full":

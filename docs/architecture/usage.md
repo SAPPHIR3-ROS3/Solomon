@@ -11,6 +11,10 @@ The daemon applies Usage before executing a tool, including deferred SDK calls i
 
 Unknown external tools are treated as potentially mutating. Read-only inspection tools remain available. Skill installation is a host operation and requires host authorization outside Full access. User-issued slash commands are distinct from agent tool execution.
 
+## Chats of other projects
+
+Reading the chats of the current project never needs an approval. `listChats`, `searchChats`, `chatStats` and `queryChats` ask for one when called with `allProjects=true`, because text from another project would reach the model in use. Unlike host execution, this is only a read, so Read only and Ask first ask too instead of refusing. Full access does not ask. The approval offers "Allow once", "Allow for this chat" and "Always allow": the last two cover all four tools, whatever the query. "Always allow" can be revoked in the approved destinations of Settings or with `/approved revoke chats of all projects`. Without a surface that can show the request, such as an unattended run, the call fails. `readChat` with an exact chat ID works across projects without approval.
+
 ## Shell and orchestration
 
 The shell JSON schema accepts an optional boolean `trueshell`, defaulting to false. The SDK exposes it as an optional final argument, for example `sdk.Shell(command, intent, true)`. The timeout and structured-result variants accept the same argument.

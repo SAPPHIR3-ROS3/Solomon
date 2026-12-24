@@ -11,8 +11,9 @@ func universalToolParams() []openai.ChatCompletionToolUnionParam {
 }
 
 func EnsureUniversalTools(tools []openai.ChatCompletionToolUnionParam) []openai.ChatCompletionToolUnionParam {
-	out := make([]openai.ChatCompletionToolUnionParam, 0, len(tools)+3)
-	for _, tool := range universalToolParams() {
+	universal := universalToolParams()
+	out := make([]openai.ChatCompletionToolUnionParam, 0, len(tools)+len(universal))
+	for _, tool := range universal {
 		for _, existing := range tools {
 			if existing.OfFunction != nil && existing.OfFunction.Function.Name == tool.OfFunction.Function.Name {
 				tool = existing

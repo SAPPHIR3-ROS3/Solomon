@@ -66,6 +66,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/llm/streamio/` | Stream read/write utilities | [LLM layer](llm-layer.md) |
 | `internal/llm/transport/` | HTTP transport, retries, stream integrity | [LLM layer](llm-layer.md) |
 | `internal/tokcount/` | Tiktoken `o200k_base` prompt estimates (messages, tools, vision) | [LLM layer](llm-layer.md) |
+| `internal/chatquery/` | Read-only listing, search, statistics and SQL on saved chats | [Native tools](native-tools.md#finding-and-measuring-saved-chats) |
 | `internal/chatstore/` | Chat persistence, legacy session migration, and media references | [Sessions and storage](sessions-and-storage.md) |
 | `internal/database/` | SQLite schemas, connection reuse, event storage, and backups | [Sessions and storage](sessions-and-storage.md) |
 | `internal/project/` | Project hex id, workspace root resolution | [Sessions and storage](sessions-and-storage.md) |
@@ -250,6 +251,7 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/vault/proxyca/` | Support |
 | `internal/vault/` | Feature |
 | `internal/vault/vaultfile/` | Support |
+| `internal/chatquery/` | Core |
 | `internal/chatstore/` | Core |
 | `internal/checkpoint/` | Feature |
 | `internal/checkpoint/staging/` | Feature |

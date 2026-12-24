@@ -26,6 +26,7 @@ type Request struct {
 	Summary    string          `json:"summary,omitempty"`
 	Sections   []string        `json:"sections,omitempty"`
 	Reusable   bool            `json:"reusable,omitempty"`
+	AllChats   bool            `json:"allChats,omitempty"`
 	Method     string          `json:"method,omitempty"`
 	Redirects  []Redirect      `json:"redirects,omitempty"`
 }
@@ -199,14 +200,25 @@ func sections(raw string) []string {
 }
 
 type Grant struct {
-	Chat    string `json:"chat,omitempty"`
-	URL     string `json:"url"`
-	Section bool   `json:"section"`
-	Command string `json:"command,omitempty"`
-	Host    bool   `json:"host,omitempty"`
+	Chat     string `json:"chat,omitempty"`
+	URL      string `json:"url"`
+	Section  bool   `json:"section"`
+	Command  string `json:"command,omitempty"`
+	Host     bool   `json:"host,omitempty"`
+	AllChats bool   `json:"allChats,omitempty"`
+}
+
+func (grant Grant) Label() string {
+	if grant.AllChats {
+		return "chats of all projects"
+	}
+	return strings.TrimSpace(grant.URL + " " + grant.Command)
 }
 
 func (grant Grant) Matches(req Request) bool {
+	if grant.AllChats || req.AllChats {
+		return grant.AllChats && req.AllChats && req.Reusable
+	}
 	if !req.Reusable || grant.Command != req.Command || (grant.Command != "" && grant.Host != req.Host) {
 		return false
 	}

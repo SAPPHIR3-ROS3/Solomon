@@ -42,7 +42,7 @@ func TestNativeToolParamsAgentChat(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(chat) != 10 {
+	if len(chat) != 14 {
 		t.Fatalf("chat tools: %d", len(chat))
 	}
 	if chat[0].OfFunction.Function.Name != "docsRetrieval" {

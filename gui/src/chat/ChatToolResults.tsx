@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { ChatToolResult } from "./chatTypes";
+import { ToolTableView } from "./ToolTableView";
 
 export function EditFileDiffCard({ newString, oldString }: { newString?: string; oldString?: string }) {
   const [isExpanded, setIsExpanded] = useState(false);
@@ -52,6 +53,7 @@ function splitEditFileLines(value?: string): string[] {
 
 export function ToolResultCard({ result, toolName }: { result: ChatToolResult; toolName: string }) {
   if (result.status === "error") return <ToolErrorResultCard result={result} />;
+  if (result.table) return <div className="chat-tool-result is-success"><ToolTableView table={result.table} /></div>;
   if (toolName === "find") {
     return <CountedToolResultCard collapseLabel="find results" plural="matches" result={result} singular="match" />;
   }
