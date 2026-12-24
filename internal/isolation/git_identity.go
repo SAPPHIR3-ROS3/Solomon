@@ -2,12 +2,15 @@ package isolation
 
 import (
 	"context"
+	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 )
 
 func gitIdentityEnvironment(dir string, current func(string) string, withIdentity bool) map[string]string {
@@ -44,15 +47,27 @@ func hostGitConfig(dir, key string) string {
 	return strings.TrimSpace(string(output))
 }
 
-func applyGitIdentityToPolicy(environment map[string]string, dir string) map[string]string {
-	merged := make(map[string]string, len(environment)+8)
-	for key, value := range environment {
+func applyGitIdentityToPolicy(policy *usage.Policy, dir string) func() {
+	merged := make(map[string]string, len(policy.Environment)+8)
+	for key, value := range policy.Environment {
 		merged[key] = value
 	}
-	for key, value := range gitIdentityEnvironment(dir, func(key string) string { return merged[key] }, true) {
+	path, cleanup := "", func() {}
+	if merged["GIT_CONFIG_SYSTEM"] == "" && merged["GIT_CONFIG_NOSYSTEM"] == "" {
+		path, cleanup = writeGitIdentity(*policy, dir)
+	}
+	if path != "" {
+		merged["GIT_CONFIG_SYSTEM"] = path
+		policy.Allowed = append(slices.Clone(policy.Allowed), path)
+		if global := os.Getenv("GIT_CONFIG_GLOBAL"); global != "" && merged["GIT_CONFIG_GLOBAL"] == "" && sandboxHome(*policy) != "" {
+			merged["GIT_CONFIG_GLOBAL"] = global
+		}
+	}
+	for key, value := range gitIdentityEnvironment(dir, func(key string) string { return merged[key] }, path == "") {
 		merged[key] = value
 	}
-	return merged
+	policy.Environment = merged
+	return cleanup
 }
 
 func applyGitIdentityToCommand(cmd *exec.Cmd) {

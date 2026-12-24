@@ -150,6 +150,11 @@ func Prepare(ctx context.Context, cmd *exec.Cmd, host bool, environment ...map[s
 		applyGitIdentityToCommand(cmd)
 		return webbridge.Isolate(ctx, cmd)
 	}
+	hostEnv, err := hostEnvironment(policy)
+	if err != nil {
+		return nil, err
+	}
+	policy.Environment = hostEnv
 	socket, close, err := webbridge.Gateway(ctx)
 	if err != nil {
 		return nil, err
@@ -175,7 +180,9 @@ func Prepare(ctx context.Context, cmd *exec.Cmd, host bool, environment ...map[s
 			policy.Environment[key] = value
 		}
 	}
-	policy.Environment = applyGitIdentityToPolicy(policy.Environment, cmd.Dir)
+	closeIdentity := applyGitIdentityToPolicy(&policy, cmd.Dir)
+	closeNetwork := close
+	close = func() { closeIdentity(); closeNetwork() }
 	var closeInternal func()
 	switch policy.Backend {
 	case "", "internal":

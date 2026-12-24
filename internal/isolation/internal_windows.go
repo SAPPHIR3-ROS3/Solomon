@@ -179,6 +179,9 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 	if ok == 0 {
 		return fail(fmt.Errorf("create AppContainer token: %w", tokenErr))
 	}
+	if err := ownNewFiles(token); err != nil {
+		return fail(fmt.Errorf("set the owner of new sandbox files: %w", err))
+	}
 	if cmd.SysProcAttr == nil {
 		cmd.SysProcAttr = &syscall.SysProcAttr{}
 	}

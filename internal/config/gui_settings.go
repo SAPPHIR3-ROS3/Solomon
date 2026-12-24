@@ -186,6 +186,14 @@ func UpdateGUIPreferences(patch GUISettingsPatch) (GUISettings, error) {
 					}
 				}
 				value = directory
+			} else if key == sandboxEnvironmentKey {
+				var text string
+				_ = json.Unmarshal(raw, &text)
+				names, err := ParseSandboxEnvironment(text)
+				if err != nil {
+					return err
+				}
+				value = names
 			} else if key == "helper_update" {
 				var mode string
 				_ = json.Unmarshal(raw, &mode)
@@ -213,6 +221,9 @@ func UpdateGUIPreferences(patch GUISettingsPatch) (GUISettings, error) {
 				document[section] = subtree
 			} else {
 				document[key] = value
+			}
+			if names, ok := value.([]string); ok {
+				value = strings.Join(names, ", ")
 			}
 			gui.Advanced[key] = value
 		}

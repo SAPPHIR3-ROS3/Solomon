@@ -124,6 +124,7 @@ type Root struct {
 	ShowThinking                 bool                            `toml:"show_thinking"`
 	Anonymize                    bool                            `toml:"anonymize,omitempty"`
 	Tools                        Tools                           `toml:"tools,omitempty"`
+	Sandbox                      Sandbox                         `toml:"sandbox,omitempty"`
 	ShowUsageStats               *bool                           `toml:"show_usage_stats"`
 	ResponseLanguage             string                          `toml:"response_language"`
 	CompactionThresholdTokens    int64                           `toml:"compaction_threshold_tokens"`

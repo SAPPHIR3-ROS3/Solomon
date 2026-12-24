@@ -50,7 +50,7 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 	if real := sandboxHome(policy); real != "" {
 		home = real
 	}
-	cmd.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "HOME=" + home, "TMPDIR=" + scratch, "TMPPREFIX=" + filepath.Join(scratch, "zsh")}
+	cmd.Env = []string{"PATH=" + sandboxPath([]string{"/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"}, roots, policy.Backend), "HOME=" + home, "TMPDIR=" + scratch, "TMPPREFIX=" + filepath.Join(scratch, "zsh")}
 	for _, root := range roots {
 		profile += fmt.Sprintf("(allow file-read* file-write* (subpath %s))", strconv.Quote(root))
 	}

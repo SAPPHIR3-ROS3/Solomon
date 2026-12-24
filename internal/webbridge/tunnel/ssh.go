@@ -10,7 +10,11 @@ import (
 	"strings"
 )
 
-const ShimEnv = "SOLOMON_SSH_SHIM_DIR"
+const (
+	ShimEnv        = "SOLOMON_SSH_SHIM_DIR"
+	ShimDirPattern = shimDirPrefix + "*"
+	shimDirPrefix  = "solomon-ssh-"
+)
 
 var shimTools = []string{"ssh", "scp", "sftp"}
 
@@ -58,7 +62,7 @@ func findTool(tool string) (string, error) {
 		names = []string{tool + ".exe", tool}
 	}
 	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
-		if dir == "" || sameDir(filepath.Clean(dir), skip) {
+		if dir == "" || sameDir(filepath.Clean(dir), skip) || strings.HasPrefix(filepath.Base(dir), shimDirPrefix) {
 			continue
 		}
 		for _, name := range names {

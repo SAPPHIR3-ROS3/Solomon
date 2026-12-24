@@ -169,6 +169,38 @@ func TestManagedShellTunnel(t *testing.T) {
 	}
 }
 
+func TestSSHWrapperSkipsOuterManagedShell(t *testing.T) {
+	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
+		t.Skip("Unix SSH wrappers")
+	}
+	if _, err := exec.LookPath("ssh"); err != nil {
+		t.Skip("requires ssh")
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := os.Getenv("PATH")
+	for range 2 {
+		outer, err := os.MkdirTemp(t.TempDir(), tunnel.ShimDirPattern)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := tunnel.WriteShims(outer, executable); err != nil {
+			t.Fatal(err)
+		}
+		path = outer + string(os.PathListSeparator) + path
+		t.Setenv(tunnel.ShimEnv, outer)
+	}
+	t.Setenv("PATH", path)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	output, err := exec.CommandContext(ctx, "ssh", "-G", "solomon-test-host").CombinedOutput()
+	if err != nil || strings.Count(string(output), "web-connect") != 1 {
+		t.Fatalf("ssh through nested wrappers: %v\n%.500s", err, output)
+	}
+}
+
 func runTunnelChild(t *testing.T, targets string) {
 	parts := strings.Split(targets, ",")
 	tcpTarget, udpTarget, direct, uid := parts[0], parts[1], parts[2] == "true", parts[3]

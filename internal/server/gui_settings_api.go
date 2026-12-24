@@ -31,6 +31,10 @@ func handleGUISettings(w http.ResponseWriter, r *http.Request) {
 			writeAPIError(w, http.StatusBadRequest, err)
 			return
 		}
+		if _, ok := request.Advanced["sandbox.environment"]; ok && !interfaceRequest(r) {
+			writeAPIError(w, http.StatusForbidden, errors.New("sandbox variables can only be changed from the Solomon interface"))
+			return
+		}
 		gui, err := config.UpdateGUIPreferences(request)
 		if err != nil {
 			status := http.StatusInternalServerError

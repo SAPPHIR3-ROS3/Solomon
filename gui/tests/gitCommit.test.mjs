@@ -13,6 +13,7 @@ import { startDaemon } from "./support/daemon.mjs";
 const guiRoot = fileURLToPath(new URL("..", import.meta.url));
 const executablePath = process.env.SOLOMON_TEST_BROWSER || ["/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome"].find(existsSync);
 const projectID = "a".repeat(64);
+for (const key of ["GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"]) delete process.env[key];
 let fixture, entry, workspace, daemon, server, browser, url;
 const git = (...args) => execFileSync("git", ["-C", workspace, ...args], { encoding: "utf8" }).trim();
 before(async () => {

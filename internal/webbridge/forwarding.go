@@ -14,7 +14,7 @@ func configureForwarding(cmd *exec.Cmd, socksAddr, udpAddr, parent string, prepe
 	if err != nil {
 		return nil, err
 	}
-	dir, err := os.MkdirTemp(parent, "solomon-ssh-*")
+	dir, err := os.MkdirTemp(parent, tunnel.ShimDirPattern)
 	cleanup := func() {}
 	if err == nil {
 		cleanup = func() { _ = os.RemoveAll(dir) }

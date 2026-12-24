@@ -63,6 +63,16 @@ func validateGUIAdvancedSettings(patch map[string]json.RawMessage) error {
 			}
 			continue
 		}
+		if key == sandboxEnvironmentKey {
+			var names string
+			if string(raw) == "null" || json.Unmarshal(raw, &names) != nil {
+				return fmt.Errorf("%s requires a string", key)
+			}
+			if _, err := ParseSandboxEnvironment(names); err != nil {
+				return err
+			}
+			continue
+		}
 		if key == "install_layout" {
 			var layout string
 			if err := json.Unmarshal(raw, &layout); err != nil {
@@ -125,6 +135,7 @@ func guiAdvancedValues(root *Root) map[string]any {
 		"log_level":                   level,
 		"install_layout":              root.EffectiveInstallLayout(),
 		"helper_update":               root.EffectiveHelperUpdate(),
+		sandboxEnvironmentKey:         strings.Join(root.Sandbox.Environment, ", "),
 		"server_port":                 root.EffectiveServerPort(),
 		"server.dev_mode":             root.Server.DevMode != nil && *root.Server.DevMode,
 		"server.dev_directory":        root.Server.DevDirectory,

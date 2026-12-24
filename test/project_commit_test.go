@@ -11,7 +11,18 @@ import (
 	"testing"
 )
 
+func clearGitIdentityEnvironment(t *testing.T) {
+	t.Helper()
+	for _, key := range []string{"GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"} {
+		t.Setenv(key, "")
+		if err := os.Unsetenv(key); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestProjectCommitStagedOnlyAndFailures(t *testing.T) {
+	clearGitIdentityEnvironment(t)
 	root := t.TempDir()
 	git := func(args ...string) string {
 		t.Helper()

@@ -21,7 +21,7 @@ web = "ask-new-sites"
 usage = "ask-execution"
 ```
 
-- `files` accepts `none`, `workspace`, `user`, or `system`. The composer can request a level up to the daemon maximum for the next turn. The daemon rejects unknown levels and requests above the maximum. Files attached to a chat are always available to its tools and sandboxed commands. Your home directory and its configuration (Git, GitHub CLI, SSH) are passed to sandboxed commands only at `user` or `system`.
+- `files` accepts `none`, `workspace`, `user`, or `system`. The composer can request a level up to the daemon maximum for the next turn. The daemon rejects unknown levels and requests above the maximum. Files attached to a chat are always available to its tools and sandboxed commands. Your home directory and its configuration (Git, GitHub CLI, SSH) are passed to sandboxed commands only at `user` or `system`. Your Git name and email are the exception: commits can use them at every level. Tools installed there, such as Node.js in `~/.local/bin`, are also available only at those levels.
 - `web` accepts `none`, `ask`, `ask-new-links`, or `open`. The stored value `ask-new-sites` is read as `ask-new-links`.
 - `usage` accepts `read-only`, `ask`, `ask-execution`, or `full`.
 
@@ -67,6 +67,7 @@ Solomon Desktop uses the same helper from **Settings → Access → Permissions*
 | `[tools].cursor_internal_tools` | **Deprecated** — always normalized to `false`; `/cursortools off` confirms; see [Cursor integration](#cursor-integration-tool-execution) |
 | `response_language` | Reply language; when empty, follows the system language (English if it cannot be detected) |
 | `compaction_threshold_tokens` | Auto compaction threshold |
+| `sandbox.environment` | Names of extra environment variables that sandboxed commands can read, for example `["GH_TOKEN"]`. Agents can see their values. Locale, time zone, editor and toolchain directories are always passed (default empty) |
 | `tool_output.max_bytes`, `tool_output.max_lines` | Tool result truncation before LLM (defaults 65536 / 2048) |
 | `tool_output.compress` | Shorten long logs, searches and JSON lists for the model, and cut older outputs as the context grows (default `true`) |
 | `web_search_engine` | Default engine for the **`webSearch`** tool and native `fetchWeb` backend selection (omit for `duckduckgo`) |

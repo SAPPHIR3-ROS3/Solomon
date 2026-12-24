@@ -29,14 +29,21 @@ func (a *chatAPI) webAccessRequestAllowed(w http.ResponseWriter, r *http.Request
 		writeAPIError(w, http.StatusForbidden, fmt.Errorf("invalid local web approval credentials"))
 		return false
 	}
-	parsed, err := url.Parse(origin)
-	sameOrigin := err == nil && strings.EqualFold(parsed.Host, r.Host)
-	if !terminalOriginAllowed(r) || (origin != "" && !sameOrigin && !isDesktopOrigin(origin)) ||
-		(r.Method != http.MethodGet && origin == "") {
+	if !interfaceRequest(r) {
 		writeAPIError(w, http.StatusForbidden, fmt.Errorf("web permissions require a Solomon UI request"))
 		return false
 	}
 	return true
+}
+
+func interfaceRequest(r *http.Request) bool {
+	origin := strings.TrimSpace(r.Header.Get("Origin"))
+	if origin == "" {
+		return r.Method == http.MethodGet && terminalOriginAllowed(r)
+	}
+	parsed, err := url.Parse(origin)
+	sameOrigin := err == nil && strings.EqualFold(parsed.Host, r.Host)
+	return terminalOriginAllowed(r) && (sameOrigin || isDesktopOrigin(origin))
 }
 
 func (a *chatAPI) handleWebPending(w http.ResponseWriter, r *http.Request) {

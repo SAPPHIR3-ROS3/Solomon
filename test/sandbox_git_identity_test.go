@@ -92,3 +92,41 @@ func TestSandboxGitCommitsNeverGuessTheAccountName(t *testing.T) {
 		t.Fatalf("unexpected failure: %s", out)
 	}
 }
+
+func TestSandboxGitAlwaysHasAnIdentityAndKeepsEachRepository(t *testing.T) {
+	requireSandboxGit(t)
+	home, custom := t.TempDir(), filepath.Join(t.TempDir(), "custom")
+	config := "[user]\n\tname = Global \\\"Quoted\\\" # tag\n\temail = global@example.com\n"
+	config = strings.Replace(config, "Global", "\"Global", 1)
+	config = strings.Replace(config, "# tag", "# tag\"", 1)
+	for _, path := range []string{filepath.Join(home, ".gitconfig"), custom} {
+		if err := os.WriteFile(path, []byte(config), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("HOME", home)
+	clearGitIdentityEnvironment(t)
+	const global = `Global "Quoted" # tag <global@example.com>`
+	command := "git add file && git commit -qm first && git log -1 --format='%an <%ae>' && git init -q other && cd other && git commit -q --allow-empty -m second && git log -1 --format='%an <%ae>' && git config user.name Local && git commit -q --allow-empty -m third && git log -1 --format='%an <%ae>|%cn'"
+	want := global + "\n" + global + "\nLocal <global@example.com>|Local"
+	for _, source := range []string{"home", "custom", "environment"} {
+		for _, files := range []string{"workspace", "user", "system"} {
+			t.Run(source+"/"+files, func(t *testing.T) {
+				t.Setenv("GIT_CONFIG_GLOBAL", custom)
+				switch source {
+				case "home":
+					if err := os.Unsetenv("GIT_CONFIG_GLOBAL"); err != nil {
+						t.Fatal(err)
+					}
+				case "environment":
+					t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+					t.Setenv("GIT_AUTHOR_NAME", `Global "Quoted" # tag`)
+					t.Setenv("GIT_AUTHOR_EMAIL", "global@example.com")
+				}
+				if out := sandboxShell(t, sandboxGitRepo(t, nil), files, command); out != want {
+					t.Fatalf("identities %q, want %q", out, want)
+				}
+			})
+		}
+	}
+}

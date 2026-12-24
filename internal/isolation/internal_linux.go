@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 )
 
 func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket string) (func(), error) {
@@ -19,7 +20,8 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 	if real := sandboxHome(policy); real != "" {
 		home = real
 	}
-	args := []string{"--die-with-parent", "--new-session", "--unshare-all", "--cap-drop", "ALL", "--clearenv", "--setenv", "PATH", "/tmp/solomon-tools:/usr/local/bin:/usr/bin:/bin", "--setenv", "HOME", home, "--tmpfs", "/"}
+	args := []string{"--die-with-parent", "--new-session", "--unshare-all", "--cap-drop", "ALL", "--tmpfs", "/"}
+	environment := map[string]string{"PATH": linuxSandboxPath(roots, policy.Backend), "HOME": home}
 	if webbridge.DirectApproved(ctx) {
 		args = append(args, "--share-net")
 	}
@@ -32,7 +34,7 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 	if system {
 		args = append(args, "--bind", "/", "/")
 	} else {
-		for _, path := range []string{"/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc"} {
+		for _, path := range linuxSystemRoots {
 			if _, err := os.Stat(path); err == nil {
 				args = append(args, "--ro-bind", path, path)
 			}
@@ -65,7 +67,8 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 	}
 
 	if socket != "" {
-		args = append(args, "--ro-bind", filepath.Dir(socket), filepath.Dir(socket), "--setenv", "SOLOMON_WEB_SOCKET", socket)
+		args = append(args, "--ro-bind", filepath.Dir(socket), filepath.Dir(socket))
+		environment["SOLOMON_WEB_SOCKET"] = socket
 	}
 	if executable, err := childproc.Executable(); err == nil {
 		args = append(args, "--ro-bind", executable, "/tmp/solomon-tools/solomon")
@@ -74,7 +77,15 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 		args = append(args, "--dir", cmd.Dir)
 	}
 	for key, value := range policy.Environment {
-		args = append(args, "--setenv", key, value)
+		environment[key] = value
+	}
+	cmd.Env = []string{}
+	for key, value := range environment {
+		if strings.HasPrefix(key, "LD_") || key == "GLIBC_TUNABLES" {
+			args = append(args, "--setenv", key, value)
+			continue
+		}
+		cmd.Env = append(cmd.Env, key+"="+value)
 	}
 	args = append(args, "--chdir", cmd.Dir, "--")
 	if socket != "" {
@@ -82,7 +93,6 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 	}
 	args = append(args, cmd.Path)
 	args = append(args, cmd.Args[1:]...)
-	cmd.Env = []string{"PATH=/usr/bin:/bin"}
 	return nil, replace(cmd, "bwrap", args)
 }
 

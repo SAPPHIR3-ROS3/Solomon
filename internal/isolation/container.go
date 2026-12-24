@@ -29,7 +29,7 @@ func container(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket s
 	if webbridge.DirectApproved(ctx) {
 		network = "--network=bridge"
 	}
-	args := []string{"run", "--rm", "--interactive", "--pull=never", "--name", name, network, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=4096", "--tmpfs", "/tmp:rw,nosuid,nodev", "--tmpfs", "/run:rw,nosuid,nodev", "--workdir", cmd.Dir, "--env", "HOME=" + containerHome(policy), "--env", "PATH=/tmp/solomon-tools:/usr/local/bin:/usr/bin:/bin"}
+	args := []string{"run", "--rm", "--interactive", "--pull=never", "--name", name, network, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=4096", "--tmpfs", "/tmp:rw,nosuid,nodev", "--tmpfs", "/run:rw,nosuid,nodev", "--workdir", cmd.Dir, "--env", "HOME=" + containerHome(policy), "--env", "PATH=" + linuxSandboxPath(roots, policy.Backend)}
 	if runtime.GOOS != "windows" {
 		if policy.Backend == "podman" {
 			args = append(args, "--userns=keep-id")
@@ -48,7 +48,7 @@ func container(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket s
 		return nil
 	}
 	if runtime.GOOS == "linux" {
-		for _, path := range []string{"/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc"} {
+		for _, path := range linuxSystemRoots {
 			if _, err := os.Stat(path); err == nil {
 				if err := bind(path, path, true); err != nil {
 					return err

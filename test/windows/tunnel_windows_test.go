@@ -58,3 +58,34 @@ func TestWindowsSandboxTunnel(t *testing.T) {
 		t.Fatalf("sandbox tunnel: %v: %s", err, out)
 	}
 }
+
+func TestWindowsSSHWrapperSkipsOuterShell(t *testing.T) {
+	if _, err := exec.LookPath("ssh.exe"); err != nil {
+		t.Skip("requires ssh")
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := os.Getenv("PATH")
+	for range 2 {
+		outer, err := os.MkdirTemp(t.TempDir(), tunnel.ShimDirPattern)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := tunnel.WriteShims(outer, executable); err != nil {
+			t.Fatal(err)
+		}
+		path = outer + string(os.PathListSeparator) + path
+		t.Setenv(tunnel.ShimEnv, outer)
+	}
+	t.Setenv("PATH", path)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "ssh", "-G", "solomon-test-host")
+	cmd.WaitDelay = time.Second
+	output, err := cmd.CombinedOutput()
+	if err != nil || strings.Count(string(output), "web-connect") != 1 {
+		t.Fatalf("ssh through nested wrappers: %v\n%.500s", err, output)
+	}
+}
