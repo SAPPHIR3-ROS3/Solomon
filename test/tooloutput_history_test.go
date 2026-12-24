@@ -143,6 +143,36 @@ func TestHistoryCutSkipsWhatMustStay(t *testing.T) {
 	}
 }
 
+func TestHistoryCutWarnsAboutOldFileContents(t *testing.T) {
+	setSolomonHome(t, t.TempDir())
+	svc := testToolOutputService(tooloutput.DefaultLimits())
+	text := jobLog(200, "file")
+	orchestrated := func(name string) string {
+		return capabilityJSON(t, map[string]any{"output": text, "sdk_tool_calls": []map[string]any{{"name": "shell"}, {"name": name}}})
+	}
+	for name, test := range map[string]struct {
+		tool, payload string
+		want          bool
+	}{
+		"direct read":      {"readFile", capabilityJSON(t, map[string]string{"content": text}), true},
+		"read in a script": {"orchestrate", orchestrated("readFile"), true},
+		"script, no read":  {"orchestrate", orchestrated("find"), false},
+		"shell":            {"shell", capabilityJSON(t, map[string]string{"output": text}), false},
+	} {
+		messages := []chatstore.Message{
+			{Role: "assistant", ToolCalls: []chatstore.ToolCall{{ID: "a", Name: test.tool, Arguments: "{}"}}},
+			chatstore.ToolResultMessage("a", test.payload, ""),
+		}
+		cut := svc.CutHistory(messages, "compress-chat", 1)[1]
+		if cut == "" || strings.Contains(cut, "read the files again") != test.want {
+			t.Errorf("%s: %q", name, cut)
+		}
+		if saved := savedOriginals(t, cut); len(saved) != 1 || saved[0] != text {
+			t.Errorf("%s: the original cannot be reopened", name)
+		}
+	}
+}
+
 func TestHistoryCutReusesTheTruncatedOriginal(t *testing.T) {
 	setSolomonHome(t, t.TempDir())
 	svc := testToolOutputService(tooloutput.Limits{MaxBytes: 40000, MaxLines: 100})

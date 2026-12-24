@@ -140,13 +140,13 @@ Subchat persistence: [Sessions and storage](sessions-and-storage.md).
 
 ## Tool output limits
 
-After each tool returns, `applyToolOutput` (via [`internal/tooloutput/`](../../internal/tooloutput/)) serializes the result and, when it exceeds configured **byte** or **line** thresholds (defaults: 64 KiB, 2048 lines), returns a `---TRUNCATED---` block with `full output at <path>` and writes the full payload to `projects/<project-id>/temp/`. `readFile` reopens a spill only for the chat that produced it, including after a restart or a chat rename. Spills are removed with their chat or after 30 days. Nested `sdk_tool_calls` never count towards the `orchestrate` limits. Optional overrides: `[tool_output]` in `config.toml`. `readFile` accepts optional `startLine` / `endLine` (1-based) for line-range reads before truncation runs. Details: [Supporting packages — Tool output spill](supporting-packages.md#tool-output-spill). Tests: [`test/tooloutput_test.go`](../../test/tooloutput_test.go).
+After each tool returns, `applyToolOutput` (via [`internal/tooloutput/`](../../internal/tooloutput/)) serializes the result and, when it exceeds configured **byte** or **line** thresholds (defaults: 64 KiB, 2048 lines), returns a `---TRUNCATED---` block with `full output at <path>` and writes the full payload to `projects/<project-id>/temp/`. `readFile` reopens a spill only for the chat that produced it, including after a restart or a chat rename. Spills are removed with their chat. Nested `sdk_tool_calls` never count towards the `orchestrate` limits. Optional overrides: `[tool_output]` in `config.toml`. `readFile` accepts optional `startLine` / `endLine` (1-based) for line-range reads before truncation runs. Details: [Supporting packages — Tool output spill](supporting-packages.md#tool-output-spill). Tests: [`test/tooloutput_test.go`](../../test/tooloutput_test.go).
 
 ## Tool output compression
 
 Unless `tool_output.compress` is `false`, `applyToolOutput` also asks `tooloutput.Service.Compress` for a shorter version. `Message.Content` keeps what the user sees; the shorter version goes to `Message.APIContent`. Compression runs before truncation, so an output above the limits can still reach the model in short form.
 
-[`internal/compression`](../../internal/compression/) recognizes three kinds of text and leaves the rest alone:
+[`internal/compression`](../../internal/compression/) recognizes three kinds of text and leaves the rest alone. Its algorithms are ported from [Headroom](https://github.com/headroomlabs-ai/headroom) (Apache-2.0); the [notice](../../internal/compression/NOTICE) lists the ported parts and the changes:
 
 | Kind | From | What stays |
 |---|---|---|
@@ -159,7 +159,7 @@ Unless `tool_output.compress` is `false`, `applyToolOutput` also asks `tooloutpu
 - For `orchestrate`, each long SDK result found verbatim in the output is compressed on its own. Text from `readFile` is never compressed.
 - `tool output compressed`, `tool history cut` and `tool original reopened` log entries carry the sizes, the ranking variant and the reopened paths.
 
-**History cuts.** At 25, 50 and 75% of the compaction threshold, `tooloutput.Service.CutHistory` reduces the outputs that arrived since the previous cut to one line and a reference. It runs only when the model has finished without pending tool calls, or right before the next user message. `Message.CutLevel` marks the reduced results: their text never changes again, so the provider cache stays valid, and compaction starts over. `searchTools` and `loadSkill` results are never cut.
+**History cuts.** At 25, 50 and 75% of the compaction threshold, `tooloutput.Service.CutHistory` reduces the outputs that arrived since the previous cut to one line and a reference. When the output includes `readFile` results, the line says that they may be out of date and that the files must be read again. It runs only when the model has finished without pending tool calls, or right before the next user message. `Message.CutLevel` marks the reduced results: their text never changes again, so the provider cache stays valid, and compaction starts over. `searchTools` and `loadSkill` results are never cut.
 
 ## Found tools
 

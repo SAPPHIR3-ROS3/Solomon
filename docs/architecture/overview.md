@@ -57,7 +57,7 @@ Compared to IDE-hosted or vendor-locked CLIs, Solomon keeps backend and workspac
 | `internal/checkpoint/` | Checkpoint sequences and labels |
 | `internal/tooling/` | Legacy `<tool_calls>` XML parse/stream; shared invocation types |
 | `internal/tooloutput/` | Tool result truncation, compression, history cuts and spill to `temp/` |
-| `internal/compression/` | JSON, log and search compressors for tool results |
+| `internal/compression/` | JSON, log and search compressors for tool results, ported from [Headroom](../../internal/compression/NOTICE) |
 | `internal/atmention/` | `@` file/folder tags, short tags, picker scoring |
 | `internal/search/` | Web search backends for `webSearch` |
 | `internal/research/` | Asynchronous deep research engine and HTML report generation — [Deep research](research.md) |

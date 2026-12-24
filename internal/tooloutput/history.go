@@ -11,7 +11,10 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 )
 
-const cutSteps = 4
+const (
+	cutSteps     = 4
+	readFileNote = " File contents are as they were at that call; read the files again for their current version."
+)
 
 func NextCutLevel(messages []chatstore.Message, contextTokens, compactionThreshold int64) int {
 	if compactionThreshold <= 0 || contextTokens >= compactionThreshold {
@@ -95,8 +98,32 @@ func (s *Service) cutLine(payload, sessionID string, call chatstore.ToolCall) (s
 	if headline := compression.Headline(text); headline != "" && !strings.HasPrefix(text, TruncatedMarker) {
 		fmt.Fprintf(&line, ": %d lines, %d bytes, key line %q", lineCount(text), len(text), headline)
 	}
-	fmt.Fprintf(&line, ". Full output at %s (open it with readFile, not the shell)]", path)
+	fmt.Fprintf(&line, ". Full output at %s (open it with readFile, not the shell).", path)
+	if readsFiles(call.Name, payload) {
+		line.WriteString(readFileNote)
+	}
+	line.WriteString("]")
 	return line.String(), nil
+}
+
+func readsFiles(toolName, payload string) bool {
+	if toolName == "readFile" {
+		return true
+	}
+	var result struct {
+		Calls []struct {
+			Name string `json:"name"`
+		} `json:"sdk_tool_calls"`
+	}
+	if json.Unmarshal([]byte(payload), &result) != nil {
+		return false
+	}
+	for _, call := range result.Calls {
+		if call.Name == "readFile" {
+			return true
+		}
+	}
+	return false
 }
 
 func visibleOutput(payload string) (string, string) {

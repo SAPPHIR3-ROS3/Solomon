@@ -35,7 +35,7 @@ Map of `internal/` packages that support the REPL, tools, auth, and UX but are n
 |--------|---------|-----|
 | `tooling.ExtractToolInvocations`, `LegacyStreamWriter` | `tooling` | Legacy XML tool blocks; early stop at `</tool_calls>` |
 | `tooloutput.Service`, `applyToolOutput` | `tooloutput` | Truncation and spill from agent turn pipeline |
-| `compression.Compress`, `compression.Segments` | `compression` | Shorter JSON, log and search results for the model |
+| `compression.Compress`, `compression.Segments` | `compression` | Shorter JSON, log and search results for the model, ported from [Headroom](../../internal/compression/NOTICE) |
 | `search.Engine` implementations | `search` | Called from `web_search.go`; `internal` resolves to the runtime MCP router |
 | `webfetch.Fetcher` implementations | `webfetch` | Called from `fetch_web.go`; `internal` resolves to the runtime MCP fetch router |
 | `logging.Log`, `Configure` | `logging` | Startup in `main`, tool errors |
