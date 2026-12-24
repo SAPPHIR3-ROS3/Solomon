@@ -147,8 +147,21 @@ export type ProjectGitHistory = {
   isRepo: boolean;
 };
 
+export type ProjectCommitHook = {
+  content: string;
+  name: string;
+  path: string;
+  project: boolean;
+};
+
+export type ProjectCommitHooks = {
+  digest: string;
+  hooks: ProjectCommitHook[];
+};
+
 export type ProjectGitStatus = {
   changes: Record<string, string>;
+  commitHooks?: ProjectCommitHooks;
   isRepo: boolean;
   staged: Record<string, string>;
 };

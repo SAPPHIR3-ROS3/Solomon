@@ -377,8 +377,12 @@ func grantWindowsPaths(ctx context.Context, roots []string, workspace string, si
 	if sid != nil {
 		_ = addWindowsGrant(ctx, sid, grants, `\\.\NUL`, windows.GRANT_ACCESS, windows.FILE_GENERIC_READ|windows.FILE_GENERIC_WRITE)
 	}
+	git := ""
+	if workspace != "" {
+		git = LinkedGitDirectory(workspace)
+	}
 	for _, root := range roots {
-		if workspace != "" && strings.EqualFold(root, workspace) {
+		if workspace != "" && (strings.EqualFold(root, workspace) || root == git) {
 			capability, err := grantWindowsWorkspace(root, access)
 			if err != nil {
 				return nil, fmt.Errorf("authorize AppContainer workspace: %w", err)

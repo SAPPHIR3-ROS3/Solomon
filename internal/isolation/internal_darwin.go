@@ -74,6 +74,12 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 		}
 		profile += "(deny file-read* file-write* " + match + "))"
 	}
+	if root := solomonWorktree(policy.Root); root != "" && policy.Files != "none" {
+		profile += fmt.Sprintf("(allow file-read* file-write* (subpath %s))", strconv.Quote(root))
+		for parent := filepath.Dir(root); parent != filepath.Dir(parent); parent = filepath.Dir(parent) {
+			profile += fmt.Sprintf("(allow file-read-metadata (literal %s))", strconv.Quote(parent))
+		}
+	}
 	for _, path := range attachments {
 		profile += fmt.Sprintf("(allow file-read* file-write* (literal %s))", strconv.Quote(path))
 	}

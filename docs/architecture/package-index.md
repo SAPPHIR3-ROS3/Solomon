@@ -105,6 +105,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/pdfinspect/` | PDF analysis, rendering, extraction, and editing with embedded PDFium WebAssembly | [Native tools](native-tools.md) |
 | `internal/terminalmedia/` | Terminal media presentation, widget strips and carousel | [Image previews](../user-guide/image-previews.md) |
 | `internal/isolation/` | Native and OCI process isolation backends | [Usage permissions](usage.md) |
+| `internal/gitrun/` | Git commands of the daemon, without repository programs outside the sandbox | [Usage permissions](usage.md) |
 | `internal/usage/` | Usage levels and exact-action approvals | [Usage permissions](usage.md) |
 | `internal/approvalwait/` | Context hook that reports when a tool call is waiting for a user approval | [Usage permissions](usage.md) |
 | `internal/mcp/` | MCP client manager and OpenAI adapter | [MCP integration](mcp-integration.md) |
@@ -262,6 +263,7 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/fifolock/` | Support |
 | `internal/filechanges/` | Feature |
 | `internal/gitignore/` | Feature |
+| `internal/gitrun/` | Support |
 | `internal/imagegen/` | Feature |
 | `internal/videogen/` | Feature |
 | `internal/instructions/` | Feature |

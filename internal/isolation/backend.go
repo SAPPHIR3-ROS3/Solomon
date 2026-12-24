@@ -114,7 +114,7 @@ func withPowerShellProxy(script string) string {
 }
 
 func Available(ctx context.Context) []Backend {
-	result := []Backend{{Name: "internal", Available: internalAvailable()}}
+	result := []Backend{{Name: "internal", Available: InternalAvailable()}}
 	for _, name := range []string{"docker", "podman"} {
 		probe, cancel := context.WithTimeout(ctx, 3*time.Second)
 		_, err := childproc.CommandContext(probe, name, "info").Output()
@@ -241,7 +241,10 @@ func allowedRoots(policy usage.Policy) ([]string, error) {
 		}
 		result = append(result, abs)
 	}
-	return result, nil
+	if policy.Files == "none" {
+		return result, nil
+	}
+	return withGitDirectory(result, policy.Root), nil
 }
 
 func hiddenRoots() []string {
@@ -272,7 +275,7 @@ func replace(cmd *exec.Cmd, binary string, args []string) error {
 	return nil
 }
 
-func internalAvailable() bool {
+func InternalAvailable() bool {
 	binary := "bwrap"
 	if runtime.GOOS == "darwin" {
 		binary = "sandbox-exec"

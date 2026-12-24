@@ -2,7 +2,7 @@ package plan
 
 import (
 	"context"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/gitrun"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"path/filepath"
 	"strings"
@@ -31,8 +31,7 @@ func GitMetaFromRoot(projRoot string) GitMeta {
 }
 
 func gitOutput(dir string, args ...string) (string, error) {
-	cmd := childproc.Command("git", args...)
-	cmd.Dir = dir
+	cmd := gitrun.Read(context.Background(), dir, args...)
 	started := time.Now()
 	out, err := cmd.Output()
 	logging.ProcessFinished(context.Background(), cmd, "plan.git."+args[0], started, err)

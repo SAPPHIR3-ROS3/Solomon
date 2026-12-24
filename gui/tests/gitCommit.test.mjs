@@ -29,7 +29,7 @@ before(async () => {
   await writeFile(path.join(entry, "index.html"), '<div id="root"></div><script type="module" src="./entry.tsx"></script>');
   await writeFile(path.join(entry, "entry.tsx"), `
     import React from 'react'; import { createRoot } from 'react-dom/client';
-    import { GitHistoryView } from '/src/shell/RightSidePanel.tsx';
+    import '/src/styles.css'; import { GitHistoryView } from '/src/shell/RightSidePanel.tsx';
     import { fetchProjectGitHistory, fetchProjectGitStatus, PROJECT_GIT_STATUS_CHANGED_EVENT } from '/src/projects/projects.ts';
     const project = ${JSON.stringify({ id: projectID, name: "Test", path: workspace, chats: [], chatCount: 0 })};
     function Harness() {
@@ -41,7 +41,7 @@ before(async () => {
         void refresh(); window.addEventListener(PROJECT_GIT_STATUS_CHANGED_EVENT, refresh);
         return () => window.removeEventListener(PROJECT_GIT_STATUS_CHANGED_EVENT, refresh);
       }, []);
-      return <GitHistoryView project={project} error="" gitStatus={status} gitStatusError="" gitStatusLoading={loading} history={history} loading={loading} />;
+      return <GitHistoryView project={project} error="" gitStatus={status} gitStatusError="" gitStatusLoading={loading} history={history} loading={loading} onOpenFile={(entry) => { window.openedFile = entry.path; }} />;
     } createRoot(document.getElementById('root')).render(<Harness />);
   `);
   server = await createServer({ root: guiRoot, configFile: false, cacheDir: path.join(fixture, "browser"), plugins: [react()], server: { host: "127.0.0.1", port: 0, hmr: false, proxy: daemon.proxy } });
@@ -85,4 +85,44 @@ test("Commit UI displays Git failure and retains the message and staged changes"
     await page.waitForFunction(() => !document.querySelector('[aria-label="Commit message"]').disabled);
     assert.equal(git("rev-parse", "HEAD"), head); assert.equal(git("diff", "--cached", "--name-only"), "file.txt");
   } finally { await page.close(); }
+});
+test("Commit UI shows hooks that run outside the sandbox and runs only the reviewed version", async () => {
+  const hooks = path.join(fixture, "hooks"), hook = path.join(hooks, "pre-commit"), marker = path.join(fixture, "hook-ran");
+  const script = (body) => writeFile(hook, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+  await mkdir(hooks); await script("exit 0");
+  git("config", "user.name", "UI Commit Test"); git("config", "user.email", "ui@example.com"); git("config", "core.hooksPath", hooks);
+  await writeFile(path.join(workspace, "file.txt"), "hooked"); git("add", "file.txt"); const head = git("rev-parse", "HEAD");
+  const page = await browser.newPage({ viewport: { width: 340, height: 720 } });
+  try {
+    await page.goto(url);
+    const banner = page.getByRole("note", { name: "Commit hooks" });
+    await banner.getByText("Before commit · pre-commit").waitFor();
+    const input = await page.getByLabel("Commit message", { exact: true }).boundingBox(), notice = await banner.boundingBox(), submit = await page.getByRole("button", { name: "Commit", exact: true }).boundingBox();
+    assert.ok(input.y + input.height <= notice.y && notice.y + notice.height <= submit.y);
+    await banner.getByRole("button", { name: hook }).click();
+    assert.match(await banner.locator("pre").textContent(), /exit 0/);
+    if (process.env.SOLOMON_TEST_SCREENSHOT) await page.screenshot({ path: process.env.SOLOMON_TEST_SCREENSHOT });
+
+    await script(`echo ran > '${marker}'`);
+    await page.getByLabel("Commit message", { exact: true }).fill("hooked commit");
+    await page.getByRole("button", { name: "Commit", exact: true }).click();
+    assert.match(await page.getByRole("alert").textContent(), /changed after they were shown/);
+    assert.equal(git("rev-parse", "HEAD"), head); assert.equal(existsSync(marker), false);
+
+    await page.waitForFunction(() => !document.querySelector('[aria-label="Commit hooks"] pre'));
+    await banner.getByRole("button", { name: hook }).click();
+    assert.match(await banner.locator("pre").textContent(), /hook-ran/);
+    await page.getByRole("button", { name: "Commit", exact: true }).click();
+    await page.waitForFunction(() => document.querySelector('[aria-label="Commit message"]').value === "");
+    assert.equal(git("log", "-1", "--format=%s"), "hooked commit"); assert.equal(existsSync(marker), true);
+
+    await page.route("**/status", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...await response.json(), commitHooks: { digest: "x", hooks: [{ name: "post-commit", path: ".git/hooks/post-commit", project: true }] } } });
+    });
+    await page.reload();
+    await banner.getByText("After commit · post-commit").waitFor();
+    await banner.getByRole("button", { name: ".git/hooks/post-commit" }).click();
+    assert.equal(await page.evaluate(() => window.openedFile), ".git/hooks/post-commit");
+  } finally { await page.close(); git("config", "--unset", "core.hooksPath"); }
 });

@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/desktopgit"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/gitrun"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"net/http"
 	"os"
@@ -152,7 +152,7 @@ func (a *projectAPI) handleHomeCheckout(w http.ResponseWriter, r *http.Request) 
 func runGit(root string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	command := childproc.CommandContext(ctx, "git", append([]string{"-C", root}, args...)...)
+	command := gitrun.Read(ctx, root, args...)
 	configureManagedProcess(command)
 	started := time.Now()
 	output, err := command.Output()
@@ -164,6 +164,31 @@ func runGit(root string, args ...string) (string, error) {
 		return "", err
 	}
 	return strings.TrimSpace(string(output)), nil
+}
+
+func gitWorktreeChanges(root string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	return gitrun.WorktreeChanges(ctx, root)
+}
+
+func commitHooks(root string) *gitrun.HostHooks {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	hooks, err := gitrun.CommitHooks(ctx, root)
+	if err != nil && !errors.Is(err, gitrun.ErrRepositoryPrograms) {
+		logging.Diagnostic("commit hook discovery failed", map[string]any{"error": err.Error()})
+	}
+	return hooks
+}
+
+func writeGit(root string, args ...string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	started := time.Now()
+	err := gitrun.Write(ctx, root, args...)
+	logging.ProcessFinished(ctx, nil, "repository.write", started, err)
+	return err
 }
 
 func isGitWorkTree(root string) bool {
@@ -246,11 +271,11 @@ func gitStatus(root string) (apiProjectGitStatus, error) {
 	if !isGitWorkTree(root) {
 		return apiProjectGitStatus{Changes: map[string]string{}, Staged: map[string]string{}, IsRepo: false}, nil
 	}
-	staged, err := runGit(root, "diff", "--cached", "--name-status", "-z")
+	staged, err := runGit(root, "diff", "--cached", "--no-ext-diff", "--no-textconv", "--name-status", "-z")
 	if err != nil {
 		return apiProjectGitStatus{}, fmt.Errorf("read staged Git files: %w", err)
 	}
-	changes, err := runGit(root, "diff", "--name-status", "-z")
+	changes, err := gitWorktreeChanges(root)
 	if err != nil {
 		return apiProjectGitStatus{}, fmt.Errorf("read changed Git files: %w", err)
 	}
@@ -265,7 +290,7 @@ func gitStatus(root string) (apiProjectGitStatus, error) {
 			changeMap[path] = "U"
 		}
 	}
-	return apiProjectGitStatus{Changes: changeMap, IsRepo: true, Staged: desktopgit.ParseStatus([]byte(staged))}, nil
+	return apiProjectGitStatus{Changes: changeMap, CommitHooks: commitHooks(root), IsRepo: true, Staged: desktopgit.ParseStatus([]byte(staged))}, nil
 }
 
 func stageGitPaths(root string, paths []string) (apiProjectGitStatus, error) {
@@ -299,7 +324,7 @@ func applyGitIndex(root string, command, paths []string, action string) (apiProj
 	if len(args) == len(command) {
 		return apiProjectGitStatus{}, fmt.Errorf("no paths to update")
 	}
-	if _, err := runGit(root, args...); err != nil {
+	if err := writeGit(root, args...); err != nil {
 		return apiProjectGitStatus{}, fmt.Errorf("%s: %w", action, err)
 	}
 	return gitStatus(root)
@@ -344,7 +369,7 @@ func checkoutGitBranch(root, branch string) (apiProjectBranches, error) {
 		return apiProjectBranches{}, errors.New("branch not found")
 	}
 	if branch != info.Current {
-		if _, err := runGit(root, "checkout", branch); err != nil {
+		if err := writeGit(root, "checkout", branch); err != nil {
 			return apiProjectBranches{}, fmt.Errorf("checkout branch: %w", err)
 		}
 	}

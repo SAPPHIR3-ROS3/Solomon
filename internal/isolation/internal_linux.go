@@ -43,6 +43,11 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 	args = append(args, "--tmpfs", "/tmp", "--tmpfs", "/run", "--proc", "/proc", "--dev", "/dev")
 	if system && policy.Root != "/" {
 		args = append(args, "--bind", policy.Root, policy.Root)
+		for _, root := range roots {
+			if root != "/" {
+				args = append(args, "--bind", root, root)
+			}
+		}
 	}
 	if !system {
 		for _, root := range roots {
@@ -57,6 +62,9 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 				args = append(args, "--ro-bind", "/dev/null", root)
 			}
 		}
+	}
+	if root := solomonWorktree(policy.Root); root != "" && policy.Files != "none" {
+		args = append(args, "--bind", root, root)
 	}
 	attachments, err := attachmentPaths(policy.Allowed)
 	if err != nil {

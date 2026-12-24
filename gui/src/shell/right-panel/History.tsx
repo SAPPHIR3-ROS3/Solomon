@@ -1,5 +1,6 @@
 import { type CSSProperties, type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from "react";
-import { fetchProjectGitHistory, PROJECT_GIT_BRANCH_CHANGED_EVENT, commitProjectChanges, checkoutProjectBranch, fetchProjectBranches, stageProjectChanges, unstageProjectChanges, type Project, type ProjectDirectoryEntry, type ProjectGitHistory, type ProjectGitStatus } from "../../projects/projects";
+import { fetchProjectGitHistory, PROJECT_GIT_BRANCH_CHANGED_EVENT, PROJECT_GIT_STATUS_CHANGED_EVENT, commitProjectChanges, checkoutProjectBranch, fetchProjectBranches, stageProjectChanges, unstageProjectChanges, type Project, type ProjectDirectoryEntry, type ProjectGitHistory, type ProjectGitStatus } from "../../projects/projects";
+import { CommitHooks } from "./CommitHooks";
 import { FileEntries } from "./Files";
 import { IndexMark, CloudIcon, HistoryChevronIcon } from "./icons";
 import { gitHistoryLanes, gitHistoryConnectionPath, gitHistoryReference, gitHistoryLaneColors, gitCommitDate } from "./graph";
@@ -164,7 +165,7 @@ export function GitHistoryView({ error, gitStatus, gitStatusError, gitStatusLoad
     setCommitting(true);
     setCommitError("");
     try {
-      await commitProjectChanges(projectID, commitMessage);
+      await commitProjectChanges(projectID, commitMessage, gitStatus.commitHooks?.digest);
       if (currentProjectID.current !== projectID) return;
       setCommitMessage("");
       try {
@@ -175,6 +176,7 @@ export function GitHistoryView({ error, gitStatus, gitStatusError, gitStatusLoad
       }
     } catch (error) {
       if (currentProjectID.current === projectID) setCommitError(error instanceof Error ? error.message : "Unable to commit staged changes.");
+      window.dispatchEvent(new CustomEvent(PROJECT_GIT_STATUS_CHANGED_EVENT, { detail: { projectID } }));
     } finally {
       commitPending.current = false;
       setCommitting(false);
@@ -212,6 +214,7 @@ export function GitHistoryView({ error, gitStatus, gitStatusError, gitStatusLoad
       </div>
       {!readOnly ? <div aria-label="Create commit" className="right-side-panel-history-commit-form">
         <input aria-label="Commit message" disabled={committing} onChange={(event) => setCommitMessage(event.target.value)} placeholder="Commit message" type="text" value={commitMessage} />
+        {gitStatus.commitHooks ? <CommitHooks hooks={gitStatus.commitHooks.hooks} key={gitStatus.commitHooks.digest} onOpenFile={onOpenFile} /> : null}
         <button disabled={!project || !gitStatus.isRepo || gitStatusLoading || !stagedCount || !commitMessage.trim() || committing || staging || branchLoading} onClick={() => void commitChanges()} title="Commit staged changes" type="button">{committing ? "Committing…" : "Commit"}</button>
       </div> : null}
       <div aria-label="Changed files" className="right-side-panel-history-list">

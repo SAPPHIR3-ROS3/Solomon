@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/desktopgit"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/gitrun"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming/broker"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/project"
@@ -58,9 +59,10 @@ type apiProjectGitHistory struct {
 }
 
 type apiProjectGitStatus struct {
-	Staged  map[string]string `json:"staged"`
-	Changes map[string]string `json:"changes"`
-	IsRepo  bool              `json:"isRepo"`
+	Staged      map[string]string `json:"staged"`
+	Changes     map[string]string `json:"changes"`
+	IsRepo      bool              `json:"isRepo"`
+	CommitHooks *gitrun.HostHooks `json:"commitHooks,omitempty"`
 }
 
 type apiProjectRemovalInfo struct {

@@ -1,12 +1,13 @@
 package repl
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/gitrun"
 )
 
 type gitBranchCacheEntry struct {
@@ -50,7 +51,7 @@ func cachedGitBranch(dir string) string {
 }
 
 func gitBranchQuick(dir string) string {
-	c := childproc.Command("git", "-C", dir, "branch", "--show-current")
+	c := gitrun.Read(context.Background(), dir, "branch", "--show-current")
 	out, err := c.Output()
 	if err != nil {
 		return ""

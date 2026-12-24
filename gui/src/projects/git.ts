@@ -35,9 +35,9 @@ export async function fetchProjectGitStatus(projectID: string, signal?: AbortSig
   return projectGitStatusFromPayload(await getGitJSON(projectPath(projectID, "status"), "Unable to read project Git status", signal));
 }
 
-export async function commitProjectChanges(projectID: string, message: string): Promise<void> {
+export async function commitProjectChanges(projectID: string, message: string, hooks = ""): Promise<void> {
   const response = await fetch(await serverEndpoint(projectPath(projectID, "commit")), {
-    body: JSON.stringify({ message }),
+    body: JSON.stringify({ message, hooks }),
     headers: { "Content-Type": "application/json" },
     method: "POST",
   });
@@ -88,7 +88,7 @@ export function sameProjectGitStatus(left: ProjectGitStatus, right: ProjectGitSt
     const paths = Object.keys(first);
     return paths.length === Object.keys(second).length && paths.every((path) => first[path] === second[path]);
   };
-  return left.isRepo === right.isRepo && sameFiles(left.changes, right.changes) && sameFiles(left.staged, right.staged);
+  return left.isRepo === right.isRepo && left.commitHooks?.digest === right.commitHooks?.digest && sameFiles(left.changes, right.changes) && sameFiles(left.staged, right.staged);
 }
 
 export function sameProjectGitHistory(left: ProjectGitHistory, right: ProjectGitHistory): boolean {

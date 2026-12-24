@@ -1,4 +1,5 @@
 import type {
+  ProjectCommitHooks,
   Project,
   ProjectAtMentionSuggestion,
   ProjectBranches,
@@ -130,6 +131,15 @@ export function projectGitHistoryFromPayload(payload: unknown): ProjectGitHistor
   return { commits, current, isRepo };
 }
 
+function commitHooksFromPayload(payload: unknown): ProjectCommitHooks | undefined {
+  if (!payload || typeof payload !== "object" || !("digest" in payload) || typeof payload.digest !== "string" || !("hooks" in payload) || !Array.isArray(payload.hooks)) return undefined;
+  const hooks = payload.hooks.flatMap((entry) => {
+    if (!entry || typeof entry !== "object" || typeof entry.name !== "string" || typeof entry.path !== "string") return [];
+    return [{ content: typeof entry.content === "string" ? entry.content : "", name: entry.name, path: entry.path, project: entry.project === true }];
+  });
+  return hooks.length ? { digest: payload.digest, hooks } : undefined;
+}
+
 export function projectGitStatusFromPayload(payload: unknown): ProjectGitStatus {
   if (!payload || typeof payload !== "object") {
     return { changes: {}, isRepo: false, staged: {} };
@@ -143,6 +153,7 @@ export function projectGitStatusFromPayload(payload: unknown): ProjectGitStatus 
   };
   return {
     changes: readStatusMap("changes" in payload ? payload.changes : null),
+    commitHooks: commitHooksFromPayload("commitHooks" in payload ? payload.commitHooks : null),
     isRepo: "isRepo" in payload && Boolean(payload.isRepo),
     staged: readStatusMap("staged" in payload ? payload.staged : null),
   };

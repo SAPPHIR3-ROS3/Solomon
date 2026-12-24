@@ -4,10 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/gitrun"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 )
@@ -15,6 +14,7 @@ import (
 func (a *projectAPI) handleProjectCommit(w http.ResponseWriter, r *http.Request, projectID string) {
 	var request struct {
 		Message string `json:"message"`
+		Hooks   string `json:"hooks"`
 	}
 	if err := decodeJSONBody(w, r, &request, 1<<20); err != nil {
 		writeAPIError(w, http.StatusBadRequest, err)
@@ -44,20 +44,14 @@ func (a *projectAPI) handleProjectCommit(w http.ResponseWriter, r *http.Request,
 	// Allow hooks/signing time to finish, independently of a client disconnect.
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	command := childproc.CommandContext(ctx, "git", "-C", root, "commit", "-m", message)
-	configureManagedProcess(command)
-	command.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
 	started := time.Now()
-	output, err := command.CombinedOutput()
-	logging.ProcessFinished(ctx, command, "repository.commit", started, err)
+	err = gitrun.Commit(ctx, root, message, request.Hooks)
+	logging.ProcessFinished(ctx, nil, "repository.commit", started, err)
 	if err != nil {
-		detail := strings.TrimSpace(string(output))
 		if ctx.Err() != nil {
-			detail = "commit timed out; check Git history before retrying"
-		} else if detail == "" {
-			detail = err.Error()
+			err = errors.New("commit timed out; check Git history before retrying")
 		}
-		writeAPIError(w, http.StatusConflict, fmt.Errorf("unable to commit staged changes: %s", detail))
+		writeAPIError(w, http.StatusConflict, fmt.Errorf("unable to commit staged changes: %w", err))
 		return
 	}
 	// A later refresh failure must not turn a successful commit into a failed

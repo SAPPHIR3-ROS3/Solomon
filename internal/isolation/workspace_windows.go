@@ -27,7 +27,7 @@ func windowsWorkspaceRoot(policy usage.Policy) string {
 		return ""
 	}
 	roots, err := allowedRoots(usage.Policy{Files: "workspace", Root: policy.Root})
-	if err != nil || len(roots) != 1 {
+	if err != nil || len(roots) == 0 {
 		return ""
 	}
 	return roots[0]
@@ -42,7 +42,7 @@ func PrepareWorkspace(root string) error {
 	if workspace == "" {
 		return fmt.Errorf("resolve workspace %q", root)
 	}
-	_, err := grantWindowsPaths(context.Background(), []string{workspace}, workspace, nil, nil)
+	_, err := grantWindowsPaths(context.Background(), withGitDirectory([]string{workspace}, workspace), workspace, nil, nil)
 	return err
 }
 

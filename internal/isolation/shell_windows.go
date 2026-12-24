@@ -67,7 +67,11 @@ func windowsShellRoots(policy usage.Policy, requested []string) ([]string, error
 		if !allowed {
 			return nil, fmt.Errorf("shell path %q is outside the Files policy", path)
 		}
+		worktree := solomonWorktree(policy.Root)
 		for _, hidden := range hiddenRoots() {
+			if worktree != "" && windowsPathWithin(worktree, real) {
+				break
+			}
 			protected, err := filepath.EvalSymlinks(hidden)
 			if err != nil && !os.IsNotExist(err) {
 				return nil, err

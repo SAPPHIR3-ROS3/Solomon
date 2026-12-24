@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/fifolock"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/gitrun"
 	"github.com/gofrs/flock"
 )
 
@@ -108,11 +108,11 @@ func WithFileChangeTrackingPaths(ctx context.Context, env *Env, paths []string, 
 	var committed []filechanges.Commit
 	headAfter := changeHead(ctx, env.ProjRoot)
 	if headAfter != "" && headAfter != headBefore && isToolCommit(ctx, env.ProjRoot, headAfter) {
-		args := []string{"-C", env.ProjRoot, "diff-tree", "--no-commit-id", "--relative", "--name-only", "-r", "-z", "--root", headAfter}
+		args := []string{"diff-tree", "--no-commit-id", "--relative", "--name-only", "-r", "-z", "--root", headAfter}
 		if headBefore != "" {
-			args = []string{"-C", env.ProjRoot, "diff", "--relative", "--name-only", "-z", headBefore, headAfter, "--", "."}
+			args = []string{"diff", "--no-ext-diff", "--no-textconv", "--relative", "--name-only", "-z", headBefore, headAfter, "--", "."}
 		}
-		if out, err := childproc.CommandContext(ctx, "git", args...).Output(); err == nil {
+		if out, err := gitrun.Read(ctx, env.ProjRoot, args...).Output(); err == nil {
 			for _, name := range strings.Split(string(out), "\x00") {
 				if name != "" {
 					committed = append(committed, committedChange(ctx, env.ProjRoot, headBefore, headAfter, name))
@@ -124,7 +124,7 @@ func WithFileChangeTrackingPaths(ctx context.Context, env *Env, paths []string, 
 	return result, runErr
 }
 func changeHead(ctx context.Context, root string) string {
-	out, err := childproc.CommandContext(ctx, "git", "-C", root, "rev-parse", "--verify", "HEAD").Output()
+	out, err := gitrun.Read(ctx, root, "rev-parse", "--verify", "HEAD").Output()
 	if err != nil {
 		return ""
 	}
@@ -132,13 +132,13 @@ func changeHead(ctx context.Context, root string) string {
 }
 
 func committedChange(ctx context.Context, root, before, after, name string) filechanges.Commit {
-	args := []string{"-C", root, "diff", "--no-ext-diff", "--no-textconv", "--unified=0", before, after, "--", name}
+	args := []string{"diff", "--no-ext-diff", "--no-textconv", "--unified=0", before, after, "--", name}
 	if before == "" {
-		args = []string{"-C", root, "show", "--format=", "--root", "--no-ext-diff", "--no-textconv", "--unified=0", after, "--", name}
+		args = []string{"show", "--format=", "--root", "--no-ext-diff", "--no-textconv", "--unified=0", after, "--", name}
 	}
-	patch, _ := childproc.CommandContext(ctx, "git", args...).Output()
-	prefix, _ := childproc.CommandContext(ctx, "git", "-C", root, "rev-parse", "--show-prefix").Output()
-	committed, commitErr := childproc.CommandContext(ctx, "git", "-C", root, "show", after+":"+strings.TrimSpace(string(prefix))+name).Output()
+	patch, _ := gitrun.Read(ctx, root, args...).Output()
+	prefix, _ := gitrun.Read(ctx, root, "rev-parse", "--show-prefix").Output()
+	committed, commitErr := gitrun.Read(ctx, root, "show", after+":"+strings.TrimSpace(string(prefix))+name).Output()
 	current, currentErr := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
 	clean := commitErr == nil && currentErr == nil && bytes.Equal(committed, current)
 	if commitErr != nil && os.IsNotExist(currentErr) {
@@ -149,7 +149,7 @@ func committedChange(ctx context.Context, root, before, after, name string) file
 
 // A checkout/reset also changes HEAD, but is not a commit made by this chat.
 func isToolCommit(ctx context.Context, root, head string) bool {
-	out, err := childproc.CommandContext(ctx, "git", "-C", root, "reflog", "show", "-1", "--format=%H%x00%gs", "HEAD").Output()
+	out, err := gitrun.Read(ctx, root, "reflog", "show", "-1", "--format=%H%x00%gs", "HEAD").Output()
 	if err != nil {
 		return false
 	}

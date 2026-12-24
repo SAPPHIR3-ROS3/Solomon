@@ -18,7 +18,14 @@ func ownNewFiles(token windows.Token) error {
 }
 
 func administratorRepositories(dir string) []string {
-	dir, err := filepath.EvalSymlinks(dir)
+	administrators, err := windows.CreateWellKnownSid(windows.WinBuiltinAdministratorsSid)
+	if err != nil {
+		return nil
+	}
+	if member, err := windows.Token(0).IsMember(administrators); err != nil || !member {
+		return nil
+	}
+	dir, err = filepath.EvalSymlinks(dir)
 	if err != nil {
 		return nil
 	}
