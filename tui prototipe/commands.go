@@ -75,6 +75,16 @@ func (m model) submitPrompt() (tea.Model, tea.Cmd) {
 	}
 	if fields := strings.Fields(prompt); len(fields) > 0 {
 		switch fields[0] {
+		case "/pin", "/unpin", "/swap":
+			expected := 2
+			if fields[0] == "/swap" {
+				expected = 3
+			}
+			if len(fields) != expected {
+				m.status = "Use /pin <ID>, /unpin <ID>, or /swap <ID> <ID>."
+				return m, nil
+			}
+			return m.requestSessions("", fields...)
 		case "/messages", "/copy", "/resend", "/delete-message":
 			return m.requestMessageAction(fields)
 		}

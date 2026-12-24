@@ -53,6 +53,7 @@ export type ProjectTokenStats = {
 export type Project = {
   chats: ProjectChatSummary[];
   chatsCollapsed?: boolean;
+  pinnedChats?: string[];
   id: string;
   name: string;
   path: string;

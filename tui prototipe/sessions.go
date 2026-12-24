@@ -5,6 +5,7 @@ import (
 	"fmt"
 	tea "github.com/charmbracelet/bubbletea"
 	"os"
+	"slices"
 	"solomon-tui-prototypes/daemon"
 	"strings"
 	"time"
@@ -14,11 +15,12 @@ type sessionsMsg struct {
 	generation            uint64
 	client                *daemon.Client
 	project, chat, status string
+	notice                string
 	messages              []message
 	err                   error
 }
 
-func (m model) requestSessions(id string) (tea.Model, tea.Cmd) {
+func (m model) requestSessions(id string, pinCommand ...string) (tea.Model, tea.Cmd) {
 	if m.backend.active || m.sessionLoading {
 		return m, nil
 	}
@@ -40,10 +42,23 @@ func (m model) requestSessions(id string) (tea.Model, tea.Cmd) {
 		if err != nil {
 			return result
 		}
+		if len(pinCommand) > 0 {
+			target := ""
+			if len(pinCommand) == 3 {
+				target = pinCommand[2]
+			}
+			result.err = c.ChangeChatPin(ctx, p.ID, strings.TrimPrefix(pinCommand[0], "/"), pinCommand[1], target)
+			result.notice = "Pinned chats updated. Use /sessions to see the order."
+			return result
+		}
 		if id == "" {
-			lines := []string{"Saved sessions", "Use /resume <chat ID> to open a session."}
+			lines := []string{"Saved sessions", "Use /resume <chat ID> to open a session.", "Use /pin <ID>, /unpin <ID>, or /swap <ID> <ID>."}
 			for _, chat := range p.Chats {
-				lines = append(lines, fmt.Sprintf("%s  %s", chat.ID, chat.Title))
+				label := chat.Title
+				if slices.Contains(p.PinnedChats, chat.ID) {
+					label = "[Pinned] " + label
+				}
+				lines = append(lines, fmt.Sprintf("%s  %s", chat.ID, label))
 			}
 			if len(p.Chats) == 0 {
 				lines = append(lines, "No saved sessions.")
@@ -79,6 +94,10 @@ func (m model) applySessions(result sessionsMsg) model {
 	m.sessionLoading = false
 	if result.err != nil {
 		m.status = cleanNotice(result.err)
+		return m
+	}
+	if result.notice != "" {
+		m.status = result.notice
 		return m
 	}
 	if result.chat == "" {

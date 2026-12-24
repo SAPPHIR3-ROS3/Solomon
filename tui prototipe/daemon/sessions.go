@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 )
@@ -58,6 +60,17 @@ func (c *Client) DeleteMessage(ctx context.Context, project, chat, id string) er
 		return strconv.ErrSyntax
 	}
 	resp, err := c.request(ctx, "DELETE", path+"/messages/"+id, nil, "")
+	if err != nil {
+		return err
+	}
+	return resp.Body.Close()
+}
+
+func (c *Client) ChangeChatPin(ctx context.Context, project, action, id, target string) error {
+	path := "/__solomon/projects/" + url.PathEscape(project) + "/chat-pins"
+	resp, err := c.request(ctx, http.MethodPost, path, map[string]string{
+		"action": action, "chatID": id, "target": target,
+	}, "")
 	if err != nil {
 		return err
 	}

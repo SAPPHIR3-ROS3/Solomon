@@ -15,10 +15,11 @@ import (
 )
 
 type Project struct {
-	Chats []Chat
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	Path  string `json:"path"`
+	PinnedChats []string
+	Chats       []Chat
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Path        string `json:"path"`
 }
 type Chat struct {
 	Status    string

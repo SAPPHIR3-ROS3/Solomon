@@ -113,6 +113,11 @@ func (a *chatAPI) handleProjectRoute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if len(parts) == 2 && parts[1] == "chat-pins" {
+		a.handleChatPins(w, r, projectID)
+		return
+	}
+
 	if len(parts) == 2 && parts[1] == "chats" {
 		a.handleChatCollection(w, r, projectID)
 		return
@@ -216,7 +221,7 @@ func (a *chatAPI) handlesProjectRoute(path string) bool {
 		return false
 	}
 	switch parts[1] {
-	case "at-mentions", "slash-commands", "commands", "chats", "subchats":
+	case "at-mentions", "slash-commands", "commands", "chats", "subchats", "chat-pins":
 		return true
 	default:
 		return false
@@ -306,7 +311,15 @@ func (a *chatAPI) loadProjectSidebarData(limit int) (apiProjectSidebar, error) {
 }
 
 func (a *chatAPI) projectInfo(root, id string, limit int) (apiProject, error) {
-	sessions, err := chatstore.ListSidebarSummaries(id, limit)
+	home, err := paths.SolomonHome()
+	if err != nil {
+		return apiProject{}, err
+	}
+	pinned, err := readChatPins(context.Background(), home, id)
+	if err != nil {
+		return apiProject{}, err
+	}
+	sessions, err := chatstore.ListSidebarSummaries(id, limit, pinned...)
 	if err != nil {
 		return apiProject{}, err
 	}
@@ -322,9 +335,6 @@ func (a *chatAPI) projectInfo(root, id string, limit int) (apiProject, error) {
 		}
 		chats = append(chats, apiChatSummary{ID: sess.ID, LastMessageAt: last, Title: title})
 	}
-	sort.SliceStable(chats, func(i, j int) bool {
-		return chats[i].LastMessageAt.After(chats[j].LastMessageAt)
-	})
 	count := len(chats)
 	var user, reasoning, response int64
 	if total, u, r, resp, statsErr := chatstore.ProjectWelcomeStats(id); statsErr == nil {
@@ -334,10 +344,6 @@ func (a *chatAPI) projectInfo(root, id string, limit int) (apiProject, error) {
 	if home, homeErr := os.UserHomeDir(); homeErr == nil && filepath.Clean(root) == filepath.Clean(home) {
 		name = "Home"
 	}
-	home, err := paths.SolomonHome()
-	if err != nil {
-		return apiProject{}, err
-	}
 	state, err := database.ReadFolderState(context.Background(), home, id, "chats")
 	if err != nil {
 		return apiProject{}, err
@@ -345,6 +351,7 @@ func (a *chatAPI) projectInfo(root, id string, limit int) (apiProject, error) {
 	return apiProject{
 		ChatsCollapsed: state != nil && state.RootCollapsed,
 		Chats:          chats,
+		PinnedChats:    pinned,
 		ID:             id,
 		Name:           name,
 		Path:           root,

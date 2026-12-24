@@ -1,3 +1,4 @@
+import { ChatPin, useChatPins, usePinDrag, visibleProjectChats } from "./sidebar/Pins";
 import { chatFolderOverrides, saveFolderState } from "../projects/folders";
 import { awaitingInputMarkers, type AwaitingInput } from "./sidebar/awaitingInput";
 import { ShowMoreChats } from "./ShowMoreChats";
@@ -82,6 +83,8 @@ export function SidePanel({
   const helperUpdate = useHelperUpdate();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [projects, setProjects] = useState<Project[]>(() => applyProjectChatActivity(getCachedProjectSidebarData()?.projects ?? []));
+  const pins = useChatPins((id, pinnedChats) => setProjects((items) => items.map((item) => item.id === id ? { ...item, pinnedChats } : item)));
+  const pinDrag = usePinDrag(pins.change);
   const [activeAgentChatIDs, setActiveAgentChatIDs] = useState<ReadonlySet<string>>(() => new Set());
   const [awaitingInput, setAwaitingInput] = useState<AwaitingInput[]>([]);
   const [projectContextMenu, setProjectContextMenu] = useState<ProjectContextMenu | null>(null);
@@ -317,7 +320,7 @@ export function SidePanel({
         {projects.map((project) => {
           const isProjectOpen = openProjectIds.has(project.id);
           const visibleChatCount = visibleChatCounts.get(project.id) ?? INITIAL_CHAT_LIMIT;
-          const visibleChats = [...project.chats].sort((left, right) => (Date.parse(right.lastMessageAt) || 0) - (Date.parse(left.lastMessageAt) || 0)).slice(0, visibleChatCount);
+          const visibleChats = visibleProjectChats(pinDrag.ordered(project), visibleChatCount);
           const remainingChatCount = Math.max(project.chatCount, project.chats.length) - visibleChats.length;
           const hasMoreChats = remainingChatCount > 0 && visibleChats.length < 10000;
           const markers = awaitingInputMarkers({ awaitingInput, focusedChatID, hasMoreChats, isProjectOpen, projectID: project.id, visibleChatIDs: visibleChats.map((chat) => chat.id) });
@@ -364,25 +367,32 @@ export function SidePanel({
               </div>
               {isProjectOpen ? (
                 <div className="side-panel-project-children">
-                  {visibleChats.map((chat) => (
-                    <ChatListButton
-                      chatID={chat.id}
-                      projectID={project.id}
-                      dateTime={chat.lastMessageAt}
-                      isWorking={streamingChatIDs?.has(chat.id) || activeAgentChatIDs.has(chat.id)}
-                      isAwaitingInput={markers.chatIDs.has(chat.id)}
-                      isUnreadCompleted={unreadCompletedChatIDs?.has(chat.id)}
-                      key={chat.id}
-                      onClick={() => onOpenProjectChat(project, chat.id)}
-                      onContextMenu={(event) => handleChatContextMenu(event, project.id, chat.id, chat.title)}
-                      onContextMenuKey={(event) => handleChatContextMenuKey(event, project.id, chat.id, chat.title)}
-                      onLongPress={(x, y) => { setProjectContextMenu(null); onOpenChatContextMenu(project.id, chat.id, chat.title, x, y); }}
-                      onSwipeDelete={() => onDeleteChat(project.id, chat.id, chat.title)}
-                      timeLabel={formatRelativeTime(chat.lastMessageAt)}
-                      timeTitle={`Last interaction: ${chat.lastMessageAt}`}
-                      title={chat.title}
-                    />
-                  ))}
+                  {visibleChats.map((chat) => {
+                    const pinned = project.pinnedChats?.includes(chat.id) ?? false;
+                    const timeLabel = formatRelativeTime(chat.lastMessageAt);
+                    return (
+                      <div key={chat.id} {...pinDrag.row(project.id, chat.id, pinned)}>
+                        <ChatListButton
+                          chatID={chat.id}
+                          projectID={project.id}
+                          dateTime={chat.lastMessageAt}
+                          isWorking={streamingChatIDs?.has(chat.id) || activeAgentChatIDs.has(chat.id)}
+                          isAwaitingInput={markers.chatIDs.has(chat.id)}
+                          isUnreadCompleted={unreadCompletedChatIDs?.has(chat.id)}
+                          onClick={() => onOpenProjectChat(project, chat.id)}
+                          onContextMenu={(event) => handleChatContextMenu(event, project.id, chat.id, chat.title)}
+                          onContextMenuKey={(event) => handleChatContextMenuKey(event, project.id, chat.id, chat.title)}
+                          onLongPress={(x, y) => { setProjectContextMenu(null); onOpenChatContextMenu(project.id, chat.id, chat.title, x, y); }}
+                          onSwipeDelete={() => onDeleteChat(project.id, chat.id, chat.title)}
+                          timeLabel={timeLabel}
+                          timeTitle={`Last interaction: ${chat.lastMessageAt}`}
+                          title={chat.title}
+                        />
+                        <ChatPin pinned={pinned} timeLabel={timeLabel}
+                          toggle={() => void pins.change(project.id, pinned ? "unpin" : "pin", chat.id)} />
+                      </div>
+                    );
+                  })}
                   {hasMoreChats ? (
                     <ShowMoreChats isAwaitingInput={markers.showMore} project={project} visible={visibleChats.length} step={INITIAL_CHAT_LIMIT}
                       onProjects={(items) => setProjects(applyProjectChatActivity(items))}
@@ -393,6 +403,7 @@ export function SidePanel({
             </section>
           );
         })}
+        {pins.error ? <div role="alert">{pins.error}</div> : null}
       </nav>
         <div aria-hidden="true" className="side-panel-project-scrollbar">
           {projectScrollThumb.isVisible ? (

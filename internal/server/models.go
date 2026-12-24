@@ -7,6 +7,7 @@ import (
 )
 
 type apiProject struct {
+	PinnedChats    []string         `json:"pinnedChats,omitempty"`
 	ChatsCollapsed bool             `json:"chatsCollapsed"`
 	Chats          []apiChatSummary `json:"chats"`
 	ID             string           `json:"id"`
