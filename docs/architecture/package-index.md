@@ -42,6 +42,8 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/guicustom/` | Local daemon client for chat-driven GUI customization without restarting sessions | [Local server](server.md#development-frontend) |
 | `internal/agent/slash/` | Slash command dispatch (`dispatch.go`) | [Skills and slash](skills-and-slash.md) |
 | `internal/agent/runtime/` | REPL, turns, session I/O, MCP init, Cursor hooks | [Runtime hub](runtime.md) |
+| `internal/agent/filelocks/` | Registry of the files that running agents reserve or edit | [Native tools](native-tools.md#file-locks-between-agents) |
+| `internal/agent/shellscope/` | Files that a shell command may change, read from its text | [Agent turn pipeline](agent-turn-pipeline.md#tool-call-batches) |
 | `internal/agent/subagent/` | Active subagent registry and lifecycle tracking | [Runtime hub](runtime.md) |
 | `internal/agent/runtime/btw/` | Transient `/btw` side questions and output buffering | [Agent turn pipeline](agent-turn-pipeline.md#btw-side-stream) |
 | `internal/agent/runtime/btw/input/` | Terminal acquisition for `/btw` listener input | [Agent turn pipeline](agent-turn-pipeline.md#btw-side-stream) |

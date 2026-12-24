@@ -45,7 +45,7 @@ func execExportMedia(ctx context.Context, env *Env, raw json.RawMessage) (any, e
 	for _, item := range items {
 		targets = append(targets, item.target)
 	}
-	return WithFileChangeTrackingPaths(ctx, env, targets, func() (any, error) {
+	return withFileEdit(ctx, env, targets, func() (any, error) {
 		files := make([]map[string]any, 0, len(items))
 		names := make([]string, 0, len(items))
 		for _, item := range items {

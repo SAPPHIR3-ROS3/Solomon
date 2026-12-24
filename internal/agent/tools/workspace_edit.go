@@ -32,7 +32,7 @@ func (q *languageQuery) apply(ctx context.Context, operations []session.Operatio
 	if !q.args.Apply || len(paths) == 0 {
 		return nil
 	}
-	_, err = WithFileChangeTrackingPaths(ctx, q.env, paths, func() (any, error) {
+	_, err = withFileEdit(ctx, q.env, paths, func() (any, error) {
 		return nil, applyWorkspaceEdit(q.env, operations)
 	})
 	q.applied = err == nil

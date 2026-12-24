@@ -12,6 +12,8 @@ func BuildDeferredToolDump() (string, error) {
 			b.addBlock(tool.Name, tool.Description, "stat(path, intent string)")
 		case "copyFile":
 			b.addBlock(tool.Name, tool.Description, "copyFile(path, destination, intent string)")
+		case "fileLock":
+			b.addBlock(tool.Name, tool.Description, "fileLock(action string, paths []string, waitSeconds int, intent string)")
 		case "parallel", "shared":
 			b.addBlock(tool.Name, tool.Description, tool.SDKCall)
 		}

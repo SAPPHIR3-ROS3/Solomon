@@ -40,7 +40,7 @@ func (r *Runtime) runUserShellLine(ctx context.Context, script string) error {
 	c.Stdin = os.Stdin
 	release := r.releaseTTYForSubprocess()
 	defer release()
-	_, err := tools.WithFileChangeTrackingPaths(ctx, r.toolEnv(tooling.Invocation{}), tools.ShellFileChangePaths(r.ProjRoot, script), func() (any, error) {
+	_, err := tools.WithShellChangeTracking(ctx, r.toolEnv(tooling.Invocation{}), script, func() (any, error) {
 		started := time.Now()
 		err := c.Run()
 		logging.ProcessFinished(ctx, c, "user.shell", started, err)

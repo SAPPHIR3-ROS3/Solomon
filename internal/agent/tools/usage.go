@@ -18,7 +18,7 @@ func checkUsage(ctx context.Context, env *Env, inv tooling.Invocation) error {
 		return checkSavedChatsUsage(ctx, env, inv)
 	}
 	switch inv.Name {
-	case "orchestrate", "searchTools", "readChat", "searchCompaction", "readFile", "readBigMedia", "listImageModels", "listVideoModels", "listWidgets", "stat", "find", "listDir", "tree", "readPDFPage", "readPDFPages", "analyzePDFFast", "analyzePDFFull", "searchInPDF", "docsRetrieval", "fetchWeb", "httpRequest", "webSearch", "researchStatus", "searchSkill", "loadSkill", "todoList", "checkPlan", "listSubAgents", "subagent", "switchMode", "buildPlan", "deepResearch", "cloakBrowser":
+	case "orchestrate", "searchTools", "readChat", "searchCompaction", "readFile", "readBigMedia", "listImageModels", "listVideoModels", "listWidgets", "stat", "fileLock", "find", "listDir", "tree", "readPDFPage", "readPDFPages", "analyzePDFFast", "analyzePDFFull", "searchInPDF", "docsRetrieval", "fetchWeb", "httpRequest", "webSearch", "researchStatus", "searchSkill", "loadSkill", "todoList", "checkPlan", "listSubAgents", "subagent", "switchMode", "buildPlan", "deepResearch", "cloakBrowser":
 		return nil
 	}
 	if inv.Name == "languageServer" {

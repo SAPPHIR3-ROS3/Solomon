@@ -27,7 +27,7 @@ func execExtractPDFImages(ctx context.Context, env *Env, raw json.RawMessage) (a
 	if err != nil {
 		return nil, err
 	}
-	return WithFileChangeTrackingPaths(ctx, env, []string{output}, func() (any, error) {
+	return withFileEdit(ctx, env, []string{output}, func() (any, error) {
 		stageBeforeEdit(env, output)
 		extracted, err := pdfinspect.ExtractImages(ctx, path, output, args.First, args.Last)
 		if err != nil {

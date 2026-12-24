@@ -3,6 +3,7 @@ package tools
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -13,6 +14,22 @@ type orchestrateCall struct {
 	Result    json.RawMessage `json:"result"`
 	Branch    *int            `json:"branch,omitempty"`
 	failure   string
+}
+
+func callNotices(calls []orchestrateCall) []string {
+	var notices []string
+	for _, call := range calls {
+		if call.Name != "editFile" && call.Name != "shell" && call.Name != "copyFile" {
+			continue
+		}
+		var result struct {
+			Notice string `json:"notice"`
+		}
+		if json.Unmarshal(call.Result, &result) == nil && result.Notice != "" && !slices.Contains(notices, result.Notice) {
+			notices = append(notices, result.Notice)
+		}
+	}
+	return notices
 }
 
 func orchestrationCallFailure(name string, result json.RawMessage, err error) string {

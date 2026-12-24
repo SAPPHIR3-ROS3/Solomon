@@ -119,6 +119,7 @@ func (r *Runtime) execTool(ctx context.Context, inv tooling.Invocation) (any, er
 	}
 	ctx = r.usageContext(r.webContext(ctx))
 	env := r.toolEnv(inv)
+	env.Agent = r.agentIdentity(ctx)
 	env.ParentToolCallID = inv.ToolCallID
 	return agenttools.Exec(ctx, env, r.Mode, inv)
 }

@@ -10,15 +10,16 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/shellscope"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/fifolock"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/gitrun"
 	"github.com/gofrs/flock"
 )
 
-// All Solomon shell/edit calls share the project lock, including calls from
-// chats where rendering is disabled. A snapshot can therefore only contain
-// changes made by the tool that owns the lock, not another Solomon chat.
+// Solomon edits and the shell commands that may write share this lock,
+// including calls from chats where rendering is disabled. Read-only commands
+// skip it. changeOwners separates tools that overlap past fileChangeLockWait.
 var fileChangeQueue fifolock.Mutex
 
 func WithFileChangeTracking(ctx context.Context, env *Env, run func() (any, error)) (any, error) {
@@ -31,8 +32,8 @@ func WithFileChangeTracking(ctx context.Context, env *Env, run func() (any, erro
 // fileChangeLockWait bounds how long a tool waits for exclusive tracking. The
 // lock is held for the whole tool, so a long shell command (a test suite, a
 // sleep while subagents work) would otherwise stall every other chat and
-// subagent until it ends. Past the wait the tool runs alongside it; the
-// change summaries of overlapping tools may then include each other's edits.
+// subagent until it ends. Past the wait the tool runs alongside it. Edits to
+// the same file stay exclusive through lockFiles.
 var fileChangeLockWait = 3 * time.Second
 
 // lockFileChanges serializes Solomon writers across chats, project roots
@@ -63,6 +64,29 @@ func lockFileChanges(ctx context.Context) (func(), error) {
 }
 
 func WithFileChangeTrackingPaths(ctx context.Context, env *Env, paths []string, run func() (any, error)) (any, error) {
+	return trackFileChanges(ctx, env, changeScope{paths: paths, exact: len(paths) > 0}, run)
+}
+
+func WithShellChangeTracking(ctx context.Context, env *Env, command string, run func() (any, error)) (any, error) {
+	if env == nil || env.ProjRoot == "" {
+		return run()
+	}
+	switch scope := shellscope.Analyze(env.ProjRoot, command); {
+	case scope.ReadOnly():
+		return run()
+	case scope.Unknown:
+		return trackFileChanges(ctx, env, changeScope{paths: ShellFileChangePaths(env.ProjRoot, command)}, run)
+	default:
+		return trackFileChanges(ctx, env, changeScope{paths: scope.Paths, exact: true}, run)
+	}
+}
+
+type changeScope struct {
+	paths []string
+	exact bool
+}
+
+func trackFileChanges(ctx context.Context, env *Env, scope changeScope, run func() (any, error)) (any, error) {
 	if env == nil || env.ProjRoot == "" {
 		return run()
 	}
@@ -72,12 +96,15 @@ func WithFileChangeTrackingPaths(ctx context.Context, env *Env, paths []string, 
 		return nil, err
 	}
 	defer release()
+	owner := claimChanges(env.ProjRoot, scope)
+	defer owner.release()
 	if env.RecordFileChanges == nil {
 		return run()
 	}
 	var before *filechanges.Snapshot
-	if env.Cfg == nil || env.Cfg.FileChangesEnabled() {
-		before, err = filechanges.CapturePaths(env.ProjRoot, paths)
+	commitsOnly := scope.exact && len(scope.paths) == 0
+	if !commitsOnly && (env.Cfg == nil || env.Cfg.FileChangesEnabled()) {
+		before, err = filechanges.CapturePaths(env.ProjRoot, scope.paths)
 		if err != nil && env.FileChangesError != nil {
 			env.FileChangesError(err)
 		}
@@ -89,7 +116,7 @@ func WithFileChangeTrackingPaths(ctx context.Context, env *Env, paths []string, 
 	result, runErr := run()
 	var changes []filechanges.Change
 	if before != nil {
-		after, captureErr := before.CaptureAfter(paths)
+		after, captureErr := before.CaptureAfter(scope.paths)
 		if captureErr != nil {
 			if env.FileChangesError != nil {
 				env.FileChangesError(captureErr)
@@ -99,6 +126,9 @@ func WithFileChangeTrackingPaths(ctx context.Context, env *Env, paths []string, 
 			changes, err = filechanges.Compare(before, after)
 			if err != nil && env.FileChangesError != nil {
 				env.FileChangesError(err)
+			}
+			if !scope.exact {
+				changes = owner.withoutOthers(env.ProjRoot, changes, scope.paths)
 			}
 		}
 	}

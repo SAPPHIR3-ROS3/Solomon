@@ -45,7 +45,7 @@ Built-in OpenAI function tools implemented in Go (plan and build sets), plus rou
 | `createPlan`, `editPlan`, `buildPlan`, todos | agent when `PlanningActive` (or deferred via orchestrate) |
 | `subagent` | agent (native tool_call only; not deferred / orchestrate); optional `roleProvider` + `roleModel` from `[[roles.subagent]]` |
 | `listSubAgents` | agent (lists configured subagent role pool) |
-| `shell`, `readFile`, `editFile`, `find`, `fetchWeb`, `webSearch`, `httpRequest`, `stat`, `copyFile`, `createDir`, `languageServer`, skills | deferred (orchestrate / legacy XML) |
+| `shell`, `readFile`, `editFile`, `find`, `fetchWeb`, `webSearch`, `httpRequest`, `stat`, `copyFile`, `createDir`, `fileLock`, `languageServer`, skills | deferred (orchestrate / legacy XML) |
 | `generateImage`, `listImageModels`, `cropImage` | deferred (orchestrate / legacy XML); one image per call, default model from `image_model` in config |
 | `generateVideo`, `listVideoModels` | deferred (orchestrate / legacy XML); one video per call, waits for the job, default model from `video_model` in config |
 | `createWidget`, `listWidgets` | deferred (orchestrate / legacy XML); the agent shows a widget by writing its ```` ```widget ```` block in the reply |
@@ -96,6 +96,18 @@ in [Deep research](research.md).
 `sdk.Stat(path, intent)` returns existence, type, size, permission bits and UTC modification time. It inspects symlinks themselves, including broken symlinks. Missing paths return `Exists=false`; other filesystem errors remain errors.
 
 `sdk.CopyFile(path, destination, intent)` copies a regular file, including binary contents, preserving permission bits and creating parent directories. It refuses existing destinations and records checkpoint/file-change information. It does not copy directory trees or preserve ownership and timestamps. `sdk.MoveFile` aliases the existing `sdk.RenameFile`; both use the existing rename operation and refuse existing destinations. Cross-filesystem moves are not supported. `sdk.DeleteFile` already removes a file; it does not recursively delete directories. Discover all signatures through `searchTools`.
+
+## File locks between agents
+
+Agents that work on the same project, in different chats, terminals or subagents, coordinate through [`internal/agent/filelocks/`](../../internal/agent/filelocks/). The registry is `run/file-locks.json` in the Solomon home, shared by every Solomon process of the user.
+
+- `sdk.LockFiles(paths, waitSeconds, intent)` reserves files or folders. Edits by other agents to a locked path fail and name the holder and its intent. `waitSeconds` (up to 60) waits for the path to become free. The whole project cannot be locked.
+- `sdk.UnlockFiles(paths, intent)` releases them, or all of the agent's locks when `paths` is empty. `sdk.ListFileLocks(intent)` lists the locks and the files edited recently by running agents.
+- Subagents can edit the paths locked by the agents that started them. A lock taken by a subagent also applies to its parent.
+- Every edit is recorded for 10 minutes. When another agent edits the same file, its result carries a notice, which `orchestrate` returns in `notices`. Overwriting, deleting or renaming a file that another agent is working on is refused, unless the agent locks it first.
+- Locks end with the turn of the agent, after 15 minutes without edits to them, or when its process stops.
+
+`shell` commands with explicit targets respect the locks. For commands whose targets cannot be read from the text, such as scripts and `make`, the result only names the paths held by other agents. Locks do not apply to the user, the GUI editor or other programs.
 
 ## Language server
 

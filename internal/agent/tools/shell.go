@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/shellscope"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
@@ -78,9 +79,19 @@ func execShell(ctx context.Context, env *Env, raw json.RawMessage) (any, error) 
 	if err := checkProtectedCommand(env.ProjRoot, command, paths); err != nil {
 		return nil, err
 	}
-	return WithFileChangeTrackingPaths(ctx, env, paths, func() (any, error) {
+	scope := shellscope.Analyze(env.ProjRoot, command)
+	if err := checkFileLocks(env, scope.Paths); err != nil {
+		return nil, err
+	}
+	result, err := WithShellChangeTracking(ctx, env, command, func() (any, error) {
 		return runShell(ctx, env, rawMap, command, intent, requested)
 	})
+	if err == nil && scope.Unknown {
+		noteLockedFiles(env, result)
+	} else if err == nil {
+		noteFileUse(env, scope.Paths, result)
+	}
+	return result, err
 }
 
 func runShell(ctx context.Context, env *Env, rawMap map[string]json.RawMessage, command, intent string, requested []string) (any, error) {

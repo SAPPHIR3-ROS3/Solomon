@@ -52,9 +52,22 @@ each later turn can depend on preceding results.
 
 Concurrent calls share these locks:
 
-- File writes and `shell` commands take one global file-change lock, because
-  file-change tracking snapshots the tree around each of them. Waiters inside
-  the daemon are queued in arrival order before the cross-process `flock`.
+- File writes and `shell` commands that may write take one global file-change
+  lock, because file-change tracking snapshots the files around each of them.
+  Waiters inside the daemon are queued in arrival order before the
+  cross-process `flock`. After 3 seconds a tool stops waiting and runs
+  alongside the one that holds the lock.
+- `editFile` and language server edits also lock each file they change, across
+  processes, so two agents never overwrite each other's edit. `editFile` reads
+  the file again right before writing, to include changes from other programs.
+  Agents can also reserve files for longer: see
+  [File locks between agents](native-tools.md#file-locks-between-agents).
+- [`internal/agent/shellscope/`](../../internal/agent/shellscope/) reads the
+  command to decide what a `shell` call may change. Read-only commands (searches,
+  Git queries, test runs) take no lock and record no changes. Commands with
+  explicit targets record only those paths. Any other command records every
+  change in the project, except files that another tool edited meanwhile; a file
+  changed by another program in that time is still attributed to the chat.
 - Calls to the same MCP server run one at a time, in arrival order. Cloak
   browser operations are serialized by the Cloak client.
 - Reads and network calls are not locked.

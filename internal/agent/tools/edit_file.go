@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -9,6 +10,8 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 )
+
+const editAttempts = 5
 
 func signatureEditFile(path, oldString, newString string) {}
 
@@ -75,6 +78,28 @@ func stageAfterEdit(env *Env, kind, abs, renameTo string) {
 	env.CheckpointRecordEdit(kind, abs, renameTo, content)
 }
 
+func replaceInFile(path, oldString, newString string) (bool, error) {
+	before, err := os.ReadFile(path)
+	if err != nil {
+		return false, err
+	}
+	for range editAttempts {
+		if !strings.Contains(string(before), oldString) {
+			return false, nil
+		}
+		after := strings.Replace(string(before), oldString, newString, 1)
+		current, err := os.ReadFile(path)
+		if err != nil {
+			return false, err
+		}
+		if bytes.Equal(before, current) {
+			return true, os.WriteFile(path, []byte(after), 0o600)
+		}
+		before = current
+	}
+	return false, fmt.Errorf("another program keeps changing %s; read the file again and retry", path)
+}
+
 func execEditFile(env *Env, raw json.RawMessage) (any, error) {
 	var a editArgs
 	if err := json.Unmarshal(raw, &a); err != nil {
@@ -108,6 +133,9 @@ func execEditFile(env *Env, raw json.RawMessage) (any, error) {
 		} else if !os.IsNotExist(err) {
 			return nil, err
 		}
+		if err := checkFileReplacement(env, p); err != nil {
+			return nil, err
+		}
 		stageBeforeEdit(env, p)
 		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 			return nil, err
@@ -127,6 +155,9 @@ func execEditFile(env *Env, raw json.RawMessage) (any, error) {
 		if a.OldString != "" || a.NewString != "" {
 			return nil, fmt.Errorf("editFile delete requires empty oldString and newString")
 		}
+		if err := checkFileReplacement(env, p); err != nil {
+			return nil, err
+		}
 		stageBeforeEdit(env, p)
 		if err := os.Remove(p); err != nil {
 			if os.IsNotExist(err) {
@@ -141,6 +172,11 @@ func execEditFile(env *Env, raw json.RawMessage) (any, error) {
 	if a.OldString == "" && a.NewString == "" && !newStringProvided {
 		return nil, fmt.Errorf("editFile refuses empty overwrite without an explicit newString")
 	}
+	if a.OldString == "" {
+		if err := checkFileReplacement(env, p); err != nil {
+			return nil, err
+		}
+	}
 	stageBeforeEdit(env, p)
 	if a.OldString == "" {
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -153,17 +189,12 @@ func execEditFile(env *Env, raw json.RawMessage) (any, error) {
 		stageProjectPath(env, p)
 		return map[string]any{"ok": true, "action": "created_or_overwrite", "intent": a.Intent}, nil
 	}
-	b, err := os.ReadFile(p)
+	found, err := replaceInFile(p, a.OldString, a.NewString)
 	if err != nil {
 		return nil, err
 	}
-	s := string(b)
-	if !strings.Contains(s, a.OldString) {
+	if !found {
 		return map[string]any{"ok": false, "reason": "oldString not found"}, nil
-	}
-	s = strings.Replace(s, a.OldString, a.NewString, 1)
-	if err := os.WriteFile(p, []byte(s), 0o600); err != nil {
-		return nil, err
 	}
 	stageAfterEdit(env, "patch", p, "")
 	env.CheckpointStageProjAbs(p)

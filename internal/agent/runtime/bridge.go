@@ -23,6 +23,7 @@ import (
 type turnHost struct{ *Runtime }
 
 func (r *Runtime) runAgentTurns(ctx context.Context) error {
+	defer releaseFileLocks(r.agentIdentity(ctx))
 	return turnloop.Run(ctx, turnHost{r})
 }
 

@@ -138,6 +138,9 @@ func execOrchestrate(ctx context.Context, env *Env, raw json.RawMessage) (any, e
 			}
 		}
 	}
+	if notices := callNotices(recorded); len(notices) > 0 {
+		out["notices"] = notices
+	}
 	if len(collected) > 0 {
 		out[images.ToolAttachmentsKey] = collected
 		vision, previews := 0, 0
