@@ -240,6 +240,12 @@ func (r *Runtime) systemPrompt(disableThinking bool) (string, error) {
 			dump = strings.TrimSpace(dump + "\n---\n" + section)
 		}
 	}
+	if agenttools.NormalizeMode(r.Mode) == "agent" {
+		_, capabilities := r.visibleContext()
+		if discovered := agenttools.BuildDiscoveredToolDump(capabilities); discovered != "" {
+			dump = strings.TrimSpace(dump + "\n---\n" + discovered)
+		}
+	}
 	bridge := r.externalToolBridge()
 	legacyEnabled := r.legacyToolsEnabledInPrompt()
 	planningActive := r.Session != nil && r.Session.PlanningActive

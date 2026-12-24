@@ -161,6 +161,16 @@ Unless `tool_output.compress` is `false`, `applyToolOutput` also asks `tooloutpu
 
 **History cuts.** At 25, 50 and 75% of the compaction threshold, `tooloutput.Service.CutHistory` reduces the outputs that arrived since the previous cut to one line and a reference. It runs only when the model has finished without pending tool calls, or right before the next user message. `Message.CutLevel` marks the reduced results: their text never changes again, so the provider cache stays valid, and compaction starts over. `searchTools` and `loadSkill` results are never cut.
 
+## Found tools
+
+`searchTools` cards and the SDK guide reach the model once per context.
+
+- **Repeated searches:** `CapabilityRegistry.UnseenSearchResult` ([`shown_tools.go`](../../internal/chatstore/shown_tools.go)) compares each card with the ones already in the messages or in the system prompt. Unchanged cards become names in `already_shown`; changed cards are sent whole. Only `Message.APIContent` is reduced: `Message.Content` stays complete. This does not depend on `tool_output.compress` and also applies to subagents.
+- **Compaction:** `PinTools` copies the found tools and the SDK guide, unsummarized, to `prompt_tools` and `prompt_sdk`. `systemPrompt` lists them under Available tools in agent mode, and the turn loop reloads the prompt before the next request. The hidden `[Restored capabilities]` message carries only skills.
+- **Provider cache:** the pinned set changes only at compaction, when the history is rewritten anyway. Later searches never change the system prompt.
+
+Tests: [`test/shown_tools_test.go`](../../test/shown_tools_test.go).
+
 ## Extension points
 
 - New tool: implement in `internal/agent/tools/`, register in `params.go` and `exec.go` mode guards.

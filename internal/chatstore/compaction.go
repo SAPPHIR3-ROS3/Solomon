@@ -83,6 +83,7 @@ func ApplyCompactionWithPendingMessages(sess *Session, body string, at time.Time
 		return
 	}
 	sess.Capabilities.Backfill(sess.Messages)
+	sess.Capabilities.PinTools()
 	ArchiveUncompactedState(sess, at)
 	sess.Messages = []Message{{Role: "assistant", Content: body}}
 	if restored, ok := sess.Capabilities.RestoreMessage(); ok {

@@ -1,31 +1,56 @@
 package agentruntime
 
 import (
+	"encoding/json"
+	"slices"
+
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooloutput"
 )
 
-func (r *Runtime) applyToolOutput(result any, inv tooling.Invocation, request string) (any, string) {
-	if r == nil || r.ToolOut == nil {
+func (r *Runtime) applyToolOutput(result any, inv tooling.Invocation, messages []chatstore.Message, capabilities chatstore.CapabilityRegistry) (any, string) {
+	if r == nil {
 		return result, ""
 	}
 	meta := tooloutput.Meta{SessionID: r.currentSessionID(), ToolCallID: inv.ToolCallID, ToolName: inv.Name}
 	applied := r.ToolOut.Apply(result, meta)
+	if inv.Name == "searchTools" {
+		return applied, r.unseenSearchResult(result, messages, capabilities)
+	}
 	if !r.compressesToolOutput() {
 		return applied, ""
 	}
-	return applied, r.ToolOut.Compress(result, meta, request, inv.Args)
+	return applied, r.ToolOut.Compress(result, meta, chatstore.LastRequest(messages), inv.Args)
+}
+
+func (r *Runtime) unseenSearchResult(result any, messages []chatstore.Message, capabilities chatstore.CapabilityRegistry) string {
+	payload, err := json.Marshal(result)
+	if err != nil {
+		return ""
+	}
+	unseen, ok := capabilities.UnseenSearchResult(string(payload), messages)
+	if !ok {
+		return ""
+	}
+	text, err := json.Marshal(unseen)
+	if err != nil || !r.ToolOut.Fits(string(text)) {
+		return ""
+	}
+	return string(text)
 }
 
 func (r *Runtime) compressesToolOutput() bool {
 	return r.ToolOut != nil && (r.Cfg == nil || r.Cfg.ToolOutput.CompressEnabled())
 }
 
-func (r *Runtime) lastRequest() string {
-	request := ""
-	r.mutateSession(func(s *chatstore.Session) { request = chatstore.LastRequest(s.Messages) })
-	return request
+func (r *Runtime) visibleContext() ([]chatstore.Message, chatstore.CapabilityRegistry) {
+	r.chatPersistMu.Lock()
+	defer r.chatPersistMu.Unlock()
+	if r.Session == nil {
+		return nil, chatstore.CapabilityRegistry{}
+	}
+	return slices.Clone(r.Session.Messages), r.Session.Capabilities
 }
 
 func (r *Runtime) cutHistory(overhead int64) {

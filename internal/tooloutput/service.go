@@ -30,6 +30,10 @@ func (s *Service) Limits() Limits {
 	return s.limits
 }
 
+func (s *Service) Fits(text string) bool {
+	return s == nil || !exceedsLimits(text, s.limits)
+}
+
 func (s *Service) Apply(v any, meta Meta) any {
 	if s == nil || v == nil {
 		return v

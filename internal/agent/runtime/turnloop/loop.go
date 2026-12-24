@@ -81,16 +81,18 @@ func Run(ctx context.Context, h Host) error {
 	var legacyTools bool
 	var cursorOverhead int64
 	cursorSub := h.Provider().IsCursorSub()
+	loadInstructions := func() (err error) {
+		sys, toolDefs, legacyTools, err = loadTurnInstructions(h)
+		if err == nil && cursorSub {
+			cursorOverhead = cursorPromptOverhead(sys, toolDefs)
+		}
+		return err
+	}
 	refreshInstructions := true
 	for runCtx.Err() == nil {
 		if refreshInstructions {
-			var err error
-			sys, toolDefs, legacyTools, err = loadTurnInstructions(h)
-			if err != nil {
+			if err := loadInstructions(); err != nil {
 				return err
-			}
-			if cursorSub {
-				cursorOverhead = cursorPromptOverhead(sys, toolDefs)
 			}
 			refreshInstructions = false
 		}
@@ -127,6 +129,9 @@ func Run(ctx context.Context, h Host) error {
 			return err
 		}
 		if compacted {
+			if err := loadInstructions(); err != nil {
+				return err
+			}
 			msgs, imageFiles = h.SessionMessagesSnapshot()
 			if cursorSub {
 				contextEstimate = cursorOverhead + chatstore.EstimatePromptContext(msgs)

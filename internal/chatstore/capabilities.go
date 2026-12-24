@@ -11,6 +11,8 @@ type CapabilityRegistry struct {
 	LoadedSkills    map[string]json.RawMessage `json:"loaded_skills,omitempty"`
 	DisabledSkills  map[string]bool            `json:"disabled_skills,omitempty"`
 	SDK             json.RawMessage            `json:"sdk,omitempty"`
+	PromptTools     map[string]json.RawMessage `json:"prompt_tools,omitempty"`
+	PromptSDK       json.RawMessage            `json:"prompt_sdk,omitempty"`
 }
 
 func IsCapabilityTool(name string) bool { return name == "searchTools" || name == "loadSkill" }
@@ -150,14 +152,14 @@ func (r *CapabilityRegistry) Backfill(messages []Message) {
 }
 
 func (r CapabilityRegistry) RestoreMessage() (Message, bool) {
-	if len(r.DiscoveredTools) == 0 && len(r.LoadedSkills) == 0 && len(r.DisabledSkills) == 0 && len(r.SDK) == 0 {
+	if len(r.LoadedSkills) == 0 && len(r.DisabledSkills) == 0 {
 		return Message{}, false
 	}
-	payload, err := json.Marshal(r)
+	payload, err := json.Marshal(CapabilityRegistry{LoadedSkills: r.LoadedSkills, DisabledSkills: r.DisabledSkills})
 	if err != nil {
 		return Message{}, false
 	}
-	return Message{Role: "user", GUIHidden: true, ContextKind: "capabilities", Content: "[Restored capabilities]\n" + string(payload)}, true
+	return Message{Role: "user", GUIHidden: true, ContextKind: "capabilities", Content: restoredCapabilitiesPrefix + string(payload)}, true
 }
 
 func SummaryMessages(messages []Message) []Message {

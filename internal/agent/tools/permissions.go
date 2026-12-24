@@ -9,6 +9,8 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 )
 
+const permissionsPrefix = " Effective chat permissions: "
+
 func PermissionDescription(ctx context.Context) string {
 	policy, managed := usage.FromContext(ctx)
 	if !managed {
@@ -53,5 +55,5 @@ func PermissionDescription(ctx context.Context) string {
 	case "open":
 		web = "open (no Web approval required)"
 	}
-	return fmt.Sprintf(" Effective chat permissions: Files=%s, Web=%s, Usage=%s, configured sandbox=%s. %s Give every SDK call its own non-empty intent, shown in approval requests.", files, web, policy.Level, backend, shell)
+	return fmt.Sprintf(permissionsPrefix+"Files=%s, Web=%s, Usage=%s, configured sandbox=%s. %s Give every SDK call its own non-empty intent, shown in approval requests.", files, web, policy.Level, backend, shell)
 }

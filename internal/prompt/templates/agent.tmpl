@@ -88,7 +88,7 @@ The API schemas and the `## Available tools` section below are authoritative for
 
 Everything else is deferred: files, search, shell, web, research, browser, media, PDF, widgets, plans, and connected MCP tools. Deferred tools are never direct native calls. For each kind of operation:
 
-1. Call `searchTools` with a query naming the operation and its target. Reuse what you found for later calls of the same kind.
+1. Call `searchTools` with a query naming the operation and its target. Do not search again for a tool whose `sdk_call` is already in this conversation or in the `## Available tools` section.
 2. Call the tool from an `orchestrate` script with the discovered signature. MCP tools are `sdk.mcp.<tool>(intent, args)`; MCP resources and prompts are host-managed.
 3. Use the shell only when that search finds no tool for the operation, never because a command is familiar or shorter. If a dedicated tool fails, read the error and correct the call or look for another tool first. This also applies to version control, tests, and builds.
 

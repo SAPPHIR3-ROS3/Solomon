@@ -64,8 +64,11 @@ func TestCompactionRestoresCapabilitiesAcrossRounds(t *testing.T) {
 		if len(sess.Messages) != 2 || sess.Messages[1].ContextKind != "capabilities" || sess.Messages[1].Role != "user" {
 			t.Fatalf("missing restore message: %+v", sess.Messages)
 		}
-		if !strings.Contains(sess.Messages[1].Content, "private skill payload") || !strings.Contains(sess.Messages[1].Content, "Shell(command") {
-			t.Fatal("restore incomplete")
+		if !strings.Contains(sess.Messages[1].Content, "private skill payload") || strings.Contains(sess.Messages[1].Content, "Shell(command") {
+			t.Fatal("restored message must carry the skills only")
+		}
+		if !strings.Contains(string(sess.Capabilities.PromptTools["shell"]), "Shell(command") || len(sess.Capabilities.PromptSDK) == 0 {
+			t.Fatal("tools not pinned for the system prompt")
 		}
 		projected := chatstore.SummaryMessages(sess.Messages)
 		if len(projected) != 1 || strings.Contains(commands.FormatChatTranscript(projected), "private skill") {

@@ -349,7 +349,7 @@ func (r *Runtime) runNestedWithConfig(ctx context.Context, cfg NestedRunConfig) 
 			}
 			res, toolImages := images.TakeToolAttachments(res)
 			toolImages = mediaartifact.Capture(res, r.ProjRoot, toolImages)
-			res, apiContent := r.applyToolOutput(res, inv, chatstore.LastRequest(msgs))
+			res, apiContent := r.applyToolOutput(res, inv, msgs, sess.Capabilities)
 			b, err := json.Marshal(res)
 			if err != nil {
 				b = []byte(`{"error":"marshal"}`)
