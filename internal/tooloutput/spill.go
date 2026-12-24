@@ -37,19 +37,34 @@ func writeSpill(projectHex, sessionID, toolCallID, toolName string, data []byte)
 	if strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[") {
 		ext = ".json"
 	}
-	name := fmt.Sprintf("%s-%s-%s-%d%s",
+	name := fmt.Sprintf("%s-%s-%s-%d-*%s",
 		sanitizeSpillToken(sessionID),
 		sanitizeSpillToken(toolCallID),
 		sanitizeSpillToken(toolName),
 		time.Now().UnixNano(),
 		ext,
 	)
-	path := filepath.Join(dir, name)
-	if err := os.WriteFile(path, data, 0o600); err != nil {
+	path, err := createSpill(dir, name, data)
+	if err != nil {
 		logging.Log(logging.WARNING_LOG_LEVEL, "tool spill write failed", logging.LogOptions{Params: map[string]any{"path": path, "err": err.Error()}})
 		return "", err
 	}
 	return path, nil
+}
+
+func createSpill(dir, pattern string, data []byte) (string, error) {
+	file, err := os.CreateTemp(dir, pattern)
+	if err != nil {
+		return filepath.Join(dir, pattern), err
+	}
+	_, err = file.Write(data)
+	if closeErr := file.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		_ = os.Remove(file.Name())
+	}
+	return file.Name(), err
 }
 
 func (s *Service) OpenSpill(sessionID, path string) (*os.File, error) {
