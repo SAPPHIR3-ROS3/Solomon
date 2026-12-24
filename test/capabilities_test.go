@@ -108,9 +108,12 @@ func TestSummaryProjectionExcludesCapabilities(t *testing.T) {
 		if strings.Contains(output, "private") || strings.Contains(output, "searchTools") || strings.Contains(output, "loadSkill") {
 			t.Fatalf("capability leak: %s", output)
 		}
-		if !strings.Contains(output, "keep this request") || !strings.Contains(output, "readFile") || !strings.Contains(output, "/skill build fix bug") {
+		if !strings.Contains(output, "keep this request") || !strings.Contains(output, "/skill build fix bug") {
 			t.Fatalf("conversation lost: %s", output)
 		}
+	}
+	if !strings.Contains(commands.FormatChatTranscript(projected), "readFile") {
+		t.Fatal("transcript lost the tool call")
 	}
 	if len(messages[2].ToolCalls) != 3 {
 		t.Fatal("projection mutated original calls")

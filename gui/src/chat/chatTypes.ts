@@ -121,6 +121,7 @@ export type ChatMessage = {
   clips?: ChatClip[];
   createdAt?: number;
   historyAvailable?: boolean;
+  archivedFrom?: string;
   id: string;
   presentationID?: string;
   streamTurn?: number;

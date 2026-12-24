@@ -8,6 +8,7 @@ import { beginNavigation, cancelNavigation, failNavigation, markNavigationSelect
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { applyLiveStreamEvent, sendProjectCommand, chatImageInputs, controlLiveSubchat, createLiveChat, deleteLiveChat, fetchLiveChat, fetchLiveSubchat, preserveLiveWorkState, renameLiveChat, setRateLimitResume, snapshotComposerImages, streamLiveChatEvents, streamLiveChatMessage, type LiveChat } from "./chatClient";
 import { forgetChatStreamCursor, forgetRememberedActiveChat, getChat, getChatStreamCursor, getUnreadCompletedChatIDs, rememberActiveChat, saveUnreadCompletedChatIDs, removeChat, saveChat, updateChat, useChatStore } from "./chatStore";
+import { collapseArchive, currentMessages, retainArchive, separatePresentationKeys } from "./archive";
 import { subagentIsActive, subagentStatus } from "./ChatToolActivity";
 import type { Chat, ChatMessage } from "./chatTypes";
 import { markChatCompletionRead } from "./unreadCompletion";
@@ -71,9 +72,9 @@ export function useChatRuntime(): ChatRuntime {
     () => chats.find((chat) => chat.id === selectedChatID) ?? null,
     [chats, selectedChatID],
   );
-  const selectedSubagentsTracked = selectedChat?.messages.some((message) => (
+  const selectedSubagentsTracked = (selectedChat ? currentMessages(selectedChat) : []).some((message) => (
     message.toolCalls?.some((tool) => tool.name === "subagent" && (Boolean(tool.result?.subchatId) || subagentIsActive(subagentStatus(tool))))
-  )) ?? false;
+  ));
 
   useSubagentRefresh(selectedChat, selectedSubagentsTracked || selectedChat?.rateLimitScheduledAt !== undefined, deletingMessages, streams);
 
@@ -250,7 +251,8 @@ export function useChatRuntime(): ChatRuntime {
     const controller = new AbortController();
     const requestID = loadRequest.current;
     loadController.current = controller;
-    const storedChat = getChat(chatID);
+    const entering = selectedChatIDRef.current !== chatID;
+    const storedChat = entering ? updateChat(chatID, collapseArchive) : getChat(chatID);
     const cachedChat = storedChat?.projectID === project.id ? storedChat : null;
     setNavigationCache(traceID, Boolean(cachedChat));
     selectedChatIDRef.current = cachedChat?.id ?? null;
@@ -273,7 +275,7 @@ export function useChatRuntime(): ChatRuntime {
       // Keep those newer changes rather than replacing them with an older snapshot.
       const chat = current && current !== cachedChat
         ? current
-        : current ? preserveLiveWorkState(current, snapshot) : snapshot;
+        : current ? entering ? collapseArchive(preserveLiveWorkState(current, snapshot)) : preserveLiveWorkState(current, snapshot) : snapshot;
       measureNavigationSync(traceID, "cache.save", () => saveChat({
         ...chat,
         runStartedAt: chat.status === "running" ? chat.runStartedAt ?? Date.now() : undefined,
@@ -330,7 +332,7 @@ export function useChatRuntime(): ChatRuntime {
     try {
       const latest = await deletePersistedMessage(chat, messageID);
       forgetChatStreamCursor(chat.projectID, chatID);
-      saveChat({ ...latest, workspaceName: chat.workspaceName, workspacePath: chat.workspacePath, branch: chat.branch, worktree: chat.worktree });
+      saveSnapshot(chat, latest);
       setError("");
       window.dispatchEvent(new CustomEvent(PROJECTS_CHANGED_EVENT));
     } catch (reason: unknown) {
@@ -347,15 +349,7 @@ export function useChatRuntime(): ChatRuntime {
     const current = getChat(chatID);
     try {
       const renamed = await renameLiveChat(projectID, chatID, title);
-      if (current) {
-        saveChat({
-          ...renamed,
-          workspaceName: current.workspaceName,
-          workspacePath: current.workspacePath,
-          branch: current.branch,
-          worktree: current.worktree,
-        });
-      }
+      if (current) saveSnapshot(current, renamed);
       setError("");
       window.dispatchEvent(new CustomEvent(PROJECTS_CHANGED_EVENT));
     } catch (reason: unknown) {
@@ -433,7 +427,7 @@ export function useChatRuntime(): ChatRuntime {
 		}
 		void controlLiveSubchat(chat.projectID, subchatID, "stop")
 			.then(() => fetchLiveChat(chat.projectID!, chatID))
-			.then((latest) => saveChat({ ...latest, workspaceName: chat.workspaceName, workspacePath: chat.workspacePath, branch: chat.branch, worktree: chat.worktree }))
+			.then((latest) => saveSnapshot(chat, latest))
 			.catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Unable to stop subchat"));
   }, [stopChat]);
 
@@ -477,6 +471,11 @@ export function useChatRuntime(): ChatRuntime {
     renameChat, deleteChat, deleteMessage,
     stopChat, stopTool, resumeRateLimit, loadSubchat,
   };
+}
+
+function saveSnapshot(chat: Chat, latest: LiveChat) {
+  const { next } = retainArchive(getChat(chat.id) ?? chat, latest);
+  saveChat({ ...next, messages: separatePresentationKeys(next.messages), workspaceName: chat.workspaceName, workspacePath: chat.workspacePath, branch: chat.branch, worktree: chat.worktree });
 }
 
 async function fetchProjectContext(projectID: string, signal: AbortSignal, navigationID?: number): Promise<{ branch?: string; worktree?: string }> {

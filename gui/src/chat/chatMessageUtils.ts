@@ -29,6 +29,8 @@ export function indexChatMessages(messages: ChatMessage[]): IndexedChatMessage[]
     }
 
     if (message.kind === "compaction") {
+      fallbackSequence = -1;
+      fallbackBranch = "";
       return retain({ index, message, toolMessageIDs });
     }
 

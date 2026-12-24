@@ -247,7 +247,7 @@ func (r *Runtime) runNestedWithConfig(ctx context.Context, cfg NestedRunConfig) 
 				fmt.Fprintln(r.Out)
 			}
 			nestedCheckpointSeq++
-			correction := chatstore.Message{Role: "user", Content: legacyNativeToolRejectedUserMsg}
+			correction := chatstore.Message{Role: "user", Content: tooling.LegacyOnlyCorrection}
 			stampNestedMessageCheckpoint(&correction, nestedCheckpointSeq)
 			msgs = append(msgs, correction)
 			sess.Messages = msgs

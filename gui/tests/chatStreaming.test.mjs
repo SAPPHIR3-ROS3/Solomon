@@ -127,7 +127,7 @@ test("a newer compaction replaces the previous summary instead of stacking it", 
     { id: "compaction-1", role: "assistant", kind: "compaction", content: "", summary: "Second summary", historyAvailable: true },
     { id: "m-1", role: "user", content: "pending" },
   ] } });
-  assert.deepEqual(chat.messages.map((message) => message.summary ?? message.content), ["old request", "Second summary", "pending"]);
+  assert.deepEqual(chat.messages.map((message) => message.summary ?? message.content), ["old request", "next", "Second summary", "pending"]);
   assert.equal(chat.messages.filter((message) => message.kind === "compaction").length, 1);
   assert.equal(chat.messages.find((message) => message.kind === "compaction").historyAvailable, false);
 });

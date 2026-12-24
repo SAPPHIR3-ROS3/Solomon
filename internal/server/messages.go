@@ -2,9 +2,10 @@ package server
 
 import (
 	"fmt"
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"net/url"
 	"path/filepath"
 	"strconv"
@@ -88,14 +89,12 @@ func apiMessagesFromSession(projectID, ownerID string, messages []chatstore.Mess
 	out := make([]apiMessage, 0, len(messages)+1)
 	if lastDump := len(dumps) - 1; lastDump >= 0 {
 		archive := archiveMessagesForDisplay(dumps, lastDump)
-		visibleCount := countDisplayableMessages(archive)
-		retainedCount := chatMinInt(8, visibleCount)
 		out = append(out, apiMessage{
 			Content:          "",
 			HistoryAvailable: hasEarlierHistory(dumps),
 			ID:               fmt.Sprintf("compaction-%d", lastDump),
 			Kind:             "compaction",
-			RetainedMessages: retainedMessagesForDisplay(projectID, ownerID, archive, imageFiles, visibleCount-retainedCount),
+			RetainedMessages: retainedMessagesForDisplay(projectID, ownerID, archive, imageFiles),
 			Role:             "assistant",
 			Summary:          compactionSummary(messages, dumps, lastDump),
 		})
@@ -113,39 +112,28 @@ func apiMessagesFromSession(projectID, ownerID string, messages []chatstore.Mess
 }
 
 func hasEarlierHistory(dumps []chatstore.UncompactedDump) bool {
-	if len(dumps) > 1 {
-		return true
+	for index := range dumps {
+		for _, message := range archiveMessagesForDisplay(dumps, index) {
+			if !isHiddenSessionMessage(message) && !isCompactionSummaryMessage(message) {
+				return true
+			}
+		}
 	}
-	if len(dumps) == 0 {
-		return false
-	}
-	return countDisplayableMessages(archiveMessagesForDisplay(dumps, 0)) > 8
+	return false
 }
 
 func apiEarlierMessages(projectID, ownerID string, messages []chatstore.Message, imageFiles map[int]string, dumps []chatstore.UncompactedDump, runActive bool) []apiMessage {
-	lastDump := len(dumps) - 1
-	if lastDump < 0 {
+	if len(dumps) == 0 {
 		return nil
 	}
 	out := make([]apiMessage, 0)
-	for dumpIndex := 0; dumpIndex <= lastDump; dumpIndex++ {
+	for dumpIndex := range dumps {
 		archive := archiveMessagesForDisplay(dumps, dumpIndex)
-		visibleCount := countDisplayableMessages(archive)
-		retainedCount := chatMinInt(8, visibleCount)
 		contextEstimate := messageContextEstimator(archive)
-		visibleIndex := 0
 		for sourceIndex, archivedMessage := range archive {
-			if isHiddenSessionMessage(archivedMessage) || isCompactionSummaryMessage(archivedMessage) {
-				continue
-			}
-			if dumpIndex == lastDump && visibleIndex >= visibleCount-retainedCount {
-				visibleIndex++
-				continue
-			}
 			if value, ok := apiMessageFromSession(projectID, ownerID, archivedMessage, archive, sourceIndex, imageFiles, runActive, fmt.Sprintf("m-archive-%d-%d", dumpIndex, sourceIndex), contextEstimate); ok {
 				out = append(out, value)
 			}
-			visibleIndex++
 		}
 	}
 	return out
@@ -167,40 +155,17 @@ func archiveMessagesForDisplay(dumps []chatstore.UncompactedDump, dumpIndex int)
 	return archive
 }
 
-func countDisplayableMessages(messages []chatstore.Message) int {
-	count := 0
-	for _, message := range messages {
-		if isHiddenSessionMessage(message) || isCompactionSummaryMessage(message) {
-			continue
+func retainedMessagesForDisplay(projectID, ownerID string, messages []chatstore.Message, imageFiles map[int]string) []apiRetainedMessage {
+	retained := make([]apiRetainedMessage, 0)
+	for _, message := range commands.RetainedMessages(messages) {
+		source := message.Content
+		if message.Role == "assistant" {
+			_, source = chatstore.AssistantDisplayParts(message)
 		}
-		count++
-	}
-	return count
-}
-
-func retainedMessagesForDisplay(projectID, ownerID string, messages []chatstore.Message, imageFiles map[int]string, skip int) []apiRetainedMessage {
-	retained := make([]apiRetainedMessage, 0, chatMinInt(8, len(messages)))
-	visibleIndex := 0
-	for _, message := range messages {
-		if isHiddenSessionMessage(message) || isCompactionSummaryMessage(message) {
-			continue
-		}
-		if visibleIndex < skip {
-			visibleIndex++
-			continue
-		}
-		content, imgs := displayContentAndImages(projectID, ownerID, message.Content, imageFiles)
-		retained = append(retained, apiRetainedMessage{Content: content, Images: imgs, Role: normalizedMessageRole(message.Role)})
-		visibleIndex++
+		content, imgs := displayContentAndImages(projectID, ownerID, source, imageFiles)
+		retained = append(retained, apiRetainedMessage{Content: content, Images: imgs, Role: message.Role})
 	}
 	return retained
-}
-
-func chatMinInt(left, right int) int {
-	if left < right {
-		return left
-	}
-	return right
 }
 
 func messageContextEstimator(messages []chatstore.Message) func(int) int64 {
@@ -246,7 +211,7 @@ func apiMessageFromSession(projectID, ownerID string, message chatstore.Message,
 }
 
 func isHiddenSessionMessage(message chatstore.Message) bool {
-	if message.GUIHidden || message.Role == "tool" || (message.Role == "user" && agentruntime.IsInternalToolCorrection(message.Content)) {
+	if message.GUIHidden || message.Role == "tool" || (message.Role == "user" && tooling.IsInternalCorrection(message.Content)) {
 		return true
 	}
 	// Command lines are marked GUIHidden when recorded; a skill request starting with "/" stays visible.

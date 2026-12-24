@@ -1,0 +1,68 @@
+.chat-minimap {
+  align-items: center;
+  bottom: calc(var(--chat-composer-dock-height) + 24px);
+  display: flex;
+  left: calc(max(var(--chat-horizontal-padding), (100% - var(--chat-content-max-width)) / 2) - 36px);
+  pointer-events: none;
+  position: absolute;
+  top: calc(var(--top-bar-height) + 32px);
+  user-select: none;
+  width: 30px;
+  z-index: 6;
+}
+
+.chat-minimap-rail {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  flex: none;
+  padding: 0;
+  pointer-events: auto;
+  position: relative;
+  width: 100%;
+}
+.chat-minimap-rail:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+.chat-minimap-ticks { --fade-above: 0px; --fade-below: 0px; inset: 0; mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-above), #000 calc(100% - var(--fade-below)), transparent); pointer-events: none; position: absolute; }
+.chat-minimap-ticks[data-above] { --fade-above: 48px; }
+.chat-minimap-ticks[data-below] { --fade-below: 48px; }
+
+.chat-minimap-tick {
+  background: color-mix(in srgb, var(--color-text-muted) 40%, transparent);
+  border-radius: 1px;
+  height: 2px;
+  left: 3px;
+  pointer-events: none;
+  position: absolute;
+  transform: translateY(-50%) scaleX(.333);
+  transform-origin: left;
+  transition: background-color 150ms ease, transform 150ms ease;
+  width: 24px;
+}
+.chat-minimap-tick[data-visible] { background: var(--color-text); }
+.chat-minimap-tick[data-distance="2"] { transform: translateY(-50%) scaleX(.417); }
+.chat-minimap-tick[data-distance="1"] { transform: translateY(-50%) scaleX(.667); }
+.chat-minimap-tick[data-distance="0"] { background: var(--color-text); transform: translateY(-50%); }
+
+.chat-minimap-preview {
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 32%);
+  color: var(--color-text);
+  display: block;
+  font: 14px/20px "Geist", sans-serif;
+  left: calc(100% + 4px);
+  padding: 12px;
+  pointer-events: none;
+  position: absolute;
+  text-align: left;
+  width: 320px;
+}
+.chat-minimap-prompt { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-minimap-reply { -webkit-box-orient: vertical; -webkit-line-clamp: 3; color: var(--color-text-muted); display: -webkit-box; margin-top: 4px; overflow: hidden; overflow-wrap: anywhere; }
+
+@media (max-width: 720px), (pointer: coarse) and (max-width: 1024px) { .chat-minimap { display: none; } }
+@media (prefers-reduced-motion: reduce) { .chat-minimap-tick { transition: none; } }

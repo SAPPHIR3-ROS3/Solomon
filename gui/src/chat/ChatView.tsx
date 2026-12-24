@@ -1,6 +1,7 @@
 import { WebApprovalCard } from "./WebApprovalCard";
 import type { LiveChat } from "./chatClient";
 import { ScrollToBottom } from "./scroll/Bottom";
+import { Minimap, promptElement } from "./scroll/Minimap";
 import { SubchatNavigator } from "./subagents/Navigator";
 import { DiagramUnitContext, useDiagramUnit } from "./diagramSizing";
 import { WidgetScopeContext, type WidgetScope } from "./widgets/scope";
@@ -16,12 +17,14 @@ import { AsciiBanner } from "../home/Welcome";
 import { useGUIChatPreferencesState } from "../settings/chatPreferences";
 import { composerDraftKey, updateComposerText } from "./composerDrafts";
 import { NotificationControl } from "../notifications/Notifications";
-import { type CSSProperties, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type WheelEvent } from "react";
+import { flushSync } from "react-dom";
 import { markNavigationCommit, navigationForChat } from "./navigationPerformance";
 import type { Chat, ChatMessage, ChatPermissions, ChatToolCall } from "./chatTypes";
 import { ChatComposer, type ChatComposerMenu } from "./ChatComposer";
 import type { ComposerImageAttachment, ComposerTerminalClip } from "./composerTypes";
 import { fetchChatHistory, snapshotComposerImages, updateLiveChatPermissions } from "./chatClient";
+import { currentMessages, prependHistory } from "./archive";
 import { updateChat } from "./chatStore";
 import { useChatScroll } from "./useChatScroll";
 import { ModeSwitchNotice, RateLimitResumeCard, SubagentActivityIndicator } from "./ChatMessageParts";
@@ -101,7 +104,7 @@ export function ChatView({ bottomInset = 0, branch, chat, isStreaming = false, l
   } : null, [chat.projectID, chat.id]);
   const deleteCancelRef = useRef<HTMLButtonElement>(null);
   const isChatWorking = chat.status === "running" || (isStreaming && chat.status === undefined)
-    || chat.messages.some(message => message.toolCalls?.some(tool => tool.name === "subagent" && subagentIsActive(subagentStatus(tool))));
+    || currentMessages(chat).some(message => message.toolCalls?.some(tool => tool.name === "subagent" && subagentIsActive(subagentStatus(tool))));
   const { messages: displayedMessages, animationMessageID } = usePacedChatMessages(composerDraftKey(chat.projectID, chat.id), chat.messages, chatPreferences.floatingLetters);
   const lastMessageContent = displayedMessages.at(-1)?.content ?? "";
   const animatedMessage = displayedMessages.find(message => message.id === animationMessageID) ?? displayedMessages.at(-1);
@@ -122,15 +125,19 @@ export function ChatView({ bottomInset = 0, branch, chat, isStreaming = false, l
   const indexedMessages = indexChatMessages(displayedMessages);
   const liveWorkedFor = isChatWorking ? liveWorkedForSeconds(chat, clockNow) : undefined;
   const pendingWorkedFor = isChatWorking && chat.runStartedAt !== undefined ? Math.max(0, (clockNow - chat.runStartedAt) / 1000) : undefined;
-  const { isAwayFromBottom, messagesRef, messagesShellRef, onMessagesKeyDown, onMessagesPointerDown, onMessagesScroll, onMessagesWheel, scrollToBottom } = useChatScroll({
+  const historyDetachedRef = useRef(false);
+  const { isAwayFromBottom, messagesRef, messagesShellRef, onMessagesKeyDown, onMessagesPointerDown, onMessagesScroll, onMessagesWheel, scrollToBottom, scrollToElement } = useChatScroll({
     bottomInset,
     chatID: composerDraftKey(chat.projectID, chat.id),
     composerDockRef,
     composerRef,
     contentKey: scrollContentKey,
+    detachedRef: historyDetachedRef,
     viewRef,
   });
   const history = useChatHistoryWindow(composerDraftKey(chat.projectID, chat.id), chat.messages, messagesShellRef);
+  const detached = history.end !== undefined;
+  historyDetachedRef.current = detached;
   const serverHistory = chat.messages.some((message) => message.historyAvailable);
   async function loadEarlierMessages() {
     if (history.start > 0) {
@@ -139,18 +146,42 @@ export function ChatView({ bottomInset = 0, branch, chat, isStreaming = false, l
     }
     if (!serverHistory || !chat.projectID) return;
     const earlier = await fetchChatHistory(chat.projectID, chat.id);
+    let added = 0;
     updateChat(chat.id, (current) => {
-      if (current.messages.some((message) => message.id.startsWith("m-archive-"))) return current;
-      return { ...current, messages: [...earlier, ...current.messages.map((message) => message.historyAvailable ? { ...message, historyAvailable: false } : message)] };
+      const next = prependHistory(current, earlier);
+      added = next.messages.length - current.messages.length;
+      return next;
     });
-    history.notePrepended(earlier.length);
+    history.notePrepended(added);
   }
   function handleMessagesScroll() {
     onMessagesScroll();
     const shell = messagesShellRef.current;
-    if (shell && shell.scrollTop < 300 && shell.scrollHeight - shell.scrollTop - shell.clientHeight > 48) history.loadEarlierFromScroll();
+    if (!shell) return;
+    const below = shell.scrollHeight - shell.scrollTop - shell.clientHeight;
+    if (detached && below < shell.clientHeight) history.loadLater();
+    else if (shell.scrollTop < 300 && below > 48) history.loadEarlierFromScroll();
   }
-  const activeSubagents: ActiveSubagent[] = chat.messages.flatMap((message) => (
+  function jumpToMessage(index: number) {
+    const message = chat.messages[index];
+    if (!message) return;
+    const side = flushSync(() => history.show(index));
+    const element = promptElement(messagesRef.current, message.id);
+    if (element) scrollToElement(element, side);
+  }
+  function returnToLatest() {
+    const shell = messagesShellRef.current;
+    if (detached && shell) {
+      flushSync(() => history.show(chat.messages.length - 1));
+      shell.scrollTop = shell.scrollHeight - shell.clientHeight * 2;
+    }
+    scrollToBottom();
+  }
+  function scrollFromMinimap(event: WheelEvent<HTMLElement>) {
+    onMessagesWheel(event);
+    if (messagesShellRef.current) messagesShellRef.current.scrollTop += event.deltaY;
+  }
+  const activeSubagents: ActiveSubagent[] = currentMessages(chat).flatMap((message) => (
     (message.toolCalls ?? [])
       .filter((tool) => tool.name === "subagent" && subagentIsActive(subagentStatus(tool)))
       .map((tool) => ({ messageID: message.id, tool }))
@@ -280,22 +311,24 @@ export function ChatView({ bottomInset = 0, branch, chat, isStreaming = false, l
           {history.start > 0 || serverHistory ? <button className="chat-load-earlier" onClick={() => void loadEarlierMessages()} type="button">Load earlier messages</button> : null}
           {chat.messages.length || pendingWorkedFor !== undefined ? (
             <ChatMessageGroups
-              isWorking={isChatWorking}
-              liveWorkedFor={liveWorkedFor}
-              messages={indexedMessages.slice(history.start)}
+              isWorking={isChatWorking && !detached}
+              liveWorkedFor={detached ? undefined : liveWorkedFor}
+              messages={indexedMessages.slice(history.start, history.end)}
               onOpenSubagent={openSubagentMessage}
-              onRegenerate={() => void sendFromComposer("/regenerate", [])}
+              onRegenerate={detached ? undefined : () => void sendFromComposer("/regenerate", [])}
               onRequestDelete={setDeleteTarget}
               onStopTool={stopMessageTool}
-              pendingWorkedFor={pendingWorkedFor}
-              rateLimitNotice={rateLimitNotice}
+              pendingWorkedFor={detached ? undefined : pendingWorkedFor}
+              rateLimitNotice={detached ? undefined : rateLimitNotice}
             />
           ) : rateLimitNotice ? <RateLimitNotice raw={rateLimitNotice} /> : <p className="chat-empty">This chat is ready for the first message.</p>}
+          {detached ? <button className="chat-load-earlier" onClick={history.loadLater} type="button">Load later messages</button> : null}
         </div>
       </div>
+      {!openSubagentTool ? <Minimap messages={chat.messages} messagesRef={messagesRef} onSelect={jumpToMessage} onWheel={scrollFromMinimap} shellRef={messagesShellRef} rendered={`${history.start}:${history.end}`} /> : null}
 		{openSubagentTool ? <SubchatNavigator key={openSubchatID ?? openSubagentTool.id} loadSubchat={loadSubchat} tools={chat.messages.flatMap(message => message.toolCalls ?? [])} root={openSubagentTool} onCollapse={() => { setOpenSubagent(null); setForcedSubagent(null); }} /> : null}
       <div className="welcome-composer-dock chat-composer-dock" ref={composerDockRef}>
-        {!openSubagentTool ? <ScrollToBottom visible={isAwayFromBottom} onClick={scrollToBottom} /> : null}
+        {!openSubagentTool ? <ScrollToBottom visible={isAwayFromBottom} onClick={returnToLatest} /> : null}
         {activeSubagents.length ? (
           <SubagentActivityIndicator
             isExpanded={isSubagentIndicatorExpanded}

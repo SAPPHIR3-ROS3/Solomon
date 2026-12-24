@@ -1,4 +1,5 @@
 import type { Chat, ChatMessage } from "./chatTypes";
+import { isArchivedMessage } from "./archive";
 import { deleteLiveChatMessage, fetchLiveChat, stopLiveChat } from "./chatClient";
 
 export function removeQueuedMessage(queues: Map<string, ChatMessage[]>, chatID: string, messageID: string): boolean {
@@ -15,7 +16,7 @@ export async function deletePersistedMessage(chat: Chat, messageID: string) {
   const latest = await settleChatStop(projectID, chat.id);
   let target = messageID;
   if (messageID.startsWith("user-")) {
-    const users = chat.messages.filter((message) => message.role === "user");
+    const users = chat.messages.filter((message) => message.role === "user" && !isArchivedMessage(message));
     const index = users.findIndex((message) => message.id === messageID);
     const persisted = latest.messages.filter((message) => message.role === "user")[index];
     if (!persisted) throw new Error("Message has not been saved yet. Try again.");

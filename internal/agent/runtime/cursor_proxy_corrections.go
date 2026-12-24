@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 )
 
 func (r *Runtime) chatCorrectionMode() bool {
@@ -40,7 +41,7 @@ func (r *Runtime) nativeBridgeCorrectionMessage() string {
 	if r.chatCorrectionMode() {
 		return nativeChatCorrectionMessage(r.correctionToolNames())
 	}
-	return nativeBridgeToolCorrectionUserMsg
+	return tooling.NativeBridgeCorrection
 }
 
 func chatProxyToolCorrectionMessage(blocked []string, names map[string]struct{}) string {

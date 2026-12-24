@@ -114,7 +114,7 @@ func TestServerRuntime_chatSnapshotCompactionKeepsHistoryInScrollablePayload(t *
 	if err := json.NewDecoder(historyResponse.Body).Decode(&history); err != nil {
 		t.Fatal(err)
 	}
-	if len(history.Messages) != 2 || history.Messages[0].Content != "Archived message 0" || history.Messages[1].Content != "Archived message 1" || history.Messages[0].Kind == "compaction" || history.Messages[1].Kind == "compaction" {
+	if len(history.Messages) != 10 || history.Messages[0].Content != "Archived message 0" || history.Messages[9].Content != "Archived message 9" || history.Messages[0].Kind == "compaction" || history.Messages[1].Kind == "compaction" {
 		t.Fatalf("earlier history = %+v", history.Messages)
 	}
 	for index, message := range opened.Messages {

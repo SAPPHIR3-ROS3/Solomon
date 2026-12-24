@@ -1,6 +1,7 @@
 import type { Chat, ChatMessage, ChatToolCall, RateLimitResumeSubagent, RateLimitResumeTarget } from "./chatTypes";
 import type { LiveChat, ChatStreamEvent } from "./chatClient";
 import { liveChatFromPayload } from "./chatClient";
+import { isArchivedMessage, retainArchive, separatePresentationKeys } from "./archive";
 import { rateLimitNoticeFromEvent } from "./chatMessageUtils";
 import { getCachedCurrentModel } from "../projects/models";
 import { arrayValue, stringValue, numberValue, messageFromPayload, toolCallFromPayload, normalizeToolResult, subchatStatusFromPayload, eventTimeMilliseconds } from "./payload";
@@ -38,7 +39,7 @@ export function applyLiveStreamEvent(chat: LiveChat, event: ChatStreamEvent, ima
       const shown = !user || isOptimisticUserMessage(last);
       return { ...chat, messages: shown ? chat.messages : [...chat.messages, user], runStartedAt, status: "running" };
     }
-    const base = liveChatFromPayload(event.chat, chat.projectID, imageOrigin);
+    const base = retainArchive(chat, liveChatFromPayload(event.chat, chat.projectID, imageOrigin)).next;
     const user = messageFromPayload(event.user, base.messages.length, imageOrigin);
     return {
       ...base,
@@ -178,13 +179,13 @@ export function applyLiveStreamEvent(chat: LiveChat, event: ChatStreamEvent, ima
 }
 
 export function preserveLiveWorkState(previous: Chat, next: LiveChat): LiveChat {
+  ({ previous, next } = retainArchive(previous, next));
   const previousTools = new Map(previous.messages.flatMap((message) => (message.toolCalls ?? []).map((tool) => [tool.id, tool] as const)));
-  const archive = retainedArchive(previous, next);
-  const seeded = preserveOptimisticMessages(previous, [...archive.history, ...next.messages.map((message) => archive.history.length > 0 && message.historyAvailable ? { ...message, historyAvailable: false } : message)]);
+  const seeded = preserveOptimisticMessages(previous, next.messages);
   const presentationIDs = presentationIDsFor(previous.messages, seeded);
   const retainedToolIDs = new Set<string>();
   const messages = seeded.map((message, index) => {
-    const previousMessage = previous.messages.find((candidate) => candidate.role === message.role && (
+    const previousMessage = previous.messages.find((candidate) => candidate.role === message.role && isArchivedMessage(candidate) === isArchivedMessage(message) && (
       candidate.id === message.id
       || (message.checkpointSeq !== undefined && candidate.checkpointSeq === message.checkpointSeq && candidate.checkpointBranch === message.checkpointBranch)
       || message.toolCalls?.some((tool) => candidate.toolCalls?.some((previousTool) => previousTool.id === tool.id))
@@ -206,6 +207,7 @@ export function preserveLiveWorkState(previous: Chat, next: LiveChat): LiveChat 
   });
   const startedAtByCheckpoint = new Map<number, number>();
   for (const message of previous.messages) {
+    if (isArchivedMessage(message)) continue;
     if (message.role !== "assistant" || message.checkpointSeq === undefined || message.workStartedAt === undefined) continue;
     if (!Number.isFinite(message.checkpointSeq) || !Number.isFinite(message.workStartedAt)) continue;
     startedAtByCheckpoint.set(message.checkpointSeq, message.workStartedAt);
@@ -216,10 +218,9 @@ export function preserveLiveWorkState(previous: Chat, next: LiveChat): LiveChat 
     : previous.rateLimitResume;
   return {
     ...next,
-    knownCompactionIDs: archive.knownCompactionIDs,
     status: next.status ?? (previous.status && previous.status !== "running" ? previous.status : undefined),
-    messages: messages.map((message) => {
-      if (message.role !== "assistant" || message.workStartedAt !== undefined || message.checkpointSeq === undefined) return message;
+    messages: separatePresentationKeys(messages).map((message) => {
+      if (isArchivedMessage(message) || message.role !== "assistant" || message.workStartedAt !== undefined || message.checkpointSeq === undefined) return message;
       const workStartedAt = startedAtByCheckpoint.get(message.checkpointSeq);
       return workStartedAt === undefined ? message : { ...message, workStartedAt };
     }),
@@ -291,28 +292,6 @@ function preserveOptimisticMessages(previous: Chat, nextMessages: ChatMessage[])
   return optimisticMessages.length ? [...optimisticMessages] : nextMessages;
 }
 
-function compactionNumber(id: string): number | undefined {
-  const match = /^compaction-(\d+)$/.exec(id);
-  return match ? Number(match[1]) : undefined;
-}
-
-function retainedArchive(previous: Chat, next: LiveChat): { history: ChatMessage[]; knownCompactionIDs?: string[] } {
-  const known = new Set(previous.knownCompactionIDs ?? []);
-  for (const message of previous.messages) if (message.kind === "compaction") known.add(message.id);
-  const nextIDs = next.messages.filter((message) => message.kind === "compaction").map((message) => message.id);
-  let maxKnown = -1;
-  for (const id of known) {
-    const index = compactionNumber(id);
-    if (index !== undefined && index > maxKnown) maxKnown = index;
-  }
-  const valid = nextIDs.some((id) => known.has(id) || (maxKnown >= 0 && (compactionNumber(id) ?? -1) > maxKnown));
-  for (const id of nextIDs) known.add(id);
-  return {
-    history: valid ? previous.messages.filter((message) => message.id.startsWith("m-archive-") && !next.messages.some((candidate) => candidate.id === message.id)) : [],
-    knownCompactionIDs: known.size ? [...known] : undefined,
-  };
-}
-
 function localUserIdentity(message: ChatMessage): string | undefined {
   if (message.role !== "user" || message.checkpointSeq !== undefined) return undefined;
   const identity = message.presentationID ?? message.id;
@@ -333,7 +312,7 @@ function presentationIDsFor(previous: ChatMessage[], next: ChatMessage[]): Array
   const claimed = new Set(strong.filter((message) => message !== undefined));
   next.forEach((message, index) => {
     if (strong[index]) return;
-    const match = previous.find((candidate) => !claimed.has(candidate) && candidate.role === message.role && (
+    const match = previous.find((candidate) => !claimed.has(candidate) && candidate.role === message.role && isArchivedMessage(candidate) === isArchivedMessage(message) && (
       (message.checkpointSeq !== undefined && candidate.checkpointSeq === message.checkpointSeq && candidate.checkpointBranch === message.checkpointBranch)
       || message.toolCalls?.some((tool) => candidate.toolCalls?.some((previousTool) => previousTool.id === tool.id))
     ));

@@ -3,7 +3,8 @@ import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent, typ
 const FOLLOW_BOTTOM_THRESHOLD_PX = 48;
 const USER_SCROLL_INTENT_TIMEOUT_MS = 250;
 const SCROLL_POSITION_EPSILON_PX = 0.01;
-const SCROLL_TO_BOTTOM_DURATION_MS = 320;
+const SCROLL_DURATION_MS = 320;
+const SCROLL_TARGET_MARGIN_PX = 24;
 
 type ChatScrollPosition = { top: number; following: boolean };
 const positions = new Map<string, ChatScrollPosition>();
@@ -28,6 +29,7 @@ type UseChatScrollOptions = {
   composerDockRef?: NullableRef<HTMLElement>;
   composerRef?: NullableRef<HTMLElement>;
   contentKey: string;
+  detachedRef?: RefObject<boolean>;
   viewRef?: NullableRef<HTMLElement>;
 };
 
@@ -38,11 +40,12 @@ type ChatScrollBindings = {
   onMessagesKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
   onMessagesPointerDown: () => void;
   onMessagesScroll: () => void;
-  onMessagesWheel: (event: WheelEvent<HTMLDivElement>) => void;
+  onMessagesWheel: (event: WheelEvent<HTMLElement>) => void;
   scrollToBottom: () => void;
+  scrollToElement: (element: HTMLElement, side?: -1 | 0 | 1) => void;
 };
 
-export function useChatScroll({ bottomInset, chatID, composerDockRef, composerRef, contentKey, viewRef }: UseChatScrollOptions): ChatScrollBindings {
+export function useChatScroll({ bottomInset, chatID, composerDockRef, composerRef, contentKey, detachedRef, viewRef }: UseChatScrollOptions): ChatScrollBindings {
   const messagesShellRef = useRef<HTMLDivElement | null>(null);
   const messagesRef = useRef<HTMLDivElement | null>(null);
   const [isAwayFromBottom, setIsAwayFromBottom] = useState(false);
@@ -95,7 +98,8 @@ export function useChatScroll({ bottomInset, chatID, composerDockRef, composerRe
     const currentScrollTop = shell.scrollTop;
     const movedUp = currentScrollTop < lastScrollTopRef.current - SCROLL_POSITION_EPSILON_PX;
     const distanceFromBottom = shell.scrollHeight - currentScrollTop - shell.clientHeight;
-    setIsAwayFromBottom(distanceFromBottom > FOLLOW_BOTTOM_THRESHOLD_PX);
+    const detached = detachedRef?.current ?? false;
+    setIsAwayFromBottom(detached || distanceFromBottom > FOLLOW_BOTTOM_THRESHOLD_PX);
     if (movedUp && userScrollIntentRef.current) {
       isFollowingBottomRef.current = false;
       userScrollIntentRef.current = false;
@@ -104,17 +108,17 @@ export function useChatScroll({ bottomInset, chatID, composerDockRef, composerRe
         userScrollIntentTimerRef.current = null;
       }
       cancelScheduledScroll();
-    } else if (distanceFromBottom <= FOLLOW_BOTTOM_THRESHOLD_PX) {
+    } else if (!detached && distanceFromBottom <= FOLLOW_BOTTOM_THRESHOLD_PX) {
       isFollowingBottomRef.current = true;
     }
     lastScrollTopRef.current = currentScrollTop;
     writePosition(chatID, { top: currentScrollTop, following: isFollowingBottomRef.current });
     (viewRef?.current ?? shell).style.setProperty("--chat-scroll-shadow-opacity", String(Math.min(1, currentScrollTop / 18)));
-  }, [cancelScheduledScroll, chatID, viewRef]);
+  }, [cancelScheduledScroll, chatID, detachedRef, viewRef]);
 
-  const scrollToBottom = useCallback(() => {
+  const animateScroll = useCallback((following: boolean, positionAt: (shell: HTMLDivElement, progress: number) => number) => {
     cancelScheduledScroll();
-    isFollowingBottomRef.current = true;
+    isFollowingBottomRef.current = following;
     userScrollIntentRef.current = false;
     if (userScrollIntentTimerRef.current !== null) {
       window.clearTimeout(userScrollIntentTimerRef.current);
@@ -122,32 +126,47 @@ export function useChatScroll({ bottomInset, chatID, composerDockRef, composerRe
     }
     const shell = messagesShellRef.current;
     if (!shell) return;
-    const startTop = shell.scrollTop;
     const startedAt = performance.now();
-    const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : SCROLL_TO_BOTTOM_DURATION_MS;
+    const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : SCROLL_DURATION_MS;
     isAnimatingScrollRef.current = true;
     const animate = (now: number) => {
       const progress = duration === 0 ? 1 : Math.min(1, (now - startedAt) / duration);
-      const easedProgress = 1 - Math.pow(1 - progress, 3);
-      const bottom = Math.max(0, shell.scrollHeight - shell.clientHeight);
-      shell.scrollTop = startTop + (bottom - startTop) * easedProgress;
+      shell.scrollTop = positionAt(shell, 1 - Math.pow(1 - progress, 3));
+      isFollowingBottomRef.current = following;
       lastScrollTopRef.current = shell.scrollTop;
       if (progress < 1) {
         scrollFrameRef.current = window.requestAnimationFrame(animate);
       } else {
         scrollFrameRef.current = null;
         isAnimatingScrollRef.current = false;
-        setIsAwayFromBottom(false);
+        if (following) setIsAwayFromBottom(false);
       }
     };
     scrollFrameRef.current = window.requestAnimationFrame(animate);
   }, [cancelScheduledScroll]);
 
+  const scrollToBottom = useCallback(() => {
+    const startTop = messagesShellRef.current?.scrollTop ?? 0;
+    animateScroll(true, (shell, progress) => startTop + (Math.max(0, shell.scrollHeight - shell.clientHeight) - startTop) * progress);
+  }, [animateScroll]);
+
+  const scrollToElement = useCallback((element: HTMLElement, side: -1 | 0 | 1 = 0) => {
+    const targetTop = (shell: HTMLDivElement) => {
+      const top = shell.scrollTop + element.getBoundingClientRect().top - shell.getBoundingClientRect().top - SCROLL_TARGET_MARGIN_PX;
+      return Math.min(Math.max(0, top), Math.max(0, shell.scrollHeight - shell.clientHeight));
+    };
+    const shell = messagesShellRef.current;
+    if (!shell) return;
+    const distance = side === 0 ? shell.scrollTop - targetTop(shell) : -side * shell.clientHeight / 2;
+    if (side !== 0) shell.scrollTop = targetTop(shell) + distance;
+    animateScroll(false, (current, progress) => element.isConnected ? targetTop(current) + distance * (1 - progress) : current.scrollTop);
+  }, [animateScroll]);
+
   const onMessagesPointerDown = useCallback(() => {
     markUserScrollIntent();
   }, [markUserScrollIntent]);
 
-  const onMessagesWheel = useCallback((event: WheelEvent<HTMLDivElement>) => {
+  const onMessagesWheel = useCallback((event: WheelEvent<HTMLElement>) => {
     if (event.deltaY !== 0) markUserScrollIntent();
   }, [markUserScrollIntent]);
 
@@ -175,7 +194,7 @@ export function useChatScroll({ bottomInset, chatID, composerDockRef, composerRe
         (viewRef?.current ?? shell).style.setProperty("--chat-scroll-shadow-opacity", String(Math.min(1, shell.scrollTop / 18)));
       }
       restoringRef.current = false;
-      setIsAwayFromBottom(Boolean(shell && !isFollowingBottomRef.current && shell.scrollHeight - shell.scrollTop - shell.clientHeight > FOLLOW_BOTTOM_THRESHOLD_PX));
+      setIsAwayFromBottom(Boolean(shell && !isFollowingBottomRef.current && (detachedRef?.current || shell.scrollHeight - shell.scrollTop - shell.clientHeight > FOLLOW_BOTTOM_THRESHOLD_PX)));
       scheduleScrollToBottom();
     };
     restore();
@@ -183,7 +202,7 @@ export function useChatScroll({ bottomInset, chatID, composerDockRef, composerRe
       writePosition(chatID, { top: restoringRef.current && saved ? saved.top : lastScrollTopRef.current, following: isFollowingBottomRef.current });
       cancelScheduledScroll();
     };
-  }, [cancelScheduledScroll, chatID, scheduleScrollToBottom, viewRef]);
+  }, [cancelScheduledScroll, chatID, detachedRef, scheduleScrollToBottom, viewRef]);
 
   useLayoutEffect(() => {
     const view = viewRef?.current;
@@ -228,5 +247,5 @@ export function useChatScroll({ bottomInset, chatID, composerDockRef, composerRe
     if (userScrollIntentTimerRef.current !== null) window.clearTimeout(userScrollIntentTimerRef.current);
   }, [cancelScheduledScroll]);
 
-  return { isAwayFromBottom, messagesRef, messagesShellRef, onMessagesKeyDown, onMessagesPointerDown, onMessagesScroll, onMessagesWheel, scrollToBottom };
+  return { isAwayFromBottom, messagesRef, messagesShellRef, onMessagesKeyDown, onMessagesPointerDown, onMessagesScroll, onMessagesWheel, scrollToBottom, scrollToElement };
 }

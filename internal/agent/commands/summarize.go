@@ -93,72 +93,6 @@ func summarizePromptFromTemplate(transcript string, language string, disableThin
 	return sys, user
 }
 
-func summarizeToolObjective(tc chatstore.ToolCall) string {
-	name := strings.TrimSpace(tc.Name)
-	if name == "" {
-		name = "tool"
-	}
-	args := strings.TrimSpace(compactJSONArgs(tc.Arguments))
-	if args == "" {
-		return fmt.Sprintf("Use %s to advance the task.", name)
-	}
-	return fmt.Sprintf("Use %s to advance the task with args: %s", name, truncateRunes(args, 140))
-}
-
-func appendRetainedEntry(entries *[]chatstore.Message, role, content string) {
-	content = strings.TrimSpace(content)
-	if content == "" {
-		return
-	}
-	if role == "assistant" && len(*entries) > 0 && (*entries)[len(*entries)-1].Role == "assistant" {
-		(*entries)[len(*entries)-1].Content = strings.TrimSpace((*entries)[len(*entries)-1].Content + "\n\n" + content)
-		return
-	}
-	*entries = append(*entries, chatstore.Message{Role: role, Content: content})
-}
-
-func FormatRetainedMessages(msgs []chatstore.Message) string {
-	var entries []chatstore.Message
-	for _, m := range msgs {
-		switch m.Role {
-		case "user":
-			if strings.HasPrefix(strings.TrimSpace(m.Content), "tool_result(") {
-				continue
-			}
-			appendRetainedEntry(&entries, "user", m.Content)
-		case "assistant":
-			if chatstore.IsCompactionSummary(m) {
-				continue
-			}
-			var parts []string
-			_, cshow := chatstore.AssistantDisplayParts(m)
-			if cshow != "" {
-				parts = append(parts, cshow)
-			}
-			for _, tc := range m.ToolCalls {
-				parts = append(parts, "Tool objective: "+summarizeToolObjective(tc))
-			}
-			appendRetainedEntry(&entries, "assistant", strings.Join(parts, "\n\n"))
-		case "tool":
-			continue
-		default:
-			appendRetainedEntry(&entries, m.Role, m.Content)
-		}
-	}
-	var b strings.Builder
-	for _, m := range entries {
-		switch m.Role {
-		case "user":
-			fmt.Fprintf(&b, "User:\n%s\n\n", m.Content)
-		case "assistant":
-			fmt.Fprintf(&b, "Assistant:\n%s\n\n", m.Content)
-		default:
-			fmt.Fprintf(&b, "%s:\n%s\n\n", m.Role, m.Content)
-		}
-	}
-	return strings.TrimRight(b.String(), "\n")
-}
-
 func CompactSummaryBody(sep, summaryLLM, retainedBlock string) string {
 	summaryLLM = strings.TrimSpace(summaryLLM)
 	retainedBlock = strings.TrimSpace(retainedBlock)
@@ -244,6 +178,7 @@ func SummarizeBody(d Deps) (string, error) {
 	} else if sess := d.Session(); sess != nil {
 		msgs = append([]chatstore.Message(nil), sess.Messages...)
 	}
+	retained := RetainedMessages(msgs)
 	msgs = chatstore.SummaryMessages(msgs)
 	if len(msgs) == 0 {
 		return "", fmt.Errorf("no messages to summarize")
@@ -280,13 +215,7 @@ func SummarizeBody(d Deps) (string, error) {
 		logging.Log(logging.WARNING_LOG_LEVEL, "/summarize empty summary from model")
 		return "", fmt.Errorf("empty summary from model")
 	}
-	var retainedBlock string
-	if len(msgs) > 8 {
-		retainedBlock = FormatRetainedMessages(msgs[len(msgs)-8:])
-	} else {
-		retainedBlock = FormatRetainedMessages(msgs)
-	}
-	body := CompactSummaryBody(sep, summary, retainedBlock)
+	body := CompactSummaryBody(sep, summary, FormatRetainedMessages(chatstore.SummaryMessages(retained)))
 	return chatstore.ScrubCompactSummaryContent(body), nil
 }
 

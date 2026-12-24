@@ -7,6 +7,7 @@ import type { CheckpointMetadata, IndexedChatMessage } from "./chatViewTypes";
 import { ChatImageAttachments, CheckpointLabel, CompactionCard, InterruptedGenerationMarker } from "./ChatMessageParts";
 import { assistantFooterMessage, groupChatTurns, isEmptyAssistantPlaceholder, parseChatBannerError, toolActivityCollapsed, toolCheckpoint } from "./chatMessageUtils";
 import { BriefThought, LiveThoughtSummary, MessageFooter, ReasoningBlock, WorkedForCounter } from "./ChatMessageFooter";
+import { isArchivedMessage } from "./archive";
 import { MarkdownContent } from "./MarkdownContent";
 import { chatPresentationKey } from "./chatPresentationKey";
 import { useStartToolCallsCollapsed, useGUIChatPreferencesState } from "../settings/chatPreferences";
@@ -24,7 +25,7 @@ export function ChatMessageGroups({ liveWorkedFor, isWorking = liveWorkedFor !==
   const autoCollapseToolCalls = preferences.chat.autoCloseToolCalls;
   const startToolCallsCollapsed = preferences.chat.startToolCallsCollapsed;
   const groups = groupChatTurns(messages);
-  const lastUserID = groups.flat().filter(entry => entry.message.role === "user").at(-1)?.message.id;
+  const lastUserID = groups.flat().filter(entry => entry.message.role === "user" && !isArchivedMessage(entry.message)).at(-1)?.message.id;
   const lastMessage = groups.at(-1)?.[0].message;
   const isPending = isWorking && pendingWorkedFor !== undefined && (lastMessage?.role !== "assistant" || lastMessage.kind === "compaction");
 
@@ -92,7 +93,7 @@ function messageActions(entry: IndexedChatMessage, handlers: ChatMessageGroupHan
     onOpenSubagent: handlers.onOpenSubagent
       ? (tool: ChatToolCall) => handlers.onOpenSubagent?.(toolMessageIDs.get(tool.id) ?? message.id, tool.id)
       : undefined,
-    onRequestDelete: handlers.onRequestDelete && message.role === "user"
+    onRequestDelete: handlers.onRequestDelete && message.role === "user" && !isArchivedMessage(message)
       ? () => handlers.onRequestDelete?.(message)
       : undefined,
     onStopTool: handlers.onStopTool
