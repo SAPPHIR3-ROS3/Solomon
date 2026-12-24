@@ -22,6 +22,7 @@ type chatRun struct {
 	cancel          context.CancelFunc
 	done            chan struct{}
 	finishOnce      sync.Once
+	emitMu          sync.Mutex
 	stateMu         sync.Mutex
 	finished        bool
 	rateLimitNotice string
@@ -69,6 +70,8 @@ func (r *chatRun) Emit(ev cievents.Event) {
 			r.stateMu.Unlock()
 		}
 	}
+	r.emitMu.Lock()
+	defer r.emitMu.Unlock()
 	r.stateMu.Lock()
 	if r.finished || r.ctx.Err() != nil {
 		r.stateMu.Unlock()

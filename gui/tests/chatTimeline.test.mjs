@@ -392,3 +392,15 @@ test("inter-tool reasoning stays before its tool and stops while it runs", () =>
   assert.ok(first >= 0 && first < reasoning && reasoning < second);
   assert.doesNotMatch(html, /thought for|chat-reasoning[^\"]*is-live/);
 });
+
+test("a message renders reasoning, text and tools in generation order", () => {
+  const tool = { id: "t", name: "shell", intent: "Run the tool", status: "running" };
+  const render = (message) => renderToStaticMarkup(createElement(ChatMessageGroups, { isWorking: true, messages: indexChatMessages([{ id: "a", role: "assistant", ...message }]) }));
+  const html = render({ content: "Text before the tool", reasoning: "Initial reasoning", toolCalls: [tool] });
+  const reasoning = html.indexOf("Initial reasoning");
+  const text = html.indexOf("Text before the tool");
+  const call = html.indexOf("Run the tool");
+  assert.ok(reasoning >= 0 && reasoning < text && text < call);
+  const silent = render({ content: "", reasoning: "Initial reasoning", toolCalls: [tool] });
+  assert.doesNotMatch(silent, /chat-response-content/);
+});

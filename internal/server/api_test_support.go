@@ -16,6 +16,27 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 )
 
+func ConcurrentChatRunSequencesForTest(emitters, perEmitter int) []int64 {
+	run := newChatRun(context.Background())
+	defer run.cancel()
+	_, events, _, unsubscribe := run.subscribe(run.ctx, 0)
+	defer unsubscribe()
+	for range emitters {
+		go func() {
+			for range perEmitter {
+				run.Emit(cievents.Event{"type": "tool_start"})
+			}
+		}()
+	}
+	sequences := make([]int64, 0, emitters*perEmitter)
+	for range emitters * perEmitter {
+		event := <-events
+		sequence, _ := event["seq"].(int64)
+		sequences = append(sequences, sequence)
+	}
+	return sequences
+}
+
 func ChatRunEventsForTest(events ...cievents.Event) []cievents.Event {
 	run := newChatRun(context.Background())
 	defer run.cancel()

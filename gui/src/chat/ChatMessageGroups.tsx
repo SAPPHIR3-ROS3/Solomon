@@ -322,6 +322,7 @@ function ChatMessageBody({ checkpoint, isWorking = false, message, onOpenSubagen
       {checkpoint && !(message.role === "assistant" && message.toolCalls?.length) ? <CheckpointLabel label={checkpoint.label} /> : null}
       {message.images?.length ? <ChatImageAttachments images={message.images} /> : null}
       {message.role === "assistant" && (!toolActivity?.isCollapsed || message.reasoning?.trim()) ? <ReasoningBlock isLive={isWorking && !message.content.trim() && message.thoughtFor === undefined && message.reasoningStartedAt !== undefined} isCollapsed={isReasoningCollapsed} message={message} onToggle={toggleReasoning} suppressBriefThought={suppressBriefThought} suppressThoughtFor={suppressThoughtFor} /> : null}
+      {message.content.trim() || !message.toolCalls?.length ? <div className="chat-response-content" data-message-id={message.id}><MarkdownContent content={message.content} preserveLineBreaks={message.role === "user"} isStreaming={isWorking} /></div> : null}
       {message.toolCalls?.length ? (
         <ToolActivity
           isCollapsed={toolActivity?.isCollapsed}
@@ -331,7 +332,6 @@ function ChatMessageBody({ checkpoint, isWorking = false, message, onOpenSubagen
           toolCalls={message.toolCalls}
         />
       ) : null}
-      <div className="chat-response-content" data-message-id={message.id}><MarkdownContent content={message.content} preserveLineBreaks={message.role === "user"} isStreaming={isWorking} /></div>
     </article>
   );
 }
