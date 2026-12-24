@@ -184,6 +184,12 @@ If the SSE accumulator detects inconsistent completion chunks (e.g. mismatched `
 
 `tool_output.max_bytes` and `tool_output.max_lines` truncate large tool results before the next LLM call. Shared problem across agents with verbose `shell` or `readFile` output; Solomon makes limits explicit in config.
 
+### Tool output compression
+
+Long JSON lists, logs and search results reach the model in a shorter form, while the chat keeps showing the full result. Errors, anomalies, the first and last entries and exact matches with your last message stay; BM25 against the request picks the rest. Searches keep the position of every match. A reference in the text points to the saved original, which the model can open with `readFile`. File reads are never shortened on arrival.
+
+When the conversation passes 25, 50 and 75% of the compaction threshold, outputs that arrived since the previous cut become a single line with their reference. This happens only after the model has finished, or right before your next message. Set `tool_output.compress = false` to turn both off. The algorithms come from [Headroom](https://github.com/headroomlabs-ai/headroom). See [Agent turn pipeline](architecture/agent-turn-pipeline.md#tool-output-compression).
+
 ### REPL display and session preferences
 
 Persisted REPL settings map to `config.toml` and slash commands: `/name` and `/language` inject user name and reply language into the system prompt (custom rules and instruction files may use another language — the model follows their intent but replies in the configured language); `/stats` toggles token usage after assistant turns; `/max_response` caps assistant output tokens; `/timeout` sets subagent segment minutes; `/log` sets visible log verbosity; `/fast` toggles Cursor fast mode when the active provider supports it; `/cursortools` confirms deprecated Cursor native tools stay off when Cursor API is configured. See [Configuration](user-guide/configuration.md) and `/help`.
@@ -236,7 +242,7 @@ Same behavior as [Stream integrity (fail-closed SSE)](#stream-integrity-fail-clo
 
 ### Tool output spill under project temp
 
-When a tool result exceeds configured byte or line caps, Solomon keeps a truncated summary for the model and writes the full payload to `projects/<project-id>/temp/`, where it survives restarts until its chat is deleted or 30 days pass. Agents that truncate usually drop the tail silently; Solomon preserves a local path you can `readFile` in a follow-up turn. See [Data layout — Tool output spill](user-guide/data-layout.md#tool-output-spill-temp).
+When a tool result exceeds configured byte or line caps, Solomon keeps a truncated summary for the model and writes the full payload to `projects/<project-id>/temp/`, where it survives restarts until its chat is deleted. Agents that truncate usually drop the tail silently; Solomon preserves a local path you can `readFile` in a follow-up turn. See [Data layout — Tool output spill](user-guide/data-layout.md#tool-output-spill-temp).
 
 ### Markdown export with image registry
 

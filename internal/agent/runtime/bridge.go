@@ -143,9 +143,10 @@ func (h turnHost) SetCurrentToolCpSeq(seq int) { h.Runtime.currentToolCpSeq = se
 func (h turnHost) ExecTool(ctx context.Context, inv tooling.Invocation) (any, error) {
 	return h.Runtime.execTool(ctx, inv)
 }
-func (h turnHost) ApplyToolOutput(res any, toolName, toolCallID string) any {
-	return h.Runtime.applyToolOutput(res, toolName, toolCallID)
+func (h turnHost) ApplyToolOutput(res any, inv tooling.Invocation) (any, string) {
+	return h.Runtime.applyToolOutput(res, inv, h.Runtime.lastRequest())
 }
+func (h turnHost) CutHistory(overhead int64)               { h.Runtime.cutHistory(overhead) }
 func (h turnHost) NoteCIToolResult(res any)                { h.Runtime.noteCIToolResult(res) }
 func (h turnHost) UserStopGeneration() error               { return errUserStopGeneration }
 func (h turnHost) GenerationStoppedMessage() string        { return cliMsgGenerationStopped }

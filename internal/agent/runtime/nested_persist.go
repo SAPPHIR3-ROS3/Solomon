@@ -22,6 +22,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mediaartifact"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooloutput"
 )
 
 func (r *Runtime) beginNestedRun(ctx context.Context, cfg NestedRunConfig) (NestedRunConfig, *chatstore.SubSession, string, error) {
@@ -275,6 +276,8 @@ func (r *Runtime) runNestedWithConfig(ctx context.Context, cfg NestedRunConfig) 
 			flushUsageStats()
 			sess.RateLimitNotice, sess.RateLimitResetAt = "", time.Time{}
 			sess.Status = chatstore.SubStatusDone
+			level, cut := r.planHistoryCut(msgs, 0)
+			tooloutput.ApplyCut(msgs, msgs, cut, level)
 			sess.Messages = msgs
 			if err := r.persistSubSession(sess); err != nil {
 				return NestedRunResult{Output: transcript.String(), SubchatID: id, Status: sess.Status}, err
@@ -346,7 +349,7 @@ func (r *Runtime) runNestedWithConfig(ctx context.Context, cfg NestedRunConfig) 
 			}
 			res, toolImages := images.TakeToolAttachments(res)
 			toolImages = mediaartifact.Capture(res, r.ProjRoot, toolImages)
-			res = r.applyToolOutput(res, inv.Name, toolID)
+			res, apiContent := r.applyToolOutput(res, inv, chatstore.LastRequest(msgs))
 			b, err := json.Marshal(res)
 			if err != nil {
 				b = []byte(`{"error":"marshal"}`)
@@ -355,15 +358,10 @@ func (r *Runtime) runNestedWithConfig(ctx context.Context, cfg NestedRunConfig) 
 			if inv.Name == "subagent" && toolID != "" {
 				r.ciEmit(cievents.ToolResult(0, toolID, inv.Name, b, ""))
 			}
-			if id := toolID; id != "" {
-				toolResult := chatstore.Message{Role: "tool", ToolCallID: id, Content: payload, ToolImages: toolImages, MediaRoot: r.ProjRoot}
-				stampNestedMessageCheckpoint(&toolResult, toolResultSeq)
-				msgs = append(msgs, toolResult)
-			} else {
-				toolResult := chatstore.Message{Role: "user", Content: "tool_result(" + payload + ")", ToolImages: toolImages, MediaRoot: r.ProjRoot}
-				stampNestedMessageCheckpoint(&toolResult, toolResultSeq)
-				msgs = append(msgs, toolResult)
-			}
+			toolResult := chatstore.ToolResultMessage(toolID, payload, apiContent)
+			toolResult.ToolImages, toolResult.MediaRoot = toolImages, r.ProjRoot
+			stampNestedMessageCheckpoint(&toolResult, toolResultSeq)
+			msgs = append(msgs, toolResult)
 		}
 		sess.Messages = msgs
 		if !r.EphemeralSession {

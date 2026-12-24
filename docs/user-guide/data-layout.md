@@ -34,7 +34,7 @@ flowchart LR
   subchatFile["*.json"]
   plans["plans/<br/><small>plan markdown</small>"]
   planFile["*.md"]
-  temp["temp/<br/><small>tool output spill (30 days)</small>"]
+  temp["temp/<br/><small>tool output spill</small>"]
   projectSkills["skills/"]
   projectRules["rules/<br/><small>project rule_NN.txt</small>"]
 
@@ -139,7 +139,7 @@ Plan documents created through plan-mode tools are stored under `projects/<proje
 
 ## Tool output spill (`temp/`)
 
-When a tool result exceeds `[tool_output]` limits (defaults in config), Solomon writes the full payload under `projects/<project-id>/temp/` and returns a `---TRUNCATED---` block with `full output at <path>` in the tool result. Files in `temp/` survive restarts, belong to the chat that produced them, and are deleted with that chat or after 30 days. Once a file has expired, re-run the tool. See [Agent turn pipeline](../architecture/agent-turn-pipeline.md#tool-output-limits).
+When a tool result exceeds `[tool_output]` limits (defaults in config), Solomon writes the full payload under `projects/<project-id>/temp/` and returns a `---TRUNCATED---` block with `full output at <path>` in the tool result. Files in `temp/` survive restarts, belong to the chat that produced them, and are deleted only with that chat. The originals of [compressed results](../features.md#tool-output-compression) are kept here too; JSON is indented so it can be read by line range. See [Agent turn pipeline](../architecture/agent-turn-pipeline.md#tool-output-limits).
 
 ## Skills
 

@@ -94,7 +94,8 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/sandbox/run/` | wazero runtime, WASM module cache, `sdk.Parallel` branches and shared store | [Plan vs build](plan-vs-build.md) |
 | `internal/sandbox/sdk/` | Script-facing API (`ReadFile`, `Shell`, …) | [Plan vs build](plan-vs-build.md) |
 | `internal/sandbox/worker/` | `solomon sandbox-worker` serve loop | [Plan vs build](plan-vs-build.md) |
-| `internal/tooloutput/` | Tool result truncation and spill to `temp/` | [Supporting packages](supporting-packages.md) |
+| `internal/tooloutput/` | Tool result truncation, compression, history cuts and spill to `temp/` | [Supporting packages](supporting-packages.md) |
+| `internal/compression/` | JSON, log and search compressors ported from Headroom | [Agent turn pipeline](agent-turn-pipeline.md#tool-output-compression) |
 | `internal/imagegen/` | Image generation through provider image APIs | [LLM layer](llm-layer.md) |
 | `internal/videogen/` | Video generation through asynchronous video APIs and video model detection | [LLM layer](llm-layer.md) |
 | `internal/widgets/pages/` | HTML pages for charts, forms, mockups, calculators, explainers and comparisons | [Sessions and storage](sessions-and-storage.md#ready-made-pages) |
@@ -129,7 +130,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/gitignore/` | `.gitignore` matcher for `find` | [Native tools](native-tools.md) |
 | `internal/atmention/` | `@` file/folder tags and picker scoring | [Runtime — REPL](runtime-repl.md) |
 | `internal/docs/` | Embedded docs corpus, BM25 retrieval for `docsRetrieval` and `/docs` | [Supporting packages](supporting-packages.md) |
-| `internal/bm25/` | BM25 tokenizer and ranking shared by docs and skill search | [Supporting packages](supporting-packages.md) |
+| `internal/bm25/` | BM25, BM25F and BM25+ ranking shared by docs, skill search and tool output compression | [Supporting packages](supporting-packages.md) |
 | `internal/versionkey/` | Numeric version keys extracted from model and release names | [Supporting packages](supporting-packages.md) |
 | `internal/vault/proxyca/` | Persistent proxy CA: per-user root and short-lived intermediates, Windows `LocalMachine\Root` store | [Vault](vault.md) |
 | `internal/vault/` | Solomon client and protocol for the solomonh secrets vault, daemon cache, placeholders | [Vault](vault.md) |
@@ -243,6 +244,7 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/auth/openai/codex/` | Support |
 | `internal/auth/openai/codex/chat/` | Support |
 | `internal/bm25/` | Support |
+| `internal/compression/` | Support |
 | `internal/versionkey/` | Support |
 | `internal/vault/proxyca/` | Support |
 | `internal/vault/` | Feature |

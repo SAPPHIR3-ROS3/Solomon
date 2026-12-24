@@ -1,0 +1,23 @@
+Tool output compression
+Derived from Headroom: https://github.com/headroomlabs-ai/headroom
+Commit: 28b0393
+Copyright 2025 Headroom Contributors
+License: Apache License 2.0 (see LICENSE in this directory).
+
+This product includes software developed by the Headroom Contributors.
+
+Ported and adapted from crates/headroom-core/src/transforms:
+- adaptive_sizer.rs: how many items to keep (sizer.go)
+- smart_crusher: selection of JSON array items (items.go, anomalies.go)
+- log_compressor.rs: selection of log lines (logs.go, traces.go)
+- search_compressor.rs: selection of search matches (search.go)
+
+Changes made for Solomon:
+- Rewritten in Go as a smaller, single pipeline without the MCP server.
+- SimHash uses FNV-1a instead of MD5 and large inputs are sampled.
+- Relevance uses BM25, BM25F or BM25+ and only fills the remaining slots.
+- Errors are never dropped from JSON arrays; long texts that only mention one do not count.
+- Anomalies take at most half of the slots, and the best matches always keep a few.
+- Rare values must also cover at most 10% of the items.
+- Search results keep the position of every match.
+- Omitted ranges are marked in place and point to the saved original.

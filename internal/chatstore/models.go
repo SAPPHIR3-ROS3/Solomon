@@ -31,6 +31,7 @@ type Message struct {
 	Content             string              `json:"content"`
 	APIContent          string              `json:"api_content,omitempty"`
 	ToolCallID          string              `json:"tool_call_id,omitempty"`
+	CutLevel            int                 `json:"cut_level,omitempty"`
 	ToolImages          []images.Attachment `json:"tool_images,omitempty"`
 	MediaPreviews       []images.Attachment `json:"media_previews,omitempty"`
 	MediaRoot           string              `json:"media_root,omitempty"`

@@ -6,7 +6,7 @@ import (
 	"fmt"
 )
 
-const dataSchemaVersion = 13
+const dataSchemaVersion = 14
 
 const dataSchema = `
 CREATE TABLE IF NOT EXISTS project_registration (
@@ -76,6 +76,11 @@ CREATE TABLE IF NOT EXISTS chat_legacy_alias (
     project_id TEXT NOT NULL,
     chat_id TEXT NOT NULL,
     session_id TEXT REFERENCES chat_session(sha256) ON DELETE SET NULL,
+    PRIMARY KEY (project_id, chat_id)
+) STRICT;
+CREATE TABLE IF NOT EXISTS chat_deletion (
+    project_id TEXT NOT NULL,
+    chat_id TEXT NOT NULL,
     PRIMARY KEY (project_id, chat_id)
 ) STRICT;
 CREATE TABLE IF NOT EXISTS chat_import_failure (

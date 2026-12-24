@@ -21,10 +21,14 @@ func guiAdvancedSpecs() map[string]SettingSpec {
 	return specs
 }
 
+func isGUIAdvancedBoolean(key string) bool {
+	return key == "server.dev_mode" || key == "show_file_changes" || key == "tool_output.compress"
+}
+
 func validateGUIAdvancedSettings(patch map[string]json.RawMessage) error {
 	specs := guiAdvancedSpecs()
 	for key, raw := range patch {
-		if key == "server.dev_mode" || key == "show_file_changes" {
+		if isGUIAdvancedBoolean(key) {
 			var enabled bool
 			if string(raw) == "null" {
 				return fmt.Errorf("%s requires a boolean", key)
@@ -129,6 +133,7 @@ func guiAdvancedValues(root *Root) map[string]any {
 		"research_max_rounds":         EffectiveResearchMaxRounds(root),
 		"research_max_urls_per_round": EffectiveResearchMaxURLsPerRound(root),
 		"research_max_content_chars":  EffectiveResearchMaxContentChars(root),
+		"tool_output.compress":        root.ToolOutput.CompressEnabled(),
 		"tool_output.max_bytes":       maxBytes,
 		"tool_output.max_lines":       maxLines,
 	}

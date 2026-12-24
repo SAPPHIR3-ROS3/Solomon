@@ -257,6 +257,12 @@ func ChatAliases(project, id string) ([]string, error) {
 		return nil, err
 	}
 	defer db.Close()
+	return chatAliases(db, project, id)
+}
+
+func chatAliases(db interface {
+	Query(string, ...any) (*sql.Rows, error)
+}, project, id string) ([]string, error) {
 	rows, err := db.Query(`
 SELECT other.chat_id FROM chat_legacy_alias current
 JOIN chat_legacy_alias other ON other.project_id = current.project_id AND other.session_id = current.session_id
@@ -287,13 +293,18 @@ func removeStoredChat(project, id string) error {
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.Exec("DELETE FROM chat_session WHERE project_id = ? AND chat_id = ?", project, id); err != nil {
-		return err
-	}
-	if _, err := tx.Exec("INSERT OR IGNORE INTO chat_legacy_alias(project_id, chat_id) VALUES (?, ?)", project, id); err != nil {
+	if err := deleteStoredChat(tx, project, id); err != nil {
 		return err
 	}
 	return tx.Commit()
+}
+
+func deleteStoredChat(tx *sql.Tx, project, id string) error {
+	if _, err := tx.Exec("DELETE FROM chat_session WHERE project_id = ? AND chat_id = ?", project, id); err != nil {
+		return err
+	}
+	_, err := tx.Exec("INSERT OR IGNORE INTO chat_legacy_alias(project_id, chat_id) VALUES (?, ?)", project, id)
+	return err
 }
 
 func storedChatIndex(project string) (map[string]bool, []*Session, error) {

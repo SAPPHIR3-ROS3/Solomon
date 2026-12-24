@@ -121,7 +121,7 @@ and Android browsers on physical phones.
 | Checkpoints | `checkpoint_truncate_test.go`, `checkpoint_staging_test.go` | [Checkpoints](../architecture/checkpoints.md) |
 | LLM / stream | `stream_integrity_test.go`, `api_resilience_*.go`, `anthropic_*.go` | [LLM layer](../architecture/llm-layer.md) |
 | Tools | `edit_file_test.go`, `find_test.go`, `read_file_pagination_test.go` | [Native tools](../architecture/native-tools.md) |
-| Tool output | `tooloutput_test.go`, `tool_output_integration_test.go` | [Supporting packages](../architecture/supporting-packages.md) |
+| Tool output | `tooloutput_test.go`, `tool_output_integration_test.go`, `tooloutput_compress_test.go`, `tooloutput_history_test.go`, `compression_items_test.go`, `compression_text_test.go` | [Supporting packages](../architecture/supporting-packages.md) |
 | Skills | `skills_test.go`, `skills_search_test.go` | [Skills and slash](../architecture/skills-and-slash.md) |
 | MCP | `mcp_config_test.go`, `mcp_adapter_test.go` | [MCP integration](../architecture/mcp-integration.md) |
 | Deep research / web surfaces | `web_surfaces_test.go`, `research_store_test.go` | [Deep research](../architecture/research.md) |

@@ -83,8 +83,13 @@ type ModelMode struct {
 }
 
 type ToolOutput struct {
-	MaxBytes int `toml:"max_bytes,omitempty"`
-	MaxLines int `toml:"max_lines,omitempty"`
+	MaxBytes int   `toml:"max_bytes,omitempty"`
+	MaxLines int   `toml:"max_lines,omitempty"`
+	Compress *bool `toml:"compress,omitempty"`
+}
+
+func (t ToolOutput) CompressEnabled() bool {
+	return t.Compress == nil || *t.Compress
 }
 
 type Tools struct {

@@ -76,8 +76,9 @@ func (r *Runtime) onUserMessageWithAPIContent(ctx context.Context, line string, 
 			}
 		}
 	}
+	r.mutateSession(func(s *chatstore.Session) { chatstore.RepairInterruptedToolCalls(s) })
+	r.cutHistory(0)
 	r.mutateSession(func(s *chatstore.Session) {
-		chatstore.RepairInterruptedToolCalls(s)
 		line = images.CanonicalizeUserLineForStorage(line, s.ImageFiles)
 		if strings.TrimSpace(apiContent) != "" {
 			apiContent = images.CanonicalizeUserLineForStorage(apiContent, s.ImageFiles)

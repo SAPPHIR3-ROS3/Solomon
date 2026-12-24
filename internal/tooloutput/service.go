@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/compression"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 )
 
@@ -52,7 +53,7 @@ func (s *Service) Apply(v any, meta Meta) any {
 	if visible, ok := withoutSDKCalls(v, meta.ToolName); ok {
 		return s.Apply(visible, meta)
 	}
-	spillPath, err := writeSpill(s.projectHex, meta.SessionID, meta.ToolCallID, meta.ToolName, b)
+	spillPath, err := writeSpill(s.projectHex, meta.SessionID, meta.ToolCallID, meta.ToolName, []byte(compression.ReadableJSON(text)))
 	if err != nil {
 		logging.Log(logging.WARNING_LOG_LEVEL, "tool output spill failed", logging.LogOptions{Params: map[string]any{"tool": meta.ToolName, "session": meta.SessionID, "err": err.Error()}})
 	}

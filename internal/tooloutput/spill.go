@@ -77,6 +77,7 @@ func (s *Service) OpenSpill(sessionID, path string) (*os.File, error) {
 		f.Close()
 		return nil, os.ErrNotExist
 	}
+	logging.Log(logging.INFO_LOG_LEVEL, "tool original reopened", logging.LogOptions{Params: map[string]any{"session": sessionID, "path": path}})
 	return f, nil
 }
 

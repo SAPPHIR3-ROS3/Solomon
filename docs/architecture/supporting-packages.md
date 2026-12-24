@@ -35,6 +35,7 @@ Map of `internal/` packages that support the REPL, tools, auth, and UX but are n
 |--------|---------|-----|
 | `tooling.ExtractToolInvocations`, `LegacyStreamWriter` | `tooling` | Legacy XML tool blocks; early stop at `</tool_calls>` |
 | `tooloutput.Service`, `applyToolOutput` | `tooloutput` | Truncation and spill from agent turn pipeline |
+| `compression.Compress`, `compression.Segments` | `compression` | Shorter JSON, log and search results for the model |
 | `search.Engine` implementations | `search` | Called from `web_search.go`; `internal` resolves to the runtime MCP router |
 | `webfetch.Fetcher` implementations | `webfetch` | Called from `fetch_web.go`; `internal` resolves to the runtime MCP fetch router |
 | `logging.Log`, `Configure` | `logging` | Startup in `main`, tool errors |
@@ -51,7 +52,7 @@ Map of `internal/` packages that support the REPL, tools, auth, and UX but are n
 
 ## Tool output spill
 
-When a tool result exceeds `[tool_output]` limits, `tooloutput.Service` keeps a truncated summary for the model and writes the full body under `~/.solomon/projects/<id>/temp/`. The file name carries the owning chat ID, so spills stay readable after a restart; they are removed with their chat or after 30 days. User guide: [Data layout — Tool output spill](../user-guide/data-layout.md#tool-output-spill-temp). Tests: [`test/tooloutput_test.go`](../../test/tooloutput_test.go), [`test/tool_output_integration_test.go`](../../test/tool_output_integration_test.go).
+When a tool result exceeds `[tool_output]` limits, `tooloutput.Service` keeps a truncated summary for the model and writes the full body under `~/.solomon/projects/<id>/temp/`. The file name carries the owning chat ID, so spills stay readable after a restart; they are removed only with their chat. Deleting a chat records it in `chat_deletion` in the same transaction, and the server retries any removal that did not finish at its next start. User guide: [Data layout — Tool output spill](../user-guide/data-layout.md#tool-output-spill-temp). Tests: [`test/tooloutput_test.go`](../../test/tooloutput_test.go), [`test/tool_output_integration_test.go`](../../test/tool_output_integration_test.go).
 
 ## ChatGPT Sub auth
 

@@ -68,6 +68,7 @@ Solomon Desktop uses the same helper from **Settings → Access → Permissions*
 | `response_language` | Reply language; when empty, follows the system language (English if it cannot be detected) |
 | `compaction_threshold_tokens` | Auto compaction threshold |
 | `tool_output.max_bytes`, `tool_output.max_lines` | Tool result truncation before LLM (defaults 65536 / 2048) |
+| `tool_output.compress` | Shorten long logs, searches and JSON lists for the model, and cut older outputs as the context grows (default `true`) |
 | `web_search_engine` | Default engine for the **`webSearch`** tool and native `fetchWeb` backend selection (omit for `duckduckgo`) |
 | `research_max_rounds`, `research_max_urls_per_round`, `research_max_content_chars` | Deep-research limits; defaults `8`, `3`, and `15000` |
 | `[web_fetch]` | HTTP fetch headers, blocked domains, and redirect cap (optional) |
@@ -93,7 +94,7 @@ native client. Settings writes preserve unrelated backend settings and do not co
 General contains **User name** (`user_name`) followed by **Response language**
 (`response_language`). Advanced exposes `compaction_threshold_tokens`,
 `subagent_timeout_minutes`, `log_level`, the three `research_max_*` limits,
-and `tool_output.max_bytes` / `tool_output.max_lines`. These settings remain in
+`tool_output.compress`, and `tool_output.max_bytes` / `tool_output.max_lines`. These settings remain in
 their existing runtime TOML locations; they are not duplicated under `gui`.
 General and Advanced save valid edits automatically after a short typing pause
 or when leaving a field. Save failures retain the entered value and offer Retry.

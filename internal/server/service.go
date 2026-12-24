@@ -20,6 +20,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/customization"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/quota"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/terminal"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooloutput"
 	"github.com/gofrs/flock"
 	"net"
 	"net/http"
@@ -257,6 +258,7 @@ func Run(ctx context.Context, options Options) error {
 	serviceCtx, cancelService := context.WithCancelCause(ctx)
 	prepareProjectSandboxes()
 	defer cancelService(nil)
+	tooloutput.RetryPendingDeletions()
 	go chatstore.RunChatMigration(serviceCtx)
 	go database.RunArtifactCollection(serviceCtx, home)
 	frontend.ctx = serviceCtx

@@ -65,7 +65,6 @@ func newRuntimeState(rl *readline.Instance, cfg *config.Root, prov *config.Provi
 func NewRuntime(rl *readline.Instance, cfg *config.Root, prov *config.Provider, projHex, projRoot string, sess *chatstore.Session) *Runtime {
 	rt := newRuntimeState(rl, cfg, prov, projHex, projRoot, sess)
 	rt.providerReady = make(chan struct{})
-	tooloutput.PruneExpiredIfDue()
 	if err := sandboxparent.RetainGlobal(context.Background()); err != nil {
 		logging.Log(logging.WARNING_LOG_LEVEL, "sandbox worker retain failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
 	} else {
@@ -125,17 +124,6 @@ func (r *Runtime) currentSessionID() string {
 		return ""
 	}
 	return r.Session.ID
-}
-
-func (r *Runtime) applyToolOutput(res any, toolName, toolCallID string) any {
-	if r == nil || r.ToolOut == nil {
-		return res
-	}
-	return r.ToolOut.Apply(res, tooloutput.Meta{
-		SessionID:  r.currentSessionID(),
-		ToolCallID: toolCallID,
-		ToolName:   toolName,
-	})
 }
 
 func (r *Runtime) applyProviderClient(ctx context.Context, p *config.Provider) {

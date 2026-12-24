@@ -1,6 +1,10 @@
 package tooloutput
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/compression"
+)
 
 var toolPrimaryTextField = map[string]string{
 	"readFile":    "content",
@@ -32,7 +36,7 @@ func truncatePrimaryTextField(m map[string]any, toolName, field string, lim Limi
 		return m, false
 	}
 	out := cloneStringMap(m)
-	spillPath, err := writeSpill(projectHex, meta.SessionID, meta.ToolCallID, meta.ToolName, []byte(text))
+	spillPath, err := writeSpill(projectHex, meta.SessionID, meta.ToolCallID, meta.ToolName, []byte(compression.ReadableJSON(text)))
 	if err != nil {
 		out[field] = FormatTruncatedMessage("")
 		out["truncated"] = true

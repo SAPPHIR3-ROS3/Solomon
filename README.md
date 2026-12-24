@@ -255,9 +255,11 @@ Released under the [MIT License](LICENSE).
 
 Thanks to the maintainers and contributors of the projects Solomon uses. The [Go manifest](go.mod) and npm lockfiles for the [GUI](gui/package-lock.json), [Cursor integration](integrations/cursor/package-lock.json), and [Claude integration](integrations/claude/package-lock.json) record the pinned versions. The inventory includes direct runtime and development dependencies. It also credits bundled assets.
 
+Tool output compression comes from [Headroom](https://github.com/headroomlabs-ai/headroom) by the Headroom Contributors. Solomon ports its algorithms to Go: how many items to keep, and which JSON items, log lines and search matches matter most. The [notice](internal/compression/NOTICE) lists the ported parts and the changes. Thank you for designing them and sharing them under Apache-2.0.
+
 | License | Projects and packages |
 | --- | --- |
-| Apache-2.0 | `github.com/openai/openai-go/v2`, `github.com/tetratelabs/wazero`, `@connectrpc/connect-node`, `pdfjs-dist`, `playwright-core`, `typescript` |
+| Apache-2.0 | `github.com/openai/openai-go/v2`, `github.com/tetratelabs/wazero`, `@connectrpc/connect-node`, `pdfjs-dist`, `playwright-core`, `typescript`, [Headroom compression algorithms](internal/compression/NOTICE) |
 | Apache-2.0 and MIT (code), CC-BY-4.0 (non-specification documentation) | `github.com/modelcontextprotocol/go-sdk` |
 | BSD-2-Clause | `github.com/godbus/dbus/v5`, `github.com/gorilla/websocket` |
 | BSD-3-Clause | `github.com/gofrs/flock`, `golang.org/x/crypto`, `golang.org/x/image`, `golang.org/x/net`, `golang.org/x/oauth2`, `golang.org/x/sys`, `golang.org/x/term`, `google.golang.org/protobuf` |

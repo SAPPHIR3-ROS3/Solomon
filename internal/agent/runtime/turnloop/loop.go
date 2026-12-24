@@ -337,6 +337,7 @@ func Run(ctx context.Context, h Host) error {
 			} else if delivered {
 				continue
 			}
+			h.CutHistory(cursorOverhead)
 			return nil
 		}
 		budget.note(invs)
@@ -454,7 +455,7 @@ func Run(ctx context.Context, h Host) error {
 				seen := terminalmedia.WriteAttachments(runCtx, out, toolImages)
 				terminalmedia.WriteResult(runCtx, out, res, mediaRoot, seen)
 			}
-			res = h.ApplyToolOutput(res, inv.Name, toolID)
+			res, apiContent := h.ApplyToolOutput(res, inv)
 			payload := toolingResultJSON(res)
 			if h.MachineMode() {
 				h.NoteCIToolResult(res)
@@ -466,12 +467,7 @@ func Run(ctx context.Context, h Host) error {
 				}
 				h.CIEmit(cievents.ToolResult(turnIdx, toolID, inv.Name, json.RawMessage(payload), errMsg))
 			}
-			var tm chatstore.Message
-			if id := toolID; id != "" {
-				tm = chatstore.Message{Role: "tool", ToolCallID: id, Content: payload}
-			} else {
-				tm = chatstore.Message{Role: "user", Content: "tool_result(" + payload + ")"}
-			}
+			tm := chatstore.ToolResultMessage(toolID, payload, apiContent)
 			tm.ToolImages = toolImages
 			if len(toolImages) > 0 || len(mediaartifact.Find(res, mediaRoot)) > 0 {
 				tm.MediaRoot = mediaRoot

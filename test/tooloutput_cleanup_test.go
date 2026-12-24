@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -98,22 +99,89 @@ func TestOpenSpillRejectsPathsItDoesNotOwn(t *testing.T) {
 	assertSpillDenied(t, testProjectHex, "chat", link)
 }
 
-func TestPruneRemovesOnlyExpiredSpills(t *testing.T) {
+func TestInterruptedChatDeletionFinishesOnRestart(t *testing.T) {
 	setSolomonHome(t, t.TempDir())
-	expired := createTestSpill(t, testProjectHex, "old")
-	recent := createTestSpill(t, testProjectHex, "new")
-	now := time.Now()
-	old := now.Add(-tooloutput.SpillRetention - time.Hour)
-	if err := os.Chtimes(expired, old, old); err != nil {
+	for _, id := range []string{"before", "other"} {
+		if err := chatstore.WriteSession(testProjectHex, &chatstore.Session{ID: id, CreatedAt: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	original := createTestSpill(t, testProjectHex, "before")
+	other := createTestSpill(t, testProjectHex, "other")
+	if err := chatstore.RenameSessionFile(testProjectHex, "before", "after"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tooloutput.PruneExpired(now); err != nil {
+	renamed := createTestSpill(t, testProjectHex, "after")
+	if _, err := chatstore.DeleteChat(testProjectHex, "after"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(expired); !os.IsNotExist(err) {
-		t.Fatalf("expired spill still present: %v", err)
+	if pending, err := chatstore.PendingChatDeletions(); err != nil || len(pending) != 2 {
+		t.Fatalf("pending deletions %v, %v", pending, err)
 	}
-	assertSpillReadable(t, testProjectHex, "new", recent)
+	tooloutput.RetryPendingDeletions()
+	for _, path := range []string{original, renamed} {
+		if _, err := os.Stat(path); !os.IsNotExist(err) {
+			t.Fatalf("spill %s still present: %v", path, err)
+		}
+	}
+	assertSpillReadable(t, testProjectHex, "other", other)
+	if pending, err := chatstore.PendingChatDeletions(); err != nil || len(pending) != 0 {
+		t.Fatalf("pending deletions after retry %v, %v", pending, err)
+	}
+}
+
+func TestFailedSpillRemovalStaysPending(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows reports a file in place of a directory as missing")
+	}
+	setSolomonHome(t, t.TempDir())
+	if err := chatstore.WriteSession(testProjectHex, &chatstore.Session{ID: "chat", CreatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Dir(createTestSpill(t, testProjectHex, "chat"))
+	if _, err := chatstore.DeleteChat(testProjectHex, "chat"); err != nil {
+		t.Fatal(err)
+	}
+	moved := dir + "-moved"
+	if err := os.Rename(dir, moved); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dir, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tooloutput.RetryPendingDeletions()
+	if pending, err := chatstore.PendingChatDeletions(); err != nil || len(pending) != 1 {
+		t.Fatalf("pending deletions after failure %v, %v", pending, err)
+	}
+	if err := os.Remove(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(moved, dir); err != nil {
+		t.Fatal(err)
+	}
+	tooloutput.RetryPendingDeletions()
+	if files, err := os.ReadDir(dir); err != nil || len(files) != 0 {
+		t.Fatalf("files after retry %v, %v", files, err)
+	}
+}
+
+func TestChatIDChangeNeverSchedulesDeletion(t *testing.T) {
+	setSolomonHome(t, t.TempDir())
+	if err := chatstore.WriteSession(testProjectHex, &chatstore.Session{ID: "old", CreatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	path := createTestSpill(t, testProjectHex, "old")
+	if err := chatstore.RenameSessionFile(testProjectHex, "old", "new"); err != nil {
+		t.Fatal(err)
+	}
+	if err := chatstore.RemoveSessionPath(testProjectHex, "old"); err != nil {
+		t.Fatal(err)
+	}
+	if pending, err := chatstore.PendingChatDeletions(); err != nil || len(pending) != 0 {
+		t.Fatalf("pending deletions %v, %v", pending, err)
+	}
+	tooloutput.RetryPendingDeletions()
+	assertSpillReadable(t, testProjectHex, "new", path)
 }
 
 func TestDeletingChatRemovesItsSpills(t *testing.T) {

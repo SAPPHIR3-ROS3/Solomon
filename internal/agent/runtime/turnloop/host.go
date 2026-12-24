@@ -62,7 +62,8 @@ type Host interface {
 	StampToolCallCheckpoint(toolIdx, cpSeq int, branchKey string)
 	SetCurrentToolCpSeq(seq int)
 	ExecTool(ctx context.Context, inv tooling.Invocation) (any, error)
-	ApplyToolOutput(res any, toolName, toolCallID string) any
+	ApplyToolOutput(res any, inv tooling.Invocation) (any, string)
+	CutHistory(overhead int64)
 	NoteCIToolResult(res any)
 	UserStopGeneration() error
 	GenerationStoppedMessage() string

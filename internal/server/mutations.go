@@ -160,16 +160,12 @@ func (a *chatAPI) handleDeleteChat(w http.ResponseWriter, _ *http.Request, proje
 		writeAPIError(w, status, err)
 		return
 	}
-	aliases, err := chatstore.ChatAliases(projectID, chatID)
+	chatIDs, err := chatstore.DeleteChat(projectID, chatID)
 	if err != nil {
 		writeAPIError(w, http.StatusInternalServerError, err)
 		return
 	}
-	if err := chatstore.RemoveSessionPath(projectID, chatID); err != nil {
-		writeAPIError(w, http.StatusInternalServerError, err)
-		return
-	}
-	if err := tooloutput.RemoveChatSpills(projectID, append(aliases, chatID)); err != nil {
+	if err := tooloutput.RemoveDeletedChat(projectID, chatIDs); err != nil {
 		logging.Diagnostic("could not remove chat tool output", map[string]any{"error": err.Error()})
 	}
 	if err := a.webAccess.ForgetChat(projectID + "\x00" + chatID); err != nil {
