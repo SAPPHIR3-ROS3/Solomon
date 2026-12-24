@@ -1,6 +1,7 @@
 import { announcedResetFromPayload, type AnnouncedReset } from "./announcedReset";
 import { reportGUIError } from "../diagnostics";
-import { reasoningFromPayload, type ReasoningCapability } from "./reasoning";
+import { normalizeReasoningEffort, reasoningFromPayload, type ReasoningCapability } from "./reasoning";
+import { saveSelection, selectionRevision, selectionSince } from "./selection";
 import { getJSON, jsonErrorMessage, readJSON, sendJSON } from "../platform";
 
 const CURRENT_MODEL_CACHE_KEY = "solomon:current-model";
@@ -256,6 +257,7 @@ function startModelCatalogRequest(forceRefresh = false): Promise<ModelCatalog> {
   const timeout = setTimeout(() => controller.abort(new Error("Model refresh timed out. Please try again.")), 75_000);
   const stale = modelCatalogCache;
   const startedAtRevision = visibilityRevision;
+  const startedAtSelection = selectionRevision();
   modelCatalogRequest = (async () => {
     await visibilityWriteQueue;
     const endpoint = forceRefresh ? "/__solomon/models?refresh=1" : "/__solomon/models";
@@ -268,6 +270,7 @@ function startModelCatalogRequest(forceRefresh = false): Promise<ModelCatalog> {
           catalog = withModelVisibility(catalog, edit.provider, edit.model, edit.enabled);
         }
       }
+      catalog = { ...catalog, current: selectionSince(startedAtSelection).current ?? catalog.current };
       modelCatalogCache = catalog;
       modelCatalogCacheNeedsRefresh = false;
       cacheModelCatalog(catalog);
@@ -276,7 +279,7 @@ function startModelCatalogRequest(forceRefresh = false): Promise<ModelCatalog> {
       return catalog;
     })
     .catch((reason: unknown) => {
-      if (stale && !forceRefresh) return stale;
+      if (stale && !forceRefresh) return { ...stale, current: getCachedCurrentModel() ?? stale.current };
       throw reason;
     })
     .finally(() => {
@@ -294,8 +297,16 @@ export type SavedCurrentModel = ModelChoice & {
   reasoningEffort?: string;
 };
 
-export async function saveCurrentModel(provider: string, model: string): Promise<SavedCurrentModel> {
-  const response = await sendJSON("/__solomon/current-model", { provider, model }, { method: "PUT" });
+export function saveCurrentModel(provider: string, model: string): Promise<SavedCurrentModel> {
+  return saveSelection(() => persistCurrentModel(provider, model), (saved) => ({
+    current: { provider: saved.provider, model: saved.model },
+    fastMode: saved.fastMode,
+    reasoningEffort: saved.reasoningEffort === undefined ? undefined : normalizeReasoningEffort(saved.reasoningEffort),
+  }));
+}
+
+async function persistCurrentModel(provider: string, model: string): Promise<SavedCurrentModel> {
+  const response = await sendJSON("/__solomon/current-model", { provider, model }, { method: "PUT", signal: AbortSignal.timeout(15_000) });
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
     throw new Error(detail || `Unable to save model: ${response.status}`);

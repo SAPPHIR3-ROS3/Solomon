@@ -1,4 +1,5 @@
 import { normalizeReasoningEffort } from "./reasoning";
+import { onSelectionChange, saveSelection, selectionRevision, selectionSince } from "./selection";
 import { getJSON, jsonErrorMessage, postJSON, readJSON, sendJSON, serverEndpoint } from "../platform";
 import {
   atMentionSuggestionsFromPayload,
@@ -85,6 +86,7 @@ export function invalidateProjectSidebarDataCache(): void {
 
 if (typeof window !== "undefined") {
   window.addEventListener(PROJECTS_CHANGED_EVENT, () => invalidateProjectSidebarDataCache());
+  onSelectionChange(() => invalidateProjectSidebarDataCache());
 }
 
 export type ProjectRemovalInfo = {
@@ -290,18 +292,24 @@ export async function fetchSidebarSearchProjects(chatLimit: number): Promise<Pro
 function startProjectSidebarRequest(): Promise<ProjectSidebarData> {
   if (projectSidebarRequest) return projectSidebarRequest;
   const stale = projectSidebarCache;
+  const startedAtSelection = selectionRevision();
+  const withSelection = (data: ProjectSidebarData): ProjectSidebarData => {
+    const { fastMode = data.fastMode, reasoningEffort = data.reasoningEffort } = selectionSince(startedAtSelection);
+    return { ...data, fastMode, reasoningEffort };
+  };
   projectSidebarRequest = (async () => {
     const payload: unknown = await getJSON(`/__solomon/projects?chat_limit=${sidebarChatLimit}`, "Unable to load projects");
     return projectSidebarDataFromPayload(payload);
   })()
-    .then((data) => {
+    .then((loaded) => {
+      const data = withSelection(loaded);
       projectSidebarCache = data;
       projectSidebarCacheNeedsRefresh = false;
       cacheProjectSidebarData(data);
       return data;
     })
     .catch((reason: unknown) => {
-      if (stale) return stale;
+      if (stale) return withSelection(stale);
       throw reason;
     })
     .finally(() => {
@@ -417,22 +425,27 @@ async function removeProject(projectID: string, removeData: boolean): Promise<vo
   invalidateProjectSidebarDataCache();
 }
 
-export async function saveReasoningEffort(effort: string): Promise<ReasoningEffort> {
-  const payload = await postJSON("/__solomon/reasoning-effort", { reasoningEffort: effort }, "Unable to save reasoning effort", { method: "PUT" });
+export function saveReasoningEffort(effort: string): Promise<ReasoningEffort> {
+  return saveSelection(() => persistReasoningEffort(effort), (reasoningEffort) => ({ reasoningEffort }));
+}
+
+async function persistReasoningEffort(effort: string): Promise<ReasoningEffort> {
+  const payload = await postJSON("/__solomon/reasoning-effort", { reasoningEffort: effort }, "Unable to save reasoning effort", { method: "PUT", signal: AbortSignal.timeout(15_000) });
   if (!payload || typeof payload !== "object" || !("reasoningEffort" in payload) || typeof payload.reasoningEffort !== "string") {
     throw new Error("Unable to save reasoning effort: invalid response");
   }
-  const saved = normalizeReasoningEffort(payload.reasoningEffort);
-  invalidateProjectSidebarDataCache();
-  return saved;
+  return normalizeReasoningEffort(payload.reasoningEffort);
 }
 
-export async function saveFastMode(enabled: boolean): Promise<boolean> {
-  const payload = await postJSON("/__solomon/fast-mode", { fastMode: enabled }, "Unable to save fast mode", { method: "PUT" });
+export function saveFastMode(enabled: boolean): Promise<boolean> {
+  return saveSelection(() => persistFastMode(enabled), (fastMode) => ({ fastMode }));
+}
+
+async function persistFastMode(enabled: boolean): Promise<boolean> {
+  const payload = await postJSON("/__solomon/fast-mode", { fastMode: enabled }, "Unable to save fast mode", { method: "PUT", signal: AbortSignal.timeout(15_000) });
   if (!payload || typeof payload !== "object" || !("fastMode" in payload) || typeof payload.fastMode !== "boolean") {
     throw new Error("Unable to save fast mode: invalid response");
   }
-  invalidateProjectSidebarDataCache();
   return payload.fastMode;
 }
 

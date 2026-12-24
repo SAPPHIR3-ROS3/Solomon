@@ -19,6 +19,7 @@ import {
 import type { AddProviderRequest } from "../settings/ModelsPage";
 import "./welcome-model.css";
 import { modelLabel } from "../projects/modelLabels";
+import { isSelectionSaving, onSelectionChange } from "../projects/selection";
 import { modelType, modelTypes, ModelTypeRail, type ModelType } from "./modelTypes";
 import { useDismiss } from "../shell/menus";
 
@@ -29,7 +30,7 @@ type ModelControlProps = {
  onReasoningCapabilityChange?: (capability: ReasoningCapability | undefined) => void;
   onFastModeAvailableChange?: (available: boolean) => void;
   onReasoningModeChange?: (mode: ReasoningMode) => void;
-  onModelChange?: (choice: ModelChoice, modes?: { fastMode?: boolean; reasoningEffort?: string }) => void;
+  onModelChange?: (choice: ModelChoice) => void;
   onOpenChange?: (open: boolean) => void;
   open?: boolean;
 };
@@ -98,11 +99,19 @@ export function ModelControl({ onReasoningCapabilityChange, onFastModeAvailableC
       setCatalog(data);
       setLoadError(false);
       setCatalogLoaded(true);
- notifyModelChange(selected, data);
+      const choice = !isSelectionSaving() && data.current.model ? data.current : selected;
+      setSelected(choice);
+      notifyModelChange(choice, data);
     };
     window.addEventListener(MODEL_CATALOG_CHANGED_EVENT, applyCatalog);
     return () => window.removeEventListener(MODEL_CATALOG_CHANGED_EVENT, applyCatalog);
   }, [selected.provider, selected.model]);
+
+  useEffect(() => onSelectionChange(({ current }) => {
+    if (!current) return;
+    setSelected(current);
+    notifyModelChange(current);
+  }), [catalog]);
 
   useEffect(() => {
     if (catalogLoaded) return;
@@ -112,9 +121,11 @@ export function ModelControl({ onReasoningCapabilityChange, onFastModeAvailableC
       .then((data) => {
         if (cancelled) return;
         setCatalog(data);
-        const choice = data.current.model ? data.current : firstChoice(data);
-        setSelected(choice);
-        notifyModelChange(choice, data);
+        if (!isSelectionSaving()) {
+          const choice = data.current.model ? data.current : firstChoice(data);
+          setSelected(choice);
+          notifyModelChange(choice, data);
+        }
         setLoadError(false);
         setCatalogLoaded(true);
       })
@@ -224,16 +235,15 @@ export function ModelControl({ onReasoningCapabilityChange, onFastModeAvailableC
     setSelected(choice);
     setOpen(false);
     try {
-      const saved = await saveCurrentModel(choice.provider, choice.model);
-      setSelected(saved);
-      notifyModelChange(saved);
-      onModelChange?.(saved, { fastMode: saved.fastMode, reasoningEffort: saved.reasoningEffort });
-      const next = await fetchModelCatalog();
-      setCatalog(next);
+      await saveCurrentModel(choice.provider, choice.model);
     } catch {
-      setSelected(previous);
-      notifyModelChange(previous);
+      if (isSelectionSaving()) return;
+      const confirmed = getCachedCurrentModel() ?? previous;
+      setSelected(confirmed);
+      notifyModelChange(confirmed);
+      return;
     }
+    await fetchModelCatalog().then(setCatalog).catch(() => setLoadError(true));
   }
 
   return (

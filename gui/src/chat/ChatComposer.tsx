@@ -10,12 +10,13 @@ import { isSlashCommand } from "./slashCommands";
 import { sendProjectCommand } from "./chatClient";
 import { notifyError } from "../notifications/store";
 import { useEffect, useRef, useState, type ComponentProps, type Ref } from "react";
-import { fetchProjectSidebarData, normalizeReasoningEffort, saveFastMode, saveReasoningEffort, type ReasoningEffort } from "../projects/projects";
+import { fetchProjectSidebarData, PROJECTS_CHANGED_EVENT, saveFastMode, saveReasoningEffort, type ReasoningEffort } from "../projects/projects";
 import { AtMentionInput } from "../home/AtMentionInput";
 import { onTerminalClip } from "../terminal-panel/clips";
 import type { ComposerImageAttachment, ComposerTerminalClip } from "./composerTypes";
 import { ADD_FILE_TO_CHAT_EVENT, type FileChatReference } from "./fileReferences";
 import { ModelControl } from "../home/ModelControl";
+import { isSelectionSaving, onSelectionChange } from "../projects/selection";
 
 export type ChatComposerProps = {
   "aria-label": string;
@@ -140,19 +141,33 @@ export function ChatComposer({
 
   useEffect(() => {
     let cancelled = false;
-    void fetchProjectSidebarData()
+    const loadSelection = () => void fetchProjectSidebarData()
       .then((data) => {
-        if (cancelled) return;
+        if (cancelled || isSelectionSaving()) return;
         setReasoning(data.reasoningEffort);
         setFastOn(data.fastMode);
       })
       .catch(() => {
         // The composer remains usable when the daemon is not available yet.
       });
+    loadSelection();
+    window.addEventListener(PROJECTS_CHANGED_EVENT, loadSelection);
     return () => {
       cancelled = true;
+      window.removeEventListener(PROJECTS_CHANGED_EVENT, loadSelection);
     };
   }, []);
+
+  useEffect(() => onSelectionChange((selection) => {
+    if (selection.reasoningEffort !== undefined) {
+      setReasoning(selection.reasoningEffort);
+      onReasoningChange?.(selection.reasoningEffort);
+    }
+    if (selection.fastMode !== undefined) {
+      setFastOn(selection.fastMode);
+      onFastModeChange?.(selection.fastMode);
+    }
+  }), [onReasoningChange, onFastModeChange]);
 
   useEffect(() => {
     setOpenMenu(null);
@@ -193,11 +208,6 @@ export function ChatComposer({
     setFastOn(nextFastOn);
     onFastModeChange?.(nextFastOn);
     void saveFastMode(nextFastOn)
-      .then((saved) => {
-        if (requestID !== fastModeRequestRef.current) return;
-        setFastOn(saved);
-        onFastModeChange?.(saved);
-      })
       .catch(() => {
         if (requestID !== fastModeRequestRef.current) return;
         setFastOn(previous);
@@ -211,11 +221,6 @@ export function ChatComposer({
     setReasoning(nextReasoning);
     onReasoningChange?.(nextReasoning);
     void saveReasoningEffort(nextReasoning)
-      .then((saved) => {
- if (requestID !== reasoningRequestRef.current) return;
-        setReasoning(saved);
-        onReasoningChange?.(saved);
-      })
       .catch(() => {
  if (requestID !== reasoningRequestRef.current) return;
         setReasoning(previous);
@@ -299,18 +304,7 @@ export function ChatComposer({
             onFastModeAvailableChange={(available) => {
               setFastModeAvailable(available);
             }}
-            onModelChange={(choice, modes) => {
-              onProviderChange?.(choice.provider, choice.model);
-              if (modes?.reasoningEffort) {
-                const saved = normalizeReasoningEffort(modes.reasoningEffort);
-                setReasoning(saved);
-                onReasoningChange?.(saved);
-              }
-              if (typeof modes?.fastMode === "boolean") {
-                setFastOn(modes.fastMode);
-                onFastModeChange?.(modes.fastMode);
-              }
-            }}
+            onModelChange={(choice) => onProviderChange?.(choice.provider, choice.model)}
             onOpenChange={(open) => setOpenMenu(open ? "model" : null)}
             open={openMenu === "model"}
           />

@@ -112,12 +112,26 @@ func (a *modelAPI) handleCatalog(w http.ResponseWriter, r *http.Request) {
 	catalog.Providers = providers
 	catalog.Image, catalog.Video = nil, nil
 	if cfg, cfgErr := config.Load(); cfgErr == nil {
+		catalog.Current = currentModelChoice(cfg)
+		catalog.Recent = recentModelChoices(cfg)
 		catalog.Image = defaultImageChoice(cfg, providers)
 		if cfg.VideoModel.Provider != "" && cfg.VideoModel.Model != "" {
 			catalog.Video = &apiModelChoice{Model: cfg.VideoModel.Model, Provider: cfg.VideoModel.Provider}
 		}
 	}
 	writeJSON(w, http.StatusOK, catalog)
+}
+
+func currentModelChoice(cfg *config.Root) apiModelChoice {
+	return apiModelChoice{Model: strings.TrimSpace(cfg.Current.Model), Provider: strings.TrimSpace(cfg.Current.Provider)}
+}
+
+func recentModelChoices(cfg *config.Root) []apiModelChoice {
+	choices := []apiModelChoice{}
+	for _, recent := range config.RecentModelUseEntries(cfg, cfg.Current.Provider) {
+		choices = append(choices, apiModelChoice{Model: recent.Model, Provider: recent.Provider})
+	}
+	return choices
 }
 
 func withImageName(metadata map[string]apiModelMetadata, model string) map[string]apiModelMetadata {
@@ -287,12 +301,9 @@ func (a *modelAPI) loadCatalog(forceRefresh bool) (apiModelCatalog, error) {
 		return apiModelCatalog{}, err
 	}
 	catalog := apiModelCatalog{
-		Current:   apiModelChoice{Model: strings.TrimSpace(cfg.Current.Model), Provider: strings.TrimSpace(cfg.Current.Provider)},
+		Current:   currentModelChoice(cfg),
 		Providers: []apiProviderCatalog{},
-		Recent:    []apiModelChoice{},
-	}
-	for _, recent := range config.RecentModelUseEntries(cfg, cfg.Current.Provider) {
-		catalog.Recent = append(catalog.Recent, apiModelChoice{Model: recent.Model, Provider: recent.Provider})
+		Recent:    recentModelChoices(cfg),
 	}
 
 	providers := config.ProviderList(cfg)
