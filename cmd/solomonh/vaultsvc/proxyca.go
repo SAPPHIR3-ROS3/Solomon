@@ -7,8 +7,8 @@ import (
 	"maps"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault/proxyca"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault/proxyca"
 )
 
 // Vault entries that only solomonh reads and writes. A daemon that could set

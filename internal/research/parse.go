@@ -110,7 +110,7 @@ func planFromJSON(obj map[string]any) string {
 
 func shouldStopFromLLM(response string) bool {
 	clean := strings.TrimSpace(response)
-	clean = regexp.MustCompile(`^[\s*_` + "`" + `"'>#\-]+`).ReplaceAllString(clean, "")
+	clean = regexp.MustCompile(`^[\s*_`+"`"+`"'>#\-]+`).ReplaceAllString(clean, "")
 	return strings.HasPrefix(strings.ToUpper(clean), "YES")
 }
 

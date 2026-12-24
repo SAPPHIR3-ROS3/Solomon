@@ -26,9 +26,9 @@ type Op struct {
 }
 
 type Store struct {
-	Dir       string               `json:"-"`
-	Baselines map[string]Baseline  `json:"baselines"`
-	Ops       []Op                 `json:"ops"`
+	Dir       string              `json:"-"`
+	Baselines map[string]Baseline `json:"baselines"`
+	Ops       []Op                `json:"ops"`
 }
 
 func Load(dir string) (*Store, error) {

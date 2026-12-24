@@ -5,17 +5,17 @@ import (
 )
 
 const (
-	colorUser      = "#00FFFF"
-	colorAssistant = "#00FF00"
-	colorTool      = "#FFF69D"
-	colorThinking  = "#808080"
-	colorWhite     = "#FFFFFF"
-	colorContext   = "#5555FF"
-	colorSystem    = "#AA55FF"
-	colorRed       = "#FF5555"
-	colorGold      = "#FFD700"
-	colorImgBG          = "#00D1F0"
-	colorAtTagBG        = "#B8860B"
+	colorUser              = "#00FFFF"
+	colorAssistant         = "#00FF00"
+	colorTool              = "#FFF69D"
+	colorThinking          = "#808080"
+	colorWhite             = "#FFFFFF"
+	colorContext           = "#5555FF"
+	colorSystem            = "#AA55FF"
+	colorRed               = "#FF5555"
+	colorGold              = "#FFD700"
+	colorImgBG             = "#00D1F0"
+	colorAtTagBG           = "#B8860B"
 	colorEditFileOldBG     = "#5c0000"
 	colorEditFileNewBG     = "#005c00"
 	colorOrchestrateCodeFG = "#006400"
@@ -31,20 +31,20 @@ const (
 )
 
 var dark struct {
-	user      lipgloss.Style
-	assistant lipgloss.Style
-	tool      lipgloss.Style
-	toolBold  lipgloss.Style
-	thinking  lipgloss.Style
-	white     lipgloss.Style
-	context   lipgloss.Style
-	system    lipgloss.Style
-	red       lipgloss.Style
-	boldGold  lipgloss.Style
-	imgTag    lipgloss.Style
-	atTag     lipgloss.Style
-	editOld        lipgloss.Style
-	editNew        lipgloss.Style
+	user            lipgloss.Style
+	assistant       lipgloss.Style
+	tool            lipgloss.Style
+	toolBold        lipgloss.Style
+	thinking        lipgloss.Style
+	white           lipgloss.Style
+	context         lipgloss.Style
+	system          lipgloss.Style
+	red             lipgloss.Style
+	boldGold        lipgloss.Style
+	imgTag          lipgloss.Style
+	atTag           lipgloss.Style
+	editOld         lipgloss.Style
+	editNew         lipgloss.Style
 	orchestrateCode lipgloss.Style
 	goKeyword       lipgloss.Style
 	goString        lipgloss.Style

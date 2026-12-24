@@ -67,7 +67,6 @@ func isBinary(data []byte) bool {
 	return false
 }
 
-
 type TerminalClip struct {
 	End   int
 	Start int

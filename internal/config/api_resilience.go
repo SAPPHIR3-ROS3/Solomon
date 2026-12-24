@@ -13,23 +13,23 @@ const DefaultAPIConnectTimeoutSec = 30
 const DefaultAPICircuitOpenSec = 60
 
 type APIResilienceConfig struct {
-	MaxRetries          int  `toml:"max_retries,omitempty"`
-	BaseDelayMS         int  `toml:"base_delay_ms,omitempty"`
-	MaxDelayMS          int  `toml:"max_delay_ms,omitempty"`
-	Jitter              *bool `toml:"jitter,omitempty"`
-	ConnectTimeoutSec   int  `toml:"connect_timeout_sec,omitempty"`
-	ReadTimeoutSec      int  `toml:"read_timeout_sec,omitempty"`
-	CircuitOpenSec      int  `toml:"circuit_open_sec,omitempty"`
+	MaxRetries        int   `toml:"max_retries,omitempty"`
+	BaseDelayMS       int   `toml:"base_delay_ms,omitempty"`
+	MaxDelayMS        int   `toml:"max_delay_ms,omitempty"`
+	Jitter            *bool `toml:"jitter,omitempty"`
+	ConnectTimeoutSec int   `toml:"connect_timeout_sec,omitempty"`
+	ReadTimeoutSec    int   `toml:"read_timeout_sec,omitempty"`
+	CircuitOpenSec    int   `toml:"circuit_open_sec,omitempty"`
 }
 
 type APIResiliencePolicy struct {
-	MaxRetries        int
-	BaseDelay         time.Duration
-	MaxDelay          time.Duration
-	Jitter            bool
-	ConnectTimeout    time.Duration
-	ReadTimeout       time.Duration
-	CircuitOpen       time.Duration
+	MaxRetries     int
+	BaseDelay      time.Duration
+	MaxDelay       time.Duration
+	Jitter         bool
+	ConnectTimeout time.Duration
+	ReadTimeout    time.Duration
+	CircuitOpen    time.Duration
 }
 
 func EffectiveAPIResilience(r *Root) APIResiliencePolicy {

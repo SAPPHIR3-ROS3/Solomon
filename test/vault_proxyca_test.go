@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/vaultsvc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault/proxyca"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault/proxyca"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault/vaultfile"
 )
 

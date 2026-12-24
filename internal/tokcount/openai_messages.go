@@ -24,7 +24,9 @@ func CountOpenAIMessages(msgs []openai.ChatCompletionMessageParamUnion, model st
 	return total
 }
 
-func countMessageUnion(tkm interface{ Encode(string, []string, []string) []int }, m openai.ChatCompletionMessageParamUnion, tokensPerName int) int64 {
+func countMessageUnion(tkm interface {
+	Encode(string, []string, []string) []int
+}, m openai.ChatCompletionMessageParamUnion, tokensPerName int) int64 {
 	raw, err := json.Marshal(m)
 	if err != nil {
 		return 0
@@ -50,7 +52,9 @@ func countMessageUnion(tkm interface{ Encode(string, []string, []string) []int }
 	return n
 }
 
-func countContentField(tkm interface{ Encode(string, []string, []string) []int }, raw json.RawMessage) int64 {
+func countContentField(tkm interface {
+	Encode(string, []string, []string) []int
+}, raw json.RawMessage) int64 {
 	if len(raw) == 0 {
 		return 0
 	}

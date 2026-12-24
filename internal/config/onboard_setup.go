@@ -49,4 +49,3 @@ func ReadPromptLine(p PromptIO, prompt string) (string, error) {
 	}
 	return strings.TrimSpace(br.Text()), nil
 }
-

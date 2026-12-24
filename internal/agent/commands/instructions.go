@@ -6,6 +6,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/instructions"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 )
+
 func Instructions(d Deps) error {
 	path, err := paths.GlobalAgentsPath()
 	if err != nil {

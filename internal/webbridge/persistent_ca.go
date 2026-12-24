@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault/proxyca"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault/proxyca"
 )
 
 // renewBefore is how long before expiry a cached intermediate is replaced, so

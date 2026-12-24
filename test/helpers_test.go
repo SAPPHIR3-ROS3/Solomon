@@ -45,8 +45,8 @@ func testDeps(sess *chatstore.Session) commands.Deps {
 		Cfg: func() *config.Root {
 			p := &config.Provider{Name: "p", BaseURL: "http://127.0.0.1:9", APIKey: "k"}
 			return &config.Root{Current: config.Current{Provider: "p", Model: "m"}, Providers: map[string]*config.Provider{"p": p}}
-		}(), 
-		SaveCfg: func() error { return nil },
+		}(),
+		SaveCfg:  func() error { return nil },
 		ProjHex:  "0000000000000000000000000000000000000000000000000000000000000000",
 		ProjRoot: "/tmp/solomon-test-proj",
 		Session: func() *chatstore.Session {
@@ -66,9 +66,9 @@ func testDeps(sess *chatstore.Session) commands.Deps {
 		},
 		CompactionThresholdTokens:    func() int64 { return thresh },
 		SetCompactionThresholdTokens: func(n int64) { thresh = n },
-		Client: openai.NewClient(option.WithAPIKey("x"), option.WithBaseURL("http://127.0.0.1:9/")),
-		CheckpointGoto:   func(*checkpoint.FullCheckpointID) error { return nil },
-		CheckpointRewind: func(*checkpoint.RewindPlan) error { return nil },
+		Client:                       openai.NewClient(option.WithAPIKey("x"), option.WithBaseURL("http://127.0.0.1:9/")),
+		CheckpointGoto:               func(*checkpoint.FullCheckpointID) error { return nil },
+		CheckpointRewind:             func(*checkpoint.RewindPlan) error { return nil },
 
 		GetReplShellFirst: func() bool { return shellFirst },
 		SetReplShellFirst: func(v bool) { shellFirst = v },
