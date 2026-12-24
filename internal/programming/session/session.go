@@ -32,6 +32,7 @@ type Session struct {
 	settings map[string]any
 	conn     *connection
 	stop     func()
+	exited   chan struct{}
 	errors   *tail
 
 	capabilities map[string]json.RawMessage
@@ -90,14 +91,14 @@ func start(ctx context.Context, options Options) (*Session, error) {
 	if err := begin(); err != nil {
 		return fail(err)
 	}
+	exited := make(chan struct{})
 	s := &Session{
-		root: options.Root, server: options.Server, settings: options.Language.Settings,
+		exited: exited, root: options.Root, server: options.Server, settings: options.Language.Settings,
 		conn: newConnection(input), errors: log, encoding: "utf-16",
 		documents: map[string]*document{}, signal: make(chan struct{}), published: map[string]publication{},
 		busy: map[string]bool{}, registered: map[string]bool{}, quiescent: true, editors: map[*Editor]bool{},
 	}
 	s.conn.onRequest, s.conn.onNotify = s.handleRequest, s.handleNotification
-	exited := make(chan struct{})
 	go func() {
 		s.conn.listen(output)
 		cancel()
@@ -201,8 +202,14 @@ func (s *Session) closed() bool {
 }
 
 func (s *Session) explain(err error) error {
-	if text := s.errors.String(); text != "" && errors.Is(err, ErrClosed) {
-		return fmt.Errorf("%s: %w: %s", s.Name(), err, text)
+	if errors.Is(err, ErrClosed) {
+		select {
+		case <-s.exited:
+		case <-time.After(3 * time.Second):
+		}
+		if text := s.errors.String(); text != "" {
+			return fmt.Errorf("%s: %w: %s", s.Name(), err, text)
+		}
 	}
 	return fmt.Errorf("%s: %w", s.Name(), err)
 }
