@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
@@ -65,8 +66,7 @@ func TestMain(m *testing.M) {
 	}
 	dataHome, err := os.MkdirTemp("", "solomon-test-data-")
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		dataHome = filepath.Join(os.TempDir(), "solomon-test-data-unavailable")
 	}
 	_ = os.Setenv("XDG_DATA_HOME", dataHome)
 	logging.LogInit(logging.INFO_LOG_LEVEL)
