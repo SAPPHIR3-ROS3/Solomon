@@ -42,6 +42,12 @@ func Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// Service managers set no HOME, and a download reads the network choices of
+	// the Solomon home. The service has its own, which only root can write;
+	// daemons get the environment of their user.
+	if err := os.Setenv("SOLOMON_HOME", filepath.Dir(executable)); err != nil {
+		return err
+	}
 	launcher, err := vaultsvc.NewLauncher(agentpermissions.IsLocalTestHelper(executable))
 	if err != nil {
 		return err

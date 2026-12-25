@@ -298,6 +298,7 @@ jobs:
     needs: [nightly_plan, release]
     if: ${{ !cancelled() && needs.nightly_plan.outputs.ver != '' && needs.release.result == 'success' }}
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
@@ -408,6 +409,7 @@ jobs:
   helper_smoke:
     needs: [helper_plan, helper_candidate]
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
