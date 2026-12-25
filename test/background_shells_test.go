@@ -171,6 +171,7 @@ func TestBackgroundShellServesItsPort(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
+				t.Cleanup(func() { _ = runs.Default.StopChat(context.Background(), rt.ProjHex, rt.Session.ID) })
 				if started["notice"] != nil || started["status"] != "running" {
 					t.Fatalf("started=%v", started)
 				}
@@ -186,6 +187,9 @@ func TestBackgroundShellServesItsPort(t *testing.T) {
 				}
 				if place.managed {
 					curl := fmt.Sprintf("curl -s http://localhost:%d/", port)
+					if runtime.GOOS == "windows" {
+						curl = strings.Replace(curl, "curl", "curl.exe", 1)
+					}
 					if result, err := shellCall(ctx, t, rt, map[string]any{"command": curl, "trueshell": place.host}); err != nil || !strings.Contains(fmt.Sprint(result["output"]), "hello from") {
 						t.Fatalf("through the Web proxy: %v err=%v", result, err)
 					}

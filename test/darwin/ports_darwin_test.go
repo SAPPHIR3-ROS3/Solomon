@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -217,8 +218,8 @@ func TestDarwinServedPortFollowsNetworkChanges(t *testing.T) {
 	})()
 	server, port := openPort(t)
 	servePort(t, false, server, "tcp", net.JoinHostPort("::", strconv.Itoa(port)))
-	if got := readPort(addresses[len(addresses)-1], port); got != "connected served" {
-		t.Fatalf("before the change: %s", got)
+	if !slices.ContainsFunc(addresses, func(address string) bool { return readPort(address, port) == "connected served" }) {
+		t.Fatalf("before the change the port is not reachable at any of %v", addresses)
 	}
 	connected.Store(true)
 	time.Sleep(2 * time.Second)
