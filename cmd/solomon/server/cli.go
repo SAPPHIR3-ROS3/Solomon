@@ -55,7 +55,7 @@ func Run(args []string) error {
 		if err != nil {
 			return err
 		}
-		if err := start(mode, devDir, len(args) > 1); err != nil {
+		if err := start(mode, devDir, len(args) > 1, len(args) > 1); err != nil {
 			logging.Diagnostic("daemon start failed", map[string]any{"mode": mode, "error": err.Error()})
 			return err
 		}
@@ -89,7 +89,7 @@ func Run(args []string) error {
 		if err := stop(); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
-		return start(mode, devDir, false)
+		return start(mode, devDir, false, true)
 	case "rebuild":
 		return rebuild(args[1:])
 	case "logs":
@@ -143,7 +143,7 @@ func validateDevDirectory(raw string) (string, error) {
 	return serverruntime.PrepareGUIWorkspace(raw)
 }
 
-func start(mode, devDir string, switchRunning bool) error {
+func start(mode, devDir string, switchRunning, waitFrontend bool) error {
 	if err := loadDotEnv(devDir); err != nil {
 		return err
 	}
@@ -178,6 +178,11 @@ func start(mode, devDir string, switchRunning bool) error {
 	state, err := launchDaemon(args, directory, startDaemon)
 	if err != nil {
 		return err
+	}
+	if waitFrontend {
+		if err := awaitFrontend(state); err != nil {
+			return err
+		}
 	}
 	fmt.Printf("server started\nurl: %s\nlocalhost: %s\n", state.URL, state.LocalURL)
 	printReachableAddresses(state)
@@ -219,7 +224,7 @@ func launchDaemon(args []string, directory string, starter daemonStarter) (serve
 		select {
 		case err := <-exited:
 			return none, fmt.Errorf("daemon exited during startup (%v): %s; inspect %s with solomon server logs", err, startupLogTail(logPath), logPath)
-		case <-time.After(50 * time.Millisecond):
+		case <-time.After(15 * time.Millisecond):
 		}
 	}
 	// Only terminate the child created by this invocation, never a PID taken
@@ -230,6 +235,25 @@ func launchDaemon(args []string, directory string, starter daemonStarter) (serve
 		daemon.kill()
 	}
 	return none, fmt.Errorf("server did not become healthy; inspect with: solomon server logs")
+}
+
+func awaitFrontend(state serverruntime.State) error {
+	deadline := time.Now().Add(15 * time.Second)
+	for time.Now().Before(deadline) {
+		health, err := serverruntime.ReadHealth(context.Background(), state)
+		if err != nil {
+			return err
+		}
+		switch health.GUI {
+		case "starting":
+			time.Sleep(25 * time.Millisecond)
+		case "unavailable":
+			return fmt.Errorf("the daemon is running at %s but its development frontend did not start; inspect with: solomon server logs", state.URL)
+		default:
+			return nil
+		}
+	}
+	return fmt.Errorf("the development frontend is still starting; inspect with: solomon server logs")
 }
 
 func startupLogTail(path string) string {

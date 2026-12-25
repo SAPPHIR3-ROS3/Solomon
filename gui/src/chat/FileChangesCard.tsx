@@ -36,12 +36,16 @@ function ChangeRow({ node, expanded, onToggle }: { node: FileChangeNode; expande
 }
 export function FileChangesCard({ changes }: { changes: ChatFileChange[] }) {
   const preferences = useGUIChatPreferencesState();
-  const nodes = useMemo(() => fileChangeTree(changes), [changes]);
-  const folders = useMemo(() => {
+  const tree = useMemo(() => {
+    let nodes: FileChangeNode[] | undefined;
+    return () => nodes ??= fileChangeTree(changes);
+  }, [changes]);
+  function folders() {
     const paths: string[] = [];
     function visit(items: FileChangeNode[]) { for (const item of items) if (!item.change) { paths.push(item.path); visit(item.children); } }
-    visit(nodes); return paths;
-  }, [nodes]);
+    visit(tree());
+    return paths;
+  }
   const [view, setView] = useState<"collapsed" | "folders" | "expanded">("collapsed");
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -62,26 +66,26 @@ export function FileChangesCard({ changes }: { changes: ChatFileChange[] }) {
   function handleHeaderDoubleClick() {
     if (clickTimer.current) clearTimeout(clickTimer.current);
     clickTimer.current = null;
-    const fullyExpanded = view === "expanded" || (view !== "collapsed" && folders.every(path => expanded.has(path)));
+    const fullyExpanded = view === "expanded" || (view !== "collapsed" && folders().every(path => expanded.has(path)));
     if (fullyExpanded) {
       setView("collapsed");
       setExpanded(new Set());
       return;
     }
     setView("expanded");
-    setExpanded(new Set(folders));
+    setExpanded(new Set(folders()));
   }
   function handleHeaderKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
     if (view === "collapsed") { setExpanded(new Set()); setView("folders"); }
-    else if (view === "folders") { setExpanded(new Set(folders)); setView("expanded"); }
+    else if (view === "folders") { setExpanded(new Set(folders())); setView("expanded"); }
     else { setExpanded(new Set()); setView("collapsed"); }
   }
   return <section className={`file-changes-card${view === "collapsed" ? " is-collapsed" : ""}`} aria-label="File changes" style={{ "--change-added-width": `${String(totals.added).length + 1}ch`, "--change-removed-width": `${String(totals.removed).length + 1}ch` } as CSSProperties}>
     <header className="file-changes-header" role="button" tabIndex={0} aria-expanded={view !== "collapsed"} aria-label={view === "collapsed" ? "File changes: click to show folders and root files, double-click to expand all" : "File changes: click to hide folders, double-click to expand all"} onClick={handleHeaderClick} onDoubleClick={handleHeaderDoubleClick} onKeyDown={handleHeaderKeyDown}>
       <span className="file-changes-title">{changes.length} changed {changes.length === 1 ? "file" : "files"}</span><Counts {...totals} />
     </header>
-    {view !== "collapsed" ? <ul className="file-changes-tree">{nodes.map(node => <ChangeRow key={node.path} node={node} expanded={expanded} onToggle={toggle} />)}</ul> : null}
+    {view !== "collapsed" ? <ul className="file-changes-tree">{tree().map(node => <ChangeRow key={node.path} node={node} expanded={expanded} onToggle={toggle} />)}</ul> : null}
   </section>;
 }

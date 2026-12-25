@@ -56,7 +56,7 @@ func TextTokens(text string, model string) int64 {
 	if err != nil {
 		return roughTextTokens(text)
 	}
-	return int64(len(tkm.Encode(text, nil, nil)))
+	return counts.count(tkm, text)
 }
 
 func roughTextTokens(text string) int64 {

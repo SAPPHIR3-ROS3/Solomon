@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 //go:embed cursor-dark.json
@@ -29,7 +30,18 @@ var shared = func() theme {
 	return data
 }()
 
+var scopeColors, colorPrefixes sync.Map
+
 func Color(scope string) string {
+	if color, ok := scopeColors.Load(scope); ok {
+		return color.(string)
+	}
+	color := scopeColor(scope)
+	scopeColors.Store(scope, color)
+	return color
+}
+
+func scopeColor(scope string) string {
 	value := shared.Colors["editor.foreground"]
 	best := -1
 	for _, item := range shared.TokenColors {
@@ -65,12 +77,25 @@ func ANSI(value, color string) string {
 	if value == "" {
 		return ""
 	}
-	rgb, err := strconv.ParseUint(strings.TrimPrefix(opaque(color), "#"), 16, 24)
-	if err != nil {
+	prefix, ok := colorPrefixes.Load(color)
+	if !ok {
+		prefix = colorPrefix(color)
+		colorPrefixes.Store(color, prefix)
+	}
+	if prefix == "" {
 		return value
 	}
-	return fmt.Sprintf("\x1b[38;2;%d;%d;%dm%s\x1b[0m", rgb>>16, (rgb>>8)&255, rgb&255, value)
+	return prefix.(string) + value + "\x1b[0m"
 }
+
+func colorPrefix(color string) string {
+	rgb, err := strconv.ParseUint(strings.TrimPrefix(opaque(color), "#"), 16, 24)
+	if err != nil {
+		return ""
+	}
+	return fmt.Sprintf("\x1b[38;2;%d;%d;%dm", rgb>>16, (rgb>>8)&255, rgb&255)
+}
+
 func opaque(color string) string {
 	if len(color) != 9 {
 		return color

@@ -19,6 +19,17 @@ import { symbolExtension, useRevealedSymbol, type SymbolTarget } from "../progra
 
 const histories = new Map<string, EditorState>();
 
+const editorTheme = EditorView.theme({
+  "&": { height: "100%", background: "transparent", color: cursorForeground },
+  ".cm-scroller": { overflow: "auto", fontFamily: 'var(--font-mono)' },
+  ".cm-content": { padding: "24px 0 130px", caretColor: "#82aaff" },
+  ".cm-line": { padding: "0 28px 0 8px" },
+  ".cm-gutters": { minWidth: "64px", background: "transparent", border: "none", color: "#52616a" },
+  ".cm-gutterElement": { transform: null },
+  "&.cm-focused": { outline: "none" },
+  ".cm-selectionBackground, ::selection": { background: "#82aaff55 !important" },
+}, { dark: true });
+
 export function CodeEditor({ statusBar, projectID, file, onChange, onCursor, onSave, onSymbol, viewState, onViewState }: {
   statusBar?: HTMLElement | null;
   projectID: string;
@@ -94,16 +105,7 @@ export function CodeEditor({ statusBar, projectID, file, onChange, onCursor, onS
           { key: "Mod-s", preventDefault: true, run: editor => { callbacks.current.onSave(file.path, editor.state.doc.toString()); return true; } },
           ...defaultKeymap,
         ]),
-        EditorView.theme({
-          "&": { height: "100%", background: "transparent", color: cursorForeground },
-          ".cm-scroller": { overflow: "auto", fontFamily: 'var(--font-mono)' },
-          ".cm-content": { padding: "24px 0 130px", caretColor: "#82aaff" },
-          ".cm-line": { padding: "0 28px 0 8px" },
-          ".cm-gutters": { minWidth: "64px", background: "transparent", border: "none", color: "#52616a" },
-          ".cm-gutterElement": { transform: null },
-          "&.cm-focused": { outline: "none" },
-          ".cm-selectionBackground, ::selection": { background: "#82aaff55 !important" },
-        }, { dark: true }),
+        editorTheme,
       ],
     }) });
     viewRef.current = view;

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -18,12 +19,13 @@ type commitPlan struct {
 }
 
 func planCommit(ctx context.Context, dir string) (commitPlan, error) {
-	all, err := settings(ctx, dir)
-	if err != nil {
-		return commitPlan{}, err
-	}
+	var all []setting
+	var settingsErr error
+	var group sync.WaitGroup
+	group.Go(func() { all, settingsErr = settings(ctx, dir) })
 	directory, err := hooksDirectory(ctx, dir)
-	if err != nil {
+	group.Wait()
+	if err := errors.Join(settingsErr, err); err != nil {
 		return commitPlan{}, err
 	}
 	plan := commitPlan{settings: all}

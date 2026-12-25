@@ -44,6 +44,8 @@ Persist chat transcripts as JSON per project, resolve storage paths from project
 - Legacy tool settings (`[tools].legacy`, `legacy_force`) are global in `config.toml`, not per-session. Deprecated `legacy_tools` fields in old session JSON are ignored.
 - User/assistant/tool append paths call persist after mutation (see [Agent turn pipeline](agent-turn-pipeline.md)).
 
+The changes made to files by a chat are kept in the `chat_file_ledger` table (schema version 15), separate from the session metadata. Listing chats, polling active agents and opening a transcript therefore never parse file contents. A session loaded without its ledger refuses to be saved. Opening an older database moves the ledgers once; older binaries refuse the upgraded database.
+
 ## Subagent persistence and lifecycle
 
 Every non-ephemeral nested run has a stable ID derived from its parent chat, tool call, and spawn time. Its `SubSession` is written atomically as JSON before the nested stream starts and updated as messages, tool results, usage metadata, and status change.

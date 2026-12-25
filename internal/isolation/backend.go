@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -114,17 +115,22 @@ func withPowerShellProxy(script string) string {
 }
 
 func Available(ctx context.Context) []Backend {
-	result := []Backend{{Name: "internal", Available: InternalAvailable()}}
-	for _, name := range []string{"docker", "podman"} {
-		probe, cancel := context.WithTimeout(ctx, 3*time.Second)
-		_, err := childproc.CommandContext(probe, name, "info").Output()
-		cancel()
-		item := Backend{Name: name, Available: err == nil}
-		if err != nil {
-			item.Reason = "Runtime is not installed or its service is unavailable"
-		}
-		result = append(result, item)
+	result := []Backend{{Name: "internal"}, {Name: "docker"}, {Name: "podman"}}
+	var group sync.WaitGroup
+	group.Go(func() { result[0].Available = InternalAvailable() })
+	for index := range result[1:] {
+		item := &result[index+1]
+		group.Go(func() {
+			probe, cancel := context.WithTimeout(ctx, 3*time.Second)
+			defer cancel()
+			if _, err := childproc.CommandContext(probe, item.Name, "info").Output(); err != nil {
+				item.Reason = "Runtime is not installed or its service is unavailable"
+				return
+			}
+			item.Available = true
+		})
 	}
+	group.Wait()
 	return result
 }
 

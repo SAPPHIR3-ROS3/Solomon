@@ -2,9 +2,11 @@ import { installDiagnostics, reportGUIError } from "./diagnostics";
 import { reportPageLoad } from "./reloadDiagnostics";
 import { watchPulseAnimations } from "./animationSync";
 import { installTextHistory } from "./textHistory";
-import { StrictMode } from "react";
+import "./pageStyles";
+import { Fragment, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { preloadPages } from "./shell/pages";
 import { Surfaces } from "./shell/surfaces";
 import { AppErrorBoundary } from "./shell/AppErrorBoundary";
 import { fetchIdentities } from "./projects/identities";
@@ -27,18 +29,22 @@ document.addEventListener("keydown", (event) => {
   }
 }, true);
 
+preloadPages();
 installTextHistory();
 watchPulseAnimations();
+
+declare const __SOLOMON_STRICT_MODE__: boolean;
+const Checks = typeof __SOLOMON_STRICT_MODE__ === "undefined" || __SOLOMON_STRICT_MODE__ ? StrictMode : Fragment;
 
 createRoot(document.getElementById("root")!, {
  onUncaughtError: (error) => reportGUIError(error, "react-uncaught"),
  onCaughtError: (error) => reportGUIError(error, "react-caught"),
  onRecoverableError: (error) => reportGUIError(error, "react-recoverable"),
 }).render(
-  <StrictMode>
+  <Checks>
     <AppErrorBoundary>
       <App />
       <Surfaces />
     </AppErrorBoundary>
-  </StrictMode>,
+  </Checks>,
 );

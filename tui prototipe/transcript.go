@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
+	"solomon-tui-prototypes/surface"
 )
 
 type transcriptKey struct {
@@ -18,6 +19,7 @@ type transcriptCache struct {
 	valid   bool
 	rows    []string
 	starts  []int
+	tools   map[int]toolState
 }
 
 func (m model) transcriptLines(width int) ([]string, []int) {
@@ -30,18 +32,31 @@ func (m model) transcriptLines(width int) ([]string, []int) {
 		return m.cache.rows, m.cache.starts
 	}
 	previous := []entryRender{}
+	knownTools := map[int]toolState{}
+	expected := 0
 	if m.cache != nil {
 		previous = m.cache.entries
+		expected = len(m.cache.rows) + 64
+		if m.cache.tools != nil {
+			knownTools = m.cache.tools
+		}
 	}
 	messages := append([]message{}, m.messages...)
 	if len(m.streaming) > 0 {
 		messages = append(messages, message{"SOLOMON", string(m.streaming[:m.revealed]) + " ▍"})
 	}
 	entries := make([]entryRender, len(messages))
-	rows := []string{}
-	starts := []int{}
+	rows := make([]string, 0, expected)
+	starts := make([]int, 0, len(messages))
 	groupsEnabled := !strings.HasPrefix(m.sectionPrefix, "component-") || componentNames[m.componentIndex%len(componentNames)] == "Transcript"
-	groups := toolActivityGroups(messages, groupsEnabled)
+	groups := toolActivityGroups(messages, groupsEnabled, func(index int) bool {
+		state, ok := knownTools[index]
+		if !ok || state.text != messages[index].text {
+			state = toolState{messages[index].text, toolRunning(messages[index].text)}
+			knownTools[index] = state
+		}
+		return state.running
+	})
 	for index, entry := range messages {
 		group, inGroup := groups[index]
 		groupClosed := inGroup && !group.running && m.sections[m.sectionKey(group.first, "toolgroup")]
@@ -68,14 +83,9 @@ func (m model) transcriptLines(width int) ([]string, []int) {
 		} else {
 			entries[index] = entryRender{key: itemKey, rows: m.renderEntry(entry, index, width)}
 		}
-		entryRows := append([]string{}, entries[index].rows...)
+		entryRows := entries[index].rows
 		if inGroup && group.count > 1 {
-			for line := range entryRows {
-				connect := (index > group.first || line > 1) && (index < group.last || line == 0)
-				if connect && strings.HasPrefix(entryRows[line], "   ") {
-					entryRows[line] = " " + text("│", border) + entryRows[line][2:]
-				}
-			}
+			entryRows = entries[index].connect(toolConnection{index == group.first, index == group.last})
 		}
 		rows = append(rows, entryRows...)
 		if inGroup && index == group.last {
@@ -83,9 +93,21 @@ func (m model) transcriptLines(width int) ([]string, []int) {
 		}
 	}
 	if m.cache != nil {
-		*m.cache = transcriptCache{key: key, valid: true, rows: rows, starts: starts, entries: entries}
+		*m.cache = transcriptCache{key: key, valid: true, rows: rows, starts: starts, entries: entries, tools: knownTools}
 	}
 	return rows, starts
+}
+func (entry *entryRender) connect(connection toolConnection) []string {
+	if entry.connected == nil || entry.connection != connection {
+		entry.connection = connection
+		entry.connected = append([]string{}, entry.rows...)
+		for line, row := range entry.connected {
+			if (!connection.first || line > 1) && (!connection.last || line == 0) && strings.HasPrefix(row, "   ") {
+				entry.connected[line] = " " + text("│", border) + row[2:]
+			}
+		}
+	}
+	return entry.connected
 }
 func (m model) renderEntry(entry message, index, width int) []string {
 	card := m
@@ -96,7 +118,7 @@ func (m model) renderEntry(entry message, index, width int) []string {
 	var body string
 	switch entry.role {
 	case "YOU":
-		content := lipgloss.NewStyle().Width(max(1, width-4)).Render(entry.text)
+		content := surface.Block(entry.text, max(1, width-4))
 		body = box(content, width, lipgloss.Height(content)+2, m.composerBorderColor(), m.variant == 4)
 	case "SOLOMON":
 		content := renderMarkdown(entry.text, max(8, width-6))
@@ -128,7 +150,7 @@ func (m model) renderEntry(entry message, index, width int) []string {
 			body = mockupSurface(body, width, lipgloss.Height(body))
 		}
 	}
-	rendered := lipgloss.NewStyle().Width(width).Render(body)
+	rendered := surface.Block(body, width)
 	if entry.role != "YOU" && entry.role != "SOLOMON" && entry.role != "SOURCE" && entry.role != "MEDIA" && entry.role != "NOTICE" {
 		lines := strings.Split(rendered, "\n")
 		header := 0

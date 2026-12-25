@@ -46,6 +46,7 @@ type SidePanelProps = {
   onOpenNewProject: () => void;
   onOpenTemporaryWorkspace: () => void;
   onOpenProjectChat: (project: Project, chatID: string) => void;
+  onPrepareProjectChat?: (project: Project, chatID: string) => void;
   onOpenProjectTerminal: (project: Project) => void;
   onDeleteChat: (projectID: string, chatID: string, title: string) => void;
   onOpenChatContextMenu: OpenChatContextMenu;
@@ -71,6 +72,7 @@ export function SidePanel({
   onOpenNewProject,
   onOpenTemporaryWorkspace,
   onOpenProjectChat,
+  onPrepareProjectChat,
   onOpenProjectTerminal,
   onDeleteChat,
   onOpenChatContextMenu,
@@ -259,6 +261,7 @@ export function SidePanel({
       isWorking: isWorking(chat.id),
       isUnreadCompleted: unreadCompletedChatIDs?.has(chat.id),
       onClick: () => onOpenProjectChat(project, chat.id),
+      onPrepare: () => onPrepareProjectChat?.(project, chat.id),
       onContextMenu: (event: MouseEvent<HTMLButtonElement>) => handleChatContextMenu(event, project.id, chat.id, chat.title),
       onContextMenuKey: (event: KeyboardEvent<HTMLButtonElement>) => handleChatContextMenuKey(event, project.id, chat.id, chat.title),
       onLongPress: (x: number, y: number) => { setProjectContextMenu(null); onOpenChatContextMenu(project.id, chat.id, chat.title, x, y); },

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
+	"solomon-tui-prototypes/surface"
 )
 
 func fileCounts(added, removed int) string {
@@ -16,7 +17,7 @@ func (m model) fileSummary(width int) string {
 	inner := width - 4
 	row := func(label string, added, removed int) string {
 		counts := fileCounts(added, removed)
-		available := max(1, inner-lipgloss.Width(counts)-2)
+		available := max(1, inner-surface.Width(counts)-2)
 		return spacedPair(text(lipgloss.NewStyle().MaxWidth(available).Render(label), ink), counts, inner)
 	}
 	rows := []string{clickZone("files:header", row("3 changed files", 42, 8))}

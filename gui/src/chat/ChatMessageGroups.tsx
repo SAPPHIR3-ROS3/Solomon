@@ -159,11 +159,14 @@ const AssistantTurn = memo(function AssistantTurn({
   const rawActivityEntries = hasToolCalls ? entries.slice(0, lastToolEntryIndex + 1) : entries;
   const activityEntries = withActivityCheckpoints(rawActivityEntries, toolCalls);
   const shownActivityEntries = activityEntries.filter((entry) => !isEmptyAssistantPlaceholder(entry.message));
+  const isActivityHidden = hasToolCalls && isToolActivityCollapsed;
+  const hasShownActivity = useRef(false);
+  if (!isActivityHidden) hasShownActivity.current = true;
   const timelineRef = useToolTimeline();
   const timelineClassName = [
     "chat-assistant-timeline",
     hasToolCalls ? "has-tool-activity" : "",
-    hasToolCalls && isToolActivityCollapsed ? "is-tool-activity-collapsed" : "",
+    isActivityHidden ? "is-tool-activity-collapsed" : "",
   ].filter(Boolean).join(" ");
 
   function toggleToolActivity() {
@@ -173,7 +176,7 @@ const AssistantTurn = memo(function AssistantTurn({
   return (
     <div className="chat-turn is-assistant">
       <div className={timelineClassName} ref={timelineRef}>
-        {shownActivityEntries.map((entry, entryIndex) => {
+        {(hasShownActivity.current ? shownActivityEntries : []).map((entry, entryIndex) => {
           const actions = messageActions(entry, { onOpenSubagent, onStopTool });
           const toolActivity = hasToolCalls ? {
             isCollapsed: isToolActivityCollapsed,

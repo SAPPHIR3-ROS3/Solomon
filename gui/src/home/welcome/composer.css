@@ -80,12 +80,12 @@
 }
 
 
-.welcome-composer:has(.composer-image-upload) { grid-template-columns: minmax(0, max-content) max-content minmax(0, 1fr) 36px 36px; grid-template-areas: "field field field field field" "cluster mode . attach send"; column-gap: 10px; align-items: center; }
-.welcome-composer:has(.composer-image-upload) .at-mention-input-shell { grid-area: field; }
-.welcome-composer:has(.composer-image-upload) .welcome-toolbar { display: contents; }
-.welcome-composer:has(.composer-image-upload) .welcome-toolbar-left { grid-area: cluster; }
-.welcome-composer:has(.composer-image-upload) .welcome-mode { grid-area: mode; }
-.welcome-composer:has(.composer-image-upload) .welcome-send { grid-area: send; margin-left: 0; justify-self: end; }
+.welcome-composer.has-attachments { grid-template-columns: minmax(0, max-content) max-content minmax(0, 1fr) 36px 36px; grid-template-areas: "field field field field field" "cluster mode . attach send"; column-gap: 10px; align-items: center; }
+.welcome-composer.has-attachments .at-mention-input-shell { grid-area: field; }
+.welcome-composer.has-attachments .welcome-toolbar { display: contents; }
+.welcome-composer.has-attachments .welcome-toolbar-left { grid-area: cluster; }
+.welcome-composer.has-attachments .welcome-mode { grid-area: mode; }
+.welcome-composer.has-attachments .welcome-send { grid-area: send; margin-left: 0; justify-self: end; }
 .composer-image-upload {
   grid-area: attach;
   display: inline-flex; align-items: center; justify-content: center;

@@ -24,6 +24,8 @@ test("downloaded provider assets are standalone SVGs", () => {
   const directory = new URL("../src/assets/providers/", import.meta.url);
   const files = readdirSync(directory);
   assert.ok(files.length > 200);
+  const names = JSON.parse(readFileSync(new URL("../src/assets/providerNames.json", import.meta.url), "utf8"));
+  assert.deepEqual(names, files.map(file => file.replace(/\.svg$/, "")).sort());
   for (const file of files) {
     const svg = readFileSync(new URL(file, directory), "utf8");
     assert.match(svg, /<svg\b/);

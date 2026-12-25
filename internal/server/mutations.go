@@ -75,7 +75,7 @@ func (a *chatAPI) handleChat(w http.ResponseWriter, r *http.Request, projectID, 
 		writeAPIError(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
 		return
 	}
-	sess, err := chatstore.ReadSession(projectID, chatID)
+	sess, err := displaySession(projectID, chatID)
 	if err != nil {
 		status := http.StatusInternalServerError
 		if errors.Is(err, os.ErrNotExist) {
@@ -92,7 +92,7 @@ func (a *chatAPI) handleChat(w http.ResponseWriter, r *http.Request, projectID, 
 	if schedule != nil {
 		result.RateLimitScheduledAt = schedule.at.Format(time.RFC3339Nano)
 	}
-	writeJSON(w, http.StatusOK, result)
+	writeChatSnapshot(w, r, result)
 }
 
 func (a *chatAPI) handleChatHistory(w http.ResponseWriter, r *http.Request, projectID, chatID string) {

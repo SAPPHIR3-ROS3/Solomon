@@ -3,7 +3,7 @@ package main
 import (
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"solomon-tui-prototypes/surface"
 )
 
 func (m model) notification(raw string, index, width int) string {
@@ -21,17 +21,17 @@ func (m model) notification(raw string, index, width int) string {
 	controls := clickZone("notification_copy:"+copyKey, text("⧉", muted)) + text("  ×", muted)
 	content := []string{spacedPair(metadata, controls, inner)}
 	if !split || summary == "" || detail == "" {
-		content = append(content, lipgloss.NewStyle().Width(inner).Render(text(message, ink)))
+		content = append(content, surface.Block(text(message, ink), inner))
 	} else {
 		key := m.sectionKey(index, "notification")
 		arrow := "▸"
 		if m.sections[key] {
 			arrow = "▾"
 		}
-		label := lipgloss.NewStyle().Width(inner).Render(text(summary+" "+arrow, ink))
+		label := surface.Block(text(summary+" "+arrow, ink), inner)
 		content = append(content, clickZone("section:"+key, label))
 		if m.sections[key] {
-			content = append(content, lipgloss.NewStyle().Width(inner).Render(text(detail, muted)))
+			content = append(content, surface.Block(text(detail, muted), inner))
 		}
 	}
 	lines := strings.Split(strings.Join(content, "\n"), "\n")

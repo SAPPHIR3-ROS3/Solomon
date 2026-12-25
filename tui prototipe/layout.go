@@ -5,12 +5,13 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
+	"solomon-tui-prototypes/surface"
 )
 
 var names = []string{"", "ATELIER", "", "PAPER", "MISSION"}
 
 func (m model) View() string {
-	return m.zones.Capture(animateNotification(animateWorkedFor(animateModeProgress(animateToolIndicators(m.renderView())))), lipgloss.Width)
+	return m.zones.Capture(animateNotification(animateWorkedFor(animateModeProgress(animateToolIndicators(m.renderView())))), surface.Width)
 }
 func (m model) renderView() string {
 	if m.width < 42 || m.height < 24 {
@@ -38,7 +39,7 @@ func (m model) renderView() string {
 		bodyHeight := m.height - lipgloss.Height(dock) - 2
 		page = strings.Join([]string{m.conversation(width, bodyHeight), dock, m.metadata(width)}, "\n")
 	}
-	return fit(m.withSidebar(lipgloss.NewStyle().MarginLeft(activeInterface.Layout.Margin).Render(page))+"\n"+m.footer(), m.width, m.height)
+	return fit(m.withSidebar(surface.Indent(page, activeInterface.Layout.Margin))+"\n"+m.footer(), m.width, m.height)
 }
 
 func (m model) footer() string {
@@ -70,7 +71,7 @@ func (m model) conversation(width, height int) string {
 	end := min(len(rows), top+available)
 	if len(m.streaming) > 0 && width >= 80 {
 		activity := text("Working", gold)
-		title += strings.Repeat(" ", max(1, width-lipgloss.Width(title)-lipgloss.Width(activity))) + activity
+		title += strings.Repeat(" ", max(1, width-surface.Width(title)-surface.Width(activity))) + activity
 	}
 	title += scrollDiagnostic(top, end, len(rows))
 	visible := append([]string{}, rows[top:end]...)

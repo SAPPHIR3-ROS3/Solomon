@@ -50,6 +50,8 @@ const markdownComponents: Components = {
 // These are React descriptions, never mounted DOM or component state.
 const markdownTrees = new Map<string, ReactNode>();
 const StreamingContext = createContext(false);
+// Tables, strikethrough, links without markup, task lists and footnotes need the GFM parser.
+const EXTENDED_SYNTAX = /[|~@]|www\.|https?:|\[[ \txX^]/i;
 const MAX_CACHED_TREES = 512;
 const MAX_CACHED_CHARS = 2_000_000;
 let cachedChars = 0;
@@ -71,11 +73,13 @@ const MarkdownTree = memo(function MarkdownTree({ content, preserveLineBreaks = 
   }
   // react-markdown's synchronous renderer has no hooks; CodeBlock and other
   // stateful children remain React elements and keep their normal lifecycle.
+  const source = escapeImageTags(normalizeMathDelimiters(normalizeCodeBlocks(content)));
+  const hasMath = source.includes("$");
   const tree = Markdown({
     components: markdownComponents,
-    remarkPlugins: [remarkGfm, remarkMath],
-    rehypePlugins: [rehypeImageTags, [rehypeKatex, { trust: false }]],
-    children: escapeImageTags(normalizeMathDelimiters(normalizeCodeBlocks(content))),
+    remarkPlugins: [...(EXTENDED_SYNTAX.test(source) ? [remarkGfm] : []), ...(hasMath ? [remarkMath] : [])],
+    rehypePlugins: hasMath ? [rehypeImageTags, [rehypeKatex, { trust: false }]] : [rehypeImageTags],
+    children: source,
   });
   if (content.length <= MAX_CACHED_CHARS) {
     markdownTrees.set(cacheKey, tree);

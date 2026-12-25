@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
+	"solomon-tui-prototypes/surface"
 )
 
 func (m model) supplementaryComponent(name string, width int) (string, bool) {
@@ -24,7 +25,7 @@ func (m model) supplementaryComponent(name string, width int) (string, bool) {
 	case "Reasoning":
 		content := text("thought for 2s", muted)
 		if m.componentState == 0 {
-			copy := lipgloss.NewStyle().Width(max(1, width-6)).Render("I will inspect the editor routing, preserve the text path, and verify binary image handling.")
+			copy := surface.Block("I will inspect the editor routing, preserve the text path, and verify binary image handling.", max(1, width-6))
 			content = text(copy, muted) + "\n" + content
 		} else if m.componentState == 2 {
 			content = reasoningMarker
@@ -41,7 +42,7 @@ func (m model) supplementaryComponent(name string, width int) (string, bool) {
 		label := runningSubagentMarker + "  " + bold("2", gold) + text(" subagents working", muted)
 		if m.componentState == 1 {
 			label += text("  ▾", muted)
-			body = box(clickZone("action:toggle_subagent_activity", label), lipgloss.Width(label)+4, 3, border, true)
+			body = box(clickZone("action:toggle_subagent_activity", label), surface.Width(label)+4, 3, border, true)
 		} else {
 			label += text("  ▴", muted)
 			first := runningSubagentMarker + "  " + text("[gpt-6.1-sol] [high ", muted) + text("ϟ", gold) + text("]", muted) + "  " + text("Verify editor regressions", ink)

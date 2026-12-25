@@ -201,8 +201,10 @@ export function ReasoningSummaryBlock({ isLive = false, seconds }: { isLive?: bo
   );
 }
 
+const messageTimeFormat = new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit" });
+
 function formatMessageTime(timestamp: number) {
-  return new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit" }).format(timestamp);
+  return messageTimeFormat.format(timestamp);
 }
 
 function formatWorkedDuration(seconds: number) {

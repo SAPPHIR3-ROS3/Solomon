@@ -27,7 +27,7 @@ across projects.
 | `GET /__solomon/projects` | List registered projects, chat summaries and project stats. |
 | `POST /__solomon/projects` | Register a local folder as a project. |
 | `POST /__solomon/projects/<project>/chats` | Create an empty persisted chat. |
-| `GET /__solomon/projects/<project>/chats/<chat>` | Open a persisted chat and map its transcript for the GUI. |
+| `GET /__solomon/projects/<project>/chats/<chat>` | Open a persisted chat and map its transcript for the GUI. The payload carries a `version`; with `?known=<version>` an unchanged chat answers `204` without a body. |
 | `POST /__solomon/projects/<project>/chats/<chat>/messages` | Run a prompt and stream runtime events as SSE. |
 | `GET /__solomon/projects/<project>/chats/<chat>/events?starting_after=N` | Attach to an active run and replay events after sequence `N`; returns the persisted snapshot when no run is active. |
 | `DELETE /__solomon/projects/<project>/chats/<chat>/messages/<message>` | Delete a user turn and its following assistant/tool records. |
@@ -111,7 +111,7 @@ but this is not a substitute for authentication on an untrusted network.
 
 For HTTPS access through a reverse proxy or Tailscale Serve, see [Phone and remote access](../user-guide/phone-and-remote-access.md). A proxy must be allowed as a device with `solomon access <interface> <ip> on`. Docker bridge interfaces are hidden from the network policy, so a containerized proxy should reach the daemon through an address on an enabled interface.
 
-`GET /health` returns JSON with `ok`, server PID/version/mode/URLs, the discovered `addresses` list, start time, Go runtime details, Vite status, Vite process-group leader PID and development directory when present, plus the existing API, GUI and worker readiness fields. It is the readiness check used by the CLI.
+`GET /health` returns JSON with `ok`, server PID/version/mode/URLs, the discovered `addresses` list, start time, Go runtime details, Vite status, Vite process-group leader PID and development directory when present, plus the existing API, GUI and worker readiness fields. It is the readiness check used by the CLI. In `dev` mode the daemon answers before Vite does: `gui` is `starting` until then, page requests wait for Vite, and `solomon server start dev` returns once the frontend is available.
 
 ## Production frontend
 
@@ -156,7 +156,7 @@ the active daemon.
 
 In `dev` mode the server uses the configured Solomon port, then starts the local Vite entrypoint through Node in the supplied GUI directory. If the local dependency is unavailable, it falls back to `npm run dev -- --host 127.0.0.1 --port <free-port>` while dependencies are being prepared. The Vite process stays private on its own random loopback port; the Solomon server reverse-proxies it at the stable URL advertised in runtime state, including WebSocket traffic required by hot reload. The Vite process-group leader PID is persisted so a later lifecycle command can reclaim the complete frontend tree after an interrupted or forced shutdown.
 
-Vite only answers requests whose `Host` header it knows. When the daemon starts Vite it sets `SOLOMON_VITE_ALLOWED_HOSTS` to the machine hostname and, when Tailscale MagicDNS is active, the machine's MagicDNS name. `gui/vite.config.ts` adds the hostnames listed in the git-ignored `gui/allowed-hosts.local`, so machine-specific names never enter the repository. The Vite client is patched so that a hot-reload connection lost while the page was hidden (for example a phone app sent to the background) keeps the page instead of reloading it. Every remaining reload records its cause for the `GUI page load` diagnostic.
+Vite only answers requests whose `Host` header it knows. When the daemon starts Vite it sets `SOLOMON_VITE_ALLOWED_HOSTS` to the machine hostname and, when Tailscale MagicDNS is active, the machine's MagicDNS name. `gui/vite.config.ts` adds the hostnames listed in the git-ignored `gui/allowed-hosts.local`, so machine-specific names never enter the repository. It also sets `SOLOMON_GUI_STRICT_MODE=off`, because React StrictMode renders every component twice; start the daemon with `SOLOMON_GUI_STRICT_MODE=on` to get its checks back. The Vite client is patched so that a hot-reload connection lost while the page was hidden (for example a phone app sent to the background) keeps the page instead of reloading it. Every remaining reload records its cause for the `GUI page load` diagnostic.
 
 The desktop development launcher reads the running server state, verifies its health endpoint, and passes its current local URL to Wails. Both a browser and the desktop WebView therefore consume the same GUI project, the same Vite process and the same daemon APIs even if the server port changes. When the server exits it terminates the complete Vite process group, avoiding an orphaned frontend process.
 

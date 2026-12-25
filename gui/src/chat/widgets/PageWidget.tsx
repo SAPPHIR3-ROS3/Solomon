@@ -89,7 +89,7 @@ export function PageWidget({ widget }: { widget: Widget }) {
       <header className="chat-widget-header">
         <svg aria-hidden="true" viewBox="0 0 24 24"><rect height="18" rx="2" width="20" x="2" y="3" /><path d="M2 8h20M6 5.5h.01M9 5.5h.01" /></svg>
         <b>{widget.title ?? "Interactive page"}</b>
-        {widget.createdAt ? <span>{formatCreated(widget.createdAt)}</span> : null}
+        {widget.createdAt ? <span className="chat-widget-detail">{formatCreated(widget.createdAt)}</span> : null}
         <button aria-label={label} aria-pressed={isExpanded} className="chat-widget-expand" onClick={() => setIsExpanded(current => !current)} title={label} type="button">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d={isExpanded ? "M4 14h6v6M20 10h-6V4M14 10l7-7M10 14l-7 7" : "M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"} /></svg>
         </button>

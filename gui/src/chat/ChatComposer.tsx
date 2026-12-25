@@ -279,7 +279,7 @@ export function ChatComposer({
   return (
     <form
       aria-label={ariaLabel}
-      className={className}
+      className={`${className} has-attachments`}
       onSubmit={(event) => {
         event.preventDefault();
         const mobile = window.matchMedia("(max-width: 720px), (pointer: coarse) and (max-width: 1024px)").matches;

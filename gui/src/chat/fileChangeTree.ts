@@ -12,6 +12,7 @@ export type FileChangeNode = {
 
 export function fileChangeTree(changes: readonly ChatFileChange[]): FileChangeNode[] {
   const root: FileChangeNode = { name: "", path: "", added: 0, removed: 0, files: 0, children: [] };
+  const known = new Map<string, FileChangeNode>();
   for (const change of changes) {
     const parts = change.path.split("/").filter(Boolean);
     if (!parts.length) continue;
@@ -21,10 +22,11 @@ export function fileChangeTree(changes: readonly ChatFileChange[]): FileChangeNo
     let parent = root;
     for (let index = 0; index < parts.length; index++) {
       const path = parts.slice(0, index + 1).join("/");
-      let node = parent.children.find(child => child.path === path);
+      let node = known.get(path);
       if (!node) {
         node = { name: parts[index], path, added: 0, removed: 0, files: 0, children: [] };
         parent.children.push(node);
+        known.set(path, node);
       }
       node.added += change.added;
       node.removed += change.removed;

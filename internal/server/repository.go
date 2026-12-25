@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -191,6 +192,14 @@ func writeGit(root string, args ...string) error {
 	return err
 }
 
+func runTogether(tasks ...func()) {
+	var group sync.WaitGroup
+	for _, task := range tasks {
+		group.Go(task)
+	}
+	group.Wait()
+}
+
 func isGitWorkTree(root string) bool {
 	value, err := runGit(root, "rev-parse", "--is-inside-work-tree")
 	return err == nil && value == "true"
@@ -210,16 +219,24 @@ func gitBranches(root string) (apiProjectBranches, error) {
 	} else if !repo {
 		return apiProjectBranches{Branches: []string{}, IsRepo: false}, nil
 	}
-	if !isGitWorkTree(root) {
+	var workTree bool
+	var current, branchOutput string
+	var currentErr, branchErr error
+	runTogether(
+		func() { workTree = isGitWorkTree(root) },
+		func() { current, currentErr = runGit(root, "branch", "--show-current") },
+		func() {
+			branchOutput, branchErr = runGit(root, "for-each-ref", "--format=%(refname:short)", "refs/heads")
+		},
+	)
+	if !workTree {
 		return apiProjectBranches{Branches: []string{}, IsRepo: false}, nil
 	}
-	current, err := runGit(root, "branch", "--show-current")
-	if err != nil {
-		return apiProjectBranches{}, fmt.Errorf("read current branch: %w", err)
+	if currentErr != nil {
+		return apiProjectBranches{}, fmt.Errorf("read current branch: %w", currentErr)
 	}
-	branchOutput, err := runGit(root, "for-each-ref", "--format=%(refname:short)", "refs/heads")
-	if err != nil {
-		return apiProjectBranches{}, fmt.Errorf("list branches: %w", err)
+	if branchErr != nil {
+		return apiProjectBranches{}, fmt.Errorf("list branches: %w", branchErr)
 	}
 	seen := map[string]bool{}
 	branches := make([]string, 0)
@@ -248,16 +265,24 @@ func gitHistory(root string) (apiProjectGitHistory, error) {
 	} else if !repo {
 		return apiProjectGitHistory{Commits: []desktopgit.Commit{}, IsRepo: false}, nil
 	}
-	if !isGitWorkTree(root) {
+	var workTree bool
+	var current, output string
+	var currentErr, logErr error
+	runTogether(
+		func() { workTree = isGitWorkTree(root) },
+		func() { current, currentErr = runGit(root, "branch", "--show-current") },
+		func() {
+			output, logErr = runGit(root, "log", "--no-color", "--decorate=short", "--date=iso-strict", "--topo-order", "--format=%H%x00%h%x00%an%x00%aI%x00%s%x00%D%x00%P")
+		},
+	)
+	if !workTree {
 		return apiProjectGitHistory{Commits: []desktopgit.Commit{}, IsRepo: false}, nil
 	}
-	current, err := runGit(root, "branch", "--show-current")
-	if err != nil {
-		return apiProjectGitHistory{}, fmt.Errorf("read current branch: %w", err)
+	if currentErr != nil {
+		return apiProjectGitHistory{}, fmt.Errorf("read current branch: %w", currentErr)
 	}
-	output, err := runGit(root, "log", "--no-color", "--decorate=short", "--date=iso-strict", "--topo-order", "--format=%H%x00%h%x00%an%x00%aI%x00%s%x00%D%x00%P")
-	if err != nil {
-		return apiProjectGitHistory{}, fmt.Errorf("read Git history: %w", err)
+	if logErr != nil {
+		return apiProjectGitHistory{}, fmt.Errorf("read Git history: %w", logErr)
 	}
 	return apiProjectGitHistory{Commits: desktopgit.ParseHistory([]byte(output)), Current: current, IsRepo: true}, nil
 }
@@ -268,20 +293,30 @@ func gitStatus(root string) (apiProjectGitStatus, error) {
 	} else if !repo {
 		return apiProjectGitStatus{Changes: map[string]string{}, Staged: map[string]string{}, IsRepo: false}, nil
 	}
-	if !isGitWorkTree(root) {
+	var workTree bool
+	var staged, changes, untracked string
+	var stagedErr, changesErr, untrackedErr error
+	var hooks *gitrun.HostHooks
+	runTogether(
+		func() { workTree = isGitWorkTree(root) },
+		func() {
+			staged, stagedErr = runGit(root, "diff", "--cached", "--no-ext-diff", "--no-textconv", "--name-status", "-z")
+		},
+		func() { changes, changesErr = gitWorktreeChanges(root) },
+		func() { untracked, untrackedErr = runGit(root, "ls-files", "--others", "--exclude-standard", "-z") },
+		func() { hooks = commitHooks(root) },
+	)
+	if !workTree {
 		return apiProjectGitStatus{Changes: map[string]string{}, Staged: map[string]string{}, IsRepo: false}, nil
 	}
-	staged, err := runGit(root, "diff", "--cached", "--no-ext-diff", "--no-textconv", "--name-status", "-z")
-	if err != nil {
-		return apiProjectGitStatus{}, fmt.Errorf("read staged Git files: %w", err)
+	if stagedErr != nil {
+		return apiProjectGitStatus{}, fmt.Errorf("read staged Git files: %w", stagedErr)
 	}
-	changes, err := gitWorktreeChanges(root)
-	if err != nil {
-		return apiProjectGitStatus{}, fmt.Errorf("read changed Git files: %w", err)
+	if changesErr != nil {
+		return apiProjectGitStatus{}, fmt.Errorf("read changed Git files: %w", changesErr)
 	}
-	untracked, err := runGit(root, "ls-files", "--others", "--exclude-standard", "-z")
-	if err != nil {
-		return apiProjectGitStatus{}, fmt.Errorf("read untracked Git files: %w", err)
+	if untrackedErr != nil {
+		return apiProjectGitStatus{}, fmt.Errorf("read untracked Git files: %w", untrackedErr)
 	}
 	changeMap := desktopgit.ParseStatus([]byte(changes))
 	for _, path := range strings.Split(untracked, "\x00") {
@@ -290,7 +325,7 @@ func gitStatus(root string) (apiProjectGitStatus, error) {
 			changeMap[path] = "U"
 		}
 	}
-	return apiProjectGitStatus{Changes: changeMap, CommitHooks: commitHooks(root), IsRepo: true, Staged: desktopgit.ParseStatus([]byte(staged))}, nil
+	return apiProjectGitStatus{Changes: changeMap, CommitHooks: hooks, IsRepo: true, Staged: desktopgit.ParseStatus([]byte(staged))}, nil
 }
 
 func stageGitPaths(root string, paths []string) (apiProjectGitStatus, error) {
@@ -382,12 +417,18 @@ func gitWorktrees(root string) (apiProjectWorktrees, error) {
 	} else if !repo {
 		return apiProjectWorktrees{Worktrees: []apiProjectWorktree{}}, nil
 	}
-	if !isGitRootOrBare(root) {
+	var repository bool
+	var output string
+	var listErr error
+	runTogether(
+		func() { repository = isGitRootOrBare(root) },
+		func() { output, listErr = runGit(root, "worktree", "list", "--porcelain") },
+	)
+	if !repository {
 		return apiProjectWorktrees{Worktrees: []apiProjectWorktree{}}, nil
 	}
-	output, err := runGit(root, "worktree", "list", "--porcelain")
-	if err != nil {
-		return apiProjectWorktrees{}, fmt.Errorf("list worktrees: %w", err)
+	if listErr != nil {
+		return apiProjectWorktrees{}, fmt.Errorf("list worktrees: %w", listErr)
 	}
 	currentRoot, _ := filepath.Abs(filepath.Clean(root))
 	result := make([]apiProjectWorktree, 0)

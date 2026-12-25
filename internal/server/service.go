@@ -14,7 +14,6 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon/console"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/database"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memoryprofile"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/profiling"
@@ -28,7 +27,6 @@ import (
 	"net"
 	"net/http"
 	"net/http/httputil"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -109,9 +107,9 @@ func Run(ctx context.Context, options Options) error {
 		GoVersion:   runtime.Version(),
 	}
 	var vite *exec.Cmd
-	var proxy *httputil.ReverseProxy
+	var starting *startingFrontend
 	if mode == "dev" {
-		viteURL, command, err := startVite(options.DevDir)
+		viteURL, command, err := launchVite(options.DevDir)
 		if err != nil {
 			_ = listener.Close()
 			return err
@@ -122,11 +120,14 @@ func Run(ctx context.Context, options Options) error {
 		state.VitePID = managedVitePID(command)
 		state.ViteIdentity = processidentity.Read(state.VitePID)
 		state.DevDir = options.DevDir
-		proxy = httputil.NewSingleHostReverseProxy(viteURL)
+		starting = &startingFrontend{ready: make(chan struct{}), next: httputil.NewSingleHostReverseProxy(viteURL)}
 	}
 	frontend := &developmentFrontend{state: state, process: vite}
-	if proxy != nil {
-		frontend.handler = proxy
+	if starting != nil {
+		frontend.handler = starting
+		startCtx, cancelStart := context.WithCancel(ctx)
+		frontend.cancelStart = cancelStart
+		go frontend.finishStarting(startCtx, starting, vite, state.ViteURL)
 	} else if guibundle.Ready() {
 		frontend.handler = productionFrontend()
 	}
@@ -181,6 +182,8 @@ func Run(ctx context.Context, options Options) error {
 			currentGUI = "ready"
 			if current.Vite != "running" {
 				currentGUI = "unavailable"
+			} else if frontend.isStarting() {
+				currentGUI = "starting"
 			}
 		}
 		writeJSON(w, http.StatusOK, Health{
@@ -331,42 +334,6 @@ func Run(ctx context.Context, options Options) error {
 func terminalOriginAllowed(r *http.Request) bool { return terminal.OriginAllowed(r) }
 func requestHostname(hostport string) string     { return terminal.RequestHostname(hostport) }
 func isLoopbackHost(host string) bool            { return terminal.IsLoopbackHost(host) }
-
-func startVite(directory string) (*url.URL, *exec.Cmd, error) {
-	portListener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return nil, nil, err
-	}
-	port := portListener.Addr().(*net.TCPAddr).Port
-	_ = portListener.Close()
-	viteURL, _ := url.Parse("http://127.0.0.1:" + strconv.Itoa(port))
-	cmd := viteCommand(directory, port)
-	cmd.Dir = directory
-	cmd.Stdout = os.Stderr
-	cmd.Stderr = os.Stderr
-	cmd, err = startSupervisedVite(cmd)
-	if err != nil {
-		return nil, nil, err
-	}
-	deadline := time.Now().Add(10 * time.Second)
-	client := &http.Client{Transport: networkhttp.NewDefaultTransport(), Timeout: 250 * time.Millisecond}
-	for time.Now().Before(deadline) {
-		response, err := client.Get(viteURL.String())
-		if err == nil {
-			ready := response.StatusCode >= http.StatusOK && response.StatusCode < http.StatusMultipleChoices
-			_ = response.Body.Close()
-			if ready {
-				return viteURL, cmd, nil
-			}
-		}
-		if supervisedViteExited(cmd) {
-			break
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	stopManagedProcess(cmd)
-	return nil, nil, fmt.Errorf("Vite did not become ready; inspect with: solomon server logs")
-}
 
 func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")

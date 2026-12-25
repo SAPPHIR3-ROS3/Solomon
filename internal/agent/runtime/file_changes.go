@@ -11,6 +11,7 @@ import (
 
 func (r *Runtime) recordChatFileChanges(seq int, changes []filechanges.Change, committed []filechanges.Commit, process string) {
 	r.mutateSession(func(s *chatstore.Session) {
+		s.FileChangesTouched()
 		turn := seq
 		for i := len(s.Messages) - 1; i >= 0; i-- {
 			if s.Messages[i].Role == "user" && !s.Messages[i].GUIHidden {

@@ -1,6 +1,6 @@
 import { defineConfig } from "vite";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,13 +13,24 @@ const localIconPath = fileURLToPath(new URL("./icon.svg", import.meta.url));
 const rootIconPath = existsSync(localIconPath) ? localIconPath : fileURLToPath(new URL("../icon.svg", import.meta.url));
 const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
 
+function iconIsCurrent(): boolean {
+  try {
+    const logo = join(repositoryRoot, "internal", "logo");
+    const sources = [join(repositoryRoot, "scripts", "generate_icon.go"), ...readdirSync(logo).map((name) => join(logo, name))];
+    const generated = statSync(rootIconPath).mtimeMs;
+    return sources.every((source) => statSync(source).mtimeMs <= generated);
+  } catch {
+    return false;
+  }
+}
+
 function rootIconPlugin(): Plugin {
   const iconContents = () => readFileSync(rootIconPath);
   return {
     name: "solomon-root-icon",
-    config() {
+    config(_config, { command }) {
       // Exported customization sources include their own ready-to-serve icon.
-      if (existsSync(localIconPath)) return;
+      if (existsSync(localIconPath) || (command === "serve" && iconIsCurrent())) return;
       // The desktop server can invoke Vite directly, so generate the icon here
       // before either the dev server or production build reads it.
       try {
@@ -68,7 +79,11 @@ const daemon = daemonURL();
 
 // Browser integration tests use a private dependency cache alongside their daemon.
 export default defineConfig({
-  define: { __SOLOMON_GUI_BUILD_ID__: JSON.stringify(new Date().toISOString()) },
+  define: {
+    __SOLOMON_GUI_BUILD_ID__: JSON.stringify(new Date().toISOString()),
+    // StrictMode renders everything twice; the daemon turns it off for daily use.
+    __SOLOMON_STRICT_MODE__: JSON.stringify(process.env.SOLOMON_GUI_STRICT_MODE !== "off"),
+  },
   // Keep browser-test configurations from invalidating the live desktop's
   // optimized dependency URLs while tests run alongside the development app.
   cacheDir: process.env.SOLOMON_VITE_CACHE_DIR || "node_modules/.vite-solomon-dev",
@@ -86,6 +101,13 @@ export default defineConfig({
         .replace(pingReload, "const solomonKeepPage = document.hidden || window.__solomonPageWasHidden;\nwindow.__solomonPageWasHidden = false;\nconst solomonPingStarted = Date.now();\nawait waitForSuccessfulPing(url.href);\nif (solomonKeepPage || Date.now() - solomonPingStarted < 800) break;\nsolomonReload(\"vite-reconnect\");")
         .replace(/location\.reload\(\)/g, "solomonReload(\"vite-update\")");
     },
+  }, {
+    name: "solomon-bundled-logos",
+    apply: "build",
+    enforce: "pre",
+    resolveId(source, importer) {
+      if (source === "./logoURL/served" && importer?.replaceAll("\\", "/").endsWith("/src/home/logos.ts")) return fileURLToPath(new URL("./src/home/logoURL/bundled.ts", import.meta.url));
+    },
   }, react(), rootIconPlugin(), syntaxAssetsPlugin(), bundleBudgetsPlugin()],
   optimizeDeps: {
     // Avoid scanning/prebundling every lazy syntax grammar on startup.
@@ -101,6 +123,8 @@ export default defineConfig({
     ],
   },
   build: {
+    // Hundreds of logos inlined in the first script would cost more than the few in use.
+    assetsInlineLimit: (path) => path.includes("/assets/providers/") ? false : undefined,
     rolldownOptions: {
       output: {
         strictExecutionOrder: true,
@@ -109,6 +133,8 @@ export default defineConfig({
             ...largeVendorGroups,
             // Keep the embedded manual in bounded chunks loaded with DocsViewer.
             { name: "docs", test: id => /[\\/]docs[\\/].*\.md\?raw$/.test(id), maxSize: 200_000, priority: 10, entriesAware: true, includeDependenciesRecursively: false },
+            // One stylesheet keeps the cascade order of pageStyles.ts.
+            { name: "styles", test: id => /[\\/](?:src|xterm|katex)[\\/].*\.css$/.test(id), priority: 20, includeDependenciesRecursively: false },
             // Let Vite preserve stylesheet import order (responsive overrides
             // must follow the base styles) independently of JavaScript groups.
             { name: "vendor", test: id => /node_modules/.test(id) && !/\.css(?:\?|$)/.test(id), minSize: 50_000, maxSize: 250_000, entriesAware: true, includeDependenciesRecursively: false },

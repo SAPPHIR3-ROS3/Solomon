@@ -1,18 +1,37 @@
 package syntax
 
-import (
-	"regexp"
-	"strings"
-)
+import "strings"
 
-var sgrPattern = regexp.MustCompile("\\x1b\\[[0-9;:]*m")
+func nextSGR(line string) (start, end int) {
+	for offset := 0; ; {
+		found := strings.Index(line[offset:], "\x1b[")
+		if found < 0 {
+			return -1, -1
+		}
+		start = offset + found
+		end = start + 2
+		for end < len(line) && line[end] >= '0' && line[end] <= ';' {
+			end++
+		}
+		if end < len(line) && line[end] == 'm' {
+			return start, end + 1
+		}
+		offset = start + 2
+	}
+}
 
 func RestoreWrappedStyles(lines []string) []string {
 	result := make([]string, len(lines))
 	active := ""
 	for index, line := range lines {
 		prefix := active
-		for _, sequence := range sgrPattern.FindAllString(line, -1) {
+		for rest := line; ; {
+			start, end := nextSGR(rest)
+			if start < 0 {
+				break
+			}
+			sequence := rest[start:end]
+			rest = rest[end:]
 			parameters := sequence[2 : len(sequence)-1]
 			if parameters == "" || parameters == "0" {
 				active = ""

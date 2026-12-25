@@ -17,7 +17,7 @@ import { abbreviateHomePath, baseName, displayWorkspaceName, FileIcon, statusLab
 import { useSymbols } from "../programming/useSymbols";
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { copyText } from "../chat/chatClipboard";
-import { AsciiBanner } from "../home/Welcome";
+import { AsciiBanner } from "../home/AsciiBanner";
 import { FileEntries, GitHistoryIcon, GitHistoryView, NewDocumentIcon } from "../shell/RightSidePanel";
 import { SidePanelToggle } from "../shell/SidePanelToggle";
 import { useCreateEntryActions } from "./CreateEntryActions";

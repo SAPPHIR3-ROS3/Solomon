@@ -186,18 +186,21 @@ function drawScatter(width) {
   const caption = [data.yLabel, data.unit && `(${data.unit})`].filter(Boolean).join(" ");
   if (caption) root.append(svg("text", { x: 0, y: 11 }, caption));
   if (data.xLabel) root.append(svg("text", { x: width - margin.right, y: height - 6, "text-anchor": "end" }, data.xLabel));
-  const marks = points.map(point => svg("circle", { class: "dot", r: 5, cx: across(point.x), cy: up(point.y), style: `fill:${point.entry.color}` }));
+  const spots = points.map(point => [across(point.x), up(point.y)]);
+  const marks = points.map((point, index) => svg("circle", { class: "dot", r: 5, cx: spots[index][0], cy: spots[index][1], style: `fill:${point.entry.color}` }));
   root.append(...marks);
-  const reset = () => marks.forEach(mark => mark.setAttribute("r", 5));
+  let raised;
+  const reset = () => { raised?.setAttribute("r", 5); raised = undefined; };
   interactive(root, points.length, index => {
     reset();
-    marks[index].setAttribute("r", 7);
+    raised = marks[index];
+    raised.setAttribute("r", 7);
     const { x, y, entry } = points[index];
     showTip(across(x), up(y), entry.name, [["", data.xLabel || "x", formatNumber(x, 4)], ["", data.yLabel || "y", full(y)]]);
   }, reset, (x, y) => {
     let [best, distance] = [-1, 28];
-    points.forEach((point, index) => {
-      const away = Math.hypot(across(point.x) - x, up(point.y) - y);
+    spots.forEach(([left, top], index) => {
+      const away = Math.hypot(left - x, top - y);
       if (away < distance) [best, distance] = [index, away];
     });
     return best;
@@ -243,6 +246,7 @@ function drawPie() {
 
 function draw() {
   const width = plot.clientWidth;
+  plot.drawnWidth = width;
   tip.hidden = true;
   if (!width) return;
   if (type === "pie") drawPie();
@@ -251,13 +255,20 @@ function draw() {
 }
 
 function table() {
+  const details = el("details", { ontoggle: () => {
+    if (details.open && details.childElementCount === 1) details.append(tableBody());
+  } }, el("summary", {}, "Data"));
+  return details;
+}
+
+function tableBody() {
   const heads = type === "scatter" ? ["", data.xLabel || "x", data.yLabel || "y"] : [data.xLabel || "", ...series.map(entry => entry.name)];
   const rows = type === "scatter"
     ? series.flatMap(entry => entry.points.map(([x, y]) => [entry.name, formatNumber(x, 4), full(y)]))
     : labels.map((label, index) => [label, ...series.map(entry => full(entry.values[index]))]);
-  return el("details", {}, el("summary", {}, "Data"), el("div", { class: "table" }, el("table", {},
+  return el("div", { class: "table" }, el("table", {},
     el("thead", {}, el("tr", {}, heads.map(head => el("th", { scope: "col" }, head)))),
-    el("tbody", {}, rows.map(cells => el("tr", {}, cells.map(cell => el("td", {}, cell))))))));
+    el("tbody", {}, rows.map(cells => el("tr", {}, cells.map(cell => el("td", {}, cell)))))));
 }
 
 const legend = series.length > 1 ? el("div", { class: "row legend" }, series.map(entry => {
@@ -270,5 +281,5 @@ const legend = series.length > 1 ? el("div", { class: "row legend" }, series.map
   return toggle;
 })) : null;
 app.append(...[lead(), legend, plot, table()].filter(Boolean));
-new ResizeObserver(entries => { if (entries[0].contentRect.width !== plot.drawnWidth) { plot.drawnWidth = entries[0].contentRect.width; draw(); } }).observe(plot);
+new ResizeObserver(() => { if (plot.clientWidth !== plot.drawnWidth) draw(); }).observe(plot);
 draw();

@@ -9,9 +9,11 @@ const server = await createServer({ root: fileURLToPath(new URL("..", import.met
 after(() => server.close());
 const { applyLiveStreamEvent } = await server.ssrLoadModule("/src/chat/events.ts");
 const { ToolCallCard } = await server.ssrLoadModule("/src/chat/ChatToolActivity.tsx");
+const { ToolsOpened } = await server.ssrLoadModule("/src/chat/tools/useOpenedOnce.ts");
+const opened = (tool) => createElement(ToolsOpened.Provider, { value: true }, createElement(ToolCallCard, { tool }));
 const { toolCallFromPayload } = await server.ssrLoadModule("/src/chat/payload.ts");
 const { outputBlocks } = await server.ssrLoadModule("/src/chat/toolData.ts");
-const render = (tool) => renderToStaticMarkup(createElement(ToolCallCard, { tool }));
+const render = (tool) => renderToStaticMarkup(opened(tool));
 
 const args = { allProjects: true, intent: "Count chats", sql: "SELECT kind, count(*) AS n\nFROM chats GROUP BY 1" };
 const rows = { columns: ["kind", "n"], rows: [["chat", 12], ["subagent", 3.123456], [null, 0]], truncated: "only the first 3 rows are shown" };

@@ -39,7 +39,9 @@ const ACTIVE_AGENT_STATUSES = new Set(["running", "queued"]);
 const POLL_MS = 1000;
 
 let activeAgentsCache: ActiveAgentsSnapshot | null = null;
+let activeAgentsBody = "";
 let activeAgentsRequest: Promise<ActiveAgentsSnapshot> | null = null;
+let chatActivity: { snapshot: ActiveAgentsSnapshot; activity: ChatActivity } | null = null;
 
 export function activeAgentChatIDsFromProjects(projects: ActiveAgentProject[]): Set<string> {
   const chatIDs = new Set<string>();
@@ -64,9 +66,16 @@ export function activeSubagentProviders(projects: ActiveAgentProject[]): Map<str
   return providers;
 }
 
-export async function fetchChatActivity(): Promise<{ activeChatIDs: Set<string>; awaitingInput: AwaitingInput[]; subagentProviders: Map<string, string[]> }> {
-  const { awaitingInput, projects } = await refreshActiveAgents();
-  return { activeChatIDs: activeAgentChatIDsFromProjects(projects), awaitingInput, subagentProviders: activeSubagentProviders(projects) };
+type ChatActivity = { activeChatIDs: Set<string>; awaitingInput: AwaitingInput[]; subagentProviders: Map<string, string[]> };
+
+// An unchanged snapshot yields the same objects, so polling does not re-render.
+export async function fetchChatActivity(): Promise<ChatActivity> {
+  const snapshot = await refreshActiveAgents();
+  if (chatActivity?.snapshot !== snapshot) {
+    const { awaitingInput, projects } = snapshot;
+    chatActivity = { snapshot, activity: { activeChatIDs: activeAgentChatIDsFromProjects(projects), awaitingInput, subagentProviders: activeSubagentProviders(projects) } };
+  }
+  return chatActivity.activity;
 }
 
 export function getCachedActiveAgents(): ActiveAgentProject[] | null {
@@ -181,7 +190,11 @@ export function AgentTreeItem({ node, onOpen, depth = 0 }: { node: ActiveAgentNo
 async function requestActiveAgents(signal?: AbortSignal): Promise<ActiveAgentsSnapshot> {
   const response = await fetch(await serverEndpoint("/__solomon/active-agents"), { cache: "no-store", signal });
   if (!response.ok) throw new Error(`Unable to load active agents: ${response.status}`);
-  return activeAgentsSnapshotFromPayload(await response.json());
+  const body = await response.text();
+  if (activeAgentsCache && body === activeAgentsBody) return activeAgentsCache;
+  const snapshot = activeAgentsSnapshotFromPayload(JSON.parse(body));
+  activeAgentsBody = body;
+  return snapshot;
 }
 
 export function activeAgentsSnapshotFromPayload(payload: unknown): ActiveAgentsSnapshot {

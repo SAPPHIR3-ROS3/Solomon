@@ -125,6 +125,9 @@ type Session struct {
 	PlanImplementing bool             `json:"plan_implementing,omitempty"`
 	RateLimitResume  *RateLimitResume `json:"rate_limit_resume,omitempty"`
 	RateLimitNotice  string           `json:"rate_limit_notice,omitempty"`
+
+	ledgerOwner string
+	partial     bool
 }
 
 // FileChangeLedger stores only this chat's tool deltas, never workspace totals.

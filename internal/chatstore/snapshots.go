@@ -4,9 +4,19 @@ import "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
 
 func removeInternalSnapshots(session *Session) bool {
 	changed := false
+	known := map[string]bool{}
+	isInternal := func(name string) bool {
+		internal, seen := known[name]
+		if !seen {
+			internal = filechanges.IsInternalSnapshotPath(name)
+			known[name] = internal
+		}
+		return internal
+	}
 	for name := range session.FileChanges {
-		if filechanges.IsInternalSnapshotPath(name) {
+		if isInternal(name) {
 			delete(session.FileChanges, name)
+			session.FileChangesTouched()
 			changed = true
 		}
 	}
@@ -15,7 +25,7 @@ func removeInternalSnapshots(session *Session) bool {
 			original := messages[i].FileChanges
 			first := -1
 			for j, change := range original {
-				if filechanges.IsInternalSnapshotPath(change.Path) {
+				if isInternal(change.Path) {
 					first = j
 					break
 				}
@@ -26,7 +36,7 @@ func removeInternalSnapshots(session *Session) bool {
 			changed = true
 			kept := append([]FileChangeSummary{}, original[:first]...)
 			for _, change := range original[first+1:] {
-				if !filechanges.IsInternalSnapshotPath(change.Path) {
+				if !isInternal(change.Path) {
 					kept = append(kept, change)
 				}
 			}

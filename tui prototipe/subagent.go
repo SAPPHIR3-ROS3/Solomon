@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
+	"solomon-tui-prototypes/surface"
 )
 
 func (m model) subagentCard(raw string, width int) string {
@@ -52,7 +53,7 @@ func (m model) subagentCard(raw string, width int) string {
 		indent := strings.Repeat(" ", (depth-1)*2)
 		cardWidth := max(8, width-len(indent))
 		innerWidth := max(1, cardWidth-10)
-		content := lipgloss.NewStyle().Width(innerWidth).Render(heading) + "\n" + text(lipgloss.NewStyle().Width(innerWidth).Render(intent), ink)
+		content := surface.Block(heading, innerWidth) + "\n" + text(surface.Block(intent, innerWidth), ink)
 		framed := box(content, max(8, cardWidth-6), lipgloss.Height(content)+2, border, true)
 		rows := strings.Split(framed, "\n")
 		for i := range rows {

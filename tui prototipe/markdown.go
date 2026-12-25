@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
+	"solomon-tui-prototypes/surface"
 )
 
 var markdownHeading = regexp.MustCompile(`^ {0,3}(#{1,6})[ \t]+(.*)$`)
@@ -59,7 +60,7 @@ func renderMarkdown(source string, width int) string {
 				marker = "•"
 			}
 			prefix := item[1] + marker + " "
-			indent := min(ansi.StringWidth(prefix), max(0, width-1))
+			indent := min(surface.Width(prefix), max(0, width-1))
 			wrapped := highlightedWrappedLine(markdownInline(item[3]), max(1, width-indent))
 			for n, line := range wrapped {
 				lead := strings.Repeat(" ", indent)
@@ -198,7 +199,7 @@ func markdownTable(rows []string, width int) []string {
 		data[i] = markdownCells(row)
 		for j := 0; j < min(columns, len(data[i])); j++ {
 			data[i][j] = markdownInline(data[i][j])
-			widths[j] = max(widths[j], ansi.StringWidth(data[i][j]))
+			widths[j] = max(widths[j], surface.Width(data[i][j]))
 		}
 	}
 	budget := width - (columns-1)*3
@@ -244,7 +245,7 @@ func markdownTable(rows []string, width int) []string {
 				if line < len(wrapped[j]) {
 					value = wrapped[j][line]
 				}
-				parts[j] = value + strings.Repeat(" ", max(0, widths[j]-ansi.StringWidth(value)))
+				parts[j] = value + strings.Repeat(" ", max(0, widths[j]-surface.Width(value)))
 			}
 			result = append(result, strings.Join(parts, separator))
 		}

@@ -6,7 +6,7 @@ import (
 	"fmt"
 )
 
-const dataSchemaVersion = 14
+const dataSchemaVersion = 15
 
 const dataSchema = `
 CREATE TABLE IF NOT EXISTS project_registration (
@@ -65,6 +65,10 @@ CREATE TABLE IF NOT EXISTS chat_membership (
     position INTEGER NOT NULL,
     message_id TEXT NOT NULL REFERENCES chat_message(sha256) ON DELETE CASCADE,
     PRIMARY KEY (session_id, stream, position)
+) STRICT;
+CREATE TABLE IF NOT EXISTS chat_file_ledger (
+    session_id TEXT PRIMARY KEY REFERENCES chat_session(sha256) ON DELETE CASCADE,
+    content TEXT NOT NULL
 ) STRICT;
 CREATE TABLE IF NOT EXISTS chat_usage (
     session_id TEXT PRIMARY KEY REFERENCES chat_session(sha256) ON DELETE CASCADE,
@@ -212,6 +216,11 @@ func initialize(ctx context.Context, db *sql.DB, kind Kind) error {
 	}
 	if kind == Data && version < 13 {
 		if err := migrateChatPermissions(ctx, tx); err != nil {
+			return err
+		}
+	}
+	if kind == Data && version > 0 && version < 15 {
+		if err := migrateFileLedgers(ctx, tx); err != nil {
 			return err
 		}
 	}

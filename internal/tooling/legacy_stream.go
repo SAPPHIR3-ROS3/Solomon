@@ -131,9 +131,10 @@ func (w *LegacyStreamWriter) writeOutside(data []byte) ([]byte, error) {
 }
 
 func (w *LegacyStreamWriter) writeBuffering(data []byte) ([]byte, error) {
+	searched := max(0, w.block.Len()-len(tagToolCallsClose)+1)
 	w.block.Write(data)
 	combined := w.block.String()
-	idx := strings.Index(combined, tagToolCallsClose)
+	idx := strings.Index(combined[searched:], tagToolCallsClose)
 	if idx < 0 {
 		holdLen := len(tagToolCallsClose) - 1
 		if len(combined) >= holdLen {
@@ -146,7 +147,7 @@ func (w *LegacyStreamWriter) writeBuffering(data []byte) ([]byte, error) {
 		}
 		return nil, nil
 	}
-	end := idx + len(tagToolCallsClose)
+	end := searched + idx + len(tagToolCallsClose)
 	fullBlock := combined[:end]
 	w.block.Reset()
 	w.block.WriteString(fullBlock)

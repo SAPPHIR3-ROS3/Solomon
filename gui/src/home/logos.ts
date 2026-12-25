@@ -1,4 +1,7 @@
-const assets = import.meta.glob<string>("../assets/providers/*.svg", { eager: true, query: "?url", import: "default" });
+import providerNames from "../assets/providerNames.json";
+import { logoURL } from "./logoURL/served";
+
+const available = new Set(providerNames);
 
 const aliases: Record<string, string> = {
   chatgpt: "openai", codex: "openai", "openai-codex": "openai",
@@ -12,6 +15,6 @@ export function providerLogo(provider: string): string | undefined {
   const normalized = provider.trim().toLowerCase().replace(/\s+/g, "");
   const base = normalized.replace(/(?:subscription|sub)$/, "");
   const key = aliases[normalized] ?? aliases[base] ?? base;
-  return assets[`../assets/providers/${key}.svg`];
+  return available.has(key) ? logoURL(key) : undefined;
 }
 

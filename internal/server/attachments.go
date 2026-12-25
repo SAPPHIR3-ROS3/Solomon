@@ -22,7 +22,7 @@ var imageTagPattern = regexp.MustCompile(`\[img-(\d+)\]`)
 
 func (a *chatAPI) handleChatImage(w http.ResponseWriter, _ *http.Request, projectID, chatID string, seq int) {
 	var filePath string
-	if sess, err := chatstore.ReadSession(projectID, chatID); err == nil {
+	if sess, err := chatstore.ReadSessionView(projectID, chatID); err == nil {
 		filePath = sess.ImageFiles[seq]
 	} else if sub, subErr := chatstore.FindSubSessionByID(projectID, chatID); subErr == nil {
 		filePath = sub.ImageFiles[seq]
@@ -92,7 +92,7 @@ func serveStoredVideo(w http.ResponseWriter, r *http.Request, projectID, chatID 
 
 func (a *chatAPI) handleChatMedia(w http.ResponseWriter, r *http.Request, projectID, chatID string, messageIndex, mediaIndex int) {
 	var messages []chatstore.Message
-	if sess, err := chatstore.ReadSession(projectID, chatID); err == nil {
+	if sess, err := chatstore.ReadSessionView(projectID, chatID); err == nil {
 		messages = sess.Messages
 	} else if sub, subErr := chatstore.FindSubSessionByID(projectID, chatID); subErr == nil {
 		messages = sub.Messages

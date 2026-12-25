@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import type { ChatMessage, ChatToolCall } from "../chatTypes";
 import { ChatMessageGroups } from "../ChatMessageGroups";
-import { subagentDisplayStatus } from "../ChatToolActivity";
+import { subagentDisplayStatus } from "./status";
 import { subagentLabel } from "./hierarchy";
 import { indexChatMessages, liveWorkedForSeconds } from "../chatMessageUtils";
 import { CollapseSubchatIcon } from "../ChatIcons";

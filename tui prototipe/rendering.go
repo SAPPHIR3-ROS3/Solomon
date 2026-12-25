@@ -38,6 +38,13 @@ type entryRenderKey struct {
 	streaming                                                 string
 }
 type entryRender struct {
-	key  entryRenderKey
-	rows []string
+	key        entryRenderKey
+	rows       []string
+	connection toolConnection
+	connected  []string
+}
+type toolConnection struct{ first, last bool }
+type toolState struct {
+	text    string
+	running bool
 }

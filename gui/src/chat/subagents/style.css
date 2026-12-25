@@ -65,11 +65,11 @@
   height: 22px;
 }
 
-.chat-tool-activity .chat-subagent-tree:not(:has(> .chat-subagent-children)) > .chat-subagent-card {
+.chat-tool-activity .chat-subagent-tree.is-leaf > .chat-subagent-card {
   border-inline-start-color: transparent;
 }
 
-.chat-subagent-tree:not(:has(> .chat-subagent-children)) > .chat-subagent-card::before {
+.chat-subagent-tree.is-leaf > .chat-subagent-card::before {
   border-inline-start: 1px solid color-mix(in srgb, var(--color-border) 72%, var(--color-accent));
   content: "";
   height: 22px;

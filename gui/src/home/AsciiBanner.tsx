@@ -3,30 +3,29 @@ import asciiColors from "../../../internal/logo/colors.txt?raw";
 
 const asciiColorRows = asciiColors.trim().split(/\r?\n/).map((row) => row.trim().split(/\s+/));
 
+const escaped: Record<string, string> = { " ": "&nbsp;", "&": "&amp;", "<": "&lt;", ">": "&gt;" };
+
+function bannerMarkup() {
+  return asciiBanner.trimEnd().split(/\r?\n/).map((line, rowIndex) => {
+    const colors = asciiColorRows[rowIndex] ?? [];
+    const cells = line.padEnd(Math.max(line.length, colors.length), " ").matchAll(/([ \u2800]+)|[^]/gu);
+    const markup = Array.from(cells, ({ 0: character, 1: blank, index }) => blank
+      ? `<span class="welcome-ascii-cell" style="width:${blank.length}em">&nbsp;</span>`
+      : `<span class="welcome-ascii-cell" style="color:${logoColor(colors[index] ?? "000000")}">${escaped[character] ?? character}</span>`);
+    return `<span class="welcome-ascii-row">${markup.join("")}</span>`;
+  }).join("");
+}
+
+// The artwork never changes, so its hundreds of cells are parsed as one string.
+let markup: { __html: string } | undefined;
+
+// Its rows have a fixed height, so measuring it does not need the artwork.
+export function AsciiBannerSpace() {
+  return <pre className="welcome-ascii-banner">{asciiColorRows.map((_, row) => <span className="welcome-ascii-row" key={row} />)}</pre>;
+}
+
 export function AsciiBanner() {
-  const lines = asciiBanner.trimEnd().split(/\r?\n/);
-  return (
-    <pre className="welcome-ascii-banner" aria-hidden="true">
-      {lines.map((line, rowIndex) => {
-        const colors = asciiColorRows[rowIndex] ?? [];
-        const width = Math.max(line.length, colors.length);
-        const padded = line.padEnd(width, " ");
-        return (
-          <span className="welcome-ascii-row" key={rowIndex}>
-            {Array.from(padded).map((character, columnIndex) => (
-              <span
-                className="welcome-ascii-cell"
-                key={columnIndex}
-                style={{ color: logoColor(colors[columnIndex] ?? "000000") }}
-              >
-                {character === " " ? "\u00a0" : character}
-              </span>
-            ))}
-          </span>
-        );
-      })}
-    </pre>
-  );
+  return <pre className="welcome-ascii-banner" aria-hidden="true" dangerouslySetInnerHTML={markup ??= { __html: bannerMarkup() }} />;
 }
 
 function logoColor(hex: string) {

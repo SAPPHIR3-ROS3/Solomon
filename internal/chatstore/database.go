@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"sync/atomic"
 	"time"
@@ -56,8 +55,13 @@ type chatTransactionStarter interface {
 }
 
 func storeChatWithDB(ctx context.Context, db chatTransactionStarter, home, project string, session *Session, legacy bool, change ...mainMessageChange) error {
+	if session.partial {
+		return errPartialSession
+	}
 	metadata := copySessionStructure(session)
 	streams := streamsFor(&metadata)
+	metadata.FileChanges = nil
+	owner := ledgerOwner(home, project, session.ID)
 	usage := sessionUsageTotals(session)
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -86,6 +90,7 @@ func storeChatWithDB(ctx context.Context, db chatTransactionStarter, home, proje
 		if err != nil {
 			return err
 		}
+		session.FileChangesTouched()
 	}
 	items := make([][]Message, len(streams))
 	for i, stream := range streams {
@@ -121,6 +126,11 @@ OR chat_usage.response_tokens IS NOT excluded.response_tokens`,
 		key, usage.UserSum, usage.ReasonSum, usage.RespSum); err != nil {
 		return err
 	}
+	if session.ledgerOwner != owner {
+		if err := storeFileLedger(tx, key, session.FileChanges); err != nil {
+			return err
+		}
+	}
 	if len(change) == 0 {
 		if err := syncChatMessages(tx, home, key, streams, items); err != nil {
 			return err
@@ -134,7 +144,11 @@ ON CONFLICT(project_id, chat_id) DO UPDATE SET session_id = excluded.session_id
 WHERE chat_legacy_alias.session_id IS NOT excluded.session_id`, project, session.ID, key); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	session.ledgerOwner = owner
+	return nil
 }
 
 type messageMetadata struct {
@@ -158,32 +172,9 @@ func readStoredChat(db *sql.DB, home, project, id string) (*Session, bool, error
 		return nil, false, err
 	}
 	defer tx.Rollback()
-	var key, metadata, currentID, fileAccess, webAccess, usageAccess string
-	var version int
-	err = tx.QueryRow(`
-SELECT c.sha256, c.metadata, c.chat_id, c.format_version, c.file_access, c.web_access, c.usage_access
-FROM chat_session c JOIN chat_legacy_alias a ON a.session_id = c.sha256
-WHERE a.project_id = ? AND a.chat_id = ?`, project, id).Scan(&key, &metadata, &currentID, &version, &fileAccess, &webAccess, &usageAccess)
-	if errors.Is(err, sql.ErrNoRows) {
-		var known bool
-		err := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM chat_legacy_alias WHERE project_id = ? AND chat_id = ?)", project, id).Scan(&known)
+	key, session, known, err := readStoredSession(tx, project, id)
+	if err != nil || session == nil {
 		return nil, known, err
-	}
-	if err != nil {
-		return nil, false, err
-	}
-	if version != chatFormatVersion {
-		return nil, true, fmt.Errorf("unsupported chat format version %d", version)
-	}
-	var session Session
-	if err := json.Unmarshal([]byte(metadata), &session); err != nil {
-		return nil, true, err
-	}
-	session.ID = currentID
-	session.FileAccess, session.WebAccess, session.UsageAccess = fileAccess, webAccess, usageAccess
-	streams := make(map[string]*[]Message)
-	for _, stream := range streamsFor(&session) {
-		streams[stream.name] = stream.messages
 	}
 	rows, err := tx.Query(`
 SELECT membership.stream, message.role, message.content, message.metadata
@@ -192,33 +183,20 @@ WHERE membership.session_id = ? ORDER BY membership.stream, membership.position`
 	if err != nil {
 		return nil, true, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var stream, role, content, raw string
-		if err := rows.Scan(&stream, &role, &content, &raw); err != nil {
-			return nil, true, err
-		}
-		var metadata messageMetadata
-		if err := json.Unmarshal([]byte(raw), &metadata); err != nil {
-			return nil, true, err
-		}
-		message := metadata.Message
-		message.Role, message.Content = role, content
-		message.ToolImages, err = restoreAttachments(home, metadata.Images)
-		if err != nil {
-			return nil, true, err
-		}
-		message.MediaPreviews, err = restoreAttachments(home, metadata.Media)
-		if err != nil {
-			return nil, true, err
-		}
-		target, ok := streams[stream]
-		if !ok {
-			return nil, true, fmt.Errorf("unknown stream %q", stream)
-		}
-		*target = append(*target, message)
+	stored, err := scanMessageRows(rows)
+	if err != nil {
+		return nil, true, err
 	}
-	return &session, true, rows.Err()
+	if err := fillStreams(home, session, stored); err != nil {
+		return nil, true, err
+	}
+	if session.FileChanges == nil {
+		if session.FileChanges, err = readFileLedger(tx, key); err != nil {
+			return nil, true, err
+		}
+		session.ledgerOwner = ledgerOwner(home, project, session.ID)
+	}
+	return session, true, nil
 }
 
 func renameStoredChat(project, oldID, newID string) (bool, error) {

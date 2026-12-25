@@ -122,6 +122,17 @@ func resolveNeighborHostnames(ctx context.Context, links []Link, gateways map[st
 	if len(neighbors) == 0 {
 		return
 	}
+	unknown := neighbors[:0]
+	for _, neighbor := range neighbors {
+		if name, found := knownHostname(*neighbor.device); found {
+			neighbor.device.Hostname = name
+			continue
+		}
+		unknown = append(unknown, neighbor)
+	}
+	if neighbors = unknown; len(neighbors) == 0 {
+		return
+	}
 	lookupCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
 	avahi, _ := exec.LookPath("avahi-resolve-address")
@@ -144,6 +155,11 @@ func resolveNeighborHostnames(ctx context.Context, links []Link, gateways map[st
 			if device.MAC != "" && device.Hostname == "" {
 				device.Hostname = advertised[[2]string{link.Name, device.IP}]
 			}
+		}
+	}
+	if ctx.Err() == nil {
+		for _, neighbor := range neighbors {
+			rememberHostname(*neighbor.device)
 		}
 	}
 }

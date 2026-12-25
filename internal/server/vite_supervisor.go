@@ -2,8 +2,13 @@ package server
 
 import (
 	"bufio"
+	"context"
+	"errors"
 	"fmt"
 	"io"
+	"net"
+	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,6 +18,7 @@ import (
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 )
 
 const viteSupervisorArg = "--solomon-vite-supervisor"
@@ -44,6 +50,9 @@ func viteCommand(directory string, port int) *exec.Cmd {
 	// Rolldown otherwise creates a native worker per logical CPU. Limit the
 	// development server's retained allocator memory without limiting Go or builds.
 	cmd.Env = append(os.Environ(), "SOLOMON_VITE_ALLOWED_HOSTS="+viteAllowedHosts())
+	if os.Getenv("SOLOMON_GUI_STRICT_MODE") == "" {
+		cmd.Env = append(cmd.Env, "SOLOMON_GUI_STRICT_MODE=off")
+	}
 	if os.Getenv("RAYON_NUM_THREADS") == "" {
 		cmd.Env = append(cmd.Env, "RAYON_NUM_THREADS=2")
 	}
@@ -165,4 +174,55 @@ func managedVitePID(command *exec.Cmd) int {
 		return value.(*viteLifetime).pid
 	}
 	return command.Process.Pid
+}
+
+func launchVite(directory string) (*url.URL, *exec.Cmd, error) {
+	portListener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return nil, nil, err
+	}
+	port := portListener.Addr().(*net.TCPAddr).Port
+	_ = portListener.Close()
+	viteURL, _ := url.Parse("http://127.0.0.1:" + strconv.Itoa(port))
+	cmd := viteCommand(directory, port)
+	cmd.Dir = directory
+	cmd.Stdout = os.Stderr
+	cmd.Stderr = os.Stderr
+	cmd, err = startSupervisedVite(cmd)
+	return viteURL, cmd, err
+}
+
+func awaitVite(ctx context.Context, viteURL string, cmd *exec.Cmd) error {
+	deadline := time.Now().Add(10 * time.Second)
+	client := &http.Client{Transport: networkhttp.NewDefaultTransport(), Timeout: 250 * time.Millisecond}
+	for time.Now().Before(deadline) {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		response, err := client.Get(viteURL)
+		if err == nil {
+			ready := response.StatusCode >= http.StatusOK && response.StatusCode < http.StatusMultipleChoices
+			_ = response.Body.Close()
+			if ready {
+				return nil
+			}
+		}
+		if supervisedViteExited(cmd) {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	stopManagedProcess(cmd)
+	return errors.New("Vite did not become ready; inspect with: solomon server logs")
+}
+
+func startVite(directory string) (*url.URL, *exec.Cmd, error) {
+	viteURL, cmd, err := launchVite(directory)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := awaitVite(context.Background(), viteURL.String(), cmd); err != nil {
+		return nil, nil, err
+	}
+	return viteURL, cmd, nil
 }

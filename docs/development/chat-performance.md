@@ -57,6 +57,61 @@ Synthetic results expose size-dependent rendering costs; they are not measuremen
 of the installed desktop WebView or the user's real transcripts. Use the exported
 in-app report to validate the actual regression before choosing an optimization.
 
+## Whole application benchmark
+
+`gui/scripts/benchmark-app/run.mjs` drives the real GUI of a disposable daemon:
+startup, side panel, first and repeated chat opens, editor and settings. It reads
+the daemon state from `--home`, so point it to a copy of `~/.solomon` served on
+another port, never to the live one. From `gui`:
+
+```sh
+node scripts/benchmark-app/run.mjs --home /tmp/lab/.solomon --chats "first chat|second chat" --repeats 5
+node scripts/benchmark-app/run.mjs --home /tmp/lab/.solomon --chats "first chat|second chat" --engine desktop --desktop <solomon-desktop>
+```
+
+`--hover <ms>` rests on a chat before the click, which lets the GUI prepare it.
+`--requests` lists the slowest requests and `--output` writes every sample as JSON.
+
+The GUI loads pages on demand (`src/shell/pages.tsx`). New component stylesheets
+belong in `src/pageStyles.ts`, which keeps their cascade order.
+
+## Component benchmark
+
+`gui/scripts/benchmark-app/components` measures every component that shows data.
+It builds the GUI with the React profiler, serves it against a disposable daemon
+and walks through chats, history, search, files, cards, settings and the other
+pages. For each step it records script, style and layout time, DOM nodes and the
+self time, renders and nodes of every component.
+
+From `gui`:
+
+```sh
+node scripts/benchmark-app/components/census.mjs --out /tmp/before --daemon http://127.0.0.1:64900 --chats "first chat|second chat"
+node scripts/benchmark-app/components/compare.mjs /tmp/before /tmp/after
+```
+
+`--gui <tree>` measures another checkout and `--only <regex>` repeats single steps.
+`compare.mjs` also compares the text and the screenshots of every step.
+Compare two builds against the same copy of `~/.solomon`, never the live one.
+
+Rules that keep the numbers low:
+
+- Tool bodies, collapsed activity and chart tables are built when first opened.
+- A chat first renders the latest turns, then fills two screens; earlier turns
+  arrive while scrolling. The commit graph renders only the visible rows.
+- Avoid `:has()` and `tag + tag` selectors on containers that change often, and
+  do not let custom properties that change on `.app-shell` reach the transcript.
+
+## Terminal surfaces
+
+`internal/termcolor/ink.go` and `tui prototipe/surface` keep the escape sequences
+of each colour instead of converting it on every word, and pad plain lines
+without the general layout code. Anything unusual (tabs, wrapping, wide or
+combining characters) still goes through lipgloss; `TestTerminalInksMatchLipgloss`
+and `TestSurfaceMatchesLipgloss` check that both paths return the same bytes.
+`internal/tokcount/memo.go` remembers token counts by text, so usage lines do not
+count the whole conversation again on every turn.
+
 ## Linux desktop engine and interactions
 
 The native Wails client on Linux uses WebKitGTK, which can behave differently
@@ -78,8 +133,8 @@ reads after the interface settles and fails if idle decoration repeatedly
 measures historical cards. Uncaught errors and rejected promises fail the run.
 `--engine chromium` runs the same fixture and assertions in Chromium.
 
-Only the recent 60 messages (extended to a complete turn) mount initially.
-Earlier history appears in pages when scrolling to the start or selecting
+Only the last turns mount initially, then earlier ones until two screens are
+filled. Older history appears in pages before scrolling reaches the start or when selecting
 **Load earlier messages**. The window and reading position survive
 thread and Editor switches, and are stored in session storage for reloads. Parsed Markdown trees use a bounded memory cache;
 no rendered DOM or component interaction state is shared between messages.

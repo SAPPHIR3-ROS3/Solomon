@@ -358,6 +358,18 @@ func plainBreakIndex(text string, budget int) int {
 	return len(text)
 }
 
-func visibleDisplayCells(s string) int { return ansi.StringWidth(s) }
+func visibleDisplayCells(s string) int {
+	for i := range len(s) {
+		if s[i] < ' ' || s[i] > '~' {
+			return ansi.StringWidth(s)
+		}
+	}
+	return len(s)
+}
 
-func runeDisplayWidth(r rune) int { return ansi.StringWidth(string(r)) }
+func runeDisplayWidth(r rune) int {
+	if r >= ' ' && r <= '~' {
+		return 1
+	}
+	return ansi.StringWidth(string(r))
+}

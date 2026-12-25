@@ -13,7 +13,7 @@ import { usePacedChatMessages } from "./usePacedChatMessages";
 import { chatPresentationKey } from "./chatPresentationKey";
 import { useChatHistoryWindow } from "./useChatHistoryWindow";
 import { FloatingLetters } from "./FloatingLetters";
-import { AsciiBanner } from "../home/Welcome";
+import { AsciiBanner } from "../home/AsciiBanner";
 import { useGUIChatPreferencesState } from "../settings/chatPreferences";
 import { composerDraftKey, updateComposerText } from "./composerDrafts";
 import { NotificationControl } from "../notifications/Notifications";
@@ -30,7 +30,7 @@ import { useChatScroll } from "./useChatScroll";
 import { ModeSwitchNotice, RateLimitResumeCard, SubagentActivityIndicator } from "./ChatMessageParts";
 import { ChatMessageGroups, RateLimitNotice } from "./ChatMessageGroups";
 import { indexChatMessages, liveWorkedForSeconds, rateLimitNoticeForModel } from "./chatMessageUtils";
-import { subagentIsActive, subagentStatus } from "./ChatToolActivity";
+import { subagentIsActive, subagentStatus } from "./subagents/status";
 import { BranchIcon, CloseIcon, FolderIcon, WorktreeIcon } from "./ChatIcons";
 import { MessageQueue } from "./queue/MessageQueue";
 import type { ActiveSubagent } from "./chatViewTypes";
@@ -126,7 +126,7 @@ export function ChatView({ bottomInset = 0, branch, chat, isStreaming = false, l
   const liveWorkedFor = isChatWorking ? liveWorkedForSeconds(chat, clockNow) : undefined;
   const pendingWorkedFor = isChatWorking && chat.runStartedAt !== undefined ? Math.max(0, (clockNow - chat.runStartedAt) / 1000) : undefined;
   const historyDetachedRef = useRef(false);
-  const { isAwayFromBottom, messagesRef, messagesShellRef, onMessagesKeyDown, onMessagesPointerDown, onMessagesScroll, onMessagesWheel, scrollToBottom, scrollToElement } = useChatScroll({
+  const { isAwayFromBottom, messagesRef, messagesShellRef, onMessagesKeyDown, onMessagesPointerDown, onMessagesScroll, onMessagesWheel, scrollToBottom, scrollToElement, viewStyle } = useChatScroll({
     bottomInset,
     chatID: composerDraftKey(chat.projectID, chat.id),
     composerDockRef,
@@ -160,7 +160,7 @@ export function ChatView({ bottomInset = 0, branch, chat, isStreaming = false, l
     if (!shell) return;
     const below = shell.scrollHeight - shell.scrollTop - shell.clientHeight;
     if (detached && below < shell.clientHeight) history.loadLater();
-    else if (shell.scrollTop < 300 && below > 48) history.loadEarlierFromScroll();
+    else if (shell.scrollTop < shell.clientHeight * 1.5 && below > 48) history.loadEarlierFromScroll();
   }
   function jumpToMessage(index: number) {
     const message = chat.messages[index];
@@ -303,12 +303,12 @@ export function ChatView({ bottomInset = 0, branch, chat, isStreaming = false, l
   return (
     <DiagramUnitContext.Provider value={diagramUnit}>
     <WidgetScopeContext.Provider value={widgetScope}>
-    <section aria-label={`Chat: ${chat.title}`} className="chat-view" ref={viewRef} style={{ bottom: Math.max(0, bottomInset) } as CSSProperties}>
+    <section aria-label={`Chat: ${chat.title}`} className="chat-view" ref={viewRef} style={{ ...viewStyle, bottom: Math.max(0, bottomInset) } as CSSProperties}>
       <div aria-hidden="true" className="chat-background-crown"><BackgroundCrown /></div>
       {chatPreferences.floatingLetters ? <FloatingLetters density={chatPreferences.floatingLettersDensity} key={chat.id} content={animatedMessage?.content ?? ""} messageID={animatedMessage?.role === "assistant" ? animatedMessage.id : undefined} responseKey={animatedMessage ? chatPresentationKey(animatedMessage) : undefined} working={isChatWorking || animationMessageID !== undefined} viewRef={viewRef} /> : null}
       <div aria-live="polite" className="chat-messages-shell" onKeyDown={onMessagesKeyDown} onPointerDown={onMessagesPointerDown} onScroll={handleMessagesScroll} onWheel={onMessagesWheel} ref={messagesShellRef} tabIndex={0}>
         <div className="chat-messages" ref={messagesRef}>
-          {history.start > 0 || serverHistory ? <button className="chat-load-earlier" onClick={() => void loadEarlierMessages()} type="button">Load earlier messages</button> : null}
+          {history.hasEarlier || serverHistory ? <button className="chat-load-earlier" onClick={() => void loadEarlierMessages()} type="button">Load earlier messages</button> : null}
           {chat.messages.length || pendingWorkedFor !== undefined ? (
             <ChatMessageGroups
               isWorking={isChatWorking && !detached}

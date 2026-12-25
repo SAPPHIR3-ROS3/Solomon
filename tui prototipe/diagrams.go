@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/x/ansi"
+	"solomon-tui-prototypes/surface"
 )
 
 type diagramExample struct {
@@ -105,7 +105,7 @@ func centerDiagram(visual string, width int) []string {
 	rows := strings.Split(visual, "\n")
 	maxWidth := 0
 	for _, row := range rows {
-		maxWidth = max(maxWidth, ansi.StringWidth(row))
+		maxWidth = max(maxWidth, surface.Width(row))
 	}
 	padding := strings.Repeat(" ", max(0, (width-maxWidth)/2))
 	for i := range rows {

@@ -5,7 +5,7 @@ import { composerDraftKey } from "../chat/composerDrafts";
 import { NotificationControl } from "../notifications/Notifications";
 import { notifyError } from "../notifications/store";
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AsciiBanner } from "./AsciiBanner";
+import { AsciiBanner, AsciiBannerSpace } from "./AsciiBanner";
 export { AsciiBanner } from "./AsciiBanner";
 import { WorkspaceControl, FolderIcon, ChevronIcon } from "./WorkspaceControl";
 import { CatalogCounts, useCatalogCounts } from "./CatalogCounts";
@@ -259,7 +259,7 @@ export function Welcome({ bottomInset = 0, isSending = false, isTemporaryWorkspa
       style={{ bottom: Math.max(0, bottomInset) }}
     >
       <div aria-hidden="true" className="welcome-measure">
-        <div ref={measureBannerRef}><AsciiBanner /></div>
+        <div ref={measureBannerRef}><AsciiBannerSpace /></div>
         <h1 className="welcome-title is-solo" ref={measureTitleRef}>
           <span>Welcome back, </span>
           <strong>{displayName}</strong>

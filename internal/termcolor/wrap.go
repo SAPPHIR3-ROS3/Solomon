@@ -12,7 +12,7 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
 )
 
 var replImgVisibleRE = regexp.MustCompile(`\[img-\d+\]`)
@@ -30,7 +30,7 @@ func ResetSeq() string {
 }
 
 func WrapUser(s string) string {
-	return renderThemeStyle(func() lipgloss.Style { return dark.user }, s)
+	return renderThemeStyle(&dark.user, s)
 }
 
 func WrapUserReadline(s string) string {
@@ -47,23 +47,23 @@ func WrapUserReadline(s string) string {
 }
 
 func WrapRed(s string) string {
-	return renderThemeStyle(func() lipgloss.Style { return dark.red }, s)
+	return renderThemeStyle(&dark.red, s)
 }
 
 func WrapAssistant(s string) string {
-	return renderThemeStyle(func() lipgloss.Style { return dark.assistant }, s)
+	return renderThemeStyle(&dark.assistant, s)
 }
 
 func WrapTool(s string) string {
-	return renderThemeStyle(func() lipgloss.Style { return dark.tool }, s)
+	return renderThemeStyle(&dark.tool, s)
 }
 
 func WrapEditFileOldString(s string) string {
-	return renderThemeStyle(func() lipgloss.Style { return dark.editOld }, s)
+	return renderThemeStyle(&dark.editOld, s)
 }
 
 func WrapEditFileNewString(s string) string {
-	return renderThemeStyle(func() lipgloss.Style { return dark.editNew }, s)
+	return renderThemeStyle(&dark.editNew, s)
 }
 
 func WrapEditFileOldStringLine(s string) string {
@@ -132,7 +132,7 @@ func GoParen(s string, depth int) string {
 		depth = 0
 	}
 	idx := depth % 3
-	return renderThemeStyle(func() lipgloss.Style { return dark.goParen[idx] }, s)
+	return renderThemeStyle(&dark.goParen[idx], s)
 }
 
 func ToolLine(toolName, body string) string {
@@ -152,7 +152,7 @@ func ToolLine(toolName, body string) string {
 }
 
 func OrchestrateCodeLabel(s string) string {
-	return renderThemeStyle(func() lipgloss.Style { return dark.orchestrateCode }, s)
+	return renderThemeStyle(&dark.orchestrateCode, s)
 }
 
 func OrchestrateToolHeaderLine() string {
@@ -178,27 +178,27 @@ func OrchestrateCodeFooterLine() string {
 }
 
 func GoKeyword(s string) string {
-	return renderThemeStyle(func() lipgloss.Style { return dark.goKeyword }, s)
+	return renderThemeStyle(&dark.goKeyword, s)
 }
 
 func GoString(s string) string {
-	return renderThemeStyle(func() lipgloss.Style { return dark.goString }, s)
+	return renderThemeStyle(&dark.goString, s)
 }
 
 func GoComment(s string) string {
-	return renderThemeStyle(func() lipgloss.Style { return dark.goComment }, s)
+	return renderThemeStyle(&dark.goComment, s)
 }
 
 func GoFunction(s string) string {
-	return renderThemeStyle(func() lipgloss.Style { return dark.goFunction }, s)
+	return renderThemeStyle(&dark.goFunction, s)
 }
 
 func GoNumber(s string) string {
-	return renderThemeStyle(func() lipgloss.Style { return dark.goNumber }, s)
+	return renderThemeStyle(&dark.goNumber, s)
 }
 
 func GoPlain(s string) string {
-	return renderThemeStyle(func() lipgloss.Style { return dark.goPlain }, s)
+	return renderThemeStyle(&dark.goPlain, s)
 }
 
 func ToolHeaderLine(toolName, body string) string {
@@ -240,23 +240,23 @@ func EditFileDeleteToolLine(path string) string {
 }
 
 func WrapThinking(s string) string {
-	return renderThemeStyle(func() lipgloss.Style { return dark.thinking }, s)
+	return renderThemeStyle(&dark.thinking, s)
 }
 
 func WrapWhite(s string) string {
-	return renderThemeStyle(func() lipgloss.Style { return dark.white }, s)
+	return renderThemeStyle(&dark.white, s)
 }
 
 func WrapBoldGold(s string) string {
-	return renderThemeStyle(func() lipgloss.Style { return dark.boldGold }, s)
+	return renderThemeStyle(&dark.boldGold, s)
 }
 
 func WrapContext(s string) string {
-	return renderThemeStyle(func() lipgloss.Style { return dark.context }, s)
+	return renderThemeStyle(&dark.context, s)
 }
 
 func WrapSystem(s string) string {
-	return renderThemeStyle(func() lipgloss.Style { return dark.system }, s)
+	return renderThemeStyle(&dark.system, s)
 }
 
 func FormatSystemBlock(message string) string {
@@ -378,19 +378,29 @@ func ForegroundRGB(r, g, b uint8) string {
 	if !colorEnabled() {
 		return ""
 	}
-	c := profile().Color(fmt.Sprintf("#%02x%02x%02x", r, g, b))
-	if c == nil {
-		return ""
+	key := foreground{profile(), r, g, b}
+	if sequence, ok := foregrounds.Load(key); ok {
+		return sequence.(string)
 	}
-	seq := c.Sequence(false)
-	if seq == "" {
-		return ""
+	sequence := ""
+	if c := key.profile.Color(fmt.Sprintf("#%02x%02x%02x", r, g, b)); c != nil {
+		if seq := c.Sequence(false); seq != "" {
+			sequence = "\x1b[" + seq + "m"
+		}
 	}
-	return "\x1b[" + seq + "m"
+	foregrounds.Store(key, sequence)
+	return sequence
 }
 
+type foreground struct {
+	profile termenv.Profile
+	r, g, b uint8
+}
+
+var foregrounds sync.Map
+
 func WrapImgTag(tag string) string {
-	return renderThemeStyle(func() lipgloss.Style { return dark.imgTag }, tag)
+	return renderThemeStyle(&dark.imgTag, tag)
 }
 
 func wrapImgTagReplInput(tag string) string {
@@ -408,6 +418,9 @@ func ColorizeImgTags(s string) string {
 }
 
 func ColorizeImgTagsReplInput(s string) string {
+	if !strings.Contains(s, "[img-") {
+		return s
+	}
 	return replImgVisibleRE.ReplaceAllStringFunc(s, wrapImgTagReplInput)
 }
 
@@ -420,10 +433,13 @@ func wrapAtTagReplInput(tag string) string {
 		}
 		return "\033[30m\033[43m" + tag + resetANSI
 	}
-	return renderThemeStyle(func() lipgloss.Style { return dark.atTag }, tag)
+	return renderThemeStyle(&dark.atTag, tag)
 }
 
 func ColorizeAtTagsReplInput(s string) string {
+	if !strings.Contains(s, "@") {
+		return s
+	}
 	return replAtTagRE.ReplaceAllStringFunc(s, wrapAtTagReplInput)
 }
 

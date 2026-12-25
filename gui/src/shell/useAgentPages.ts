@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { agentPagePath, setAgentPage } from "./agentLocation";
-import { subscribeSettingsLocation } from "../settings/SettingsPage";
+import { subscribeSettingsLocation } from "../settings/location";
 
 export function useAgentPages() {
   const pathname = useSyncExternalStore(subscribeSettingsLocation, agentPagePath);

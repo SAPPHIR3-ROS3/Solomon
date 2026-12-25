@@ -28,6 +28,7 @@ test("a video plays in a widget and in the result of its tool call", async () =>
   assert.match(await page.locator(".chat-widget-header").innerText(), /Clip[\s\S]*1 video/i);
   assert.equal(await page.locator(".chat-widget img").count(), 0);
   if (process.env.SOLOMON_WIDGET_SHOT) await page.screenshot({ path: `${process.env.SOLOMON_WIDGET_SHOT}/video.png` });
+  await page.evaluate(() => { for (const details of document.querySelectorAll(".chat-tool-card > details")) details.open = true; });
   await page.locator(".chat-code-mode-result-images video").waitFor({ state: "attached" });
   await page.evaluate(() => {
     const video = document.querySelector(".chat-code-mode-result-images video");

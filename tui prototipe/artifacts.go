@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	sharedsyntax "github.com/SAPPHIR3-ROS3/Solomon/v2026/tui/syntax"
-	"github.com/charmbracelet/lipgloss"
+	"solomon-tui-prototypes/surface"
 )
 
 func artifactColor(role string) string {
@@ -35,8 +35,8 @@ func (m model) artifact(role, title, body string, width int) string {
 	}
 	rows := []string{}
 	caption := " " + title + " "
-	if lipgloss.Width(caption) <= width-3 {
-		rows = append(rows, text(tl+horizontal+caption+strings.Repeat(horizontal, width-3-lipgloss.Width(caption))+tr, color))
+	if surface.Width(caption) <= width-3 {
+		rows = append(rows, text(tl+horizontal+caption+strings.Repeat(horizontal, width-3-surface.Width(caption))+tr, color))
 	} else {
 		rows = append(rows, text(tl+strings.Repeat(horizontal, width-2)+tr, color))
 		for _, part := range highlightedWrappedLine(bold(title, color), inner) {

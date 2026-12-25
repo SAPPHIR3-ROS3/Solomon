@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
+	"solomon-tui-prototypes/surface"
 )
 
 type chartPosition struct {
@@ -120,11 +121,11 @@ func overlayChartLabels(raster string, source []byte, pictures ...image.Image) (
 		return "", err
 	}
 	rows := strings.Split(raster, "\n")
-	columns := ansi.StringWidth(rows[0])
+	columns := surface.Width(rows[0])
 	legendRow, legendIndex := -1, 0
 	for _, label := range labels {
 		value := ansi.Truncate(label.value, columns, "")
-		length := ansi.StringWidth(value)
+		length := surface.Width(value)
 		x := int(math.Round(label.x / width * float64(columns)))
 		y := int(math.Round(label.y / height * float64(len(rows))))
 		switch label.anchor {
@@ -141,7 +142,7 @@ func overlayChartLabels(raster string, source []byte, pictures ...image.Image) (
 			legendIndex++
 			x -= 3
 			value = "■ " + value
-			length = ansi.StringWidth(value)
+			length = surface.Width(value)
 		}
 		x = max(0, min(x, columns-length))
 		y = max(0, min(y, len(rows)-1))
@@ -178,7 +179,7 @@ func chartLabelOnRaster(value string, picture image.Image, x, y, columns, rows i
 			}
 			fmt.Fprintf(&out, "\x1b[38;2;%s;48;2;%d;%d;%dm%s\x1b[0m", foreground, red, green, blue, glyph)
 		}
-		column += ansi.StringWidth(glyph)
+		column += surface.Width(glyph)
 	}
 	return out.String()
 }

@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
+	"solomon-tui-prototypes/surface"
 )
 
 var (
@@ -17,14 +18,14 @@ var (
 )
 
 func text(s, color string) string {
-	return lipgloss.NewStyle().Foreground(lipgloss.Color(color)).Render(s)
+	return surface.Paint(s, color, false)
 }
 func bold(s, color string) string {
-	return lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(color)).Render(s)
+	return surface.Paint(s, color, true)
 }
 func line(width int) string { return text(strings.Repeat("─", max(0, width)), border) }
 func fit(body string, width, height int) string {
-	return lipgloss.NewStyle().Width(max(1, width)).Height(max(1, height)).MaxWidth(max(1, width)).MaxHeight(max(1, height)).Render(body)
+	return surface.Fit(body, width, height)
 }
 func box(body string, width, height int, color string, heavy ...bool) string {
 	inner := max(1, width-4)
@@ -55,7 +56,7 @@ func (m model) composer(width int) string {
 	} else {
 		value = text(value, ink) + text("▏", cyan)
 	}
-	wrapped := lipgloss.NewStyle().Width(max(1, width-10)).Render(value)
+	wrapped := surface.Block(value, max(1, width-10))
 	lines := strings.Split(wrapped, "\n")
 	if len(lines) > activeInterface.Layout.MaxInputRows {
 		lines = lines[len(lines)-activeInterface.Layout.MaxInputRows:]
@@ -70,7 +71,7 @@ func (m model) metadata(width int) string {
 		return row
 	}
 	context := text(configuredText("workspace"), ink) + text("    ", muted) + text("main", muted) + text("    worktree", muted)
-	if lipgloss.Width(context)+lipgloss.Width(hint)+2 > width {
+	if surface.Width(context)+surface.Width(hint)+2 > width {
 		return row
 	}
 	return spacedPair(context, hint, width)

@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/charmbracelet/x/ansi"
+	"solomon-tui-prototypes/surface"
 )
 
 type goHighlightToken struct {
@@ -121,7 +122,7 @@ func highlightExact(s, color string) string {
 func highlightedWrappedLine(row string, width int) []string {
 	width = max(1, width)
 	row = expandDisplayTabs(row)
-	return sharedsyntax.RestoreWrappedStyles(strings.Split(ansi.Hardwrap(row, width, true), "\n"))
+	return sharedsyntax.RestoreWrappedStyles(surface.Hardwrap(row, width))
 }
 
 func goScope(tokens []goHighlightToken, index int, source string) string {
@@ -213,7 +214,7 @@ func expandDisplayTabs(row string) string {
 			column += spaces
 		}
 		result.WriteString(part)
-		column += ansi.StringWidth(part)
+		column += surface.Width(part)
 	}
 	return result.String()
 }

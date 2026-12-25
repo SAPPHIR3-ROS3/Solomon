@@ -8,11 +8,12 @@ function visual(html) {
   return host;
 }
 
-const steps = data.steps.map(step => el("section", { class: "step", "aria-label": step.title },
+const content = step => [
   el("h2", {}, step.title),
   step.text ? el("p", {}, step.text) : null,
   step.html ? visual(step.html) : null,
-  step.code ? el("pre", {}, el("code", {}, step.code)) : null));
+  step.code ? el("pre", {}, el("code", {}, step.code)) : null].filter(Boolean);
+const steps = data.steps.map(step => el("section", { class: "step", "aria-label": step.title }));
 const go = index => { current = Math.max(0, Math.min(steps.length - 1, index)); update(); };
 const previous = el("button", { class: "button", type: "button", "aria-label": "Previous step", onclick: () => go(current - 1) }, "←");
 const next = el("button", { class: "button", type: "button", "aria-label": "Next step", onclick: () => go(current + 1) }, "→");
@@ -20,6 +21,7 @@ const dots = data.steps.map((step, index) => el("button", { type: "button", titl
 const count = el("span", { class: "count", "aria-live": "polite" });
 
 function update() {
+  if (!steps[current].hasChildNodes()) steps[current].append(...content(data.steps[current]));
   steps.forEach((step, index) => { step.hidden = index !== current; });
   dots.forEach((dot, index) => {
     dot.classList.toggle("is-done", index < current);

@@ -86,7 +86,7 @@
   outline-offset: 1px;
 }
 
-.chat-code-toolbar:has(.chat-mermaid-switch) {
+.chat-code-toolbar.has-switch {
   height: auto;
   min-height: 54px;
   gap: 12px;
@@ -94,18 +94,18 @@
   box-sizing: border-box;
 }
 
-.chat-code-toolbar:has(.chat-mermaid-switch) .chat-code-language {
+.chat-code-toolbar.has-switch .chat-code-language {
   font-size: 12px;
 }
 
-.chat-code-toolbar:has(.chat-mermaid-switch) .chat-copy-code {
+.chat-code-toolbar.has-switch .chat-copy-code {
   margin-left: 8px;
   width: 32px;
   height: 32px;
   flex-shrink: 0;
 }
 
-.chat-code-toolbar:has(.chat-mermaid-switch) .chat-copy-code svg {
+.chat-code-toolbar.has-switch .chat-copy-code svg {
   width: 16px;
   height: 16px;
 }

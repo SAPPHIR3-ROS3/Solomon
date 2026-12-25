@@ -80,7 +80,7 @@
   width: 20px;
 }
 
-.side-panel-chat-subagents i + i {
+.side-panel-chat-subagents i:not(:first-child) {
   margin-left: -7px;
 }
 

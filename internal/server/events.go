@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 )
 
@@ -55,7 +54,7 @@ func (r *chatRun) Emit(ev cievents.Event) {
 	if ev["type"] == cievents.TypeContextCompacted {
 		projectID, _ := ev["project_id"].(string)
 		chatID, _ := ev["chat_id"].(string)
-		if sess, err := chatstore.ReadSession(projectID, chatID); err == nil {
+		if sess, err := displaySession(projectID, chatID); err == nil {
 			ev = apiEvent("chat_snapshot", map[string]any{"chat": apiChatFromSession(projectID, sess, r)})
 		}
 	}
@@ -182,7 +181,7 @@ func (a *chatAPI) handleChatEvents(w http.ResponseWriter, r *http.Request, proje
 		return
 	}
 
-	sess, readErr := chatstore.ReadSession(projectID, chatID)
+	sess, readErr := displaySession(projectID, chatID)
 	if readErr != nil {
 		status := http.StatusInternalServerError
 		if errors.Is(readErr, os.ErrNotExist) {

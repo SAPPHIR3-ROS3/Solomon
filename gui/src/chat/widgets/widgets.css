@@ -3,7 +3,7 @@
 .chat-widget .chat-message-images { margin: 0; }
 .chat-widget-header { align-items: center; color: var(--color-text-muted); display: flex; font: 550 11px/1 "Geist Mono", ui-monospace, monospace; gap: 8px; margin-bottom: 7px; min-width: 0; }
 .chat-widget-header b { color: var(--color-text); font: 600 12px/1 "Geist", sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chat-widget-header span + span::before, .chat-widget-header b + span::before { content: "·"; margin-right: 8px; opacity: .5; }
+.chat-widget-detail::before { content: "·"; margin-right: 8px; opacity: .5; }
 .chat-widget-header svg { fill: none; flex: none; height: 14px; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; width: 14px; }
 .chat-widget-notice { align-items: center; border: 1px dashed color-mix(in srgb, var(--color-border) 90%, transparent); border-radius: 12px; box-sizing: border-box; color: var(--color-text-muted); display: flex; font: 550 12px/1.4 "Geist Mono", ui-monospace, monospace; gap: 9px; margin: 4px 0 12px; max-width: 460px; padding: 11px 13px; }
 .chat-widget-notice svg { fill: none; flex: none; height: 16px; stroke: var(--color-crown-gold); stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; width: 16px; }

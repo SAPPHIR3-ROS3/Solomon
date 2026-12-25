@@ -3,7 +3,7 @@ package termcolor
 import (
 	"io"
 	"os"
-	"regexp"
+	"strings"
 	"sync"
 	"sync/atomic"
 
@@ -16,7 +16,6 @@ var (
 	initMu        sync.Mutex
 	colorOn       atomic.Bool
 	replRawStdout bool
-	ansiStrip     = regexp.MustCompile(`\x1b\[[0-9;:]*m`)
 )
 
 func SetREPLRawStdout(v bool) {
@@ -61,7 +60,40 @@ func Enabled() bool {
 }
 
 func Plain(s string) string {
-	return ansiStrip.ReplaceAllString(s, "")
+	start := strings.IndexByte(s, '\x1b')
+	if start < 0 {
+		return s
+	}
+	var out strings.Builder
+	out.Grow(len(s))
+	for start >= 0 {
+		end := sgrEnd(s[start:])
+		if end == 0 {
+			end = 1
+			out.WriteString(s[:start+1])
+		} else {
+			out.WriteString(s[:start])
+		}
+		s = s[start+end:]
+		start = strings.IndexByte(s, '\x1b')
+	}
+	out.WriteString(s)
+	return out.String()
+}
+
+func sgrEnd(s string) int {
+	if len(s) < 3 || s[1] != '[' {
+		return 0
+	}
+	for i := 2; i < len(s); i++ {
+		if s[i] == 'm' {
+			return i + 1
+		}
+		if s[i] < '0' || s[i] > ';' {
+			return 0
+		}
+	}
+	return 0
 }
 
 func colorsEnabled(w io.Writer, explicitNoColor, forceColor bool) bool {
@@ -103,13 +135,13 @@ func profile() termenv.Profile {
 	return lipgloss.DefaultRenderer().ColorProfile()
 }
 
-func renderThemeStyle(style func() lipgloss.Style, s string) string {
+func renderThemeStyle(style *ink, s string) string {
 	initMu.Lock()
 	defer initMu.Unlock()
 	if !colorOn.Load() {
 		return s
 	}
-	return style().Render(s)
+	return style.Render(s)
 }
 
 func colorEnabled() bool {

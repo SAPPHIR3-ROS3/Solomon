@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
+	"solomon-tui-prototypes/surface"
 )
 
 func (m model) subchatContent(width int) (string, []string) {
@@ -24,7 +25,7 @@ func (m model) subchatContent(width int) (string, []string) {
 	header := runningSubagentMarker + " " + bold("Subagent chat", ink) + "  " + metadata
 	closeButton := clickZone("action:close_subchat_preview", text("[ × ]", muted))
 	heading := spacedPair(header, closeButton, inner)
-	prompt := lipgloss.NewStyle().Width(max(1, inner-4)).Render(task)
+	prompt := surface.Block(task, max(1, inner-4))
 	prompt = box(prompt, inner, lipgloss.Height(prompt)+2, m.composerBorderColor(), true)
 	args, _ := json.Marshal(map[string]string{"intent": intent, "source": "package main\n\nfunc main() {\n  println(42)\n}"})
 	result, _ := json.Marshal(map[string]any{"tool_calls": 1, "duration_ms": 240, "output": "Image preview implementation inspected."})
@@ -33,7 +34,7 @@ func (m model) subchatContent(width int) (string, []string) {
 	card.details = true
 	card.sectionPrefix = fmt.Sprintf("component-%d.subchat.", m.componentIndex)
 	toolBody := card.toolCard(string(tool), inner)
-	answer := lipgloss.NewStyle().Width(max(1, inner-6)).Render(message)
+	answer := surface.Block(message, max(1, inner-6))
 	answerRows := strings.Split(answer, "\n")
 	for i := range answerRows {
 		answerRows[i] = "   " + text(answerRows[i], ink)

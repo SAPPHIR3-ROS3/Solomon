@@ -1,10 +1,7 @@
+import { subagentDisplayStatus, subagentIsActive, subagentStatus } from "./subagents/status";
 import { subagentLabel } from "./subagents/hierarchy";
 import type { CSSProperties } from "react";
-import { useEffect, useRef, useState } from "react";
-import { EditorState } from "@codemirror/state";
-import { EditorView as CodeMirrorView, lineNumbers } from "@codemirror/view";
-import { cursorEditorHighlighting } from "../syntax/cursorEditorHighlighting";
-import { cursorForeground } from "../syntax/cursorSyntax";
+import { useState } from "react";
 import type { ChatToolCall, ChatToolResult } from "./chatTypes";
 import { ChatImageAttachments, CheckpointLabel } from "./ChatMessageParts";
 import { ChatVideos } from "./ChatVideos";
@@ -14,7 +11,8 @@ import { EditFileDiffCard, ToolResultCard } from "./ChatToolResults";
 import { outputBlocks } from "./toolData";
 import { ToolTableView } from "./ToolTableView";
 import { toolCheckpoint } from "./chatMessageUtils";
-import { serverEndpoint } from "../platform";
+import { CodeModeSource } from "./tools/Source";
+import { useOpenedOnce } from "./tools/useOpenedOnce";
 const MISSING_TOOL_INTENT_LABEL = "Intent missing";
 
 
@@ -38,10 +36,10 @@ function displaySubagentIntent(tool: ChatToolCall) {
 
 
 export function ToolCallCard({ tool }: { tool: ChatToolCall }) {
-  if (tool.name === "orchestrate") {
-    return <OrchestrateToolCard tool={tool} />;
-  }
+  return tool.name === "orchestrate" ? <OrchestrateToolCard tool={tool} /> : <NativeToolCard tool={tool} />;
+}
 
+function NativeToolCard({ tool }: { tool: ChatToolCall }) {
   const status = tool.status ?? tool.result?.status ?? "running";
   const checkpoint = toolCheckpoint(tool);
   const isFind = tool.name === "find";
@@ -73,6 +71,7 @@ export function ToolCallCard({ tool }: { tool: ChatToolCall }) {
   const toolParameters = isFind || isCreatePlan || isAddTodo || isFetchWeb || isWebSearch
     ? tool.parameters ?? (isFind && tool.input ? [{ label: "pattern", value: tool.input }] : [])
     : [];
+  const { opened, details, summary } = useOpenedOnce();
   const suppressResult = status === "success" && (
     isListSubAgents ||
     tool.name === "readFile" ||
@@ -93,8 +92,8 @@ export function ToolCallCard({ tool }: { tool: ChatToolCall }) {
   return (
     <div className={`chat-tool-card is-${status}`} data-checkpoint={checkpoint?.label}>
       {checkpoint ? <CheckpointLabel className="chat-tool-checkpoint-label" label={checkpoint.label} /> : null}
-      <details aria-busy={status === "running"}>
-        <summary className="chat-tool-summary">
+      <details aria-busy={status === "running"} {...details}>
+        <summary className="chat-tool-summary" {...summary}>
           <i aria-hidden="true" className="chat-tool-status-dot" />
           <HammerIcon />
           {status === "running" && !tool.intent?.trim() ? <span aria-label="Loading tool call" className="chat-tool-loading" role="status" /> : null}
@@ -103,7 +102,7 @@ export function ToolCallCard({ tool }: { tool: ChatToolCall }) {
             <path d="m7 10 5 5 5-5" />
           </svg>
         </summary>
-        <div className="chat-tool-body">
+        {opened ? <div className="chat-tool-body">
           <div className="chat-tool-execution">
             <div className="chat-tool-name-row">
               {isInlineTool ? (
@@ -155,7 +154,7 @@ export function ToolCallCard({ tool }: { tool: ChatToolCall }) {
               suppressResult ? null : <ToolResultCard result={tool.result} toolName={tool.name} />
             ) : null}
           </div>
-        </div>
+        </div> : null}
       </details>
     </div>
   );
@@ -165,6 +164,7 @@ function OrchestrateToolCard({ tool }: { tool: ChatToolCall }) {
   const status = tool.status ?? tool.result?.status ?? "running";
   const checkpoint = toolCheckpoint(tool);
   const [isSourceOpen, setIsSourceOpen] = useState(false);
+  const { opened, details, summary } = useOpenedOnce();
   const result = tool.result;
   const sdkCalls = result?.sdkCalls;
   const duration = formatOrchestrateDuration(result?.durationMs);
@@ -174,8 +174,8 @@ function OrchestrateToolCard({ tool }: { tool: ChatToolCall }) {
   return (
     <div className={`chat-tool-card chat-code-mode-card is-${status}`} data-checkpoint={checkpoint?.label}>
       {checkpoint ? <CheckpointLabel className="chat-tool-checkpoint-label" label={checkpoint.label} /> : null}
-      <details aria-busy={status === "running"}>
-        <summary className="chat-tool-summary chat-code-mode-summary">
+      <details aria-busy={status === "running"} {...details}>
+        <summary className="chat-tool-summary chat-code-mode-summary" {...summary}>
           <i aria-hidden="true" className="chat-tool-status-dot" />
           <HammerIcon />
           {status === "running" && !tool.intent?.trim() ? <span aria-label="Loading tool call" className="chat-tool-loading" role="status" /> : null}
@@ -185,7 +185,7 @@ function OrchestrateToolCard({ tool }: { tool: ChatToolCall }) {
             <path d="m7 10 5 5 5-5" />
           </svg>
         </summary>
-        <div className="chat-tool-body chat-code-mode-body">
+        {opened ? <div className="chat-tool-body chat-code-mode-body">
           <div className="chat-code-mode-row chat-code-mode-tool-row">
             <span className="chat-code-mode-row-label">Tool:</span>
             <strong className="chat-code-mode-row-value">orchestrate</strong>
@@ -216,63 +216,10 @@ function OrchestrateToolCard({ tool }: { tool: ChatToolCall }) {
           {result ? <OrchestrateResult images={tool.images} result={result} status={status} /> : (
             <div className="chat-code-mode-pending">Waiting for the daemon result…</div>
           )}
-        </div>
+        </div> : null}
       </details>
     </div>
   );
-}
-
-function CodeModeSource({ source }: { source: string }) {
-  const hostRef = useRef<HTMLDivElement>(null);
-  const [displaySource, setDisplaySource] = useState(source);
-
-  useEffect(() => {
-    let cancelled = false;
-    setDisplaySource(source);
-    void formatGoDisplaySource(source).then((formatted) => {
-      if (!cancelled) setDisplaySource(formatted);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [source]);
-
-  useEffect(() => {
-    const parent = hostRef.current;
-    if (!parent) return;
-
-    const view = new CodeMirrorView({
-      parent,
-      state: EditorState.create({
-        doc: displaySource,
-        extensions: [
-          lineNumbers(),
-          CodeMirrorView.lineWrapping,
-          EditorState.readOnly.of(true),
-          CodeMirrorView.editable.of(false),
-          ...cursorEditorHighlighting("go"),
-          CodeMirrorView.theme(
-            {
-              "&": { background: "transparent", color: cursorForeground, height: "100%" },
-              ".cm-scroller": { fontFamily: '\"Geist Mono\", \"SFMono-Regular\", \"Cascadia Code\", ui-monospace, monospace', overflow: "auto" },
-              ".cm-content": { caretColor: "transparent", padding: "10px 0 11px" },
-              ".cm-line": { padding: "0 12px 0 8px" },
-              ".cm-gutters": { background: "transparent", border: "none", color: "#52616a", minWidth: "48px" },
-              ".cm-gutterElement": { padding: "0 9px 0 8px" },
-              ".cm-activeLine, .cm-activeLineGutter": { background: "transparent" },
-              "&.cm-focused": { outline: "none" },
-              ".cm-selectionBackground, ::selection": { background: "transparent !important" },
-            },
-            { dark: true },
-          ),
-        ],
-      }),
-    });
-
-    return () => view.destroy();
-  }, [displaySource]);
-
-  return <div className="chat-code-mode-source-editor"><div ref={hostRef} /></div>;
 }
 
 function OrchestrateResult({ images, result, status }: { images?: ChatToolCall["images"]; result: ChatToolResult; status: NonNullable<ChatToolCall["status"]> }) {
@@ -305,23 +252,6 @@ function OrchestrateResult({ images, result, status }: { images?: ChatToolCall["
 }
 
 
-async function formatGoDisplaySource(source: string): Promise<string> {
-  if (!source.trim()) return source;
-  try {
-    const endpoint = await serverEndpoint("/__solomon/format-go");
-    const response = await fetch(endpoint, {
-      body: JSON.stringify({ source }),
-      headers: { "Content-Type": "application/json" },
-      method: "POST",
-    });
-    if (!response.ok) return source;
-    const payload: unknown = await response.json();
-    const record = payload && typeof payload === "object" && !Array.isArray(payload) ? payload as { source?: unknown } : {};
-    return typeof record.source === "string" && record.source ? record.source : source;
-  } catch {
-    return source;
-  }
-}
 function formatOrchestrateDuration(durationMs?: number) {
   if (durationMs === undefined || !Number.isFinite(durationMs) || durationMs < 0) return "";
   const seconds = durationMs / 1000;
@@ -380,20 +310,4 @@ export function SubagentCard({ onOpenSubagent, onStopTool, tool }: { onOpenSubag
       </div>
     </section>
   );
-}
-
-
-export function subagentStatus(tool: ChatToolCall): string {
-  return tool.result?.subchatStatus ?? tool.status ?? tool.result?.status ?? "running";
-}
-
-export function subagentDisplayStatus(tool: ChatToolCall): string {
-	const status = subagentStatus(tool);
-	if (status === "done") return "success";
-	if (status === "cancelled" || status === "failed" || status === "interrupted" || status === "paused") return "error";
-	return status;
-}
-
-export function subagentIsActive(status: string): boolean {
-  return status === "running" || status === "queued";
 }

@@ -6,6 +6,7 @@ import { initialClient, serverEndpoint } from "../platform";
 import type { ComposerImageAttachment } from "./composerTypes";
 export { applyLiveStreamEvent, preserveLiveWorkState } from "./events";
 import { arrayValue, objectValue, stringValue, firstString, messageFromPayload, dateToMilliseconds, chatStatusFromPayload, subchatStatusFromPayload } from "./payload";
+import { setSnapshotVersion } from "./snapshotVersions";
 import type { Chat, ChatImage, ChatPermissions, ChatToolResult } from "./chatTypes";
 
 export type ChatImageInput = {
@@ -44,10 +45,22 @@ export async function fetchChatHistory(projectID: string, chatID: string): Promi
 }
 
 export async function fetchLiveChat(projectID: string, chatID: string, signal?: AbortSignal, navigationID?: number): Promise<LiveChat> {
+  const chat = await fetchChangedLiveChat(projectID, chatID, undefined, signal, navigationID);
+  if (!chat) throw new Error("Unable to load chat: the server returned no transcript");
+  return chat;
+}
+
+// Resolves null when the server still has the version the caller already shows.
+export async function fetchChangedLiveChat(projectID: string, chatID: string, known: string | undefined, signal?: AbortSignal, navigationID?: number): Promise<LiveChat | null> {
   const endpoint = await measureNavigation(navigationID, "chat.endpoint", () => serverEndpoint(chatPath(projectID, chatID)));
-  const response = await measureNavigation(navigationID, "chat.headers", () => chatRequest("Unable to load chat", endpoint, { cache: "no-store", signal }));
+  const query = known ? `?known=${encodeURIComponent(known)}` : "";
+  const response = await measureNavigation(navigationID, "chat.headers", () => chatRequest("Unable to load chat", endpoint + query, { cache: "no-store", signal }));
+  if (response.status === 204) return null;
   const payload = await readResponsePayload(response, "Unable to load chat", navigationID);
-  return measureNavigationSync(navigationID, "chat.normalize", () => liveChatFromPayload(payload, projectID, assetOrigin(endpoint)));
+  return measureNavigationSync(navigationID, "chat.normalize", () => setSnapshotVersion(
+    liveChatFromPayload(payload, projectID, assetOrigin(endpoint)),
+    stringValue(objectValue(payload).version) || undefined,
+  ));
 }
 
 export async function createLiveChat(projectID: string, title = "", signal?: AbortSignal, permissions?: ChatPermissions): Promise<LiveChat> {

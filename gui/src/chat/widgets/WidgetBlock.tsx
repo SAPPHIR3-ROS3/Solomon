@@ -41,8 +41,8 @@ export function WidgetBlock({ id, isStreaming = false }: { id: string; isStreami
       <header className="chat-widget-header">
         {isVideo ? <VideoIcon /> : <GalleryIcon />}
         {widget.title ? <b>{widget.title}</b> : null}
-        <span>{count} {count === 1 ? noun : `${noun}s`}</span>
-        {widget.createdAt ? <span>{formatCreated(widget.createdAt)}</span> : null}
+        <span className={widget.title ? "chat-widget-detail" : undefined}>{count} {count === 1 ? noun : `${noun}s`}</span>
+        {widget.createdAt ? <span className="chat-widget-detail">{formatCreated(widget.createdAt)}</span> : null}
       </header>
       {isVideo ? <ChatVideos videos={widget.items} /> : <ChatImageAttachments fit images={widget.items.map(item => ({ name: item.name, url: item.url }))} />}
     </section>

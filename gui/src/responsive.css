@@ -25,9 +25,9 @@
 }
 .app-shell[data-left-panel-overlay="true"] .side-panel,
 .app-shell[data-right-panel-overlay="true"] .right-side-panel { z-index: 14; }
-.app-shell[data-left-panel-overlay="true"]:has(.side-panel) .side-panel-toggle,
-.app-shell[data-left-panel-overlay="true"]:has(.side-panel) .side-panel-wordmark,
-.app-shell[data-right-panel-overlay="true"]:has(.right-side-panel) .right-side-panel-toggle { z-index: 15; }
+.app-shell[data-left-panel-overlay="true"][data-overlay-panels~="left"] .side-panel-toggle,
+.app-shell[data-left-panel-overlay="true"][data-overlay-panels~="left"] .side-panel-wordmark,
+.app-shell[data-right-panel-overlay="true"][data-overlay-panels~="right"] .right-side-panel-toggle { z-index: 15; }
 .app-shell[data-left-panel-overlay="true"] .side-panel .side-panel-resize,
 .app-shell[data-right-panel-overlay="true"] .right-side-panel .side-panel-resize { display: none; }
 .app-shell[data-left-panel-overlay="true"] .chat-topbar { left: calc(var(--side-panel-toggle-end) + 8px); }
@@ -205,7 +205,7 @@
     padding: 8px 8px 6px;
     border-radius: 26px;
   }
-  .welcome-composer:has(.composer-image-upload) {
+  .welcome-composer.has-attachments {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--composer-control, 36px) 36px var(--composer-control, 36px);
     grid-template-areas: "field field field field" "cluster mode attach send";
@@ -213,11 +213,11 @@
     align-items: center;
     row-gap: 2px;
   }
-  .welcome-composer:has(.composer-image-upload) .at-mention-input-shell { grid-area: field; }
-  .welcome-composer:has(.composer-image-upload) .welcome-toolbar { display: contents; }
-  .welcome-composer:has(.composer-image-upload) .welcome-toolbar-left { grid-area: cluster; }
-  .welcome-composer:has(.composer-image-upload) .welcome-mode { grid-area: mode; }
-  .welcome-composer:has(.composer-image-upload) .welcome-send { grid-area: send; margin-left: 0; align-self: center; }
+  .welcome-composer.has-attachments .at-mention-input-shell { grid-area: field; }
+  .welcome-composer.has-attachments .welcome-toolbar { display: contents; }
+  .welcome-composer.has-attachments .welcome-toolbar-left { grid-area: cluster; }
+  .welcome-composer.has-attachments .welcome-mode { grid-area: mode; }
+  .welcome-composer.has-attachments .welcome-send { grid-area: send; margin-left: 0; align-self: center; }
   .welcome-input, .at-mention-input-shell {
     --composer-min-lines: 3;
     --composer-max-lines: 6;

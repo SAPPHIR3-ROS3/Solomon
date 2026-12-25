@@ -31,62 +31,62 @@ const (
 )
 
 var dark struct {
-	user            lipgloss.Style
-	assistant       lipgloss.Style
-	tool            lipgloss.Style
-	toolBold        lipgloss.Style
-	thinking        lipgloss.Style
-	white           lipgloss.Style
-	context         lipgloss.Style
-	system          lipgloss.Style
-	red             lipgloss.Style
-	boldGold        lipgloss.Style
-	imgTag          lipgloss.Style
-	atTag           lipgloss.Style
-	editOld         lipgloss.Style
-	editNew         lipgloss.Style
-	orchestrateCode lipgloss.Style
-	goKeyword       lipgloss.Style
-	goString        lipgloss.Style
-	goComment       lipgloss.Style
-	goFunction      lipgloss.Style
-	goNumber        lipgloss.Style
-	goPlain         lipgloss.Style
-	goParen         [3]lipgloss.Style
+	user            ink
+	assistant       ink
+	tool            ink
+	toolBold        ink
+	thinking        ink
+	white           ink
+	context         ink
+	system          ink
+	red             ink
+	boldGold        ink
+	imgTag          ink
+	atTag           ink
+	editOld         ink
+	editNew         ink
+	orchestrateCode ink
+	goKeyword       ink
+	goString        ink
+	goComment       ink
+	goFunction      ink
+	goNumber        ink
+	goPlain         ink
+	goParen         [3]ink
 }
 
 func rebuildTheme() {
 	rebuildZshStyles()
-	dark.user = lipgloss.NewStyle().Foreground(lipgloss.Color(colorUser))
-	dark.assistant = lipgloss.NewStyle().Foreground(lipgloss.Color(colorAssistant))
-	dark.tool = lipgloss.NewStyle().Foreground(lipgloss.Color(colorTool))
-	dark.toolBold = lipgloss.NewStyle().Foreground(lipgloss.Color(colorTool)).Bold(true)
-	dark.thinking = lipgloss.NewStyle().Foreground(lipgloss.Color(colorThinking))
-	dark.white = lipgloss.NewStyle().Foreground(lipgloss.Color(colorWhite))
-	dark.context = lipgloss.NewStyle().Foreground(lipgloss.Color(colorContext))
-	dark.system = lipgloss.NewStyle().Foreground(lipgloss.Color(colorSystem))
-	dark.red = lipgloss.NewStyle().Foreground(lipgloss.Color(colorRed))
-	dark.boldGold = lipgloss.NewStyle().Foreground(lipgloss.Color(colorGold)).Bold(true)
-	dark.imgTag = lipgloss.NewStyle().
+	dark.user = newInk(lipgloss.NewStyle().Foreground(lipgloss.Color(colorUser)))
+	dark.assistant = newInk(lipgloss.NewStyle().Foreground(lipgloss.Color(colorAssistant)))
+	dark.tool = newInk(lipgloss.NewStyle().Foreground(lipgloss.Color(colorTool)))
+	dark.toolBold = newInk(lipgloss.NewStyle().Foreground(lipgloss.Color(colorTool)).Bold(true))
+	dark.thinking = newInk(lipgloss.NewStyle().Foreground(lipgloss.Color(colorThinking)))
+	dark.white = newInk(lipgloss.NewStyle().Foreground(lipgloss.Color(colorWhite)))
+	dark.context = newInk(lipgloss.NewStyle().Foreground(lipgloss.Color(colorContext)))
+	dark.system = newInk(lipgloss.NewStyle().Foreground(lipgloss.Color(colorSystem)))
+	dark.red = newInk(lipgloss.NewStyle().Foreground(lipgloss.Color(colorRed)))
+	dark.boldGold = newInk(lipgloss.NewStyle().Foreground(lipgloss.Color(colorGold)).Bold(true))
+	dark.imgTag = newInk(lipgloss.NewStyle().
 		Foreground(lipgloss.Color(colorWhite)).
-		Background(lipgloss.Color(colorImgBG))
-	dark.atTag = lipgloss.NewStyle().
+		Background(lipgloss.Color(colorImgBG)))
+	dark.atTag = newInk(lipgloss.NewStyle().
 		Foreground(lipgloss.Color(colorWhite)).
-		Background(lipgloss.Color(colorAtTagBG))
-	dark.editOld = lipgloss.NewStyle().
+		Background(lipgloss.Color(colorAtTagBG)))
+	dark.editOld = newInk(lipgloss.NewStyle().
 		Foreground(lipgloss.Color(colorWhite)).
-		Background(lipgloss.Color(colorEditFileOldBG))
-	dark.editNew = lipgloss.NewStyle().
+		Background(lipgloss.Color(colorEditFileOldBG)))
+	dark.editNew = newInk(lipgloss.NewStyle().
 		Foreground(lipgloss.Color(colorWhite)).
-		Background(lipgloss.Color(colorEditFileNewBG))
-	dark.orchestrateCode = lipgloss.NewStyle().Foreground(lipgloss.Color(colorOrchestrateCodeFG)).Bold(true)
-	dark.goKeyword = lipgloss.NewStyle().Foreground(lipgloss.Color(colorGoKeyword))
-	dark.goString = lipgloss.NewStyle().Foreground(lipgloss.Color(colorGoString))
-	dark.goComment = lipgloss.NewStyle().Foreground(lipgloss.Color(colorGoComment))
-	dark.goFunction = lipgloss.NewStyle().Foreground(lipgloss.Color(colorGoFunction))
-	dark.goNumber = lipgloss.NewStyle().Foreground(lipgloss.Color(colorGoNumber))
-	dark.goPlain = lipgloss.NewStyle().Foreground(lipgloss.Color(colorGoPlain))
-	dark.goParen[0] = lipgloss.NewStyle().Foreground(lipgloss.Color(colorGoParen0))
-	dark.goParen[1] = lipgloss.NewStyle().Foreground(lipgloss.Color(colorGoParen1))
-	dark.goParen[2] = lipgloss.NewStyle().Foreground(lipgloss.Color(colorGoParen2))
+		Background(lipgloss.Color(colorEditFileNewBG)))
+	dark.orchestrateCode = newInk(lipgloss.NewStyle().Foreground(lipgloss.Color(colorOrchestrateCodeFG)).Bold(true))
+	dark.goKeyword = newInk(lipgloss.NewStyle().Foreground(lipgloss.Color(colorGoKeyword)))
+	dark.goString = newInk(lipgloss.NewStyle().Foreground(lipgloss.Color(colorGoString)))
+	dark.goComment = newInk(lipgloss.NewStyle().Foreground(lipgloss.Color(colorGoComment)))
+	dark.goFunction = newInk(lipgloss.NewStyle().Foreground(lipgloss.Color(colorGoFunction)))
+	dark.goNumber = newInk(lipgloss.NewStyle().Foreground(lipgloss.Color(colorGoNumber)))
+	dark.goPlain = newInk(lipgloss.NewStyle().Foreground(lipgloss.Color(colorGoPlain)))
+	dark.goParen[0] = newInk(lipgloss.NewStyle().Foreground(lipgloss.Color(colorGoParen0)))
+	dark.goParen[1] = newInk(lipgloss.NewStyle().Foreground(lipgloss.Color(colorGoParen1)))
+	dark.goParen[2] = newInk(lipgloss.NewStyle().Foreground(lipgloss.Color(colorGoParen2)))
 }

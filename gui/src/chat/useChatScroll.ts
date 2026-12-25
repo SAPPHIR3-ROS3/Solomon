@@ -16,10 +16,17 @@ function readPosition(chatID: string): ChatScrollPosition | undefined {
     if (value && Number.isFinite(value.top) && value.top >= 0 && typeof value.following === "boolean") return value;
   } catch { /* Scroll restoration remains available in memory. */ }
 }
+export function followsLatestMessage(chatID: string): boolean {
+  return readPosition(chatID)?.following ?? true;
+}
 function writePosition(chatID: string, position: ChatScrollPosition) {
   positions.set(chatID, position);
   try { window.sessionStorage.setItem(positionKey(chatID), JSON.stringify(position)); } catch { /* Retain the position in memory. */ }
 }
+
+// Chats share the same composer, so a new one starts from the last measurements
+// and restyles its transcript only when they really differ.
+let measuredDock: { height: number; surfaceTop: string } | undefined;
 
 type NullableRef<T> = RefObject<T | null>;
 
@@ -43,13 +50,18 @@ type ChatScrollBindings = {
   onMessagesWheel: (event: WheelEvent<HTMLElement>) => void;
   scrollToBottom: () => void;
   scrollToElement: (element: HTMLElement, side?: -1 | 0 | 1) => void;
+  viewStyle: Record<string, string>;
 };
 
 export function useChatScroll({ bottomInset, chatID, composerDockRef, composerRef, contentKey, detachedRef, viewRef }: UseChatScrollOptions): ChatScrollBindings {
   const messagesShellRef = useRef<HTMLDivElement | null>(null);
   const messagesRef = useRef<HTMLDivElement | null>(null);
   const [isAwayFromBottom, setIsAwayFromBottom] = useState(false);
-  const [dockHeight, setDockHeight] = useState<number | null>(null);
+  const [dockHeight, setDockHeight] = useState<number | null>(composerDockRef && measuredDock ? measuredDock.height : null);
+  const [viewStyle] = useState<Record<string, string>>(() => ({
+    ...(composerDockRef && measuredDock ? { "--chat-composer-dock-height": measuredDock.height + "px", "--chat-composer-surface-top": measuredDock.surfaceTop } : {}),
+    "--chat-scroll-shadow-opacity": "1",
+  }));
   const isFollowingBottomRef = useRef(true);
   const lastScrollTopRef = useRef(0);
   const scrollFrameRef = useRef<number | null>(null);
@@ -57,6 +69,12 @@ export function useChatScroll({ bottomInset, chatID, composerDockRef, composerRe
   const userScrollIntentRef = useRef(false);
   const restoringRef = useRef(false);
   const userScrollIntentTimerRef = useRef<number | null>(null);
+
+  const showScrollShadow = useCallback((shell: HTMLElement) => {
+    const { style } = viewRef?.current ?? shell;
+    const opacity = String(Math.min(1, shell.scrollTop / 18));
+    if (style.getPropertyValue("--chat-scroll-shadow-opacity") !== opacity) style.setProperty("--chat-scroll-shadow-opacity", opacity);
+  }, [viewRef]);
 
   const cancelScheduledScroll = useCallback(() => {
     isAnimatingScrollRef.current = false;
@@ -113,8 +131,8 @@ export function useChatScroll({ bottomInset, chatID, composerDockRef, composerRe
     }
     lastScrollTopRef.current = currentScrollTop;
     writePosition(chatID, { top: currentScrollTop, following: isFollowingBottomRef.current });
-    (viewRef?.current ?? shell).style.setProperty("--chat-scroll-shadow-opacity", String(Math.min(1, currentScrollTop / 18)));
-  }, [cancelScheduledScroll, chatID, detachedRef, viewRef]);
+    showScrollShadow(shell);
+  }, [cancelScheduledScroll, chatID, detachedRef, showScrollShadow]);
 
   const animateScroll = useCallback((following: boolean, positionAt: (shell: HTMLDivElement, progress: number) => number) => {
     cancelScheduledScroll();
@@ -191,18 +209,18 @@ export function useChatScroll({ bottomInset, chatID, composerDockRef, composerRe
       if (shell && saved && !saved.following) {
         shell.scrollTop = saved.top;
         lastScrollTopRef.current = shell.scrollTop;
-        (viewRef?.current ?? shell).style.setProperty("--chat-scroll-shadow-opacity", String(Math.min(1, shell.scrollTop / 18)));
       }
       restoringRef.current = false;
       setIsAwayFromBottom(Boolean(shell && !isFollowingBottomRef.current && (detachedRef?.current || shell.scrollHeight - shell.scrollTop - shell.clientHeight > FOLLOW_BOTTOM_THRESHOLD_PX)));
       scheduleScrollToBottom();
+      if (shell) showScrollShadow(shell);
     };
     restore();
     return () => {
       writePosition(chatID, { top: restoringRef.current && saved ? saved.top : lastScrollTopRef.current, following: isFollowingBottomRef.current });
       cancelScheduledScroll();
     };
-  }, [cancelScheduledScroll, chatID, detachedRef, scheduleScrollToBottom, viewRef]);
+  }, [cancelScheduledScroll, chatID, detachedRef, scheduleScrollToBottom, showScrollShadow]);
 
   useLayoutEffect(() => {
     const view = viewRef?.current;
@@ -213,6 +231,7 @@ export function useChatScroll({ bottomInset, chatID, composerDockRef, composerRe
       if (view.style.getPropertyValue("--chat-composer-dock-height") !== next) view.style.setProperty("--chat-composer-dock-height", next);
       const surfaceTop = Math.max(0, Math.round(composer.getBoundingClientRect().top - dock.getBoundingClientRect().top)) + "px";
       if (view.style.getPropertyValue("--chat-composer-surface-top") !== surfaceTop) view.style.setProperty("--chat-composer-surface-top", surfaceTop);
+      measuredDock = { height: dockHeight, surfaceTop };
     }
     scheduleScrollToBottom();
   }, [contentKey, dockHeight, scheduleScrollToBottom, viewRef, composerDockRef, composerRef]);
@@ -247,5 +266,5 @@ export function useChatScroll({ bottomInset, chatID, composerDockRef, composerRe
     if (userScrollIntentTimerRef.current !== null) window.clearTimeout(userScrollIntentTimerRef.current);
   }, [cancelScheduledScroll]);
 
-  return { isAwayFromBottom, messagesRef, messagesShellRef, onMessagesKeyDown, onMessagesPointerDown, onMessagesScroll, onMessagesWheel, scrollToBottom, scrollToElement };
+  return { isAwayFromBottom, messagesRef, messagesShellRef, onMessagesKeyDown, onMessagesPointerDown, onMessagesScroll, onMessagesWheel, scrollToBottom, scrollToElement, viewStyle };
 }

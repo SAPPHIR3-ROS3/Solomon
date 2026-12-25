@@ -8,13 +8,14 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+	"solomon-tui-prototypes/surface"
 )
 
 var previewModels = []string{"gpt-6.1-sol", "Claude Sonnet", "Codex", "Local model"}
 var previewReasoning = []string{"None", "Low", "Medium", "High"}
 
 func spacedPair(left, right string, width int) string {
-	return left + strings.Repeat(" ", max(1, width-lipgloss.Width(left)-lipgloss.Width(right))) + right
+	return left + strings.Repeat(" ", max(1, width-surface.Width(left)-surface.Width(right))) + right
 }
 func (m model) guiComposer(width int) string {
 	inner := max(1, width-4)
@@ -24,7 +25,7 @@ func (m model) guiComposer(width int) string {
 	} else {
 		value = text(value, ink) + text("▏", gold)
 	}
-	rows := strings.Split(lipgloss.NewStyle().Width(inner).Render(value), "\n")
+	rows := strings.Split(surface.Block(value, inner), "\n")
 	if len(rows) > activeInterface.Layout.MaxInputRows {
 		rows = rows[len(rows)-activeInterface.Layout.MaxInputRows:]
 	}
@@ -50,7 +51,7 @@ func (m model) guiComposer(width int) string {
 }
 func (m model) guiLockup(width, height int) string {
 	raw := strings.Split(banner(), "\n")
-	logoWidth := lipgloss.Width(banner())
+	logoWidth := surface.Width(banner())
 	rows := make([]string, len(raw))
 	left := max(0, (width-logoWidth)/2)
 	for i, row := range raw {
@@ -61,13 +62,13 @@ func (m model) guiLockup(width, height int) string {
 		name = "User"
 	}
 	greeting := text(configuredText("greeting"), ink) + bold(name, ink)
-	if lipgloss.Width(greeting) > width {
+	if surface.Width(greeting) > width {
 		greeting = bold("Welcome back", ink)
 	}
 	middle := len(rows) / 2
-	start := max(0, (width-lipgloss.Width(greeting))/2)
+	start := max(0, (width-surface.Width(greeting))/2)
 	row := rows[middle]
-	rows[middle] = ansi.Cut(row, 0, start) + greeting + ansi.Cut(row, start+lipgloss.Width(greeting), width)
+	rows[middle] = ansi.Cut(row, 0, start) + greeting + ansi.Cut(row, start+surface.Width(greeting), width)
 	return strings.Join(rows, "\n")
 }
 func (m model) guiWelcome(width, height int) string {

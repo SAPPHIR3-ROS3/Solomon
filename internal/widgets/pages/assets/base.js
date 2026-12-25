@@ -22,8 +22,12 @@ function withUnit(text, unit) {
   return unit === "%" || unit === "°" ? text + unit : `${text} ${unit}`;
 }
 
+const formats = new Map();
+
 function formatNumber(value, decimals = 2, compact = false) {
-  return new Intl.NumberFormat(undefined, { maximumFractionDigits: compact ? 1 : decimals, notation: compact ? "compact" : "standard" }).format(value);
+  const kind = compact ? "compact" : decimals;
+  if (!formats.has(kind)) formats.set(kind, new Intl.NumberFormat(undefined, { maximumFractionDigits: compact ? 1 : decimals, notation: compact ? "compact" : "standard" }));
+  return formats.get(kind).format(value);
 }
 
 function frame(html, css, title) {

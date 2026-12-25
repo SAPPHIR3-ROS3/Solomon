@@ -1,11 +1,14 @@
 package server
 
 import (
+	"context"
 	"io/fs"
 	"net/http"
+	"os/exec"
 	"strings"
 
 	guibundle "github.com/SAPPHIR3-ROS3/Solomon/v2026/gui"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 )
 
 // productionFrontend serves built assets and lets React handle client-side routes.
@@ -46,4 +49,73 @@ func frontendCacheControl(path string) string {
 		return "no-cache"
 	}
 	return "public, max-age=86400"
+}
+
+// startingFrontend holds page requests until the development server answers,
+// so the daemon and its API are available while Vite is still starting.
+type startingFrontend struct {
+	ready chan struct{}
+	err   error
+	next  http.Handler
+}
+
+func (s *startingFrontend) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	select {
+	case <-s.ready:
+	case <-r.Context().Done():
+		return
+	}
+	if s.err != nil {
+		w.Header().Set("Cache-Control", "no-store")
+		http.Error(w, s.err.Error(), http.StatusServiceUnavailable)
+		return
+	}
+	s.next.ServeHTTP(w, r)
+}
+
+func (d *developmentFrontend) startingHandler() *startingFrontend {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	starting, _ := d.handler.(*startingFrontend)
+	return starting
+}
+
+func (d *developmentFrontend) isStarting() bool {
+	starting := d.startingHandler()
+	if starting == nil {
+		return false
+	}
+	select {
+	case <-starting.ready:
+		return false
+	default:
+		return true
+	}
+}
+
+func (d *developmentFrontend) finishStarting(ctx context.Context, starting *startingFrontend, process *exec.Cmd, viteURL string) {
+	err := awaitVite(ctx, viteURL, process)
+	if err != nil && ctx.Err() == nil {
+		logging.Diagnostic("development frontend failed to start", map[string]any{"error": err.Error()})
+		d.mu.Lock()
+		if d.process == process {
+			d.process, d.state.Vite = nil, "stopped"
+		}
+		d.mu.Unlock()
+	}
+	starting.err = err
+	close(starting.ready)
+}
+
+func (d *developmentFrontend) awaitStarting(ctx context.Context) error {
+	starting := d.startingHandler()
+	if starting == nil {
+		return nil
+	}
+	select {
+	case <-starting.ready:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }

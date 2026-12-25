@@ -77,6 +77,8 @@ function clickGuide(event: MouseEvent, view: EditorView, columnsByLine: number[]
   return true;
 }
 
+const guideTheme = EditorView.theme({ "&": { "--indent-guide-color": "#52616a66" } });
+
 export function indentationGuides(path: string) {
   const extension = path.split(".").at(-1)?.toLowerCase() ?? "";
   const marker = /^(py|pyw|sh|bash|zsh|rb|r|pl|pm|yaml|yml|toml|conf)$/.test(extension) ? "#"
@@ -91,7 +93,7 @@ export function indentationGuides(path: string) {
   });
   return [
     guides,
-    EditorView.theme({ "&": { "--indent-guide-color": "#52616a66" } }),
+    guideTheme,
     EditorView.domEventHandlers({ mousedown: (event, view) => clickGuide(event, view, view.state.field(guides).columns, marker) }),
   ];
 }

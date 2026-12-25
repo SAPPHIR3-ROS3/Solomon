@@ -135,8 +135,10 @@ export function gitHistoryReference(reference: string): GitHistoryReference {
   return { checkoutBranch: normalized, isCurrent: false, kind: "branch", label: normalized };
 }
 
+const commitDateFormat = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
+
 export function gitCommitDate(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Unknown date";
-  return new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" }).format(date);
+  return commitDateFormat.format(date);
 }

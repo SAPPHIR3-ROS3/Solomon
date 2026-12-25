@@ -353,4 +353,9 @@ func runesCells(rs []rune) int {
 	return total
 }
 
-func runeCells(r rune) int { return ansi.StringWidth(string(r)) }
+func runeCells(r rune) int {
+	if r >= ' ' && r <= '~' {
+		return 1
+	}
+	return ansi.StringWidth(string(r))
+}

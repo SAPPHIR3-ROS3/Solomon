@@ -1,6 +1,5 @@
 import { useRestoreChat } from "./chat/useRestoreChat";
 import { clearComposerDraft, composerDraftKey } from "./chat/composerDrafts";
-import { WorkspaceFilesProvider } from "./editor/WorkspaceFiles";
 import { useAgentPages } from "./shell/useAgentPages";
 import { watchImageDrops } from "./home/imageDrops";
 import { normalizeTemporaryWorkspacePath } from "./projects/temporaryPath";
@@ -13,26 +12,23 @@ import { detectClient, initialClient, reloadPage } from "./platform";
 import { ActiveAgentsPage, prefetchActiveAgents, type ActiveAgentNode } from "./shell/ActiveAgentsPage";
 import { useAppUpdate } from "./shell/useAppUpdate";
 import { useChatContextMenu } from "./shell/useChatContextMenu";
-import { SidePanel } from "./shell/SidePanel";
 import { SidePanelToggle } from "./shell/SidePanelToggle";
-import { RightSidePanel } from "./shell/RightSidePanel";
 import { RightSidePanelToggle } from "./shell/RightSidePanelToggle";
 import { TerminalPanelToggle } from "./shell/TerminalPanelToggle";
 import { type View, ViewSwitch } from "./shell/ViewSwitch";
-import { TerminalPanel } from "./terminal-panel/TerminalPanel";
 import { applyTheme, savedTheme } from "./theme";
-import { CustomizationPage } from "./customization/CustomizationPage";
-import { Welcome } from "./home/Welcome";
+import { CustomizationPage, EditorPage, ResearchReportView, RightSidePanel, SettingsPage, SidePanel, TerminalPanel } from "./shell/pages";
+import { KeptWelcome } from "./home/KeptWelcome";
 import { NewProjectDialog } from "./projects/NewProjectDialog";
-import { hideSettings, isSettingsPath, SettingsPage, showSettings, subscribeSettingsLocation } from "./settings/SettingsPage";
+import { hideSettings, isSettingsPath, showSettings, subscribeSettingsLocation } from "./settings/location";
 import { createProjectFromFolder, resolveMessageProject, fetchProjectSidebarData, fetchProjectResearch, prefetchModelCatalog, prefetchProjectSidebarData, type Project, type ProjectResearch } from "./projects/projects";
 import { canOpenResearch, watchResearchDeletion } from "./research/navigation";
-import { ResearchReportView } from "./research/ResearchReportView";
 import { useChatRuntime } from "./chat/useChatRuntime";
 import { beginNavigation } from "./chat/navigationPerformance";
-import { ChatTopbar, ChatView } from "./chat/ChatView";
+import { ChatTopbar } from "./chat/ChatTopbar";
+import { OpenChats } from "./chat/OpenChats";
+import { usePreparedChat } from "./chat/usePreparedChat";
 import type { LocalFolderSelection, TemporaryWorkspace } from "./projects/temporaryWorkspace";
-import { EditorPage } from "./editor/EditorPage";
 import { watchDaemonLifecycle } from "./daemonLifecycle";
 import { watchExternalLinks } from "./externalLinks";
 import { LinkContextMenu } from "./shell/LinkContextMenu";
@@ -80,6 +76,7 @@ export function App() {
     viewportHeight - (welcomeKeepAliveHeight > 0 ? welcomeKeepAliveHeight : FALLBACK_KEEP_ALIVE_HEIGHT),
   );
   const chatRuntime = useChatRuntime();
+  const { prepared, prepareChat } = usePreparedChat();
   const chatContextMenu = useChatContextMenu({ onRenameChat: chatRuntime.renameChat, onDeleteChat: chatRuntime.deleteChat });
   const {
     selectedChat,
@@ -297,6 +294,7 @@ export function App() {
       data-compact-height={viewportHeight < 560}
       data-left-panel-overlay={leftPanelOverlay}
       data-right-panel-overlay={rightPanelOverlay}
+      data-overlay-panels={`${leftPanelOverlay && isSidePanelOpen ? "left " : ""}${rightPanelOverlay && rightPanelVisible ? "right" : ""}`}
       data-client-os={client.os}
       data-client-surface={client.surface}
       style={{
@@ -375,6 +373,7 @@ export function App() {
           onOpenNewProject={openNewProjectDialog}
           onOpenTemporaryWorkspace={openTemporaryWorkspace}
           onOpenProjectChat={openProjectChat}
+          onPrepareProjectChat={prepareChat}
           onOpenProjectTerminal={openProjectTerminal}
           onDeleteChat={chatContextMenu.requestDelete} onOpenChatContextMenu={chatContextMenu.open}
           onOpenSettings={openSettings}
@@ -419,7 +418,7 @@ export function App() {
         <ActiveAgentsPage onOpenAgent={openActiveAgent} />
       ) : null}
       {!isSettingsOpen && isCustomizationOpen ? <CustomizationPage /> : null}
-      <Welcome
+      <KeptWelcome
         bottomInset={isTerminalPanelOpen ? terminalPanelHeight : 0}
         isVisible={!isSettingsOpen && !isCustomizationOpen && !isActiveAgentsOpen && activeView === "agent" && !selectedChat && !selectedResearch}
         onComposerBoundsChange={handleComposerBoundsChange}
@@ -466,29 +465,29 @@ export function App() {
           title={selectedResearch.research.title}
         />
       ) : null}
-      {!isSettingsOpen && !isCustomizationOpen && !isActiveAgentsOpen && activeView === "agent" && selectedChat ? (
-        <WorkspaceFilesProvider project={selectedWorkspace} onOpen={entry => { if (!selectedWorkspace) return; closeNavigationPanels(); setEditorFile({ projectID: selectedWorkspace.id, entry }); setActiveView("editor"); }}>
-        <ChatView
-          key={JSON.stringify([selectedChat.projectID, selectedChat.id])}
-          bottomInset={isTerminalPanelOpen ? terminalPanelHeight : 0}
-          chat={selectedChat}
-          isStreaming={streamingChatIDs.has(selectedChat.id)}
-          loadSubchat={chatRuntime.loadSubchat}
-          onDeleteMessage={chatRuntime.deleteMessage}
-          onOpenedSubagentRequest={() => setOpenSubagentRequest(null)} onResumeRateLimit={chatRuntime.resumeRateLimit}
-          onSend={chatRuntime.sendMessage}
-          onStopTool={chatRuntime.stopTool}
-          onStopStreaming={chatRuntime.stopChat}
-          openSubagentRequest={openSubagentRequest}
-          onRemoveQueuedMessage={chatRuntime.removeQueuedMessage}
-          queuedMessages={queuedMessages.get(selectedChat.id)}
-          branch={selectedChat.branch}
-          worktree={selectedChat.worktree}
-          workspaceName={selectedChat.workspaceName ?? selectedWorkspace?.name}
-          workspacePath={selectedChat.workspacePath ?? selectedWorkspace?.path}
-        />
-        </WorkspaceFilesProvider>
-      ) : null}
+      <OpenChats
+        bottomInset={isTerminalPanelOpen ? terminalPanelHeight : 0}
+        branch={selectedChat?.branch}
+        chat={!isSettingsOpen && !isCustomizationOpen && !isActiveAgentsOpen && activeView === "agent" ? selectedChat : null}
+        chats={chatRuntime.chats}
+        isStreaming={Boolean(selectedChat && streamingChatIDs.has(selectedChat.id))}
+        loadSubchat={chatRuntime.loadSubchat}
+        onDeleteMessage={chatRuntime.deleteMessage}
+        onOpenFile={(entry) => { if (!selectedWorkspace) return; closeNavigationPanels(); setEditorFile({ projectID: selectedWorkspace.id, entry }); setActiveView("editor"); }}
+        onOpenedSubagentRequest={() => setOpenSubagentRequest(null)}
+        onRemoveQueuedMessage={chatRuntime.removeQueuedMessage}
+        onResumeRateLimit={chatRuntime.resumeRateLimit}
+        onSend={chatRuntime.sendMessage}
+        onStopStreaming={chatRuntime.stopChat}
+        onStopTool={chatRuntime.stopTool}
+        openSubagentRequest={openSubagentRequest}
+        prepared={prepared}
+        project={selectedWorkspace}
+        queuedMessages={selectedChat ? queuedMessages.get(selectedChat.id) : undefined}
+        workspaceName={selectedChat?.workspaceName ?? selectedWorkspace?.name}
+        workspacePath={selectedChat?.workspacePath ?? selectedWorkspace?.path}
+        worktree={selectedChat?.worktree}
+      />
       <NotificationToasts />
       <LinkContextMenu />
       {chatContextMenu.menu}

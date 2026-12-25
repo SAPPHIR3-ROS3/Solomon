@@ -133,7 +133,7 @@ func (a *chatAPI) runningChatsByProject() map[string]map[string]struct{} {
 }
 
 func activeAgentsForProject(project apiProject, running map[string]struct{}) []apiActiveAgentNode {
-	subs, err := chatstore.ListSubSessions(project.ID)
+	subs, err := chatstore.ListSubSessionHeaders(project.ID)
 	if err != nil {
 		subs = nil
 	}
@@ -147,6 +147,9 @@ func activeAgentsForProject(project apiProject, running map[string]struct{}) []a
 			continue
 		}
 		if liveSubagentStatus(sub.Status) {
+			if full, err := chatstore.ReadSubSession(project.ID, sub.Origin, sub.ID); err == nil {
+				sub = full
+			}
 			liveSubs = append(liveSubs, sub)
 		}
 		subByID[sub.ID] = sub
@@ -162,6 +165,9 @@ func activeAgentsForProject(project apiProject, running map[string]struct{}) []a
 		}
 		if parent := subByID[parentID]; parent != nil && !included[parentID] {
 			included[parentID] = true
+			if full, err := chatstore.ReadSubSession(project.ID, parent.Origin, parent.ID); err == nil {
+				parent = full
+			}
 			liveSubs = append(liveSubs, parent)
 		}
 	}
@@ -276,7 +282,7 @@ func activeAgentChatSummaries(projectID string, chatIDs map[string]struct{}, exi
 			continue
 		}
 		chat := apiChatSummary{ID: chatID, Title: "Untitled chat"}
-		if sess, err := chatstore.ReadSession(projectID, chatID); err == nil && sess != nil {
+		if sess, err := chatstore.ReadSessionView(projectID, chatID); err == nil && sess != nil {
 			chat.Title = strings.TrimSpace(sess.Title)
 			if chat.Title == "" {
 				chat.Title = "Untitled chat"
@@ -376,7 +382,7 @@ func enrichActiveAgent(node *apiActiveAgentNode) {
 			node.Model, node.Provider, node.Reasoning, node.Fast = sub.RoleModel, cmp.Or(sub.RoleProvider, sub.Provider), sub.ReasoningEffort, sub.FastMode
 			messages = sub.Messages
 		}
-	} else if sess, err := chatstore.ReadSession(node.ProjectID, node.ID); err == nil && sess != nil {
+	} else if sess, err := chatstore.ReadSessionView(node.ProjectID, node.ID); err == nil && sess != nil {
 		messages = sess.Messages
 	}
 	for i := len(messages) - 1; i >= 0; i-- {

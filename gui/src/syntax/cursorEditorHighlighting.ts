@@ -3,10 +3,12 @@ import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate
 import { cursorForeground, cursorTokenizer, cursorTokenStyle } from "./cursorSyntax";
 import { rainbowBrackets } from "./rainbowBrackets";
 
+// Every EditorView.theme call adds a stylesheet for the life of the page.
+const foregroundTheme = EditorView.theme({ ".cm-content": { color: cursorForeground } });
 const highlightedTokens = StateEffect.define<DecorationSet>();
 
 export function cursorEditorHighlighting(pathOrLanguage: string) {
-  return [EditorView.theme({ ".cm-content": { color: cursorForeground } }), ViewPlugin.fromClass(class {
+  return [foregroundTheme, ViewPlugin.fromClass(class {
     decorations: DecorationSet = Decoration.none;
     tokenizer: Awaited<ReturnType<typeof cursorTokenizer>> | undefined;
     destroyed = false;

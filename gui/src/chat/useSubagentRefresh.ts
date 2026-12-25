@@ -1,6 +1,7 @@
 import { reportGUIError } from "../diagnostics";
 import { useEffect, type RefObject } from "react";
-import { fetchLiveChat, preserveLiveWorkState } from "./chatClient";
+import { fetchChangedLiveChat, preserveLiveWorkState } from "./chatClient";
+import { setSnapshotVersion, snapshotVersion } from "./snapshotVersions";
 import { getChat, saveChat } from "./chatStore";
 import type { Chat } from "./chatTypes";
 
@@ -19,9 +20,9 @@ export function useSubagentRefresh(chat: Chat | null, active: boolean, deleting:
       if (streams.current.has(chatID) || deleting.current.has(chatID)) return;
       const current = getChat(chatID);
       if (current?.status === "running") return;
-      const latest = await fetchLiveChat(projectID, chatID, signal);
-      if (signal.aborted || deleting.current.has(chatID) || streams.current.has(chatID) || getChat(chatID) !== current) return;
-      saveChat({ ...(current ? preserveLiveWorkState(current, latest) : latest), ...workspace });
+      const latest = await fetchChangedLiveChat(projectID, chatID, snapshotVersion(current), signal);
+      if (!latest || signal.aborted || deleting.current.has(chatID) || streams.current.has(chatID) || getChat(chatID) !== current) return;
+      setSnapshotVersion(saveChat({ ...(current ? preserveLiveWorkState(current, latest) : latest), ...workspace }), snapshotVersion(latest));
     });
   }, [chat?.id, chat?.projectID, chat?.workspaceName, chat?.workspacePath, chat?.branch, chat?.worktree, active, deleting, streams]);
 }

@@ -147,7 +147,7 @@ export function MermaidPreview({ code, source, isStreaming = false }: { code: st
 
   return (
     <div className="chat-code-block">
-      <div className="chat-code-toolbar">
+      <div className="chat-code-toolbar has-switch">
         <div className="chat-code-language">Mermaid</div>
         <div className="chat-mermaid-switch" role="group" aria-label="Mermaid view">
           <button type="button" aria-pressed={view === "graph"} onClick={() => setView("graph")}>Graph</button>

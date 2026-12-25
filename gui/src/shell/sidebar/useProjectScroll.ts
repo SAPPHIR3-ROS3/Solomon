@@ -35,10 +35,10 @@ export function useProjectScroll({ bottomInset, listLayout, openProjectIds, proj
       ));
     };
 
+    // Observing reports the current size once layout is done, without forcing it here.
     const resizeObserver = new ResizeObserver(updateScrollThumb);
     resizeObserver.observe(list);
     list.addEventListener("scroll", updateScrollThumb, { passive: true });
-    updateScrollThumb();
     return () => {
       resizeObserver.disconnect();
       list.removeEventListener("scroll", updateScrollThumb);

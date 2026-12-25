@@ -6,14 +6,16 @@ import { isSlashCommand } from "./slashCommands";
 import { recordProjectChatActivity } from "../projects/chatActivity";
 import { beginNavigation, cancelNavigation, failNavigation, markNavigationSelection, measureNavigation, measureNavigationSync, setNavigationCache } from "./navigationPerformance";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { applyLiveStreamEvent, sendProjectCommand, chatImageInputs, controlLiveSubchat, createLiveChat, deleteLiveChat, fetchLiveChat, fetchLiveSubchat, preserveLiveWorkState, renameLiveChat, setRateLimitResume, snapshotComposerImages, streamLiveChatEvents, streamLiveChatMessage, type LiveChat } from "./chatClient";
+import { applyLiveStreamEvent, sendProjectCommand, chatImageInputs, controlLiveSubchat, createLiveChat, deleteLiveChat, fetchChangedLiveChat, fetchLiveChat, fetchLiveSubchat, preserveLiveWorkState, renameLiveChat, setRateLimitResume, snapshotComposerImages, streamLiveChatEvents, streamLiveChatMessage, type LiveChat } from "./chatClient";
 import { forgetChatStreamCursor, forgetRememberedActiveChat, getChat, getChatStreamCursor, getUnreadCompletedChatIDs, rememberActiveChat, saveUnreadCompletedChatIDs, removeChat, saveChat, updateChat, useChatStore } from "./chatStore";
 import { collapseArchive, currentMessages, retainArchive, separatePresentationKeys } from "./archive";
-import { subagentIsActive, subagentStatus } from "./ChatToolActivity";
+import { subagentIsActive, subagentStatus } from "./subagents/status";
 import type { Chat, ChatMessage } from "./chatTypes";
 import { markChatCompletionRead } from "./unreadCompletion";
 import type { ComposerImageAttachment, ComposerTerminalClip } from "./composerTypes";
-import { fetchProjectBranches, fetchProjectWorktrees, projectWorktreeLabel, PROJECTS_CHANGED_EVENT, type Project } from "../projects/projects";
+import { PROJECTS_CHANGED_EVENT, type Project } from "../projects/projects";
+import { fetchProjectContext } from "./projectContext";
+import { setSnapshotVersion, snapshotVersion } from "./snapshotVersions";
 
 export type ChatRuntime = {
   chats: Chat[];
@@ -268,22 +270,24 @@ export function useChatRuntime(): ChatRuntime {
     // Git metadata must not delay displaying the transcript.
     const projectContextRequest = fetchProjectContext(project.id, controller.signal, traceID);
     try {
-      const snapshot = await measureNavigation(traceID, "chat.total", () => fetchLiveChat(project.id, chatID, controller.signal, traceID));
+      const snapshot = await measureNavigation(traceID, "chat.total", () => fetchChangedLiveChat(project.id, chatID, snapshotVersion(cachedChat), controller.signal, traceID));
       if (requestID !== loadRequest.current) return;
       const current = getChat(chatID);
       // A stream or user action may have updated the cache during the request.
       // Keep those newer changes rather than replacing them with an older snapshot.
-      const chat = current && current !== cachedChat
-        ? current
+      const isNewer = Boolean(current && current !== cachedChat);
+      if (!snapshot && !current) return;
+      const chat = !snapshot || isNewer
+        ? current!
         : current ? entering ? collapseArchive(preserveLiveWorkState(current, snapshot)) : preserveLiveWorkState(current, snapshot) : snapshot;
-      measureNavigationSync(traceID, "cache.save", () => saveChat({
+      if (snapshot) measureNavigationSync(traceID, "cache.save", () => setSnapshotVersion(saveChat({
         ...chat,
         runStartedAt: chat.status === "running" ? chat.runStartedAt ?? Date.now() : undefined,
         branch: chat.branch ?? cachedChat?.branch,
         worktree: chat.worktree ?? cachedChat?.worktree,
         workspaceName: project.name,
         workspacePath: project.path,
-      }));
+      }), isNewer ? undefined : snapshotVersion(snapshot)));
       rememberActiveChat(project.id, chat.id);
       setUnreadCompletedChatIDs((current) => markChatCompletionRead(current, chat.id));
       selectedChatIDRef.current = chat.id;
@@ -294,11 +298,11 @@ export function useChatRuntime(): ChatRuntime {
       if (contextualChat?.status === "running") reconnectDaemonStream(contextualChat);
       const projectContext = await projectContextRequest;
       if (requestID !== loadRequest.current) return;
-      updateChat(chat.id, (latest) => ({
-        ...latest,
-        branch: latest.branch ?? projectContext.branch,
-        worktree: latest.worktree ?? projectContext.worktree,
-      }));
+      updateChat(chat.id, (latest) => {
+        const branch = latest.branch ?? projectContext.branch;
+        const worktree = latest.worktree ?? projectContext.worktree;
+        return branch === latest.branch && worktree === latest.worktree ? latest : setSnapshotVersion({ ...latest, branch, worktree }, snapshotVersion(latest));
+      });
     } catch (reason: unknown) {
       if (requestID !== loadRequest.current || isAbortError(reason)) return;
       failNavigation(traceID);
@@ -476,19 +480,6 @@ export function useChatRuntime(): ChatRuntime {
 function saveSnapshot(chat: Chat, latest: LiveChat) {
   const { next } = retainArchive(getChat(chat.id) ?? chat, latest);
   saveChat({ ...next, messages: separatePresentationKeys(next.messages), workspaceName: chat.workspaceName, workspacePath: chat.workspacePath, branch: chat.branch, worktree: chat.worktree });
-}
-
-async function fetchProjectContext(projectID: string, signal: AbortSignal, navigationID?: number): Promise<{ branch?: string; worktree?: string }> {
-  const [branches, worktrees] = await Promise.allSettled([
-    measureNavigation(navigationID, "git.branches", () => fetchProjectBranches(projectID, signal)),
-    measureNavigation(navigationID, "git.worktrees", () => fetchProjectWorktrees(projectID, signal)),
-  ]);
-  const branch = branches.status === "fulfilled" && branches.value.isRepo ? branches.value.current || undefined : undefined;
-  if (worktrees.status !== "fulfilled") return { branch };
-  const available = worktrees.value.worktrees.filter((worktree) => !worktree.bare);
-  const current = available.find((worktree) => worktree.current) ?? available[0];
-  if (!current) return { branch };
-  return { branch, worktree: available.length === 1 ? "local" : projectWorktreeLabel(current.path) };
 }
 
 function isAbortError(reason: unknown): boolean {

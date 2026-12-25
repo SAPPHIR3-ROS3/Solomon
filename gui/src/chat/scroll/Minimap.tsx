@@ -6,6 +6,7 @@ import "./minimap.css";
 const TICK_GAP_PX = 8;
 const MIN_TICK_GAP_PX = 5;
 const WHEEL_NOTCH_PX = 100;
+let measuredRail = 0;
 
 type MinimapProps = {
   messages: ChatMessage[];
@@ -26,7 +27,7 @@ export function Minimap({ messages, messagesRef, onSelect, onWheel, rendered, sh
   const [hovered, setHovered] = useState<number | null>(null);
   const [heldOffset, setHeldOffset] = useState<number | null>(null);
   const [visible, setVisible] = useState<TurnRange | null>(null);
-  const [available, setAvailable] = useState(0);
+  const [available, setAvailable] = useState(measuredRail);
   const railRef = useRef<HTMLElement>(null);
   const measureRef = useRef(() => {});
   const enabled = count > 1;
@@ -68,7 +69,7 @@ export function Minimap({ messages, messagesRef, onSelect, onWheel, rendered, sh
   useLayoutEffect(() => {
     const rail = railRef.current;
     if (!enabled || !rail) return;
-    const read = () => setAvailable(rail.clientHeight);
+    const read = () => setAvailable(measuredRail = rail.clientHeight);
     read();
     const observer = new ResizeObserver(read);
     observer.observe(rail);

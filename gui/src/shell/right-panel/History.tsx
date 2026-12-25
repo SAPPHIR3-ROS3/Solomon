@@ -2,8 +2,8 @@ import { type CSSProperties, type PointerEvent as ReactPointerEvent, useEffect, 
 import { fetchProjectGitHistory, PROJECT_GIT_BRANCH_CHANGED_EVENT, PROJECT_GIT_STATUS_CHANGED_EVENT, commitProjectChanges, checkoutProjectBranch, fetchProjectBranches, stageProjectChanges, unstageProjectChanges, type Project, type ProjectDirectoryEntry, type ProjectGitHistory, type ProjectGitStatus } from "../../projects/projects";
 import { CommitHooks } from "./CommitHooks";
 import { FileEntries } from "./Files";
-import { IndexMark, CloudIcon, HistoryChevronIcon } from "./icons";
-import { gitHistoryLanes, gitHistoryConnectionPath, gitHistoryReference, gitHistoryLaneColors, gitCommitDate } from "./graph";
+import { CommitGraph } from "./CommitGraph";
+import { IndexMark, HistoryChevronIcon } from "./icons";
 import { pathsForGitEntry, gitStatusFolderStatuses, gitStatusEntries } from "./status";
 type GitHistoryViewProps = {
   error: string;
@@ -19,9 +19,6 @@ type GitHistoryViewProps = {
   onOpenFileInNewTab?: (entry: ProjectDirectoryEntry) => void;
 };
 
-const gitHistoryLaneStep = 12;
-const gitHistoryGraphInset = 7;
-const gitHistoryContentInset = 6;
 const emptyGitExpandedDirectories = new Set<string>();
 
 export function GitHistoryView({ error, gitStatus, gitStatusError, gitStatusLoading, history, loading, onOpenFile, onOpenFileInNewTab, project, allowAddToChat = false, readOnly = false }: GitHistoryViewProps) {
@@ -52,10 +49,6 @@ export function GitHistoryView({ error, gitStatus, gitStatusError, gitStatusLoad
   const [staging, setStaging] = useState(false);
   const branchPickerRef = useRef<HTMLDivElement>(null);
   const [graphHistory, setGraphHistory] = useState(history);
-  const commits = useMemo(() => gitHistoryLanes(graphHistory.commits), [graphHistory.commits]);
-  const graphContentHeight = Math.max(22, commits.length * 22);
-  const graphLaneCount = Math.max(1, ...commits.map((commit) => Math.max(commit.laneCount, commit.lane + 1)));
-  const graphWidth = Math.max(64, 10 + graphLaneCount * gitHistoryLaneStep);
   const stagedEntries = useMemo(() => gitStatusEntries(gitStatus.staged), [gitStatus.staged]);
   const changedEntries = useMemo(() => gitStatusEntries(gitStatus.changes), [gitStatus.changes]);
   const stagedFolderStatus = useMemo(() => gitStatusFolderStatuses(gitStatus.staged), [gitStatus.staged]);
@@ -264,51 +257,7 @@ export function GitHistoryView({ error, gitStatus, gitStatusError, gitStatusLoad
         </header>
         <section aria-label="Git graph entries" className="right-side-panel-history-graph">
           {!loading && !error && graphHistory.commits.length === 0 ? <p className="right-side-panel-history-empty">No commits in this repository yet.</p> : null}
-          {!graphCollapsed && graphHistory.commits.length > 0 ? <ol style={{ "--right-side-panel-history-graph-width": `${graphWidth}px` } as CSSProperties}>
-            <svg aria-hidden="true" className="right-side-panel-history-graph-canvas" viewBox={`0 0 ${graphWidth} ${graphContentHeight}`}>
-              {commits.flatMap(({ hash, connections }, rowIndex) => connections.map(({ sourceLane, targetLane, colorLane, sourceRowOffset, targetRowOffset }, connectionIndex) => {
-                const sourceX = gitHistoryGraphInset + sourceLane * gitHistoryLaneStep;
-                const targetX = gitHistoryGraphInset + targetLane * gitHistoryLaneStep;
-                const startY = (rowIndex + sourceRowOffset) * 22 + 11;
-                const endY = (rowIndex + targetRowOffset) * 22 + 11;
-                return <path d={gitHistoryConnectionPath(sourceX, targetX, startY, endY)} key={`${hash}-${connectionIndex}`} stroke={gitHistoryLaneColors[colorLane % gitHistoryLaneColors.length]} />;
-              }))}
-              {commits.map(({ hash, lane, colorLane, parents, refs }, rowIndex) => {
-                const laneColor = gitHistoryLaneColors[colorLane % gitHistoryLaneColors.length];
-                const isCurrent = refs.some((reference) => reference.includes("HEAD ->"));
-                const x = gitHistoryGraphInset + lane * gitHistoryLaneStep;
-                const y = rowIndex * 22 + 11;
-                if (parents.length > 1) return <g key={hash}>
-                  <circle cx={x} cy={y} r="5" fill="var(--right-side-panel-history-panel)" stroke={laneColor} strokeWidth="2" />
-                  <circle cx={x} cy={y} r="2" fill={laneColor} />
-                </g>;
-                return <circle cx={x} cy={y} r="4" fill={isCurrent ? "var(--right-side-panel-history-panel)" : laneColor} key={hash} stroke={laneColor} strokeWidth="2" />;
-              })}
-            </svg>
-            {commits.map((commit) => {
-              const parsedReferences = commit.refs.map(gitHistoryReference).filter((reference) => !reference.hidden);
-              const localBranchNames = new Set(parsedReferences.filter((reference) => reference.kind === "branch").map((reference) => reference.label));
-              const references = parsedReferences.map((reference) => ({
-                ...reference,
-                isAligned: reference.kind === "remote" && localBranchNames.has(reference.label.replace(/^[^/]+\//, "")),
-              }));
-              return <li key={commit.hash} style={{ "--right-side-panel-history-content-offset": `${gitHistoryContentInset + commit.laneCount * gitHistoryLaneStep}px` } as CSSProperties} title={`${commit.shortHash} · ${commit.author || "Unknown author"} · ${gitCommitDate(commit.authoredAt)}`}>
-                <span className="right-side-panel-history-commit">
-                  <span className="right-side-panel-history-subject" title={commit.subject}>{commit.subject}</span>
-                  <small className="right-side-panel-history-author" title={commit.author || "Unknown author"}>{commit.author || "Unknown author"}</small>
-                </span>
-                {references.length ? <small aria-label={`References: ${references.map((reference) => reference.label).join(", ")}`} className="right-side-panel-history-refs" title={references.map((reference) => reference.label).join(" · ")}>
-                  {references.map((ref, refIndex) => {
-                    const className = `right-side-panel-history-ref is-${ref.kind}${ref.isAligned ? " is-aligned" : ""}${ref.isCurrent ? " is-current" : ""}`;
-                    if (ref.checkoutBranch && !ref.isCurrent) {
-                      return <button aria-label={`Checkout ${ref.label}`} className={className} disabled={branchLoading || committing} key={`${ref.label}-${refIndex}`} onClick={() => void selectBranch(ref.checkoutBranch!)} title={`Checkout ${ref.label}`} type="button">{ref.label}</button>;
-                    }
-                    return <span aria-label={ref.isAligned ? `${ref.label}, aligned with ${ref.label.replace(/^[^/]+\//, "")}` : undefined} className={className} key={`${ref.label}-${refIndex}`} title={ref.isCurrent ? `Current branch: ${ref.label}` : ref.isAligned ? `${ref.label} · aligned` : ref.label}>{ref.isAligned ? <CloudIcon /> : ref.label}</span>;
-                  })}
-                </small> : null}
-              </li>;
-            })}
-          </ol> : null}
+          {!graphCollapsed && graphHistory.commits.length > 0 ? <CommitGraph branchesDisabled={branchLoading || committing} commits={graphHistory.commits} onSelectBranch={(branch) => void selectBranch(branch)} /> : null}
         </section>
       </section>
     </section>

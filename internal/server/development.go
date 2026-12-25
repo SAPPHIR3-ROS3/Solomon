@@ -32,6 +32,8 @@ type developmentFrontend struct {
 	state      State
 	handler    http.Handler
 	process    *exec.Cmd
+
+	cancelStart context.CancelFunc
 }
 
 func (d *developmentFrontend) snapshot() State {
@@ -58,6 +60,10 @@ func (d *developmentFrontend) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 func (d *developmentFrontend) close() {
 	d.transition.Lock()
 	defer d.transition.Unlock()
+	if d.cancelStart != nil {
+		d.cancelStart()
+		_ = d.awaitStarting(context.Background())
+	}
 	stopManagedProcess(d.process)
 }
 
@@ -215,6 +221,9 @@ func PrepareGUIDependencies(ctx context.Context, directory string) error {
 func (d *developmentFrontend) change(ctx context.Context, mode, directory string) (State, error) {
 	d.transition.Lock()
 	defer d.transition.Unlock()
+	if err := d.awaitStarting(ctx); err != nil {
+		return d.snapshot(), err
+	}
 	previous := d.snapshot()
 	if err := ctx.Err(); err != nil {
 		return previous, err

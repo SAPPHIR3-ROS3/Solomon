@@ -99,6 +99,7 @@ async function withinViewport(page, selector) {
 async function openChat(page) {
   await page.getByRole("button", { name: "Expand side panel", exact: true }).tap();
   const chatButton = page.getByRole("button", { name: /^Mobile chat(?: |$)/ });
+  await page.getByRole("button", { name: project.name, exact: true }).waitFor({ state: "visible" });
   if (!await chatButton.isVisible()) await page.getByRole("button", { name: project.name, exact: true }).tap();
   await chatButton.tap(); await page.locator(".chat-view").waitFor({ state: "visible" });
 }

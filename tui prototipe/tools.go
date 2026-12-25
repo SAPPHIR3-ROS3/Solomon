@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"solomon-tui-prototypes/surface"
 )
 
 type recordedTool struct {
@@ -86,7 +86,7 @@ func (m model) toolCard(raw string, width int) string {
 	if tool.Name == "orchestrate" {
 		header = bold("CODE", cyan) + "  " + header
 	}
-	rows := []string{lipgloss.NewStyle().Width(width).Render(header)}
+	rows := []string{surface.Block(header, width)}
 	if !m.details {
 		return insetToolCard(rows, width, toolStatusIndicator(tool.Status))
 	}

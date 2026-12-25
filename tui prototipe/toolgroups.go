@@ -13,7 +13,7 @@ type toolActivityGroup struct {
 	running            bool
 }
 
-func toolActivityGroups(messages []message, enabled bool) map[int]toolActivityGroup {
+func toolActivityGroups(messages []message, enabled bool, running func(int) bool) map[int]toolActivityGroup {
 	groups := map[int]toolActivityGroup{}
 	if !enabled {
 		return groups
@@ -33,10 +33,7 @@ func toolActivityGroups(messages []message, enabled bool) map[int]toolActivityGr
 			}
 			group.last = i
 			group.count++
-			var tool recordedTool
-			if json.Unmarshal([]byte(messages[i].text), &tool) == nil && tool.Status == "running" {
-				group.running = true
-			}
+			group.running = group.running || running(i)
 		}
 		if group.count > 0 {
 			for i := group.first; i <= group.last; i++ {
@@ -46,6 +43,11 @@ func toolActivityGroups(messages []message, enabled bool) map[int]toolActivityGr
 		start = end
 	}
 	return groups
+}
+
+func toolRunning(raw string) bool {
+	var tool recordedTool
+	return json.Unmarshal([]byte(raw), &tool) == nil && tool.Status == "running"
 }
 
 func (m model) toolActivityControl(group toolActivityGroup, closed bool, width int) []string {

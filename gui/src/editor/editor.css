@@ -38,9 +38,6 @@
 .app-shell[data-active-view="editor"]::before {
   display:none;
 }
-.app-shell[data-active-view="editor"]:has(.editor-page.side-collapsed)::before {
-  width:0;
-}
 .editor-page.side-collapsed { grid-template-columns:0 minmax(0,1fr); overflow:hidden; }
 .editor-page.side-collapsed::before { width:0; }
 .editor-page.side-collapsed .editor-sidebar,

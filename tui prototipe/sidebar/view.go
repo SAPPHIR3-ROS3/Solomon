@@ -7,8 +7,8 @@ import (
 	"unicode"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/tui/interaction"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+	"solomon-tui-prototypes/surface"
 )
 
 const maxIcons = 4
@@ -27,16 +27,16 @@ type View struct {
 func bodyHeight(height int) int { return max(1, height-4) }
 
 func paint(value, color string) string {
-	return lipgloss.NewStyle().Foreground(lipgloss.Color(color)).Render(value)
+	return surface.Paint(value, color, false)
 }
 
 func strong(value, color string) string {
-	return lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(color)).Render(value)
+	return surface.Paint(value, color, true)
 }
 
 func pair(left, right string, width int) string {
-	left = ansi.Truncate(left, max(0, width-ansi.StringWidth(right)-1), "…")
-	return left + strings.Repeat(" ", max(0, width-ansi.StringWidth(left)-ansi.StringWidth(right))) + right
+	left = ansi.Truncate(left, max(0, width-surface.Width(right)-1), "…")
+	return left + strings.Repeat(" ", max(0, width-surface.Width(left)-surface.Width(right))) + right
 }
 
 func Age(at, now time.Time) string {
@@ -123,7 +123,7 @@ func (v View) Render() string {
 		lines = append(lines, "")
 	}
 	for index, line := range lines {
-		lines[index] = " " + line + strings.Repeat(" ", max(0, inner-ansi.StringWidth(line))) + " " + paint("│", v.Colors.Border)
+		lines[index] = " " + line + strings.Repeat(" ", max(0, inner-surface.Width(line))) + " " + paint("│", v.Colors.Border)
 	}
 	return strings.Join(lines, "\n")
 }

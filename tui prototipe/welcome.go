@@ -4,12 +4,13 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
+	"solomon-tui-prototypes/surface"
 )
 
 func bannerPanel(width int) string {
 	logo := strings.Split(banner(), "\n")
 	inner := width - 2
-	logoWidth := lipgloss.Width(banner()) + 2
+	logoWidth := surface.Width(banner()) + 2
 	split := inner >= logoWidth+24
 	left := logoWidth
 	right := inner - left - 1
@@ -18,9 +19,9 @@ func bannerPanel(width int) string {
 	heading := "─" + welcome
 	rows := []string{}
 	if split {
-		rows = append(rows, paint("┌─")+welcome+paint(strings.Repeat("─", max(0, left-1-lipgloss.Width(welcome)))+"┬"+strings.Repeat("─", right)+"┐"))
+		rows = append(rows, paint("┌─")+welcome+paint(strings.Repeat("─", max(0, left-1-surface.Width(welcome)))+"┬"+strings.Repeat("─", right)+"┐"))
 	} else {
-		rows = append(rows, paint("┌")+heading+paint(strings.Repeat("─", max(0, inner-lipgloss.Width(heading)))+"┐"))
+		rows = append(rows, paint("┌")+heading+paint(strings.Repeat("─", max(0, inner-surface.Width(heading)))+"┐"))
 	}
 	info := []string{bold("Solomon", gold), text("new thread", muted), "", text("/resume  Recent chats", ink), mockupTag("/demo    Archived chat"), mockupTag("/artifacts  UI gallery"), text("/agent   Code mode", green), text("/chat    Web and docs", green), text("/help    Shortcuts", ink)}
 	for i, row := range logo {

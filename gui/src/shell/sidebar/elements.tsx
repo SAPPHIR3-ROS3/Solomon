@@ -2,6 +2,8 @@ import { composerDraftKey, useComposerHasText } from "../../chat/composerDrafts"
 import { CHAT_REFERENCE } from "../../chat/references";
 import { useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 
+const PREPARE_DELAY_MS = 40;
+
 export function formatRelativeTime(dateTime: string) {
   const timestamp = Date.parse(dateTime);
   if (Number.isNaN(timestamp)) return "";
@@ -28,14 +30,16 @@ type ChatListButtonProps = {
   onContextMenu: (event: MouseEvent<HTMLButtonElement>) => void;
   onContextMenuKey: (event: KeyboardEvent<HTMLButtonElement>) => void;
   onLongPress?: (x: number, y: number) => void;
+  onPrepare?: () => void;
   onSwipeDelete?: () => void;
   timeLabel: string;
   timeTitle?: string;
   title: string;
 };
 
-export function ChatListButton({ chatID, dateTime, detail, isFocused = false, isAwaitingInput = false, isWorking = false, isUnreadCompleted = false, onClick, onContextMenu, onContextMenuKey, onLongPress, onSwipeDelete, projectID, timeLabel, timeTitle, title }: ChatListButtonProps) {
+export function ChatListButton({ chatID, dateTime, detail, isFocused = false, isAwaitingInput = false, isWorking = false, isUnreadCompleted = false, onClick, onContextMenu, onContextMenuKey, onLongPress, onPrepare, onSwipeDelete, projectID, timeLabel, timeTitle, title }: ChatListButtonProps) {
   const suppressClick = useRef(false);
+  const hoverTimer = useRef<number | undefined>(undefined);
   const hold = useRef<{ timer: number; x: number; y: number; startX: number; startY: number; fired: boolean; moved: boolean; swiped: boolean } | null>(null);
   const showUnreadCompleted = isUnreadCompleted && !isWorking;
   const hasDraftText = useComposerHasText(composerDraftKey(projectID, chatID));
@@ -66,6 +70,7 @@ export function ChatListButton({ chatID, dateTime, detail, isFocused = false, is
   }
 
   function onPointerDown(event: PointerEvent<HTMLButtonElement>) {
+    if (event.pointerType !== "mouse") onPrepare?.();
     if (event.pointerType === "mouse" || (!onLongPress && !onSwipeDelete)) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const pointerId = event.pointerId;
@@ -111,7 +116,12 @@ export function ChatListButton({ chatID, dateTime, detail, isFocused = false, is
         event.dataTransfer.effectAllowed = "copy";
         event.dataTransfer.setData(CHAT_REFERENCE, JSON.stringify({ projectID, chatID, title }));
       }}
-      onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } onClick(); }} onContextMenu={onContextMenu} onKeyDown={onContextMenuKey} onPointerDown={onPointerDown} title={title} type="button">
+      onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } onClick(); }} onContextMenu={onContextMenu} onKeyDown={onContextMenuKey} onPointerDown={onPointerDown} title={title} type="button"
+      onPointerEnter={(event) => {
+        window.clearTimeout(hoverTimer.current);
+        if (event.pointerType === "mouse" && onPrepare) hoverTimer.current = window.setTimeout(onPrepare, PREPARE_DELAY_MS);
+      }}
+      onPointerLeave={() => window.clearTimeout(hoverTimer.current)}>
       {isWorking || showUnreadCompleted ? <span aria-hidden="true" className={`side-panel-chat-working-dot${showUnreadCompleted ? " is-completed" : ""}`} /> : null}
       <span>
         {showDraft ? (
