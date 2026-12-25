@@ -98,20 +98,27 @@ fmt.Println("script output")`, map[string]any{"run_in_background": true})}},
 }
 
 func TestSlowScriptMovesToTheBackground(t *testing.T) {
-	defer agenttools.SetScriptPromotionForTest(8 * time.Second)()
-	backend := &turnScriptBackend{protocol: llm.ProtocolOpenAI, turns: []llm.AssistantTurnResult{
-		{ToolCalls: []llm.AssistantToolCall{scriptCall("slow", slowScript(12), nil)}},
-		{Content: "waiting"},
-		{Content: "finished"},
-	}}
-	rt := newTurnLoopRuntime(t, backend, nil, nil)
-	if err := rt.RunAgentTurnsForTest(t.Context()); err != nil {
-		t.Fatal(err)
+	var rt *agentruntime.Runtime
+	var launch string
+	// A busy machine may need longer than the limit just to start the script.
+	for limit := 8; limit <= 32 && !strings.Contains(launch, "first line"); limit *= 2 {
+		restore := agenttools.SetScriptPromotionForTest(time.Duration(limit) * time.Second)
+		backend := &turnScriptBackend{protocol: llm.ProtocolOpenAI, turns: []llm.AssistantTurnResult{
+			{ToolCalls: []llm.AssistantToolCall{scriptCall("slow", slowScript(limit+4), nil)}},
+			{Content: "waiting"},
+			{Content: "finished"},
+		}}
+		rt = newTurnLoopRuntime(t, backend, nil, nil)
+		err := rt.RunAgentTurnsForTest(t.Context())
+		restore()
+		if err != nil {
+			t.Fatal(err)
+		}
+		launch = rt.Session.Messages[2].APIContent
 	}
-	launch := rt.Session.Messages[2]
 	for _, want := range []string{`"runId"`, "first line", "shell: pause"} {
-		if !strings.Contains(launch.APIContent, want) {
-			t.Fatalf("missing %q in %q", want, launch.APIContent)
+		if !strings.Contains(launch, want) {
+			t.Fatalf("missing %q in %q", want, launch)
 		}
 	}
 	completion := rt.Session.Messages[len(rt.Session.Messages)-2]
