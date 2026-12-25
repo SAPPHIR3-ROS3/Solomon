@@ -5,6 +5,7 @@ import (
 	"os"
 	"solomon-tui-prototypes/attachments"
 	"solomon-tui-prototypes/daemon"
+	"solomon-tui-prototypes/sidebar"
 	"strconv"
 	"strings"
 	"time"
@@ -61,6 +62,8 @@ type model struct {
 	startupResume                                   tea.Cmd
 	backend                                         backendState
 	webApproval                                     webApprovalState
+	sidebar                                         sidebar.State
+	sidebarRequest                                  uint64
 }
 
 func newModel(variant int) model {
@@ -86,12 +89,12 @@ func pulse() tea.Cmd {
 }
 func (m model) Init() tea.Cmd {
 	if m.startupResume != nil {
-		return tea.Batch(m.pollInterface(), m.pollWebApproval(), m.startupResume)
+		return tea.Batch(m.pollInterface(), m.pollWebApproval(), m.loadSidebar(nil), m.startupResume)
 	}
 	if len(m.streaming) > 0 || m.workedForActive() || m.notificationActive() || m.notificationActive() {
-		return tea.Batch(m.pollInterface(), m.pollWebApproval(), pulse())
+		return tea.Batch(m.pollInterface(), m.pollWebApproval(), m.loadSidebar(nil), pulse())
 	}
-	return tea.Batch(m.pollInterface(), m.pollWebApproval())
+	return tea.Batch(m.pollInterface(), m.pollWebApproval(), m.loadSidebar(nil))
 }
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
@@ -113,6 +116,13 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.updateBackend(v)
 	case messageActionResult:
 		return m.applyMessageAction(v)
+	case sidebarMsg:
+		return m.applySidebar(v)
+	case sidebarTick:
+		if v.request != m.sidebarRequest {
+			return m, nil
+		}
+		return m, m.loadSidebar(nil)
 	case sessionsMsg:
 		return m.applySessions(v), nil
 	case interfaceMsg:
@@ -235,6 +245,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m.attachImages(images), nil
 			}
 		}
+		if m.sidebar.Focused && !v.Paste {
+			if next, cmd, handled := m.sidebarKey(v.String()); handled {
+				return next, cmd
+			}
+		}
 		var handled bool
 		m, handled = m.guiControlKey(v)
 		if handled {
@@ -275,6 +290,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.revealed = 0
 		case "components":
 			m.componentOpen = true
+		case "sidebar":
+			return m.toggleSidebar()
 		case "gallery":
 			m = m.loadMessages(galleryMessages())
 			m = m.scrollToTop()
@@ -441,6 +458,7 @@ func main() {
 			return
 		}
 	}
+	m = m.restoreSidebar()
 	if !m.sessionRestored && len(os.Args) == 1 {
 		m, m.startupResume = m.restoreLastChat()
 	}

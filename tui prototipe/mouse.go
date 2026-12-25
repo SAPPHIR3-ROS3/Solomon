@@ -19,6 +19,13 @@ func (m model) mouseClick(event tea.MouseMsg) (tea.Model, tea.Cmd) {
 	wasNotificationActive := m.notificationActive()
 	id := m.zones.Hit(event.X, event.Y)
 	kind, value, _ := strings.Cut(id, ":")
+	if kind == "sidebar" {
+		return m.sidebarClick(value)
+	}
+	if id == "action:sidebar" {
+		return m.toggleSidebar()
+	}
+	m.sidebar.Focused = false
 	switch kind {
 	case "layout":
 		variant, err := strconv.Atoi(value)
@@ -114,6 +121,9 @@ func (m model) mouseClick(event tea.MouseMsg) (tea.Model, tea.Cmd) {
 		index, err := strconv.Atoi(value)
 		if err == nil && index >= 0 && index < len(matches) {
 			returnCommand := matches[index].name
+			if strings.HasPrefix(returnCommand, "/sidebar") {
+				return m.sidebarCommand(strings.Fields(returnCommand)[1:])
+			}
 			m, _ = m.runSlashCommand(returnCommand)
 		}
 	case "component":

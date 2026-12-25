@@ -66,27 +66,32 @@ func (m model) requestSessions(id string, pinCommand ...string) (tea.Model, tea.
 			result.messages = []message{{"NOTICE", strings.Join(lines, "\n")}}
 			return result
 		}
-		chat, err := c.LoadChat(ctx, p.ID, id)
-		result.err = err
-		if err != nil {
-			return result
-		}
-		result.status = chat.Status
-		for _, entry := range chat.Messages {
-			role := ""
-			switch entry.Role {
-			case "user":
-				role = "YOU"
-			case "assistant":
-				role = "SOLOMON"
-			}
-			if role != "" && entry.Content != "" {
-				result.messages = append(result.messages, message{role, entry.Content})
-			}
-		}
-		return result
+		return result.load(ctx)
 	}
 }
+
+func (result sessionsMsg) load(ctx context.Context) sessionsMsg {
+	chat, err := result.client.LoadChat(ctx, result.project, result.chat)
+	if err != nil {
+		result.err = err
+		return result
+	}
+	result.status = chat.Status
+	for _, entry := range chat.Messages {
+		role := ""
+		switch entry.Role {
+		case "user":
+			role = "YOU"
+		case "assistant":
+			role = "SOLOMON"
+		}
+		if role != "" && entry.Content != "" {
+			result.messages = append(result.messages, message{role, entry.Content})
+		}
+	}
+	return result
+}
+
 func (m model) applySessions(result sessionsMsg) model {
 	if m.backend.generation != result.generation {
 		return m
@@ -94,6 +99,7 @@ func (m model) applySessions(result sessionsMsg) model {
 	m.sessionLoading = false
 	if result.err != nil {
 		m.status = cleanNotice(result.err)
+		m.sidebar.Notice = m.status
 		return m
 	}
 	if result.notice != "" {

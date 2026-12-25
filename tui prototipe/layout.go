@@ -26,6 +26,9 @@ func (m model) renderView() string {
 		return fit(m.commandPalette(), m.width, m.height)
 	}
 
+	if m.sidebarCovers() {
+		return fit(m.sidebarView(m.width, m.height-1)+"\n"+m.footer(), m.width, m.height)
+	}
 	width := m.contentWidth()
 	var page string
 	if len(m.messages) == 0 && len(m.streaming) == 0 {
@@ -35,7 +38,7 @@ func (m model) renderView() string {
 		bodyHeight := m.height - lipgloss.Height(dock) - 2
 		page = strings.Join([]string{m.conversation(width, bodyHeight), dock, m.metadata(width)}, "\n")
 	}
-	return fit(lipgloss.NewStyle().MarginLeft(activeInterface.Layout.Margin).Render(page)+"\n"+m.footer(), m.width, m.height)
+	return fit(m.withSidebar(lipgloss.NewStyle().MarginLeft(activeInterface.Layout.Margin).Render(page))+"\n"+m.footer(), m.width, m.height)
 }
 
 func (m model) footer() string {
@@ -55,7 +58,7 @@ func (m model) footer() string {
 		label += clickZone(fmt.Sprintf("layout:%d", i), strings.ToUpper(configuredHint("global", fmt.Sprintf("layout_%d", i)))+" "+strings.Title(strings.ToLower(names[i])))
 	}
 	if m.width >= 100 {
-		label += "  │ " + clickZone("action:components", keyCaption(configuredHint("global", "components"))+" components") + "  " + clickZone("action:quit", configuredHint("global", "quit")) + " exit"
+		label += "  │ " + clickZone("action:components", keyCaption(configuredHint("global", "components"))+" components") + "  " + clickZone("action:sidebar", configuredHint("global", "sidebar")+" sidebar") + "  " + clickZone("action:quit", configuredHint("global", "quit")) + " exit"
 	}
 	return mockupSurface(text(label, ink), m.width, 1)
 }

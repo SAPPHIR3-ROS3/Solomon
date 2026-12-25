@@ -57,6 +57,9 @@ func (m model) submitPrompt() (tea.Model, tea.Cmd) {
 		m.draft = nil
 		return m.attachImages(images), nil
 	}
+	if fields := strings.Fields(prompt); len(fields) > 0 && fields[0] == "/sidebar" {
+		return m.sidebarCommand(fields[1:])
+	}
 	if m.sessionLoading || m.attachmentLoading {
 		return m, nil
 	}

@@ -6,6 +6,9 @@ func (m model) newThread() model {
 		return m
 	}
 	m = m.resetBackend()
+	if m.sidebar.Workspace != "" {
+		m.backend.project = m.sidebar.Workspace
+	}
 	m.sessionLoading = false
 	m.messages = nil
 	m.folded = nil

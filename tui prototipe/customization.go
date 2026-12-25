@@ -102,7 +102,9 @@ func interfaceBorder() (string, string, string, string, string, string) {
 		return "╭", "╮", "╰", "╯", "─", "│"
 	}
 }
-func (m model) contentWidth() int { return max(1, m.width-2*activeInterface.Layout.Margin) }
+func (m model) contentWidth() int {
+	return max(1, m.width-m.sidebarColumns()-2*activeInterface.Layout.Margin)
+}
 func keyCaption(key string) string {
 	switch key {
 	case "tab":

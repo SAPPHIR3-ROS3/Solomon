@@ -39,9 +39,16 @@ The original crown, colors, split-banner junctions and gold framing remain Solom
 | Ctrl+K | Command center |
 | Ctrl+P | Model selector (preview-only choices) |
 | Ctrl+R | Reasoning selector (preview-only choices) |
+| Ctrl+B | Open and focus, or close, the chat sidebar |
 | Ctrl+Q / Ctrl+C | Exit and restore terminal attributes |
 
 Slash suggestions list commands actually implemented in this mockup: `/agent`, `/chat`, `/new`, `/clear`, `/demo`, `/artifacts`, `/image` and `/help`. Slash commands execute even during simulated streaming. `/image` replaces the active response with the real PNG view immediately. Preview selectors and mode labels do not change live Solomon settings.
+
+## Chat sidebar
+
+`/sidebar` shows or hides the saved chats of every project. `/sidebar v1` selects the classic list: the latest five chats of each project and **Show more**. `/sidebar v2` selects the inbox: all active chats, the initials of active subagent providers, and one shared **Completed** section. The version is the `sidebar_version` setting, so the desktop sidebar follows it. The sidebar stays open or closed across launches and needs a running daemon.
+
+Ctrl+B focuses it: Up/Down move, Enter opens a chat or folds a project, `c` completes or reopens a chat, Escape returns to the composer. Clicks work too. Below 80 columns the focused sidebar takes the whole screen. `daemon/sidebar.go` holds the daemon calls, `sidebar/` the state, rows and rendering, and `sidebar.go` the wiring.
 
 ## Presentation
 

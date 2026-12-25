@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TEST_CONFIGURATION = tempfile.TemporaryDirectory(prefix="solomon-tui-tests-")
 os.environ["SOLOMON_TUI_CONFIG"] = str(Path(TEST_CONFIGURATION.name) / "interface.json")
+os.environ["SOLOMON_HOME"] = str(Path(TEST_CONFIGURATION.name) / "home")
 
 
 class TerminalTests(unittest.TestCase):

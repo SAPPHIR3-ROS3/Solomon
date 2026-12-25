@@ -12,21 +12,26 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 type Project struct {
-	PinnedChats []string
-	Chats       []Chat
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Path        string `json:"path"`
+	PinnedChats    []string
+	Chats          []Chat
+	ChatsCollapsed bool
+	CompletedCount int
+	ID             string `json:"id"`
+	Name           string `json:"name"`
+	Path           string `json:"path"`
 }
 type Chat struct {
-	Status    string
-	Messages  []ChatMessage
-	ID        string `json:"id"`
-	ProjectID string `json:"projectID"`
-	Title     string `json:"title"`
+	Status        string
+	Messages      []ChatMessage
+	Completed     bool
+	LastMessageAt time.Time
+	ID            string `json:"id"`
+	ProjectID     string `json:"projectID"`
+	Title         string `json:"title"`
 }
 type HTTPError struct {
 	StatusCode int

@@ -29,7 +29,7 @@ func (m model) resumePath() string {
 }
 
 func (m model) rememberChat() model {
-	if path := m.resumePath(); path != "" && m.backend.chat != "" {
+	if path := m.resumePath(); path != "" && m.backend.chat != "" && !m.foreignChat() {
 		if err := state.Save(path, "last-chat", m.backend.chat); err != nil {
 			m.liveError = cleanNotice(err)
 		}
