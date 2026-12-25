@@ -6,7 +6,6 @@ import (
 	"runtime"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/replcomplete"
 )
@@ -43,14 +42,17 @@ func TestReplComplete_shellPathBin(t *testing.T) {
 	}
 }
 
-func completeGoForTest(text string) ([][]rune, int) {
-	defer replcomplete.ReplCompleteResetGoCacheForTest(time.Minute)()
+func completeGoForTest(t *testing.T, text string) ([][]rune, int) {
+	t.Helper()
+	dir := t.TempDir()
+	writePATHExecutable(t, dir, "go")
+	t.Setenv("PATH", dir)
 	line := []rune(text)
 	return replcomplete.ReplCompleteDo(replcomplete.ReplCompleteEnv{}, line, len(line))
 }
 
 func TestReplComplete_goSubcommand(t *testing.T) {
-	suffixes, off := completeGoForTest("!go te")
+	suffixes, off := completeGoForTest(t, "!go te")
 	if off != len("te") {
 		t.Fatalf("offset=%d want 2 (go subcommand prefix)", off)
 	}
@@ -101,12 +103,20 @@ func TestReplComplete_addSubcommand(t *testing.T) {
 }
 
 func TestReplComplete_goSubcommandAfterGoSpace(t *testing.T) {
-	suffixes, off := completeGoForTest("!go ")
+	suffixes, off := completeGoForTest(t, "!go ")
 	if off != 0 {
 		t.Fatalf("offset=%d want 0 (empty go subcommand prefix)", off)
 	}
 	if len(suffixes) == 0 {
 		t.Fatal("expected go subcommand candidates")
+	}
+}
+
+func TestReplComplete_goSubcommandNeedsGo(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	line := []rune("!go te")
+	if suffixes, _ := replcomplete.ReplCompleteDo(replcomplete.ReplCompleteEnv{}, line, len(line)); len(suffixes) != 0 {
+		t.Fatalf("suffixes=%v without go", suffixes)
 	}
 }
 
