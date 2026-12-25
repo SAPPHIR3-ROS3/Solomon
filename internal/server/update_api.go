@@ -28,7 +28,8 @@ type updateAPI struct {
 	prepare        func(context.Context, string, io.Writer) (string, string, error)
 	launch         func(string, string, string) error
 	// helper, when set, is updated together with Solomon.
-	helper *helperUpdateAPI
+	helper     *helperUpdateAPI
+	automation updateAutomation
 }
 
 func newUpdateAPI(ctx context.Context, build State) *updateAPI {
@@ -45,12 +46,16 @@ func newUpdateAPI(ctx context.Context, build State) *updateAPI {
 		},
 		replace: func(ctx context.Context) updater.CheckResult { return updater.Check(ctx, build.Version) },
 		prepare: updater.PrepareInstall, launch: updater.LaunchPreparedUpdate,
+		automation: newUpdateAutomation(),
 	}
 }
 
-func registerUpdateRoutes(mux *http.ServeMux, ctx context.Context, build State) func() {
+func registerUpdateRoutes(mux *http.ServeMux, ctx context.Context, build State, busy func() bool) func() {
 	update, helper := newUpdateAPI(ctx, build), newHelperUpdateAPI(ctx)
 	update.helper = helper
+	update.automation.busy = busy
+	go update.automate()
+	mux.HandleFunc("/__solomon/gui-settings", guiSettingsHandler(update.settingsChanged))
 	mux.HandleFunc("/__solomon/update", update.handle)
 	mux.HandleFunc("/__solomon/helper-update", helper.handle)
 	mux.HandleFunc("/__solomon/rebuild", handleSourceRebuild)
@@ -170,6 +175,10 @@ func (a *updateAPI) checkNow(ctx context.Context, explicit bool) updateStatus {
 		defer a.mu.Unlock()
 		return a.status
 	}
+	if channel := a.automation.settings().Channel; channel != a.automation.channel {
+		a.changeChannel(channel, updater.IsDevelopmentVersion(a.status.Current))
+		a.automation.recheck = false
+	}
 	a.status.Phase = release.PhaseChecking
 	a.mu.Unlock()
 	check := a.check
@@ -190,6 +199,7 @@ func (a *updateAPI) refresh() { _ = a.refreshWith(a.check) }
 
 func (a *updateAPI) refreshWith(check func(context.Context) updater.CheckResult) error {
 	result := check(a.ctx)
+	defer a.settingsChanged()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.checked = time.Now()
@@ -209,6 +219,9 @@ func (a *updateAPI) refreshWith(check func(context.Context) updater.CheckResult)
 	if result.Newer {
 		a.status.Phase = "available"
 	}
+	if !result.Newer || !updater.IsNightlyTag(result.LatestTag) {
+		a.automation.switching = false
+	}
 	return nil
 }
 
@@ -226,11 +239,14 @@ func (a *updateAPI) download(tag string) {
 	}()
 	staged, target, err := a.prepare(ctx, tag, progress)
 	label := <-helper
+	defer a.settingsChanged()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.status.Helper = label
 	if err != nil {
 		a.status.Phase, a.status.Error = "available", err.Error()
+		a.automation.switching = false
+		a.automation.downloadAt = time.Now().Add(automaticUpdateInterval)
 		return
 	}
 	if a.closed || a.ctx.Err() != nil {

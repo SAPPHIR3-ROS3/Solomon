@@ -79,7 +79,9 @@ Solomon Desktop uses the same helper from **Settings → Access → Permissions*
 | `server_port` | Stable TCP port for the local Solomon server (default `64000`; `SOLOMON_SERVER_PORT` overrides and is persisted). The server listens on all IPv4 interfaces; `SOLOMON_SERVER_HOST=127.0.0.1` keeps it on loopback |
 | `fast_mode` | Cursor fast mode when the active provider supports it (default on; toggle with `/fast`) |
 | `helper_update` | `manual` (default) or `automatic`: how new signed `solomonh` revisions are installed. Automatic still requires administrator authorization (toggle with `/autoupdate helper`). |
-| `autoupdate` | At REPL startup, auto-install a newer release when the GitHub check finds one, then restart in the same terminal (toggle with `/autoupdate`). A development build whose commit is ahead of the latest release is neither replaced nor reported as needing an update. |
+| `update_channel` | `stable` (default) or `nightly`: which releases are offered as updates (**Settings → General → Update channel**, `solomon nightly on\|off` or `/nightly on\|off`). Selecting `nightly` installs the newest nightly; going back to `stable` keeps the installed build until a newer stable release |
+| `autoupdate` | Download newer releases of the channel in the background (**Settings → General → Auto update**, or `/autoupdate`). Default `false`. A development build is never replaced automatically by the daemon; one whose commit is ahead of the latest release is not reported as needing an update either |
+| `autoupgrade` | Also install the downloaded release and restart: at REPL startup, in the same terminal, or in the background once no chat or terminal is active (**Settings → General → Auto upgrade**, or `/autoupgrade`). Default `true`; it only applies while `autoupdate` is on. A release whose automatic installation fails is not tried again on its own |
 | `doc_search_min_normalized_score` | BM25 minimum for `/docs` and `docsRetrieval` (default `0.05`) |
 | `doc_search_full_article_score` | Normalized score threshold for returning a full article on short queries (default `0.9`) |
 | `[export].path` | Optional absolute directory for `/export` markdown files (default root `~/.solomon/exported/`) |
@@ -375,7 +377,9 @@ Many slash commands write back to `config.toml` on save:
 | `/legacytools` | `[tools].legacy`, `[tools].legacy_force` | Global, not per session |
 | `/cursortools` | Deprecated Cursor native tools flag — always off; `/cursortools off` confirms (Cursor API configured) |
 | `/fast` | `fast_mode` | Only when active provider supports Cursor fast mode |
-| `/autoupdate` | `autoupdate` | Auto-install at REPL startup when a newer release is available |
+| `/autoupdate` | `autoupdate` | Download newer releases in the background |
+| `/autoupgrade` | `autoupgrade` | Install downloaded releases without asking |
+| `/nightly` | `update_channel` | Follow nightly or stable releases |
 | `/autoupdate helper` | `helper_update` | Install new `solomonh` revisions automatically (`automatic`) or on request (`manual`) |
 
 Commands such as `/configbackup`, `/update`, `/upgrade`, and `/version` do not add new config keys; `/onboard` overwrites wizard-managed provider fields.

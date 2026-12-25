@@ -1,6 +1,7 @@
 import { AutoSaveSetting, SettingsLoadStatus } from "./AutoSaveSetting";
 import { setResponseLanguage, setUserName, useGUIChatPreferencesState } from "./chatPreferences";
 import { BackgroundSettings, backgroundSearchText } from "./BackgroundSettings";
+import { UpdateSettings, updateSettingsMatch } from "./UpdateSettings";
 
 export function GeneralSettings({ query }: { query: string }) {
   const preferences = useGUIChatPreferencesState();
@@ -10,11 +11,12 @@ export function GeneralSettings({ query }: { query: string }) {
   ];
   const matches = fields.filter(field => `General ${field.label} ${field.description}`.toLowerCase().includes(query.trim().toLowerCase()));
   const showBackground = backgroundSearchText.toLowerCase().includes(query.trim().toLowerCase());
-  if (query.trim() && !matches.length && !showBackground) return null;
+  if (query.trim() && !matches.length && !showBackground && !updateSettingsMatch(query)) return null;
   return <section aria-label="General settings" className="settings-models">
     <header className="settings-models-header"><h1>General</h1></header>
     <div className="settings-models-content">
       {matches.map(field => <AutoSaveSetting key={field.id} {...field} />)}
+      <UpdateSettings query={query} />
       {showBackground ? <BackgroundSettings /> : null}
       <SettingsLoadStatus section="general" />
     </div>

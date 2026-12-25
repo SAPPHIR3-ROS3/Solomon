@@ -196,7 +196,7 @@ Persisted REPL settings map to `config.toml` and slash commands: `/name` and `/l
 
 ### Release updates and config backup
 
-`/version` prints the installed build; `/update` checks GitHub releases and refreshes the welcome banner; `/autoupdate` toggles startup auto-install (when enabled and a newer release exists, Solomon installs before the prompt and restarts in the same terminal; a development build ahead of the latest release is neither replaced nor reported as needing an update); `/upgrade` runs the OS install command for the available release; `/configbackup` copies `config.toml` to a dated file under `~/.solomon/backup/`. `/onboard` reruns the setup wizard (overwrites first-setup fields).
+`/version` prints the installed build; `/update` checks GitHub releases and refreshes the welcome banner; `/autoupdate` toggles background downloads of newer releases and `/autoupgrade` their installation (with both on, Solomon installs a newer release before the prompt and restarts in the same terminal; a development build ahead of the latest release is neither replaced nor reported as needing an update); `/nightly on|off` switches between the nightly and stable channels; `/upgrade` runs the OS install command for the available release; `/configbackup` copies `config.toml` to a dated file under `~/.solomon/backup/`. `/onboard` reruns the setup wizard (overwrites first-setup fields).
 
 `/license list` lists the projects Solomon uses directly and `/license <name>` prints the license of one of them. The GUI opens the same list in Settings → Licenses.
 

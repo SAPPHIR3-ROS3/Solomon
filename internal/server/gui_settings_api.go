@@ -6,12 +6,19 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 )
 
-func handleGUISettings(w http.ResponseWriter, r *http.Request) {
+func guiSettingsHandler(updateSettingsChanged func()) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		handleGUISettings(w, r, updateSettingsChanged)
+	}
+}
+
+func handleGUISettings(w http.ResponseWriter, r *http.Request, updateSettingsChanged func()) {
 	w.Header().Set("Cache-Control", "no-store")
 	switch r.Method {
 	case http.MethodGet:
@@ -48,10 +55,16 @@ func handleGUISettings(w http.ResponseWriter, r *http.Request) {
 			var layout string
 			_ = json.Unmarshal(raw, &layout)
 			go func() {
-				if err := updater.SwitchToLayout(context.Background(), layout); err != nil {
+				if err := updater.SwitchToLayout(context.Background(), layout, commands.LocalVersionString()); err != nil {
 					logging.Log(logging.WARNING_LOG_LEVEL, "install layout switch failed", logging.LogOptions{Params: map[string]any{"layout": layout, "err": err.Error()}})
 				}
 			}()
+		}
+		for _, key := range []string{"update_channel", "autoupdate", "autoupgrade"} {
+			if _, ok := request.Advanced[key]; ok {
+				updateSettingsChanged()
+				break
+			}
 		}
 		writeJSON(w, http.StatusOK, gui)
 	default:

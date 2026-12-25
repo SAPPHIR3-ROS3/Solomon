@@ -109,7 +109,7 @@ func desktopSetupRequired(args []string) bool {
 		return true
 	}
 	switch args[1] {
-	case "version", "server", "sandbox-worker", "desktop":
+	case "version", "server", "sandbox-worker", "desktop", "nightly":
 		return false
 	default:
 		return true

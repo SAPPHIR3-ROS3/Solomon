@@ -149,6 +149,8 @@ type Root struct {
 	SidebarVersion               string                          `toml:"sidebar_version,omitempty"`
 	CompleteChatsAfterDays       *int                            `toml:"complete_chats_after_days,omitempty"`
 	AutoUpdate                   *bool                           `toml:"autoupdate,omitempty"`
+	AutoUpgrade                  *bool                           `toml:"autoupgrade,omitempty"`
+	UpdateChannel                string                          `toml:"update_channel,omitempty"`
 	InstallLayout                string                          `toml:"install_layout,omitempty"`
 	HelperUpdate                 string                          `toml:"helper_update,omitempty"`
 	PromptTemplates              map[string]string               `toml:"prompt_templates,omitempty"`
@@ -166,10 +168,6 @@ type Root struct {
 	// secretsInFile holds the secrets as last read from or written to
 	// config.toml; nil for a root that never was there.
 	secretsInFile map[string]string
-}
-
-func (r *Root) AutoUpdateEnabled() bool {
-	return r != nil && r.AutoUpdate != nil && *r.AutoUpdate
 }
 
 func (r *Root) HelperAutoUpdate() bool {

@@ -194,7 +194,7 @@ func UpdateGUIPreferences(patch GUISettingsPatch) (GUISettings, error) {
 					return err
 				}
 				value = names
-			} else if key == "helper_update" || key == "sidebar_version" {
+			} else if key == "helper_update" || key == "update_channel" || key == "sidebar_version" {
 				var mode string
 				_ = json.Unmarshal(raw, &mode)
 				value = mode

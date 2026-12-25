@@ -167,6 +167,22 @@ func (m *Manager) Close(id string) error {
 	return nil
 }
 
+func (m *Manager) RunningCount() int {
+	m.mu.Lock()
+	sessions := make([]*terminalSession, 0, len(m.sessions))
+	for _, session := range m.sessions {
+		sessions = append(sessions, session)
+	}
+	m.mu.Unlock()
+	running := 0
+	for _, session := range sessions {
+		if session.Info().Running {
+			running++
+		}
+	}
+	return running
+}
+
 func (m *Manager) CloseAll() {
 	m.mu.Lock()
 	sessions := make([]*terminalSession, 0, len(m.sessions))

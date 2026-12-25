@@ -189,7 +189,7 @@ Highlights:
 | `/cleansessioncache` | Drop broken pasted PNG paths; strip orphaned `[img-*]` from transcript |
 | `/terminal` | Shell-first input: plain lines = shell; `!…` = AI message |
 | `/rebuild [directory] [--now]`, `/rebuild status`, `/rebuild history` | Development builds: compile and install Solomon from a source checkout, then restart it once running chats finish ([details](../development/building-and-releases.md#rebuild-from-inside-solomon)) |
-| `/version`, `/update`, `/upgrade`, `/autoupdate` | Version; check releases and refresh banner; install update together with an outdated `solomonh` helper, or only the newest helper revision when Solomon is current; toggle startup auto-install (`autoupdate=true` installs before the prompt and restarts in the same terminal; `/autoupdate helper on|off` sets `helper_update`) |
+| `/version`, `/update`, `/upgrade`, `/autoupdate`, `/autoupgrade`, `/nightly` | Version; check releases and refresh banner; install update together with an outdated `solomonh` helper, or only the newest helper revision when Solomon is current; toggle automatic downloads and installs (with both on, an update installs before the prompt and restarts in the same terminal; `/autoupdate helper on|off` sets `helper_update`); switch the nightly channel |
 | `/license list`, `/license <name>` | List the projects Solomon uses directly, or print the license of one project. The name can be partial (`/license headroom`, `/license openai-go`). In the GUI the command opens Settings → Licenses |
 | `/configbackup` | Copy `config.toml` to `~/.solomon/backup/config.toml.<isodate>.bak` |
 | `/clear`, `/exit`, `/quit` | Clear terminal; exit REPL with resume hint |

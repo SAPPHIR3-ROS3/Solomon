@@ -38,26 +38,21 @@ func AutoUpdate(d Deps, parts []string) error {
 	}
 	next := !d.Cfg.AutoUpdateEnabled()
 	if len(parts) >= 2 {
-		switch strings.ToLower(parts[1]) {
-		case "on", "yes", "true", "1":
-			next = true
-		case "off", "no", "false", "0":
-			next = false
-		default:
+		enabled, ok := parseSwitch(parts[1])
+		if !ok {
 			return fmt.Errorf("usage: /autoupdate [helper] [on|off]")
 		}
+		next = enabled
 	}
 	d.Cfg.AutoUpdate = &next
 	if err := d.SaveCfg(); err != nil {
 		return err
 	}
-	onOff := "off"
-	if next {
-		onOff = "on"
-	}
-	PrintSystemf(d.Out, "autoupdate: %s (saved to config.toml)", onOff)
-	if next {
-		PrintSystem(d.Out, "When a newer release is detected, Solomon installs it in the background.")
+	PrintSystemf(d.Out, "autoupdate: %s (saved to config.toml)", switchLabel(next))
+	if d.Cfg.AutoUpgradeEnabled() {
+		PrintSystem(d.Out, "When a newer release is detected, Solomon downloads and installs it.")
+	} else if next {
+		PrintSystem(d.Out, "When a newer release is detected, Solomon downloads it. Use /autoupgrade on to install it too.")
 	} else {
 		PrintSystem(d.Out, "Use /upgrade to install when an update is available.")
 	}
@@ -119,7 +114,7 @@ func printUpToDateIfCurrent(d Deps, notice *updater.Notice, err error) bool {
 
 func printUpdateHints(d Deps, notice *updater.Notice) {
 	PrintSystem(d.Out, "Use /autoupdate on|off to enable or disable automatic installs (config.toml).")
-	if d.Cfg != nil && d.Cfg.AutoUpdateEnabled() {
+	if d.Cfg.AutoUpgradeEnabled() {
 		PrintSystem(d.Out, "autoupdate is on — install runs in the background when a release is newer.")
 		return
 	}

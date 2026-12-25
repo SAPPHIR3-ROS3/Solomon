@@ -271,7 +271,8 @@ func TestGUIAdvancedAndNameTargetedPersistence(t *testing.T) {
 		{"research_max_rounds": json.RawMessage(`"8"`)},
 		{"tool_output.max_bytes": json.RawMessage("null")},
 		{"compaction_threshold_tokens": json.RawMessage("1")},
-		{"autoupdate": json.RawMessage("true")},
+		{"autoupdate": json.RawMessage(`"true"`)},
+		{"update_channel": json.RawMessage(`"beta"`)},
 	} {
 		if _, err := config.UpdateGUIPreferences(config.GUISettingsPatch{General: &config.GUIGeneralPatch{UserName: stringPointer("Must not save")}, Advanced: invalid}); err == nil {
 			t.Fatalf("accepted invalid patch: %v", invalid)

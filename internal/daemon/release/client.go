@@ -2,6 +2,7 @@ package release
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 )
@@ -207,6 +209,24 @@ func installWithUpdate(ctx context.Context, out io.Writer) {
 	if err := installClaimed(ctx, out); err != nil {
 		fmt.Fprintf(out, "The solomonh helper was not updated: %v\nSolomon is updated anyway; run solomon upgrade again to retry the helper.\n", err)
 	}
+}
+
+func Channel(ctx context.Context) (string, error) {
+	var settings config.GUISettings
+	if err := daemon.Call(ctx, http.MethodGet, settingsPath, nil, &settings); err != nil {
+		return "", err
+	}
+	channel, _ := settings.Advanced["update_channel"].(string)
+	return channel, nil
+}
+
+func SetChannel(ctx context.Context, channel string) error {
+	value, err := json.Marshal(channel)
+	if err != nil {
+		return err
+	}
+	change := map[string]any{"advanced": map[string]json.RawMessage{"update_channel": value}}
+	return daemon.Call(ctx, http.MethodPatch, settingsPath, change, nil)
 }
 
 // post ignores a conflict: another surface may have moved the update on, and

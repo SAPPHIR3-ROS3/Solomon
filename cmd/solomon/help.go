@@ -45,7 +45,8 @@ Commands:
   interface [<n> <on|off>]         List or configure network interfaces
   image                           Preview a local image in the terminal
   version                         Print the installed version
-  upgrade                         Install the latest release
+  upgrade                         Install the latest release of the update channel
+  nightly [on|off]                Show or switch the nightly update channel
   init                            Create the default configuration
   add                             Install a skill
   remove skill <name>             Remove a skill

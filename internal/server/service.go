@@ -174,7 +174,9 @@ func Run(ctx context.Context, options Options) error {
 	projectAPI := newProjectAPI()
 	customizationAPI := customization.New()
 	modelAPI := newModelAPI()
-	defer registerUpdateRoutes(mux, serviceCtx, state)()
+	defer registerUpdateRoutes(mux, serviceCtx, state, func() bool {
+		return chatAPI.activeRunCount() > 0 || chatAPI.clients.working.Load() > 0 || terminalManager.RunningCount() > 0
+	})()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		current := frontend.snapshot()
 		currentGUI := guiStatus
@@ -239,7 +241,6 @@ func Run(ctx context.Context, options Options) error {
 	mux.HandleFunc("/__solomon/reasoning-effort", projectAPI.handleReasoningEffort)
 	customizationAPI.Register(mux)
 	mux.HandleFunc("/__solomon/active-agents", chatAPI.handleActiveAgents)
-	mux.HandleFunc("/__solomon/gui-settings", handleGUISettings)
 	mux.HandleFunc("GET /__solomon/worktree-directory", handleWorktreeDirectory)
 	mux.HandleFunc("PATCH /__solomon/worktree-directory", handleWorktreeDirectory)
 	mux.HandleFunc("/__solomon/network-interfaces", handleNetworkInterfaces)

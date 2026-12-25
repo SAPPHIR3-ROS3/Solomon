@@ -49,7 +49,7 @@ func (r *Runtime) Run(ctx context.Context) error {
 	notice, _ := r.refreshUpdateCheck(ctx, false)
 	<-helperChecked
 	bannerNotice := notice
-	if notice != nil && r.Cfg != nil && r.Cfg.AutoUpdateEnabled() {
+	if notice != nil && r.Cfg.AutoUpgradeEnabled() {
 		bannerNotice = nil
 	}
 	repl.PrintWelcomeBanner(r.Out, r.Cfg, r.Model, r.ProjHex, r.ProjRoot, r.ReplShellFirst, r.bannerNotice(bannerNotice))

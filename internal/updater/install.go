@@ -296,7 +296,7 @@ func InstallFallbackMessage(tag string) string {
 }
 
 // SwitchToLayout uses the same recoverable runtime handoff as an explicit upgrade.
-func SwitchToLayout(ctx context.Context, layout string) error {
+func SwitchToLayout(ctx context.Context, layout, current string) error {
 	if layout != "split" && layout != "standalone" {
 		return fmt.Errorf("unsupported install layout: %s", layout)
 	}
@@ -310,6 +310,9 @@ func SwitchToLayout(ctx context.Context, layout string) error {
 	tag := strings.TrimSpace(result.LatestTag)
 	if tag == "" {
 		return fmt.Errorf("no release available to switch layout")
+	}
+	if IsNightlyTag(current) && !IsNewerRelease(tag, current) {
+		tag = current
 	}
 	return ExecInstallRestart(ctx, tag)
 }

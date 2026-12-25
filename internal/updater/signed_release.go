@@ -64,6 +64,9 @@ func verifySignedReleaseFile(ctx context.Context, path, version string, prefixes
 }
 
 func currentSignedManifest(ctx context.Context, version string) (string, []byte, error) {
+	if IsNightlyTag(version) {
+		return nightlySignedManifest(ctx, version)
+	}
 	tag := releaseBase(version)
 	if version != "" && (tag == "" || tag != "v"+strings.TrimPrefix(version, "v")) {
 		return "", nil, fmt.Errorf("a published Solomon build is required")
@@ -105,6 +108,23 @@ func currentSignedManifest(ctx context.Context, version string) (string, []byte,
 		return "", nil, fmt.Errorf("build %s is not the currently authorized release", tag)
 	}
 
+	manifest, _, err := downloadSignedManifest(ctx, tag)
+	if err != nil {
+		return "", nil, err
+	}
+	return tag, manifest, nil
+}
+
+func nightlySignedManifest(ctx context.Context, tag string) (string, []byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	latest, err := latestNightlyTag(ctx)
+	if err != nil {
+		return "", nil, fmt.Errorf("check current release online: %w", err)
+	}
+	if latest != tag {
+		return "", nil, fmt.Errorf("build %s is not the currently authorized release", tag)
+	}
 	manifest, _, err := downloadSignedManifest(ctx, tag)
 	if err != nil {
 		return "", nil, err

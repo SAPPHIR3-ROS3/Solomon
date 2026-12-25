@@ -223,11 +223,11 @@ func TestLayoutSwitchUsesCoordinatedUpgrade(t *testing.T) {
 	})
 	defer restoreExec()
 	for _, layout := range []string{"split", "standalone"} {
-		if err := updater.SwitchToLayout(context.Background(), layout); !errors.Is(err, failure) {
+		if err := updater.SwitchToLayout(context.Background(), layout, "v2026.101.0"); !errors.Is(err, failure) {
 			t.Fatalf("layout did not use coordinator: %v", err)
 		}
 	}
-	if err := updater.SwitchToLayout(context.Background(), "invalid"); err == nil || calls != 2 {
+	if err := updater.SwitchToLayout(context.Background(), "invalid", "v2026.101.0"); err == nil || calls != 2 {
 		t.Fatalf("invalid layout dispatched: %v, calls=%d", err, calls)
 	}
 }

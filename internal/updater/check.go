@@ -66,7 +66,9 @@ func (r CheckResult) Notice() *Notice {
 }
 
 type releaseJSON struct {
-	TagName string `json:"tag_name"`
+	TagName    string `json:"tag_name"`
+	Draft      bool   `json:"draft"`
+	Prerelease bool   `json:"prerelease"`
 }
 
 type compareJSON struct {
@@ -167,39 +169,10 @@ func checkWithSourceTree(ctx context.Context, currentVersion, localCommit string
 	cctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 
-	if err := githubAPIGate(); err != nil {
-		res.Err = err
-		return res
-	}
-	resp, err := httpGetLatest(cctx, latestReleaseAPI)
+	tag, err := channelReleaseTag(cctx)
 	if err != nil {
 		logging.Log(logging.WARNING_LOG_LEVEL, "updater check failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
 		res.Err = err
-		return res
-	}
-	defer resp.Body.Close()
-	if err := observeRateLimit(resp); err != nil {
-		res.Err = err
-		return res
-	}
-	if resp.StatusCode != http.StatusOK {
-		res.Err = fmt.Errorf("github releases API: %s", resp.Status)
-		logging.Log(logging.WARNING_LOG_LEVEL, "updater check github API failed", logging.LogOptions{Params: map[string]any{"status": resp.Status}})
-		return res
-	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if err != nil {
-		res.Err = err
-		return res
-	}
-	var rel releaseJSON
-	if err := json.Unmarshal(body, &rel); err != nil {
-		res.Err = err
-		return res
-	}
-	tag := strings.TrimSpace(rel.TagName)
-	if tag == "" {
-		res.Err = fmt.Errorf("empty release tag from %s/%s", githubOwner, githubRepo)
 		return res
 	}
 	res.LatestTag = tag

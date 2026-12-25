@@ -131,6 +131,8 @@ func getSlashBuiltins() []slashBuiltin {
 		{[]string{"license", "licenses"}, "/license, /licenses", "/license list | /license <name> — licenses of the projects Solomon uses directly", nil, func(d Deps, parts []string) error { return License(d, parts) }},
 		{[]string{"update"}, "/update", "check GitHub releases; clear screen and refresh welcome banner (does not install)", nil, func(d Deps, parts []string) error { return Update(d) }},
 		{[]string{"autoupdate"}, "/autoupdate", "/autoupdate [helper] [on|off] — auto-install newer releases or solomonh revisions (config.toml)", nil, func(d Deps, parts []string) error { return AutoUpdate(d, parts) }},
+		{[]string{"autoupgrade"}, "/autoupgrade", "/autoupgrade [on|off] — install downloaded releases without asking; needs /autoupdate on (config.toml)", nil, func(d Deps, parts []string) error { return AutoUpgrade(d, parts) }},
+		{[]string{"nightly"}, "/nightly", "/nightly [on|off] — show or switch the nightly update channel (config.toml)", nil, func(d Deps, parts []string) error { return Nightly(d, parts) }},
 		{[]string{"upgrade"}, "/upgrade", "/upgrade — install the available release, or the newest solomonh helper revision", nil, func(d Deps, parts []string) error { return Upgrade(d) }},
 		{[]string{"rebuild"}, "/rebuild", "/rebuild [directory] [--now] | /rebuild status | /rebuild history — compile and install Solomon from a source checkout, then restart (waits for running chats unless --now)", rebuildVisible, Rebuild},
 		{[]string{"onboard"}, "/onboard", "run setup wizard (overwrites first-setup fields)", nil, func(d Deps, parts []string) error { return Onboard(d) }},

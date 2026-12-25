@@ -20,7 +20,11 @@ import (
 	"github.com/gofrs/flock"
 )
 
-var desktopReleaseTag = regexp.MustCompile(`^v[0-9]{4}\.[0-9]+\.[0-9]+$`)
+var desktopStableTag = regexp.MustCompile(`^v[0-9]{4}\.[0-9]+\.[0-9]+$`)
+
+func isDesktopReleaseTag(tag string) bool {
+	return desktopStableTag.MatchString(tag) || IsNightlyTag(tag)
+}
 
 type desktopInstallation struct {
 	Tag string `json:"tag"`
@@ -39,7 +43,7 @@ func SetDesktopRegistrar(fn func(context.Context, string, string, string, io.Wri
 // DesktopAssetName names the desktop of a release. Linux has two: the one for
 // glibc and, on systems such as Alpine, the one for musl.
 func DesktopAssetName(tag, goos, arch string) (string, error) {
-	if !desktopReleaseTag.MatchString(tag) || (arch != "amd64" && arch != "arm64") {
+	if !isDesktopReleaseTag(tag) || (arch != "amd64" && arch != "arm64") {
 		return "", fmt.Errorf("unsupported desktop release or architecture: %s/%s", tag, arch)
 	}
 	name := fmt.Sprintf("solomon-desktop-%s-%s-%s", tag, goos, arch)
@@ -93,7 +97,7 @@ func EnsureDesktop(ctx context.Context, version, cli string, progress io.Writer)
 	}
 	defer lock.Close()
 	tag := strings.TrimSpace(version)
-	release := desktopReleaseTag.MatchString(tag)
+	release := isDesktopReleaseTag(tag)
 	info, statErr := os.Stat(target)
 	installed := statErr == nil && !info.IsDir()
 	if installed {

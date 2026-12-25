@@ -11,6 +11,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/customization"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sourcebuild"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
@@ -110,6 +111,12 @@ func (a *UpdateAPIForTest) Status() (phase, message string) {
 	defer a.api.mu.Unlock()
 	return a.api.status.Phase, a.api.status.Error
 }
+
+func (a *UpdateAPIForTest) SetAutomation(settings func() config.UpdateSettings, busy func() bool) {
+	a.api.automation.settings, a.api.automation.busy = settings, busy
+}
+
+func (a *UpdateAPIForTest) Advance() { a.api.advance() }
 
 func (a *UpdateAPIForTest) SetStatus(phase, latest, staged string) {
 	a.api.mu.Lock()

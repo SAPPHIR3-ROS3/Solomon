@@ -234,7 +234,7 @@ func printWelcomeBanner(out io.Writer, termW int, cfg *config.Root, model, projH
 	fmt.Fprintf(out, "%s%s%s%s\n", borderPaint("│"), pathLine, strings.Repeat(" ", ppad), borderPaint("│"))
 	if updateNotice != nil && updateNotice.Latest != "" {
 		hint := "Run /upgrade to install · /autoupdate on|off"
-		if cfg != nil && cfg.AutoUpdateEnabled() {
+		if cfg.AutoUpgradeEnabled() {
 			hint = "autoupdate=true — installing in background · /autoupdate off to disable"
 		}
 		if cur := strings.TrimSpace(updateNotice.Current); cur != "" {

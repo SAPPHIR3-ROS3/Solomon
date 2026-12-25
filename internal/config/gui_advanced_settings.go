@@ -22,7 +22,7 @@ func guiAdvancedSpecs() map[string]SettingSpec {
 }
 
 func isGUIAdvancedBoolean(key string) bool {
-	return key == "server.dev_mode" || key == "show_file_changes" || key == "tool_output.compress"
+	return key == "server.dev_mode" || key == "show_file_changes" || key == "tool_output.compress" || key == "autoupdate" || key == "autoupgrade"
 }
 
 func validateGUIAdvancedSettings(patch map[string]json.RawMessage) error {
@@ -94,6 +94,12 @@ func validateGUIAdvancedSettings(patch map[string]json.RawMessage) error {
 			}
 			continue
 		}
+		if key == "update_channel" {
+			if err := validateUpdateChannel(raw); err != nil {
+				return err
+			}
+			continue
+		}
 		if key == "sidebar_version" {
 			if err := validateSidebarVersion(raw); err != nil {
 				return err
@@ -143,6 +149,9 @@ func guiAdvancedValues(root *Root) map[string]any {
 		"log_level":                   level,
 		"install_layout":              root.EffectiveInstallLayout(),
 		"helper_update":               root.EffectiveHelperUpdate(),
+		"update_channel":              root.EffectiveUpdateChannel(),
+		"autoupdate":                  root.AutoUpdateEnabled(),
+		"autoupgrade":                 root.AutoUpgrade == nil || *root.AutoUpgrade,
 		sandboxEnvironmentKey:         strings.Join(root.Sandbox.Environment, ", "),
 		"server_port":                 root.EffectiveServerPort(),
 		"server.dev_mode":             root.Server.DevMode != nil && *root.Server.DevMode,

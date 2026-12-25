@@ -38,7 +38,9 @@ func ReleaseManifest(ctx context.Context, tag string) (manifest, signature []byt
 
 // IsReleaseTag reports whether tag has the exact form of a release tag, which
 // is also safe in a file name.
-func IsReleaseTag(tag string) bool { return tag != "" && releaseBase(tag) == tag }
+func IsReleaseTag(tag string) bool {
+	return tag != "" && releaseBase(tag) == tag || IsNightlyTag(tag)
+}
 
 // VerifyManifestSignature checks a checksum manifest against the release key.
 func VerifyManifestSignature(manifest, signature []byte) error {

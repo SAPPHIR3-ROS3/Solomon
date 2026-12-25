@@ -222,6 +222,13 @@ func main() {
 		}
 		return
 	}
+	if len(os.Args) >= 2 && os.Args[1] == "nightly" {
+		if err := runNightlyCLI(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) >= 2 && os.Args[1] == "init" {
 		if err := config.EnsureDefaultFile(); err != nil {
 			fmt.Fprintln(os.Stderr, err)

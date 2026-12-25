@@ -2,8 +2,9 @@
 package release
 
 const (
-	updatePath = "/__solomon/update"
-	helperPath = "/__solomon/helper-update"
+	updatePath   = "/__solomon/update"
+	helperPath   = "/__solomon/helper-update"
+	settingsPath = "/__solomon/gui-settings"
 )
 
 const (

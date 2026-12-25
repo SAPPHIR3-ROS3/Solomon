@@ -9,6 +9,9 @@ import (
 
 func parseReleaseKey(tag string) []int {
 	tag = strings.TrimSpace(tag)
+	if key := nightlyKey(tag); key != nil {
+		return key
+	}
 	tag = strings.TrimPrefix(tag, "v")
 	if tag == "" {
 		return nil

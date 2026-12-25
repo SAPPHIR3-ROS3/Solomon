@@ -56,7 +56,7 @@ func (r *Runtime) installUpdate(ctx context.Context, tag string) error {
 
 func (r *Runtime) tryAutoUpdateInstall(ctx context.Context) (tag string, ok bool) {
 	notice := r.cachedUpdateNotice()
-	if notice == nil || r.Cfg == nil || !r.Cfg.AutoUpdateEnabled() || updater.IsDevelopmentVersion(notice.Current) {
+	if notice == nil || !r.Cfg.AutoUpgradeEnabled() || updater.IsDevelopmentVersion(notice.Current) {
 		return "", false
 	}
 	err := release.Upgrade(ctx, r.Out)
