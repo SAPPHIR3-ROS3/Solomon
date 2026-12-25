@@ -130,7 +130,8 @@ func TestSlowScriptMovesToTheBackground(t *testing.T) {
 		}
 	}}
 	rt := newTurnLoopRuntime(t, backend, nil, nil)
-	ctx := usage.WithPolicy(t.Context(), usage.Policy{Level: "full", Root: rt.ProjRoot, Files: "workspace"})
+	ctx := usage.WithPolicy(t.Context(), usage.Policy{Level: "ask-execution", Root: rt.ProjRoot, Files: "workspace",
+		Approve: func(context.Context, usage.Request) error { return nil }})
 	if err := rt.RunAgentTurnsForTest(ctx); err != nil {
 		t.Fatal(err)
 	}
