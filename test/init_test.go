@@ -63,6 +63,12 @@ func TestMain(m *testing.M) {
 	if _, ok := os.LookupEnv(config.ServerHostEnv); !ok {
 		_ = os.Setenv(config.ServerHostEnv, "127.0.0.1")
 	}
+	dataHome, err := os.MkdirTemp("", "solomon-test-data-")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	_ = os.Setenv("XDG_DATA_HOME", dataHome)
 	logging.LogInit(logging.INFO_LOG_LEVEL)
 	ctx, cancel := context.WithCancel(context.Background())
 	if wfptest.Available() {
@@ -76,6 +82,7 @@ func TestMain(m *testing.M) {
 	isolation.PrepareTools()
 	code := m.Run()
 	cancel()
+	_ = os.RemoveAll(dataHome)
 	if acpBuild.dir != "" {
 		_ = os.RemoveAll(acpBuild.dir)
 	}
