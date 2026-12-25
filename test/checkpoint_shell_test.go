@@ -99,6 +99,21 @@ func TestGotoWarnsAboutUnrecognisedShellCommands(t *testing.T) {
 	}
 }
 
+func TestGotoWarnsAboutFilesACommandDoesNotName(t *testing.T) {
+	requirePOSIXShell(t)
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("python3 is not installed")
+	}
+	c := newEditsChat(t, 0)
+	start := c.message()
+	c.shell(`python3 -c "open('hidden'+'.txt','w').write('x')" > named.txt`)
+	c.jump("goto", fmt.Sprintf("%d", start))
+	c.want("named.txt", "")
+	if strings.Count(c.out.String(), incompleteUndo) != 1 {
+		t.Fatalf("missing warning: %s", c.out)
+	}
+}
+
 func TestGotoMovesForwardOverShellCommands(t *testing.T) {
 	requirePOSIXShell(t)
 	c := newEditsChat(t, 0)

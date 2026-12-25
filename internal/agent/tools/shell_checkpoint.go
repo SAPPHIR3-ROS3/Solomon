@@ -76,9 +76,10 @@ func (f *shellFiles) add(path string, entry fs.DirEntry) bool {
 	return true
 }
 
-func shellUndoTargets(root, command string, scope shellscope.Scope) []string {
-	var targets []string
-	for _, path := range append(slices.Clone(scope.Paths), ShellFileChangePaths(root, command)...) {
+func shellUndoTargets(root, command string, scope shellscope.Scope) (targets []string, wholeProject bool) {
+	named := ShellFileChangePaths(root, command)
+	wholeProject = len(named) == 0 || slices.Contains(named, root)
+	for _, path := range append(slices.Clone(scope.Paths), named...) {
 		if !filepath.IsAbs(path) {
 			path = filepath.Join(root, path)
 		}
@@ -90,7 +91,7 @@ func shellUndoTargets(root, command string, scope shellscope.Scope) []string {
 			targets = append(targets, path)
 		}
 	}
-	return targets
+	return targets, wholeProject
 }
 
 func withShellCheckpoint(env *Env, command string, scope shellscope.Scope, run func(*Env) (any, error)) (any, error) {
@@ -101,7 +102,8 @@ func withShellCheckpoint(env *Env, command string, scope shellscope.Scope, run f
 	if err != nil {
 		return run(env)
 	}
-	before := readShellFiles(root, shellUndoTargets(root, command, scope))
+	targets, wholeProject := shellUndoTargets(root, command, scope)
+	before := readShellFiles(root, targets)
 	tracked := false
 	var changed []string
 	own := *env
@@ -121,7 +123,7 @@ func withShellCheckpoint(env *Env, command string, scope shellscope.Scope, run f
 	result, runErr := run(&own)
 	recorded, incomplete := before.record(env)
 	if scope.Unknown {
-		incomplete = incomplete || !tracked || slices.ContainsFunc(changed, func(path string) bool { return !recorded[path] })
+		incomplete = incomplete || !tracked || !wholeProject || slices.ContainsFunc(changed, func(path string) bool { return !recorded[path] })
 	}
 	if incomplete {
 		env.CheckpointRecordEdit("shell", root, "", nil)

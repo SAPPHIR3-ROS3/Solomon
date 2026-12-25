@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -53,7 +54,9 @@ func backgroundOptions(raw map[string]json.RawMessage) (bool, []int, error) {
 	return background, ports, nil
 }
 
-func chatSandbox(env *Env) string { return env.ProjHex + "\x00" + runsChatID(env) }
+func chatSandbox(env *Env) string {
+	return env.ProjHex + "\x00" + runsChatID(env) + "\x00" + env.ProjRoot
+}
 
 func withChatPorts(ctx context.Context, env *Env) context.Context {
 	ctx = isolation.JoinChatSandbox(ctx, chatSandbox(env))
@@ -84,7 +87,7 @@ func startBackgroundShell(ctx context.Context, env *Env, shell backgroundShell) 
 	life = webaccess.WithBackground(life, func() bool { return true })
 	run, err := runs.Default.Start(runs.Spec{
 		Kind: runs.Shell, ProjectID: env.ProjHex, ChatID: runsChatID(env), Intent: shell.intent, Command: shell.command,
-		Ports: shell.ports, Routes: server.Routes(), Owner: owner, Background: true,
+		Ports: shell.ports, Server: server, Owner: owner, Background: true,
 	}, cancel)
 	if err != nil {
 		cancel(err)
@@ -96,9 +99,21 @@ func startBackgroundShell(ctx context.Context, env *Env, shell backgroundShell) 
 	if direct {
 		life = webbridge.WithDirectApproved(life)
 	}
+	go func() {
+		select {
+		case err := <-server.Broken():
+			cancel(err)
+		case <-life.Done():
+		}
+	}()
 	stopWithCall := context.AfterFunc(ctx, func() { cancel(context.Cause(ctx)) })
 	finish := func(outcome runs.Outcome) {
 		server.Close()
+		if runtime.GOOS != "windows" {
+			if open := server.LeftOpen(); len(open) > 0 {
+				outcome.Reason = strings.TrimPrefix(outcome.Reason+fmt.Sprintf("; ports %v are still open: a process that detached itself from the command is still running", open), "; ")
+			}
+		}
 		leaveSandbox()
 		run.Finish(outcome)
 		cancel(nil)
@@ -221,6 +236,9 @@ func awaitBackgroundStart(ctx context.Context, run *runs.Run, server *portrelay.
 		reason := info.Reason
 		if reason == "" {
 			reason = "the command ended"
+		}
+		if runtime.GOOS == "darwin" && !shell.host && len(shell.ports) > 0 {
+			reason += fmt.Sprintf("; the command can listen only on localhost and on the declared ports %v", shell.ports)
 		}
 		return nil, fmt.Errorf("the background command stopped right away (%s): %s", reason, strings.TrimSpace(output))
 	}

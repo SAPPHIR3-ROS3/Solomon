@@ -107,7 +107,6 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 			}
 			profile += fmt.Sprintf("(allow network-outbound (remote ip \"localhost:%s\"))", port)
 		}
-		profile += `(allow network-bind (local ip "localhost:*"))(allow network-inbound (local ip "localhost:*"))`
 		if executable, err := childproc.Executable(); err == nil {
 			profile += fmt.Sprintf("(allow file-read* (literal %s))", strconv.Quote(executable))
 		}
@@ -115,7 +114,12 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 			cmd.Env[0] = "PATH=" + shims + string(os.PathListSeparator) + strings.TrimPrefix(cmd.Env[0], "PATH=")
 		}
 	}
-	profile += webbridge.DarwinPorts(portrelay.From(ctx))
+	portRules, err := webbridge.DarwinPorts(portrelay.From(ctx), socket != "")
+	if err != nil {
+		cleanup()
+		return nil, err
+	}
+	profile += portRules
 	if webbridge.DirectApproved(ctx) {
 		// Direct network does not include solomonh, which starts daemons
 		// outside the sandbox.

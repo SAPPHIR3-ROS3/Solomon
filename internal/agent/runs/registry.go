@@ -188,7 +188,7 @@ func (reg *Registry) Routes(project, chat string) []portrelay.Route {
 	var routes []portrelay.Route
 	for _, run := range reg.chats[chatKey{project, chat}] {
 		if run.Outcome().Status == StatusRunning {
-			routes = append(routes, run.Routes...)
+			routes = append(routes, run.Server.Routes()...)
 		}
 	}
 	return routes

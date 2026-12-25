@@ -23,6 +23,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/test/wfptest"
 )
 
 func freePort(t *testing.T) int {
@@ -35,16 +36,34 @@ func freePort(t *testing.T) int {
 	return listener.Addr().(*net.TCPAddr).Port
 }
 
-func nodeCommand(t *testing.T, script string) string {
+func serverCommand(t *testing.T, node, python string) string {
 	t.Helper()
-	if _, err := exec.LookPath("node"); err != nil {
-		t.Skip("node is not installed")
+	if _, err := exec.LookPath("node"); err == nil {
+		return `node -e "` + node + `"`
 	}
-	return `node -e "` + script + `"`
+	if _, err := exec.LookPath("python3"); err != nil || runtime.GOOS == "windows" {
+		t.Skip("neither node nor python3 is installed")
+	}
+	return `python3 -u -c "` + python + `"`
 }
 
-func nodeServer(t *testing.T, port int, host string) string {
-	return nodeCommand(t, fmt.Sprintf(`require('http').createServer((q,r)=>{if(q.url=='/write')require('fs').writeFileSync('by-server.txt','x');r.end('hello from '+process.pid)}).listen(%d,'%s',()=>console.log('listening'))`, port, host))
+func httpServer(t *testing.T, port int, host string) string {
+	return serverCommand(t,
+		fmt.Sprintf(`require('http').createServer((q,r)=>{if(q.url=='/write')require('fs').writeFileSync('by-server.txt','x');r.end('hello from '+process.pid)}).listen(%d,'%s',()=>console.log('listening'))`, port, host),
+		fmt.Sprintf(`import os,socket,http.server as h
+class createServer(h.BaseHTTPRequestHandler):
+ def do_GET(q):
+  if q.path=='/write': open('by-server.txt','w').write('x')
+  q.send_response(200); q.end_headers(); q.wfile.write(b'hello from %%d'%%os.getpid())
+host='%s'
+h.HTTPServer.address_family=socket.AF_INET6 if ':' in host else socket.AF_INET
+s=h.ThreadingHTTPServer((host,%d),createServer); print('listening'); s.serve_forever()`, host, port))
+}
+
+func httpClient(t *testing.T, port int) string {
+	return serverCommand(t,
+		fmt.Sprintf(`fetch('http://localhost:%d/').then(r=>r.text()).then(t=>console.log('client got',t))`, port),
+		fmt.Sprintf(`import urllib.request as u; print('client got',u.build_opener(u.ProxyHandler({})).open('http://localhost:%d/').read().decode())`, port))
 }
 
 func shellCall(ctx context.Context, t *testing.T, r *agentruntime.Runtime, args map[string]any) (map[string]any, error) {
@@ -94,11 +113,28 @@ type shellPlace struct {
 
 func shellPlaces(root string) []shellPlace {
 	sandbox := usage.Policy{Level: "ask-execution", Backend: "internal", Root: root, Files: "workspace"}
-	return []shellPlace{
+	host := usage.Policy{Level: "ask-execution", Root: root, Files: "workspace"}
+	places := []shellPlace{
 		{name: "sandbox", policy: sandbox},
 		{name: "sandbox with Web policy", policy: sandbox, managed: true},
-		{name: "host", host: true, policy: usage.Policy{Level: "ask-execution", Root: root, Files: "workspace"}},
+		{name: "host", host: true, policy: host},
 	}
+	if runtime.GOOS == "linux" || wfptest.Available() {
+		places = append(places, shellPlace{name: "host with Web policy", host: true, policy: host, managed: true})
+	}
+	return places
+}
+
+func (p shellPlace) addresses() []string {
+	addresses := []string{"127.0.0.1", "localhost"}
+	if !p.host {
+		addresses = append(addresses, "0.0.0.0")
+		if listener, err := net.Listen("tcp", "[::1]:0"); err == nil {
+			_ = listener.Close()
+			addresses = append(addresses, "::1", "::")
+		}
+	}
+	return addresses
 }
 
 func (p shellPlace) context(ctx context.Context) context.Context {
@@ -124,14 +160,14 @@ func requireSandbox(t *testing.T, place shellPlace) {
 
 func TestBackgroundShellServesItsPort(t *testing.T) {
 	for _, place := range shellPlaces("") {
-		for _, address := range []string{"127.0.0.1", "localhost"} {
+		for _, address := range place.addresses() {
 			t.Run(place.name+" "+address, func(t *testing.T) {
 				requireSandbox(t, place)
 				rt := newTurnLoopRuntime(t, &turnScriptBackend{}, nil, nil)
 				place.policy.Root = rt.ProjRoot
 				ctx := place.context(t.Context())
 				port := freePort(t)
-				started, err := shellCall(ctx, t, rt, map[string]any{"command": nodeServer(t, port, address), "run_in_background": true, "ports": []int{port}, "trueshell": place.host})
+				started, err := shellCall(ctx, t, rt, map[string]any{"command": httpServer(t, port, address), "run_in_background": true, "ports": []int{port}, "trueshell": place.host})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -141,17 +177,20 @@ func TestBackgroundShellServesItsPort(t *testing.T) {
 				if got := fetchLocal(port, "/"); !strings.HasPrefix(got, "hello from") {
 					t.Fatalf("from the browser: %q", got)
 				}
-				client := nodeCommand(t, fmt.Sprintf(`fetch('http://localhost:%d/').then(r=>r.text()).then(t=>console.log('client got',t))`, port))
+				if !place.host {
+					requireOffTheNetwork(t, port)
+				}
+				client := httpClient(t, port)
 				if result, err := shellCall(ctx, t, rt, map[string]any{"command": client, "trueshell": place.host}); err != nil || !strings.Contains(fmt.Sprint(result["output"]), "client got hello") {
 					t.Fatalf("from another command: %v err=%v", result, err)
 				}
 				if place.managed {
 					curl := fmt.Sprintf("curl -s http://localhost:%d/", port)
-					if result, err := shellCall(ctx, t, rt, map[string]any{"command": curl}); err != nil || !strings.Contains(fmt.Sprint(result["output"]), "hello from") {
+					if result, err := shellCall(ctx, t, rt, map[string]any{"command": curl, "trueshell": place.host}); err != nil || !strings.Contains(fmt.Sprint(result["output"]), "hello from") {
 						t.Fatalf("through the Web proxy: %v err=%v", result, err)
 					}
 				}
-				if _, err := shellCall(ctx, t, rt, map[string]any{"command": nodeServer(t, port, address), "run_in_background": true, "ports": []int{port}, "trueshell": place.host}); err == nil || !strings.Contains(err.Error(), fmt.Sprint(port)) {
+				if _, err := shellCall(ctx, t, rt, map[string]any{"command": httpServer(t, port, address), "run_in_background": true, "ports": []int{port}, "trueshell": place.host}); err == nil || !strings.Contains(err.Error(), fmt.Sprint(port)) {
 					t.Fatalf("busy port: %v", err)
 				}
 				id := started["runId"].(string)
@@ -184,7 +223,7 @@ func TestBackgroundShellReportsFailures(t *testing.T) {
 
 func TestBackgroundShellOutlivesTheTurn(t *testing.T) {
 	port := freePort(t)
-	start := fmt.Sprintf("id, err := sdk.StartShell(%q, []int{%d}, \"start the server\")\nif err != nil { panic(err) }\nfmt.Println(\"run\", id)", nodeServer(t, port, "localhost"), port)
+	start := fmt.Sprintf("id, err := sdk.StartShell(%q, []int{%d}, \"start the server\")\nif err != nil { panic(err) }\nfmt.Println(\"run\", id)", httpServer(t, port, "localhost"), port)
 	backend := &turnScriptBackend{protocol: llm.ProtocolOpenAI, turns: []llm.AssistantTurnResult{
 		{ToolCalls: []llm.AssistantToolCall{scriptCall("serve", start, nil)}},
 		{Content: "server started"},
@@ -230,5 +269,55 @@ func TestBackgroundShellOutlivesTheTurn(t *testing.T) {
 	}
 	if told != 1 {
 		t.Fatalf("the agent was told %d times: %+v", told, rt.Session.Messages)
+	}
+}
+
+func TestBackgroundShellStopEndsEveryProcess(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses Unix sessions")
+	}
+	for i, place := range shellPlaces("") {
+		t.Run(place.name, func(t *testing.T) {
+			requireSandbox(t, place)
+			rt := newTurnLoopRuntime(t, &turnScriptBackend{}, nil, nil)
+			place.policy.Root = rt.ProjRoot
+			ctx := place.context(t.Context())
+			port := freePort(t)
+			pause := fmt.Sprintf("sleep %d%d", 100+i, port)
+			detached := serverCommand(t,
+				fmt.Sprintf(`require('child_process').spawn('sh',['-c','%s1; :'],{detached:true,stdio:'ignore'})`, pause),
+				fmt.Sprintf(`import subprocess as s; s.Popen(['sh','-c','%s1; :'],start_new_session=True,stdin=s.DEVNULL,stdout=s.DEVNULL,stderr=s.DEVNULL).wait()`, pause))
+			command := fmt.Sprintf("%s2 & (%s3 &) ; %s & %s & wait", pause, pause, detached, httpServer(t, port, "localhost"))
+			started, err := shellCall(ctx, t, rt, map[string]any{"command": command, "run_in_background": true, "ports": []int{port}, "trueshell": place.host})
+			if err != nil {
+				t.Fatal(err)
+			}
+			alive := func() string {
+				found, _ := exec.Command("pgrep", "-fl", "^"+pause).CombinedOutput()
+				return string(found)
+			}
+			waitProcesses := func(count int) {
+				t.Helper()
+				found := ""
+				for range 50 {
+					if found = alive(); strings.Count(found, "sleep") == count {
+						return
+					}
+					time.Sleep(100 * time.Millisecond)
+				}
+				t.Fatalf("want %d processes, found %q", count, found)
+			}
+			waitProcesses(3)
+			if _, err := callRuntimeTool(t, rt, "activeRuns", map[string]any{"action": "stop", "runId": started["runId"]}); err != nil {
+				t.Fatal(err)
+			}
+			waitProcesses(0)
+			waitClosed(t, port)
+			if listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port)); err != nil {
+				t.Fatalf("the port is not free: %v", err)
+			} else {
+				listener.Close()
+			}
+		})
 	}
 }

@@ -33,9 +33,12 @@ func isolateNetwork(cmd *exec.Cmd, socket string, mode namespace, ports portrela
 	}
 	if !browser {
 		profile += "(allow network-outbound (remote unix-socket (path-literal (param \"PROXY_SOCKET\"))))"
-		profile += "(allow network-bind (local ip \"localhost:*\"))(allow network-inbound (local ip \"localhost:*\"))"
+		portRules, err := DarwinPorts(ports, true)
+		if err != nil {
+			return err
+		}
+		profile += portRules
 	}
-	profile += DarwinPorts(ports)
 	if allow := darwinProxyAllow(cmd); allow != "" {
 		profile += allow
 	}
@@ -44,15 +47,22 @@ func isolateNetwork(cmd *exec.Cmd, socket string, mode namespace, ports portrela
 	return nil
 }
 
-func DarwinPorts(ports portrelay.Access) string {
+func DarwinPorts(ports portrelay.Access, managed bool) (string, error) {
 	profile := ""
 	if ports.Server != nil {
+		if err := ports.Server.GuardLAN(); err != nil {
+			return "", err
+		}
+		for _, route := range ports.Server.Routes() {
+			profile += fmt.Sprintf(`(allow network-bind (local tcp "localhost:%d"))(allow network-inbound (local tcp "localhost:%d"))`, route.Port, route.Port)
+		}
+	} else if managed {
 		profile = `(allow network-bind (local ip "localhost:*"))(allow network-inbound (local ip "localhost:*"))`
 	}
 	for _, port := range ports.Ports() {
-		profile += fmt.Sprintf("(allow network-outbound (remote ip \"localhost:%d\"))", port)
+		profile += fmt.Sprintf(`(allow network-outbound (remote ip "localhost:%d"))`, port)
 	}
-	return profile
+	return profile, nil
 }
 
 func RunBrowserChild([]string) error {

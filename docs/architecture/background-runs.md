@@ -44,10 +44,16 @@ Ports are declared at the start, and the approval shows them. A port in use on t
 | System | How the port is opened |
 |--------|------------------------|
 | Linux, also with Docker and Podman | Solomon listens on both loopback addresses |
-| macOS | The sandbox shares the loopback of the computer; the profile allows the declared ports |
-| Windows | The process occupies one loopback address, Solomon the other, and the commands of the chat share the AppContainer of the process. Use `localhost`, not `127.0.0.1` |
+| macOS | The sandbox shares the loopback of the computer; the profile allows only the declared ports. The profile cannot tell `0.0.0.0` from `localhost`, so Solomon occupies the declared ports on all other addresses of the computer, without listening, and follows network changes |
+| Windows | The process occupies one loopback address, Solomon the other, and the commands of the chat share the AppContainer of the process. Outside the sandbox use `localhost`, not `127.0.0.1` |
+
+On Windows a sandboxed command that connects to `localhost` without the Web proxy and tries one address after the other, such as a Python socket, waits about 20 seconds before the address of the process answers. Such a command should use the address the process listens on. A sandboxed command cannot connect directly to a process that runs on the host and listens on every address.
 
 Docker and Podman on macOS and Windows cannot open ports. A process that runs on the host opens its ports itself, so it must listen on `localhost`.
+
+### Stopping
+
+Stopping a process also ends its children, including those in a session of their own. A process that detached itself completely (its parent already ended) can survive on the host and in the macOS sandbox: the result then says which declared ports are still open, and on macOS they stay closed to the network until it ends.
 
 ### File changes
 

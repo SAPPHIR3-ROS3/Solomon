@@ -160,6 +160,11 @@ func runShell(ctx context.Context, env *Env, rawMap map[string]json.RawMessage, 
 			logging.Diagnostic("shell sandbox cleanup finished", map[string]any{"duration_ms": elapsed.Milliseconds()})
 		}
 	}()
+	releaseTree, err := isolation.StopTree(c)
+	if err != nil {
+		return nil, err
+	}
+	defer releaseTree()
 	started := time.Now()
 	out, err := isolation.CombinedOutput(c)
 	logging.ProcessFinished(cctx, c, "tool.shell", started, err)

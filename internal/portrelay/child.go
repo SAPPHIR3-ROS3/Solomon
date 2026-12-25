@@ -2,6 +2,7 @@ package portrelay
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -18,6 +19,8 @@ const (
 	idleRelays    = 4
 	probeInterval = 200 * time.Millisecond
 )
+
+var errSelfConnected = errors.New("the probe of a free port connected to itself")
 
 func StartChild(value string) error {
 	if value == "" {
@@ -39,12 +42,21 @@ func StartChild(value string) error {
 
 func dialLoopback(port int) (net.Conn, byte, error) {
 	addresses := loopback(port)
-	conn, err := net.DialTimeout("tcp", addresses[0], probeTimeout)
+	conn, err := probe(addresses[0])
 	if err == nil {
 		return conn, familyV4, nil
 	}
-	conn, err = net.DialTimeout("tcp", addresses[1], probeTimeout)
+	conn, err = probe(addresses[1])
 	return conn, familyV6, err
+}
+
+func probe(address string) (net.Conn, error) {
+	conn, err := net.DialTimeout("tcp", address, probeTimeout)
+	if err == nil && conn.LocalAddr().String() == conn.RemoteAddr().String() {
+		_ = conn.Close()
+		return nil, errSelfConnected
+	}
+	return conn, err
 }
 
 func export(route Route) {

@@ -40,7 +40,7 @@ type Spec struct {
 	Intent     string
 	Command    string
 	Ports      []int
-	Routes     []portrelay.Route
+	Server     *portrelay.Server
 	Owner      filelocks.Agent
 	Background bool
 	Timeout    time.Duration

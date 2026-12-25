@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"time"
 )
@@ -15,8 +16,9 @@ const Env = "SOLOMON_PORTS"
 const dialTimeout = 5 * time.Second
 
 type Route struct {
-	Port   int    `json:"port"`
-	Socket string `json:"socket"`
+	Port     int    `json:"port"`
+	Socket   string `json:"socket"`
+	Isolated bool   `json:"-"`
 }
 
 type Access struct {
@@ -62,6 +64,11 @@ func (a Access) Isolate() (string, []string, error) {
 		return "", nil, nil
 	}
 	ports := childPorts{Reach: a.Routes}
+	if runtime.GOOS == "windows" {
+		ports.Reach = slices.DeleteFunc(slices.Clone(a.Routes), func(route Route) bool {
+			return route.Isolated || listensEverywhere(route.Port)
+		})
+	}
 	var dirs []string
 	if a.Server != nil {
 		if err := a.Server.isolate(); err != nil {
@@ -73,6 +80,9 @@ func (a Access) Isolate() (string, []string, error) {
 		if dir := filepath.Dir(route.Socket); !slices.Contains(dirs, dir) {
 			dirs = append(dirs, dir)
 		}
+	}
+	if len(dirs) == 0 {
+		return "", nil, nil
 	}
 	data, err := json.Marshal(ports)
 	return string(data), dirs, err
@@ -90,6 +100,15 @@ func (a Access) Dialer(host string, port int) func(context.Context, string, stri
 		}
 	}
 	return nil
+}
+
+func listensEverywhere(port int) bool {
+	conn, err := probe(fmt.Sprintf("127.0.0.2:%d", port))
+	if err != nil {
+		return false
+	}
+	_ = conn.Close()
+	return true
 }
 
 func loopback(port int) []string {

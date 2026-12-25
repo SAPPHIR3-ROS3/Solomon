@@ -28,6 +28,8 @@ type Server struct {
 	ports     []*servedPort
 	closed    chan struct{}
 	closeOnce sync.Once
+	broken    chan error
+	lan       lanGuard
 }
 
 type servedPort struct {
@@ -64,7 +66,7 @@ func Open(ports []int) (_ *Server, err error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{dir: dir, closed: make(chan struct{})}
+	s := &Server{dir: dir, closed: make(chan struct{}), broken: make(chan error, 1)}
 	defer func() {
 		if err != nil {
 			s.Close()
@@ -96,7 +98,7 @@ func Open(ports []int) (_ *Server, err error) {
 
 func checkFree(port int) error {
 	for _, address := range loopback(port) {
-		conn, err := net.DialTimeout("tcp", address, probeTimeout)
+		conn, err := probe(address)
 		if err == nil {
 			_ = conn.Close()
 			return fmt.Errorf("port %d is already in use on this computer", port)
@@ -131,14 +133,21 @@ func (s *Server) socket(side string, port int) string {
 	return filepath.Join(s.dir, side, strconv.Itoa(port)+".sock")
 }
 
-func (s *Server) Routes() []Route { return s.routes("in") }
+func (s *Server) Routes() []Route {
+	if s == nil {
+		return nil
+	}
+	return s.routes("in")
+}
 
 func (s *Server) exports() []Route { return s.routes("out") }
 
 func (s *Server) routes(side string) []Route {
 	routes := make([]Route, 0, len(s.ports)+1)
 	for _, port := range s.ports {
-		routes = append(routes, Route{Port: port.number, Socket: s.socket(side, port.number)})
+		port.mu.Lock()
+		routes = append(routes, Route{Port: port.number, Socket: s.socket(side, port.number), Isolated: port.isolated})
+		port.mu.Unlock()
 	}
 	return routes
 }
@@ -169,6 +178,8 @@ func (s *Server) WaitReady(ctx context.Context) error {
 	return nil
 }
 
+func (s *Server) Broken() <-chan error { return s.broken }
+
 func (s *Server) Close() {
 	s.closeOnce.Do(func() {
 		close(s.closed)
@@ -182,8 +193,29 @@ func (s *Server) Close() {
 			closeAll(listeners)
 			port.drain()
 		}
+		s.releaseLAN()
 		_ = os.RemoveAll(s.dir)
 	})
+}
+
+func (s *Server) LeftOpen() []int {
+	open := s.openPorts()
+	for i := 0; i < 5 && len(open) > 0; i++ {
+		time.Sleep(probeInterval)
+		open = s.openPorts()
+	}
+	return open
+}
+
+func (s *Server) openPorts() []int {
+	var open []int
+	for _, port := range s.ports {
+		if conn, _, err := dialLoopback(port.number); err == nil {
+			_ = conn.Close()
+			open = append(open, port.number)
+		}
+	}
+	return open
 }
 
 func (p *servedPort) listen(listeners []net.Listener) {

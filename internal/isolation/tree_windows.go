@@ -10,6 +10,14 @@ import (
 )
 
 func OwnTree(cmd *exec.Cmd) (func(), error) {
+	return treeInJob(cmd, windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)
+}
+
+func StopTree(cmd *exec.Cmd) (func(), error) {
+	return treeInJob(cmd, windows.JOB_OBJECT_LIMIT_BREAKAWAY_OK)
+}
+
+func treeInJob(cmd *exec.Cmd, flags uint32) (func(), error) {
 	if _, owned := activations.Load(cmd); owned {
 		return func() {}, nil
 	}
@@ -18,7 +26,7 @@ func OwnTree(cmd *exec.Cmd) (func(), error) {
 		return nil, err
 	}
 	limits := windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION{}
-	limits.BasicLimitInformation.LimitFlags = windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+	limits.BasicLimitInformation.LimitFlags = flags
 	if _, err := windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation, uintptr(unsafe.Pointer(&limits)), uint32(unsafe.Sizeof(limits))); err != nil {
 		_ = windows.CloseHandle(job)
 		return nil, err
