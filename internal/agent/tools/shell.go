@@ -83,8 +83,10 @@ func execShell(ctx context.Context, env *Env, raw json.RawMessage) (any, error) 
 	if err := checkFileLocks(env, scope.Paths); err != nil {
 		return nil, err
 	}
-	result, err := WithShellChangeTracking(ctx, env, command, func() (any, error) {
-		return runShell(ctx, env, rawMap, command, intent, requested)
+	result, err := withShellCheckpoint(env, command, scope, func(env *Env) (any, error) {
+		return WithShellChangeTracking(ctx, env, command, func() (any, error) {
+			return runShell(ctx, env, rawMap, command, intent, requested)
+		})
 	})
 	if err == nil && scope.Unknown {
 		noteLockedFiles(env, result)

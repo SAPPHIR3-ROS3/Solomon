@@ -8,6 +8,8 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 )
 
+const shellMarker = "shell"
+
 type RestoreResult struct {
 	FilesWritten int
 	FilesRemoved int
@@ -27,6 +29,7 @@ func (s *Store) Restore(contains func(seq int, branch *string) bool, projRoot st
 	type fileState struct {
 		exists  bool
 		content []byte
+		mode    os.FileMode
 	}
 	states := make(map[string]fileState)
 	for path, bl := range s.Baselines {
@@ -39,7 +42,7 @@ func (s *Store) Restore(contains func(seq int, branch *string) bool, projRoot st
 			res.Warnings = append(res.Warnings, fmt.Sprintf("baseline %s: %v", path, err))
 			continue
 		}
-		states[path] = fileState{exists: true, content: data}
+		states[path] = fileState{exists: true, content: data, mode: bl.Mode}
 	}
 	aliases := make(map[string]string)
 	for p := range states {
@@ -54,8 +57,13 @@ func (s *Store) Restore(contains func(seq int, branch *string) bool, projRoot st
 			p = next
 		}
 	}
+	unrecorded := false
 	for i, op := range s.Ops {
 		s.Ops[i].Hidden = !op.Base && !contains(op.CpSeq, op.Branch)
+		if op.Kind == shellMarker {
+			unrecorded = unrecorded || s.Ops[i].Hidden && !op.Hidden
+			continue
+		}
 		if s.Ops[i].Hidden {
 			continue
 		}
@@ -81,7 +89,7 @@ func (s *Store) Restore(contains func(seq int, branch *string) bool, projRoot st
 				res.Warnings = append(res.Warnings, fmt.Sprintf("op %s cp%d: %v", op.Kind, op.CpSeq, err))
 				continue
 			}
-			states[key] = fileState{exists: true, content: data}
+			states[key] = fileState{exists: true, content: data, mode: op.Mode}
 		}
 	}
 	touched := make(map[string]struct{})
@@ -89,6 +97,9 @@ func (s *Store) Restore(contains func(seq int, branch *string) bool, projRoot st
 		touched[resolve(p)] = struct{}{}
 	}
 	for _, op := range s.Ops {
+		if op.Kind == shellMarker {
+			continue
+		}
 		touched[resolve(op.Path)] = struct{}{}
 		if op.RenameTo != "" && op.RenameTo != "." {
 			touched[filepath.Clean(op.RenameTo)] = struct{}{}
@@ -108,7 +119,10 @@ func (s *Store) Restore(contains func(seq int, branch *string) bool, projRoot st
 				res.Warnings = append(res.Warnings, err.Error())
 				continue
 			}
-			if err := os.WriteFile(path, want.content, 0o600); err != nil {
+			if want.mode == 0 {
+				want.mode = 0o600
+			}
+			if err := os.WriteFile(path, want.content, want.mode); err != nil {
 				res.Warnings = append(res.Warnings, err.Error())
 				continue
 			}
@@ -120,6 +134,9 @@ func (s *Store) Restore(contains func(seq int, branch *string) bool, projRoot st
 			}
 			res.FilesRemoved++
 		}
+	}
+	if unrecorded {
+		res.Warnings = append(res.Warnings, "some shell commands may not have been undone completely; check the files they changed.")
 	}
 	for _, w := range res.Warnings {
 		logging.Log(logging.WARNING_LOG_LEVEL, "checkpoint restore warning", logging.LogOptions{Params: map[string]any{"warning": w}})

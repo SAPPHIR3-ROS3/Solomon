@@ -76,6 +76,7 @@ func (r *Runtime) toolEnv(inv tooling.Invocation) *agenttools.Env {
 		CurrentMode:             func() string { return r.Mode },
 		CheckpointStageProjAbs:  r.checkpointStageProjAbs,
 		CheckpointBeforeProjAbs: r.checkpointBeforeProjAbs,
+		CheckpointBaseline:      r.checkpointBaseline,
 		CheckpointRecordEdit: func(kind, path, renameTo string, content []byte) {
 			r.checkpointRecordEditAt(checkpointSeq, kind, path, renameTo, content)
 		},

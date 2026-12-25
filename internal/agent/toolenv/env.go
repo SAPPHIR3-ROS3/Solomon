@@ -65,6 +65,7 @@ type Env struct {
 	CurrentMode                          func() string
 	CheckpointStageProjAbs               func(path string)
 	CheckpointBeforeProjAbs              func(path string)
+	CheckpointBaseline                   func(path string, content []byte, mode os.FileMode)
 	CheckpointRecordEdit                 func(kind, path, renameTo string, content []byte)
 	CheckpointCpSeq                      func() int
 	AllowDeferredTools                   bool

@@ -14,19 +14,21 @@ import (
 )
 
 type Baseline struct {
-	Missing bool   `json:"missing,omitempty"`
-	Blob    string `json:"blob,omitempty"`
+	Missing bool        `json:"missing,omitempty"`
+	Blob    string      `json:"blob,omitempty"`
+	Mode    os.FileMode `json:"mode,omitempty"`
 }
 
 type Op struct {
-	CpSeq    int     `json:"cp_seq"`
-	Branch   *string `json:"branch,omitempty"`
-	Kind     string  `json:"kind"`
-	Path     string  `json:"path"`
-	RenameTo string  `json:"rename_to,omitempty"`
-	Blob     string  `json:"blob,omitempty"`
-	Base     bool    `json:"base,omitempty"`
-	Hidden   bool    `json:"hidden,omitempty"`
+	CpSeq    int         `json:"cp_seq"`
+	Branch   *string     `json:"branch,omitempty"`
+	Kind     string      `json:"kind"`
+	Path     string      `json:"path"`
+	RenameTo string      `json:"rename_to,omitempty"`
+	Blob     string      `json:"blob,omitempty"`
+	Mode     os.FileMode `json:"mode,omitempty"`
+	Base     bool        `json:"base,omitempty"`
+	Hidden   bool        `json:"hidden,omitempty"`
 }
 
 type Store struct {
@@ -92,24 +94,45 @@ func (s *Store) RecordBefore(absPath string) error {
 	if s == nil {
 		return nil
 	}
+	if _, ok := s.Baselines[filepath.Clean(absPath)]; ok {
+		return nil
+	}
+	b, err := os.ReadFile(absPath)
+	if os.IsNotExist(err) {
+		return s.RecordBaseline(absPath, nil, 0)
+	}
+	if err != nil {
+		return err
+	}
+	return s.RecordBaseline(absPath, b, fileMode(absPath))
+}
+
+func (s *Store) RecordBaseline(absPath string, content []byte, mode os.FileMode) error {
+	if s == nil {
+		return nil
+	}
 	absPath = filepath.Clean(absPath)
 	if _, ok := s.Baselines[absPath]; ok {
 		return nil
 	}
-	b, err := os.ReadFile(absPath)
-	if err != nil {
-		if os.IsNotExist(err) {
-			s.Baselines[absPath] = Baseline{Missing: true}
-			return s.Save()
-		}
-		return err
+	if mode == 0 {
+		s.Baselines[absPath] = Baseline{Missing: true}
+		return s.Save()
 	}
-	blob, err := s.writeBlob(b)
+	blob, err := s.writeBlob(content)
 	if err != nil {
 		return err
 	}
-	s.Baselines[absPath] = Baseline{Blob: blob}
+	s.Baselines[absPath] = Baseline{Blob: blob, Mode: mode}
 	return s.Save()
+}
+
+func fileMode(path string) os.FileMode {
+	info, err := os.Stat(path)
+	if err != nil {
+		return 0o600
+	}
+	return info.Mode().Perm() | 0o200
 }
 
 func (s *Store) RecordOp(cpSeq int, branch, kind, absPath, renameTo string, content []byte) error {
@@ -126,7 +149,7 @@ func (s *Store) RecordOp(cpSeq int, branch, kind, absPath, renameTo string, cont
 		if err != nil {
 			return err
 		}
-		op.Blob = blob
+		op.Blob, op.Mode = blob, fileMode(absPath)
 	}
 	s.Ops = append(s.Ops, op)
 	return s.Save()

@@ -3,6 +3,7 @@ package agentruntime
 import (
 	"context"
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
@@ -42,7 +43,15 @@ func (r *Runtime) checkpointStageProjAbs(absResolved string) {
 	}
 }
 
+func (r *Runtime) checkpointBaseline(path string, content []byte, mode os.FileMode) {
+	r.withStaging(path, func(store *staging.Store) error { return store.RecordBaseline(path, content, mode) })
+}
+
 func (r *Runtime) checkpointBeforeProjAbs(absResolved string) {
+	r.withStaging(absResolved, func(store *staging.Store) error { return store.RecordBefore(absResolved) })
+}
+
+func (r *Runtime) withStaging(absResolved string, record func(*staging.Store) error) {
 	if r == nil || checkpoint.SkipStagingIfRunningExecutable(absResolved) {
 		return
 	}
@@ -55,7 +64,7 @@ func (r *Runtime) checkpointBeforeProjAbs(absResolved string) {
 		}
 		return
 	}
-	_ = store.RecordBefore(absResolved)
+	_ = record(store)
 }
 
 func (r *Runtime) checkpointRecordEditAt(cpSeq int, kind, absPath, renameTo string, content []byte) {
