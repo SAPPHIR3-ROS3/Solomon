@@ -1,19 +1,16 @@
 package server
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
 	"maps"
 	"net/http"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
 )
 
@@ -33,47 +30,12 @@ func (b *RelayBackend) forget() {
 	b.mu.Unlock()
 }
 
-// relayClient talks to the local daemon directly: never through a proxy and
-// never through networkhttp, which would relay the relay.
-var relayClient = &http.Client{Transport: &http.Transport{Proxy: nil, DisableCompression: true}}
-
-var daemonURL struct {
-	sync.Mutex
-	url   string
-	until time.Time
-}
-
-func localDaemonBase(ctx context.Context) (string, error) {
-	daemonURL.Lock()
-	defer daemonURL.Unlock()
-	if time.Now().Before(daemonURL.until) {
-		if daemonURL.url == "" {
-			return "", config.ErrDaemonOff
-		}
-		return daemonURL.url, nil
-	}
-	state, err := LoadRunningState(ctx)
-	daemonURL.until = time.Now().Add(30 * time.Second)
-	daemonURL.url = ""
-	if err != nil || !localDaemonURL(state.URL) {
-		return "", config.ErrDaemonOff
-	}
-	daemonURL.url = strings.TrimRight(state.URL, "/")
-	return daemonURL.url, nil
-}
-
 // ForgetDaemonState makes the next use of the secrets look for the daemon again.
 func ForgetDaemonState() {
-	forgetDaemon()
+	daemon.Forget()
 	if backend, ok := config.CurrentSecretBackend().(*RelayBackend); ok {
 		backend.forget()
 	}
-}
-
-func forgetDaemon() {
-	daemonURL.Lock()
-	daemonURL.until = time.Time{}
-	daemonURL.Unlock()
 }
 
 func (b *RelayBackend) Entries(ctx context.Context) (map[string]string, error) {
@@ -122,42 +84,13 @@ func EnsureCursorSidecarThroughDaemon(ctx context.Context, cwd string, internalT
 }
 
 func daemonJSON(ctx context.Context, method, path string, body, out any) error {
-	base, err := localDaemonBase(ctx)
-	if err != nil {
-		return err
-	}
-	var reader io.Reader
-	if body != nil {
-		data, err := json.Marshal(body)
-		if err != nil {
-			return err
-		}
-		reader = bytes.NewReader(data)
-	}
-	request, err := http.NewRequestWithContext(ctx, method, base+path, reader)
-	if err != nil {
-		return err
-	}
-	request.Header.Set("Content-Type", "application/json")
-	response, err := relayClient.Do(request)
-	if err != nil {
-		forgetDaemon()
-		return err
-	}
-	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		return relayErrorFrom(response)
-	}
-	if out == nil {
-		return nil
-	}
-	return json.NewDecoder(response.Body).Decode(out)
+	return relayError(daemon.JSON(ctx, method, path, body, out))
 }
 
 // RelaySecretRequest sends req, which carries vault placeholders, through the
 // daemon. Install it as networkhttp.SecretRelay outside the daemon.
 func RelaySecretRequest(req *http.Request) (*http.Response, error) {
-	base, err := localDaemonBase(req.Context())
+	base, err := daemon.Base(req.Context())
 	if err != nil {
 		closeBody(req)
 		return nil, fmt.Errorf("this request needs a secret from the vault: %w", err)
@@ -178,14 +111,14 @@ func RelaySecretRequest(req *http.Request) (*http.Response, error) {
 	relay.Header.Set(relayMethodHeader, req.Method)
 	relay.Header.Set(relayURLHeader, req.URL.String())
 	relay.Header.Set(relayHeadersHeader, encodeHeader(req.Header))
-	response, err := relayClient.Do(relay)
+	response, err := daemon.HTTP.Do(relay)
 	if err != nil {
-		forgetDaemon()
+		daemon.Forget()
 		return nil, err
 	}
 	if response.Header.Get(relayResponseHeader) != "ok" {
 		defer response.Body.Close()
-		return nil, relayErrorFrom(response)
+		return nil, relayError(daemon.RefusalFrom(response))
 	}
 	status, err := strconv.Atoi(response.Header.Get(relayStatusHeader))
 	if err != nil {

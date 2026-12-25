@@ -131,7 +131,7 @@ func TestCursorModelsFallbackWhenProxyHasNoModelsEndpoint(t *testing.T) {
 		APIKey:   "cursor-key",
 	}
 	cfg := &config.Root{}
-	got, err := connect.ListModelsForProvider(context.Background(), cfg, p)
+	got, err := connect.ListModelsForProviderAll(context.Background(), cfg, p)
 	if err != nil {
 		t.Fatal(err)
 	}

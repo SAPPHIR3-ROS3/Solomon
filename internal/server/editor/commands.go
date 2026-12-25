@@ -1,4 +1,4 @@
-package main
+package editor
 
 import (
 	"bytes"
@@ -61,7 +61,7 @@ func textUpdate(kind, text string) acp.Update {
 	return acp.Update{"sessionUpdate": kind, "content": map[string]any{"type": "text", "text": text}}
 }
 
-func (r *acpRunner) Commands() []any {
+func (r *runner) Commands() []any {
 	descriptions := commands.SlashBuiltinDescriptions(r.runtime.Cfg)
 	descriptions["models"] = "/models | /models <provider/model> — list models or switch the model of this session"
 	descriptions["btw"] = "/btw <question> — ask a side question without adding it to the conversation"
@@ -84,7 +84,7 @@ func (r *acpRunner) Commands() []any {
 	return result
 }
 
-func (r *acpRunner) runCommand(ctx context.Context, line string) error {
+func (r *runner) runCommand(ctx context.Context, line string) error {
 	name, argument, _ := strings.Cut(strings.TrimSpace(line), " ")
 	name, argument = strings.ToLower(strings.TrimPrefix(name, "/")), strings.TrimSpace(argument)
 	mode, runtimeOut := r.runtime.Mode, r.runtime.Out
@@ -136,14 +136,14 @@ func (r *acpRunner) runCommand(ctx context.Context, line string) error {
 	return nil
 }
 
-func (r *acpRunner) writeHelp(out io.Writer) {
+func (r *runner) writeHelp(out io.Writer) {
 	for _, item := range r.Commands() {
 		command := item.(map[string]any)
 		fmt.Fprintf(out, "- `/%s`: %s\n", command["name"], command["description"])
 	}
 }
 
-func (r *acpRunner) runModels(ctx context.Context, out io.Writer, target string) error {
+func (r *runner) runModels(ctx context.Context, out io.Writer, target string) error {
 	if target != "" {
 		if err := r.Configure(ctx, "model", target); err != nil {
 			return err
@@ -163,7 +163,7 @@ func (r *acpRunner) runModels(ctx context.Context, out io.Writer, target string)
 	return nil
 }
 
-func (r *acpRunner) confirm(ctx context.Context, out *commandOutput) func(string) (string, error) {
+func (r *runner) confirm(ctx context.Context, out *commandOutput) func(string) (string, error) {
 	return func(prompt string) (string, error) {
 		if !strings.Contains(prompt, "[y/N]") {
 			return "", fmt.Errorf("this command requires interactive input; run it in the Solomon terminal")
@@ -178,7 +178,7 @@ func (r *acpRunner) confirm(ctx context.Context, out *commandOutput) func(string
 	}
 }
 
-func (r *acpRunner) saveSettings(ctx context.Context, before config.Root, after *config.Root) error {
+func (r *runner) saveSettings(ctx context.Context, before config.Root, after *config.Root) error {
 	err := func() error {
 		if before.EffectiveFastMode() != after.EffectiveFastMode() {
 			value := "off"

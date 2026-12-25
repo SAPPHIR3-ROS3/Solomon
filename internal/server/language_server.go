@@ -8,12 +8,12 @@ import (
 	"io"
 	"net/http"
 	"path/filepath"
-	"runtime"
 	"sync"
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming/broker"
 	"github.com/gorilla/websocket"
@@ -96,12 +96,7 @@ func languageServerHandler(service context.Context) http.HandlerFunc {
 
 func handleLanguageQuery(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	allowed := r.Header.Get("Origin") == "" && isLocalHostRequest(r)
-	switch runtime.GOOS {
-	case "linux", "darwin", "windows":
-		allowed = allowed && vaultPeerIsCurrentUser(r) == nil
-	}
-	if !allowed {
+	if !localProcessRequest(r) {
 		writeAPIError(w, http.StatusForbidden, errors.New("language servers are available only to local Solomon processes"))
 		return
 	}
@@ -141,7 +136,7 @@ func LanguageServersThroughDaemon(ensure func(context.Context) error) func(conte
 	return func(ctx context.Context, request broker.Request) (broker.Response, error) {
 		var response broker.Response
 		err := daemonJSON(ctx, http.MethodPost, languageQueryPath, request, &response)
-		if errors.Is(err, errRelayRefused) {
+		if errors.Is(err, daemon.ErrRefused) {
 			return response, fmt.Errorf("%w; if the Solomon daemon is older than this command, restart it", err)
 		}
 		if err == nil || ctx.Err() != nil {

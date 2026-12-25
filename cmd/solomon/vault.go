@@ -1,9 +1,7 @@
 package main
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -14,12 +12,12 @@ import (
 	"runtime"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
 	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
 	"golang.org/x/term"
@@ -287,46 +285,15 @@ func readNewSecret(prompt string) (string, error) {
 }
 
 func vaultRequest(ctx context.Context, method, path string, body, result any) error {
-	state, err := serverruntime.LoadRunningState(ctx)
-	if err != nil {
+	ctx, cancel := context.WithTimeout(ctx, 4*time.Minute)
+	defer cancel()
+	err := daemon.JSON(ctx, method, "/__solomon/vault"+path, body, result)
+	var refusal *daemon.Refusal
+	switch {
+	case errors.Is(err, config.ErrDaemonOff):
 		return fmt.Errorf("the vault is managed through the Solomon daemon; start it with: solomon server start (%w)", err)
+	case errors.As(err, &refusal) && refusal.Message != "":
+		return errors.New(refusal.Message)
 	}
-	var reader io.Reader
-	if body != nil {
-		data, err := json.Marshal(body)
-		if err != nil {
-			return err
-		}
-		reader = bytes.NewReader(data)
-	}
-	request, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(state.URL, "/")+"/__solomon/vault"+path, reader)
-	if err != nil {
-		return err
-	}
-	if body != nil {
-		request.Header.Set("Content-Type", "application/json")
-	}
-	client := &http.Client{Transport: networkhttp.NewDefaultTransport(), Timeout: 4 * time.Minute}
-	response, err := client.Do(request)
-	if err != nil {
-		return err
-	}
-	defer response.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(response.Body, 16<<20))
-	if err != nil {
-		return err
-	}
-	if response.StatusCode != http.StatusOK {
-		var failure struct {
-			Error string `json:"error"`
-		}
-		if json.Unmarshal(data, &failure) == nil && failure.Error != "" {
-			return errors.New(failure.Error)
-		}
-		return fmt.Errorf("vault: %s", response.Status)
-	}
-	if result != nil {
-		return json.Unmarshal(data, result)
-	}
-	return nil
+	return err
 }

@@ -96,7 +96,7 @@ Le etichette e i controlli dell'interfaccia sono in inglese anche quando il cont
 
 ## Terminale
 
-Il terminale resta la superficie completa per configurazione, automazione e diagnostica. La REPL interattiva (`solomon`, oppure `solomon tui`) è un client del PTY supervisionato dal daemon; `solomon exec` resta invece un comando headless diretto, adatto alle pipeline. In particolare il terminale consente di:
+Il terminale resta la superficie completa per configurazione, automazione e diagnostica. La REPL interattiva (`solomon`, oppure `solomon tui`) è un client del PTY supervisionato dal daemon; `solomon exec` esegue un singolo prompt nel daemon, che avvia se è spento, ed è adatto alle pipeline. In particolare il terminale consente di:
 
 - collegare provider e autenticazioni;
 - modificare configurazioni avanzate;

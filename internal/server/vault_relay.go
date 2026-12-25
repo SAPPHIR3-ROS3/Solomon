@@ -5,13 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
 )
@@ -170,19 +170,11 @@ func webSearchHosts(root *config.Root) func(string) bool {
 	return hostRule(root.WebSearchBaseURL, "googleapis.com", "api.bing.microsoft.com", "api.search.brave.com")
 }
 
-var errRelayRefused = errors.New("the Solomon daemon refused the request")
-
-// relayErrorFrom turns a daemon refusal into an error for the caller.
-func relayErrorFrom(response *http.Response) error {
-	data, _ := io.ReadAll(io.LimitReader(response.Body, 4096))
-	var body struct {
-		Error string `json:"error"`
+// relayError keeps a locked vault recognizable across the daemon boundary.
+func relayError(err error) error {
+	var refusal *daemon.Refusal
+	if errors.As(err, &refusal) && refusal.Message == vault.ErrLocked.Error() {
+		return vault.ErrLocked
 	}
-	if json.Unmarshal(data, &body) == nil && body.Error != "" {
-		if body.Error == vault.ErrLocked.Error() {
-			return vault.ErrLocked
-		}
-		return fmt.Errorf("%w: %s", errRelayRefused, body.Error)
-	}
-	return fmt.Errorf("%w: %s", errRelayRefused, response.Status)
+	return err
 }

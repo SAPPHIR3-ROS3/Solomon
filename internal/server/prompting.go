@@ -1,21 +1,15 @@
 package server
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/slash"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/atmention"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"io"
 	"net/http"
-	"net/http/httptrace"
 	"os"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -126,74 +120,19 @@ func (a *chatAPI) handleSendChatMessage(w http.ResponseWriter, r *http.Request, 
 		"user": startUser,
 	}))
 
-	go func() {
-		rt := agentruntime.NewRuntime(nil, cfg, prov, projectID, projectRoot, sess)
-		rt.ActiveServerSettings = a.ActiveServerSettings
-		rt.KeepRuns = true
-		rt.Mode = mode
-		rt.FileAccess = fileAccess
-		rt.WebAccess, rt.ApproveWeb = webAccess, a.webAccess.Approver(key)
-		rt.Usage, rt.ApproveUsage = usageAccess, a.webAccess.UsageApprover(key)
-		if req.UsageAccess == "" && sess.UsageAccess == "" {
-			rt.Usage = ""
-		}
-		rt.Out = io.Discard
-		rt.EventSink = run
-		rt.Surface = surface
-		a.attachBrowser(run.ctx, rt, projectID, chatID)
-		rt.InitMCP(run.ctx)
-
-		// Start title generation only after the assistant request is on the
-		// wire. This keeps the two requests concurrent without allowing the
-		// title request to consume the assistant's first provider response.
-		assistantRequestWritten := make(chan struct{})
-		var assistantRequestWrittenOnce sync.Once
-		assistantCtx := httptrace.WithClientTrace(run.ctx, &httptrace.ClientTrace{
-			WroteRequest: func(info httptrace.WroteRequestInfo) {
-				if info.Err != nil {
-					return
-				}
-				assistantRequestWrittenOnce.Do(func() { close(assistantRequestWritten) })
-			},
-		})
-		assistantDone := make(chan struct{})
-		titleDone := make(chan struct{})
-		if generateTitle {
-			go func() {
-				defer close(titleDone)
-				select {
-				case <-assistantRequestWritten:
-				case <-assistantDone:
-				case <-run.ctx.Done():
-					return
-				}
-				titleCtx, cancel := context.WithTimeout(run.ctx, chatTitleTimeout)
-				defer cancel()
-				if title := rt.FinalizeChatTitle(titleCtx, titleInput); title != "" {
-					run.Emit(apiEvent("chat_title", map[string]any{
-						"chatID": chatID,
-						"title":  title,
-					}))
-				}
-			}()
-		} else {
-			close(titleDone)
-		}
-
-		promptErr := rt.RunPromptOnce(assistantCtx, content)
-		if promptErr != nil {
-			logging.Diagnostic("chat prompt failed", map[string]any{"error_type": fmt.Sprintf("%T", promptErr), "canceled": assistantCtx.Err() != nil})
-		}
-		close(assistantDone)
-		<-titleDone
-		_ = rt.Close()
-		if latest, readErr := chatstore.ReadSession(projectID, chatID); readErr == nil {
-			saveRateLimitState(projectID, latest, rateLimitTarget(cfg, rt), promptErr)
-			run.Emit(apiEvent("chat_snapshot", map[string]any{
-				"chat": apiChatFromSession(projectID, latest, nil),
-			}))
-		}
-		a.finishRun(key, run)
-	}()
+	turn := promptTurn{
+		run: run, key: key, projectID: projectID, projectRoot: projectRoot, sess: sess, cfg: cfg, prov: prov,
+		content: content, mode: mode, surface: surface, sink: run,
+		fileAccess: fileAccess, webAccess: webAccess, usageAccess: usageAccess,
+		approveWeb: a.webAccess.Approver(key), approveUsage: a.webAccess.UsageApprover(key),
+		keepRuns: true, resumeRateLimit: true,
+	}
+	if req.UsageAccess == "" && sess.UsageAccess == "" {
+		turn.usageAccess = ""
+	}
+	if generateTitle {
+		turn.titleInput = titleInput
+	}
+	go func() { _ = a.runPromptTurn(turn) }()
 	a.streamChatRun(w, r, run, 0)
 }

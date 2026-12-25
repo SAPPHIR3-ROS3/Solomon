@@ -217,6 +217,12 @@ func ThinkingLevelIDs() []string {
 	return capMapKeys(thinkingLevels)
 }
 
+func VariantIDs() []string {
+	fastMu.Lock()
+	defer fastMu.Unlock()
+	return append([]string(nil), knownVariants...)
+}
+
 func capMapKeys(values map[string]bool) []string {
 	fastMu.Lock()
 	defer fastMu.Unlock()

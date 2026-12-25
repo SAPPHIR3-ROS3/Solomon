@@ -1,4 +1,4 @@
-package main
+package editor
 
 import (
 	"fmt"
@@ -37,7 +37,7 @@ var (
 	}
 )
 
-func (r *acpRunner) applyAccess() {
+func (r *runner) applyAccess() {
 	policy := agentpermissions.Active()
 	rt := r.runtime
 	previous := sessionAccess{Files: rt.FileAccess, Web: rt.WebAccess, Usage: r.activeUsage}
@@ -60,7 +60,7 @@ func effectiveUsage(policy config.AgentPermissionPolicy, requested string) strin
 	return level
 }
 
-func (r *acpRunner) configureAccess(key, value string) error {
+func (r *runner) configureAccess(key, value string) error {
 	if value == "" {
 		return fmt.Errorf("%s access level is required", key)
 	}
@@ -84,7 +84,7 @@ func (r *acpRunner) configureAccess(key, value string) error {
 	return nil
 }
 
-func (r *acpRunner) accessOptions() []any {
+func (r *runner) accessOptions() []any {
 	policy := agentpermissions.Active()
 	files, web := agentpermissions.ChatAccess(policy, r.access.Files, r.access.Web)
 	return []any{

@@ -205,7 +205,7 @@ func (p *controlProvider) count() int {
 func TestACPBinarySessionControls(t *testing.T) {
 	binary := acpBinary(t)
 	provider := newControlProvider(t)
-	home, cwd := t.TempDir(), t.TempDir()
+	home, cwd := cliHome(t), t.TempDir()
 	configPath := filepath.Join(home, "config.toml")
 	for path, content := range map[string]string{
 		filepath.Join(home, "mcp.json"): `{"mcpServers":{}}`,

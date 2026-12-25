@@ -125,7 +125,7 @@ Agents that work on the same project, in different chats, terminals or subagents
 | `status` | Languages of the project and the state of their servers |
 
 - **Positions** are 1-based and count characters. A symbol is given as `symbol` plus `line`, as `line` plus `column`, or as `symbol` alone, which selects its declaration in the file.
-- **The daemon owns every server.** The editor, chats, `solomon exec`, ACP clients and the terminal interface use the same sessions; processes other than the daemon send their queries to `POST /__solomon/language-query` and start the daemon if it is off. The calling process keeps the permission checks and applies the edits.
+- **The daemon owns every server.** The editor, chats, `solomon exec`, ACP clients and the terminal interface use the same sessions; processes other than the daemon, such as the terminal interface, send their queries to `POST /__solomon/language-query` and start the daemon if it is off. The calling process keeps the permission checks and applies the edits.
 - **Sessions** belong to a project, server command, settings and permission set. They are reused across calls and chats, stop after 15 idle minutes, and are limited to eight. Before each query the session compares the project with the disk and reports created, changed and deleted files to the server.
 - **Open editors**: a file open in the editor has one copy in the server. Unsaved text takes priority over the disk, for the agent too, and the result says so. Refactoring a file with unsaved changes is refused.
 - **Incomplete results** are marked with `incomplete` while the server is still indexing. `Definition` and the other slice helpers return an error in that case.

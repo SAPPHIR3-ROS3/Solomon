@@ -295,57 +295,6 @@ func InstallFallbackMessage(tag string) string {
 	return fmt.Sprintf("If automatic upgrade fails, retry with your platform install command:\n%s", cmd)
 }
 
-func canExecInstallRestart() bool {
-	switch runtime.GOOS {
-	case "linux", "darwin", "windows":
-		return true
-	default:
-		return false
-	}
-}
-
-func RunSystemInstall(ctx context.Context, tag string, progress io.Writer) error {
-	if progress == nil {
-		progress = io.Discard
-	}
-	tag = strings.TrimSpace(tag)
-	if tag == "" {
-		return fmt.Errorf("empty release tag")
-	}
-	if runtime.GOOS == "windows" {
-		if err := runWindowsProfileSetup(ctx, progress); err != nil {
-			msg := fmt.Sprintf("Warning: PowerShell profile update failed: %v\n", err)
-			if progress != io.Discard {
-				fmt.Fprint(progress, msg)
-			} else {
-				fmt.Fprint(os.Stderr, msg)
-			}
-		}
-	}
-	if canExecInstallRestart() {
-		return ErrRestartScheduled
-	}
-	if err := scheduleInstallRestart(ctx, tag, progress); err == nil {
-		return ErrRestartScheduled
-	} else if progress != nil {
-		fmt.Fprintf(progress, "Detached install failed (%v); trying in-process download...\n", err)
-	}
-	if err := Install(ctx, tag, progress); err != nil {
-		return err
-	}
-	exe, err := restartExecutable()
-	if err != nil {
-		fmt.Fprintln(progress, "Restart Solomon manually to use the new version.")
-		return ErrRestartScheduled
-	}
-	cwd, _ := os.Getwd()
-	if err := scheduleRestartOnly(ctx, os.Getpid(), cwd, exe, os.Args[1:], progress); err != nil {
-		fmt.Fprintln(progress, "Restart Solomon manually to use the new version.")
-		return ErrRestartScheduled
-	}
-	return ErrRestartScheduled
-}
-
 // SwitchToLayout uses the same recoverable runtime handoff as an explicit upgrade.
 func SwitchToLayout(ctx context.Context, layout string) error {
 	if layout != "split" && layout != "standalone" {

@@ -199,6 +199,8 @@ flowchart TB
   subgraph daemon["Local daemon (solomon server)"]
     pty["Terminal sessions"]
     chat["Chat API"]
+    acp["ACP server"]
+    console["One-shot runs"]
   end
 
   terminal --> pty
@@ -206,8 +208,8 @@ flowchart TB
   gui -->|"HTTP + SSE"| chat
   pty --> runtime["Agent runtime"]
   chat --> runtime
-  editor --> runtime
-  headless --> runtime
+  editor --> acp --> runtime
+  headless --> console --> runtime
 
   runtime <-->|"streamed turns"| providers["Your models"]
   runtime -->|"orchestrate"| script["Go script in WASM"]

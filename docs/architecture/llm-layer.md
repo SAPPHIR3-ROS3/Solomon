@@ -15,7 +15,7 @@ Runtime holds `CompletionBackend` (`NewCompletionBackend` in [`internal/llm/fact
 
 ## Model discovery
 
-Model selection uses live provider catalogs. OpenAI-compatible providers use the standard models endpoint; Anthropic providers use the Anthropic models endpoint; ChatGPT Sub uses the Codex subscription models endpoint; Claude Sub uses its authenticated Anthropic endpoint; Cursor Sub queries the Cursor subscription catalog; and Cursor API uses the sidecar catalog. The `/models` command caches the catalogs during startup, refreshes a provider when it is selected, and keeps successful provider results available when another provider cannot be reached.
+Model selection uses live provider catalogs. OpenAI-compatible providers use the standard models endpoint; Anthropic providers use the Anthropic models endpoint; ChatGPT Sub uses the Codex subscription models endpoint; Claude Sub uses its authenticated Anthropic endpoint; Cursor Sub queries the Cursor subscription catalog; and Cursor API uses the sidecar catalog. The daemon discovers and caches the catalogs ([`internal/catalog/`](../../internal/catalog/)) for the GUI, `/models`, ACP and role validation. `/models` loads them during startup, refreshes a provider when it is selected, and keeps successful provider results available when another provider cannot be reached.
 
 Provider-specific filtering and ordering are applied before the ids reach the picker. Role validation uses the same provider listing path, so configured `[[roles.subagent]]` models must still be present in the provider’s current catalog.
 

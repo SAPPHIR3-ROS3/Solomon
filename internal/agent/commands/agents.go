@@ -2,14 +2,10 @@ package commands
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -33,49 +29,14 @@ func Agents(d Deps) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	home, err := paths.SolomonHome()
-	if err != nil {
-		return err
-	}
-	data, err := os.ReadFile(filepath.Join(home, "run", "server", "state.json"))
-	var state struct {
-		URL string `json:"url"`
-	}
-	if err == nil {
-		err = json.Unmarshal(data, &state)
-	}
-	if err != nil || state.URL == "" {
-		port, portErr := config.ConfiguredServerPort()
-		if portErr != nil {
-			return portErr
-		}
-		state.URL = fmt.Sprintf("http://127.0.0.1:%d", port)
-	}
-	endpoint, parseErr := url.Parse(state.URL)
-	if parseErr != nil || endpoint.Scheme != "http" || endpoint.User != nil || (endpoint.Hostname() != "127.0.0.1" && endpoint.Hostname() != "localhost" && endpoint.Hostname() != "::1") {
-		return fmt.Errorf("invalid local daemon URL")
-	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(state.URL, "/")+"/__solomon/active-agents", nil)
-	if err != nil {
-		return err
-	}
-	client := &http.Client{Transport: networkhttp.NewDefaultTransport(), Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	response, err := client.Do(request)
-	if err != nil {
-		return fmt.Errorf("load active agents: %w", err)
-	}
-	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("load active agents: %s", response.Status)
-	}
 	var result struct {
 		Projects []struct {
 			Name   string      `json:"name"`
 			Agents []AgentNode `json:"agents"`
 		} `json:"projects"`
 	}
-	if err := json.NewDecoder(response.Body).Decode(&result); err != nil {
-		return err
+	if err := daemon.JSON(ctx, http.MethodGet, "/__solomon/active-agents", nil, &result); err != nil {
+		return fmt.Errorf("load active agents: %w", err)
 	}
 	count := 0
 	for _, project := range result.Projects {

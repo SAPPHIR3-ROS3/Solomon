@@ -20,7 +20,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
 )
 
-// exec and acp start the daemon when it is off, once, without printing, and
+// Commands start the daemon when it is off, once, without printing, and
 // what they read while it was off is read again.
 func TestCommandsStartTheDaemonOnce(t *testing.T) {
 	home := t.TempDir()
@@ -58,11 +58,8 @@ func TestCommandsStartTheDaemonOnce(t *testing.T) {
 		starts.Add(1)
 		return state.PID, server.SaveState(state)
 	}
-	if err := servercli.EnsureDaemonForTest(t.Context(), false, start); err != nil || starts.Load() != 0 {
-		t.Fatalf("without solomonh: %v, %d starts", err, starts.Load())
-	}
 	refused := errors.New("refused")
-	if err := servercli.EnsureDaemonForTest(t.Context(), true, func([]string) (int, error) { return 0, refused }); !errors.Is(err, refused) {
+	if err := servercli.EnsureDaemonForTest(t.Context(), func([]string) (int, error) { return 0, refused }); !errors.Is(err, refused) {
 		t.Fatalf("refused launch = %v", err)
 	}
 
@@ -75,7 +72,7 @@ func TestCommandsStartTheDaemonOnce(t *testing.T) {
 	var group sync.WaitGroup
 	failures := make(chan error, 6)
 	for range 6 {
-		group.Go(func() { failures <- servercli.EnsureDaemonForTest(context.Background(), true, start) })
+		group.Go(func() { failures <- servercli.EnsureDaemonForTest(context.Background(), start) })
 	}
 	group.Wait()
 	os.Stdout = stdout
@@ -120,7 +117,7 @@ func TestCommandsKeepTheConfiguredDaemonMode(t *testing.T) {
 		}
 		var got []string
 		stop := errors.New("not started")
-		if err := servercli.EnsureDaemonForTest(t.Context(), true, func(args []string) (int, error) {
+		if err := servercli.EnsureDaemonForTest(t.Context(), func(args []string) (int, error) {
 			got = args
 			return 0, stop
 		}); !errors.Is(err, stop) {

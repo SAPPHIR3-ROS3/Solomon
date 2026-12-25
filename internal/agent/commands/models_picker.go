@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands/connect"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/catalog"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
 )
@@ -67,25 +67,15 @@ func (c *slashModelPickerCtx) providerFilterActive() bool {
 	return strings.TrimSpace(c.filterProv) != ""
 }
 
-func (c *slashModelPickerCtx) loadProviderCatalog(ctx context.Context, cfg *config.Root, prov string, forceRefresh bool) error {
+func (c *slashModelPickerCtx) loadProviderCatalog(ctx context.Context, cfg *config.Root, prov string) error {
 	if c.providerCatalog == nil {
 		c.providerCatalog = map[string][]ListedModel{}
-	}
-	if !forceRefresh {
-		if _, ok := c.providerCatalog[prov]; ok {
-			return nil
-		}
-		if cat, ok := cachedProviderCatalogSlice(cfg, prov); ok {
-			c.providerCatalog[prov] = cat
-			return nil
-		}
 	}
 	p := config.ProviderByName(cfg, prov)
 	if p == nil {
 		return fmt.Errorf("provider %q not found", prov)
 	}
-	pp := *p
-	ids, err := connect.ListModelsForProviderAll(ctx, cfg, &pp)
+	ids, err := catalog.Models(ctx, cfg, p)
 	if err != nil {
 		return err
 	}
@@ -184,7 +174,7 @@ func (c *slashModelPickerCtx) maxIndex() int {
 }
 
 func (c *slashModelPickerCtx) applyProviderFilter(ctx context.Context, prov string) error {
-	if err := c.loadProviderCatalog(ctx, c.d.Cfg, prov, true); err != nil {
+	if err := c.loadProviderCatalog(ctx, c.d.Cfg, prov); err != nil {
 		return err
 	}
 	c.filterProv = prov

@@ -1,7 +1,6 @@
 package agentruntime
 
 import (
-	helperinstall "github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 
@@ -108,7 +107,7 @@ type Runtime struct {
 	updateChecked  bool
 	updateNotice   *updater.Notice
 	updateCheckErr error
-	helperUpdate   *helperinstall.Status
+	helperUpdate   string
 
 	pendingUpdateTag string
 

@@ -17,17 +17,6 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsapi"
 )
 
-func listAnthropicModels(p *config.Provider, bearer string) ([]string, error) {
-	if p == nil {
-		return nil, fmt.Errorf("provider is nil")
-	}
-	ids, err := modelsapi.ListAnthropic(p.BaseURL, bearer)
-	if err != nil {
-		return nil, err
-	}
-	return modelsapi.PickAnthropicFlagshipModels(ids), nil
-}
-
 func listChatGPTSubModels(ctx context.Context, cfg *config.Root, p *config.Provider) ([]string, error) {
 	bearer, err := config.ResolveProviderBearer(ctx, cfg, p)
 	if err != nil {
@@ -143,52 +132,16 @@ func CursorThinkingLevelModels() []string {
 	return cursorauth.ThinkingLevelIDs()
 }
 
-func ListModelsForProvider(ctx context.Context, cfg *config.Root, p *config.Provider) ([]string, error) {
-	if p.IsClaudeSub() {
-		ids, err := listClaudeSubModels(ctx, cfg, p)
-		if err != nil {
-			return nil, err
-		}
-		return modelsapi.PickAnthropicFlagshipModels(ids), nil
+// FlagshipModels picks the main models of a provider out of its full list.
+func FlagshipModels(p *config.Provider, ids []string) []string {
+	switch {
+	case p.IsClaudeSub() || p.IsAnthropic():
+		return modelsapi.PickAnthropicFlagshipModels(ids)
+	case p.IsCursorAPI():
+		return cursorint.FilterModelIDs(ids)
+	default:
+		return ids
 	}
-	if p.EffectiveAuthKind() == config.AuthKindOAuthChatGPT {
-		return listChatGPTSubModels(ctx, cfg, p)
-	}
-	if p.IsCursorSub() {
-		ids, err := listCursorSubModels(ctx, cfg, p)
-		if err != nil {
-			return cursorauth.DefaultModelIDs(), nil
-		}
-		return ids, nil
-	}
-	if p.IsAnthropic() {
-		bearer, err := config.ResolveProviderBearer(ctx, cfg, p)
-		if err != nil {
-			return nil, err
-		}
-		return listAnthropicModels(p, bearer)
-	}
-	if p.IsCursorAPI() {
-		cwd, _ := os.Getwd()
-		if err := cursorint.EnsureSidecarIfConfigured(ctx, cfg, cwd, nil); err != nil {
-			return nil, err
-		}
-	}
-	bearer, err := config.ResolveProviderBearer(ctx, cfg, p)
-	if err != nil {
-		return nil, err
-	}
-	ids, err := modelsapi.ListWithOpts(p.BaseURL, bearer, modelsapi.ListOpts{Context: ctx})
-	if err != nil {
-		if p.IsCursorAPI() {
-			return cursorint.DefaultModelIDs(), nil
-		}
-		return nil, err
-	}
-	if p.IsCursorAPI() {
-		return cursorint.FilterModelIDs(ids), nil
-	}
-	return ids, err
 }
 
 func ListModelsForProviderAll(ctx context.Context, cfg *config.Root, p *config.Provider) ([]string, error) {

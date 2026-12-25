@@ -9,7 +9,9 @@ Documents how the `solomon` binary boots, branches on subcommands, and construct
 | Package / file | Responsibility |
 |----------------|----------------|
 | `cmd/solomon/main.go` | Entry: logging, CLI branches, daemon-backed TUI client |
-| `cmd/solomon/exec.go` | `exec` / `temp exec`, `--json` / `--jsonl`, headless config |
+| `cmd/solomon/exec.go` | `exec` / `temp exec` client: flags, credentials of the caller, exit code |
+| `internal/daemon/` | Client side of the daemon: state, discovery, start on demand, HTTP and WebSocket calls |
+| `internal/daemon/console/` | Protocol and terminal side of commands that run in the daemon (`exec`, `add`, `remove`) |
 | `cmd/solomon/server/` | Detached local server lifecycle (`start`/`status`/`stop`/`restart`/`logs`) |
 | `internal/server/` | Local HTTP host: health, Vite proxy, process lifecycle |
 | `internal/agent/cievents` | CI event schema, JSONL/collector sinks, exit codes |
@@ -27,7 +29,8 @@ Documents how the `solomon` binary boots, branches on subcommands, and construct
 | Function | File | Behavior |
 |----------|------|----------|
 | `main` | `cmd/solomon/main.go` | Init logging; maintenance commands; early `exec` path; daemon-backed interactive TUI |
-| `runExecCLI` | `cmd/solomon/exec.go` | One-shot exec with optional machine output |
+| `runExecCLI` | `cmd/solomon/exec.go` | Send the prompt to the daemon and print its events |
+| `daemon.Ensure` | `internal/daemon/client.go` | Find the running daemon or start it |
 | `config.ResolveExecConfig` | `internal/config/exec_resolve.go` | Headless credentials for `--json`/`--jsonl` |
 | `prompt.InstallTemplates` | `internal/prompt/install.go` | SHA review + sync before writing `prompts/templates/` (`make install`) |
 | `paths.PromptTemplatesDir` | `internal/paths/paths.go` | `~/.solomon/prompts/templates/` |
@@ -71,9 +74,10 @@ Before initial setup, `main` handles:
 
 - `solomon server ...` → detached local server lifecycle; does not load provider configuration
 - `solomon debug profile` → captures daemon profiles; see [Profiling](../development/profiling.md)
-- `solomon add ...` → `commands.Add` with `project.Resolve` deps
-- `solomon remove skill <name>` → `commands.Remove`
-- `solomon exec` / `solomon temp exec` → `runExecCLI` (human or `--json` / `--jsonl`; readline skipped in machine mode; **no** `StartupTemplates` — use interactive REPL to accept template edits)
+- `solomon add ...`, `solomon remove skill <name>` → run in the daemon over the `/__solomon/console` WebSocket; questions appear in the terminal
+- `solomon exec` / `solomon temp exec` → `runExecCLI`, same WebSocket (human or `--json` / `--jsonl`; readline skipped in machine mode; **no** `StartupTemplates` — use interactive REPL to accept template edits)
+- `solomon acp` → relays stdio to the ACP server in the daemon
+- `solomon upgrade` → the daemon checks for the release and reserves the update; the command starts the coordinator, which stops the daemon
 
 After initial setup on the **interactive REPL path** (the daemon-launched
 `--daemon-tui` child), `prompt.StartupTemplates` runs before the session loop:
@@ -94,7 +98,7 @@ After runtime construction (REPL path only):
 
 ## Extension points
 
-- New global CLI subcommands: add branch in `main` before REPL setup (mirror `add`/`remove` pattern with `commands.Deps`).
+- New global CLI subcommands: implement the behavior in `internal/server` and add a branch in `main` that calls it through `internal/daemon` (mirror `add`/`remove`).
 - Boot-time defaults: `NewRuntime` and `config.Root` fields.
 
 ## Related code

@@ -44,7 +44,7 @@ func (r *Runtime) Run(ctx context.Context) error {
 	helperChecked := make(chan struct{})
 	go func() {
 		defer close(helperChecked)
-		_, _ = r.refreshHelperCheck(ctx)
+		_, _ = r.refreshHelperCheck(ctx, false)
 	}()
 	notice, _ := r.refreshUpdateCheck(ctx, false)
 	<-helperChecked
@@ -54,7 +54,7 @@ func (r *Runtime) Run(ctx context.Context) error {
 	}
 	repl.PrintWelcomeBanner(r.Out, r.Cfg, r.Model, r.ProjHex, r.ProjRoot, r.ReplShellFirst, r.bannerNotice(bannerNotice))
 	if tag, ok := r.tryAutoUpdateInstall(ctx); ok {
-		r.exitForUpdateRestart(fmt.Sprintf("autoupdate: installing %s...", tag), tag)
+		r.exitForUpdateRestart(ctx, fmt.Sprintf("autoupdate: installing %s...", tag), tag)
 		return nil
 	}
 	r.tryAutoHelperUpdate(ctx)
@@ -87,7 +87,7 @@ func (r *Runtime) Run(ctx context.Context) error {
 		if tag != "" {
 			lead = fmt.Sprintf("Installing %s...", tag)
 		}
-		r.exitForUpdateRestart(lead, tag)
+		r.exitForUpdateRestart(ctx, lead, tag)
 		return nil
 	}
 	return err

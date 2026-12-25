@@ -14,12 +14,12 @@ import (
 	"github.com/gofrs/flock"
 )
 
-// ensureDaemon starts the daemon with starter unless one runs or served says
-// it could not use the vault. Commands started together start one daemon.
-func ensureDaemon(ctx context.Context, served func(context.Context) bool, starter daemonStarter) error {
+// ensureDaemon starts the daemon with starter unless one runs. Commands started
+// together start one daemon. It prints nothing: programs read their output.
+func ensureDaemon(ctx context.Context, starter daemonStarter) error {
 	// What was read while the daemon was off must not outlive its start.
 	defer serverruntime.ForgetDaemonState()
-	if _, err := serverruntime.LoadRunningState(ctx); err == nil || !served(ctx) {
+	if _, err := serverruntime.LoadRunningState(ctx); err == nil {
 		return nil
 	}
 	home, err := paths.SolomonHome()
@@ -39,7 +39,9 @@ func ensureDaemon(ctx context.Context, served func(context.Context) bool, starte
 	if _, err := serverruntime.LoadRunningState(ctx); err == nil {
 		return nil
 	}
-	_, err = launchDaemon(configuredRun(), starter)
+	// In its home the daemon does not keep the directory of the command in use
+	// and does not read the .env file of a project.
+	_, err = launchDaemon(configuredRun(), home, starter)
 	if err != nil {
 		// solomon server start or the terminal may have been faster.
 		if _, running := serverruntime.LoadRunningState(ctx); running == nil {
@@ -50,7 +52,7 @@ func ensureDaemon(ctx context.Context, served func(context.Context) bool, starte
 }
 
 func EnsureDaemon(ctx context.Context) error {
-	return ensureDaemon(ctx, func(context.Context) bool { return true }, startDaemon)
+	return ensureDaemon(ctx, startDaemon)
 }
 
 type startedDaemon struct {
@@ -73,8 +75,9 @@ func configuredRun() []string {
 }
 
 // startDirect starts the daemon as a detached child of this command.
-func startDirect(executable string, args []string, logFile *os.File) (startedDaemon, error) {
+func startDirect(executable string, args []string, directory string, logFile *os.File) (startedDaemon, error) {
 	cmd := childproc.Command(executable, args...)
+	cmd.Dir = directory
 	cmd.Stdin = nil
 	cmd.Stdout = logFile
 	cmd.Stderr = logFile

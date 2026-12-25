@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -25,6 +26,7 @@ type apiActiveAgentNode struct {
 	SubagentDepth    int                  `json:"subagentDepth,omitempty"`
 	ParentSubchatID  string               `json:"parentSubchatId,omitempty"`
 	Model            string               `json:"model,omitempty"`
+	Provider         string               `json:"provider,omitempty"`
 	Reasoning        string               `json:"reasoning,omitempty"`
 	Fast             *bool                `json:"fast,omitempty"`
 	Intent           string               `json:"intent,omitempty"`
@@ -371,7 +373,7 @@ func enrichActiveAgent(node *apiActiveAgentNode) {
 	}
 	if node.Kind == "subagent" {
 		if sub, err := chatstore.FindSubSessionByID(node.ProjectID, node.ID); err == nil && sub != nil {
-			node.Model, node.Reasoning, node.Fast = sub.RoleModel, sub.ReasoningEffort, sub.FastMode
+			node.Model, node.Provider, node.Reasoning, node.Fast = sub.RoleModel, cmp.Or(sub.RoleProvider, sub.Provider), sub.ReasoningEffort, sub.FastMode
 			messages = sub.Messages
 		}
 	} else if sess, err := chatstore.ReadSession(node.ProjectID, node.ID); err == nil && sess != nil {

@@ -9,20 +9,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon/release"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 )
 
-type updateStatus struct {
-	Downloaded int64  `json:"downloaded"`
-	Total      int64  `json:"total"`
-	Current    string `json:"current"`
-	Latest     string `json:"latest,omitempty"`
-	Phase      string `json:"phase"`
-	Error      string `json:"error,omitempty"`
-	Notice     string `json:"notice,omitempty"`
-	// Helper names the solomonh release installed with this update.
-	Helper string `json:"helper,omitempty"`
-}
+type updateStatus = release.Update
 
 type updateAPI struct {
 	mu             sync.Mutex
@@ -33,6 +24,7 @@ type updateAPI struct {
 	closed         bool
 	staged, target string
 	check          func(context.Context) updater.CheckResult
+	replace        func(context.Context) updater.CheckResult
 	prepare        func(context.Context, string, io.Writer) (string, string, error)
 	launch         func(string, string, string) error
 	// helper, when set, is updated together with Solomon.
@@ -51,6 +43,7 @@ func newUpdateAPI(ctx context.Context, build State) *updateAPI {
 			// newer than the build baseline; installation remains explicit.
 			return updater.CheckForNewerRelease(ctx, build.Version)
 		},
+		replace: func(ctx context.Context) updater.CheckResult { return updater.Check(ctx, build.Version) },
 		prepare: updater.PrepareInstall, launch: updater.LaunchPreparedUpdate,
 	}
 }
@@ -71,40 +64,60 @@ func (a *updateAPI) close() {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.closed = true
-	if a.status.Phase != "restarting" && a.staged != "" {
+	if a.status.Phase != "restarting" {
+		a.discardStaged()
+	}
+}
+
+func (a *updateAPI) discardStaged() {
+	if a.staged != "" {
 		_ = os.Remove(a.staged)
 		_ = os.Remove(a.staged + ".error")
 	}
+	a.staged, a.target = "", ""
+}
+
+func (a *updateAPI) collectFailure() {
+	if a.status.Phase != "restarting" {
+		return
+	}
+	if message, err := os.ReadFile(a.staged + ".error"); err == nil {
+		a.status.Phase, a.status.Error = "available", string(message)
+		a.discardStaged()
+		a.checked = time.Now()
+	}
+}
+
+func (a *updateAPI) startDownload() {
+	a.status.Phase, a.status.Error = "downloading", ""
+	a.status.Downloaded, a.status.Total = 0, 0
+	go a.download(a.status.Latest)
 }
 
 func (a *updateAPI) handle(w http.ResponseWriter, r *http.Request) {
 	if !updateRequestAllowed(w, r) {
 		return
 	}
+	var request release.Action
+	if r.Method == http.MethodPost {
+		if err := decodeJSONBody(w, r, &request, 1024); err != nil {
+			writeAPIError(w, http.StatusBadRequest, err)
+			return
+		}
+		if request.Action == "check" {
+			writeJSON(w, http.StatusOK, a.checkNow(r.Context(), request.Explicit))
+			return
+		}
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if r.Method == http.MethodGet {
-		if a.status.Phase == "restarting" {
-			if message, err := os.ReadFile(a.staged + ".error"); err == nil {
-				a.status.Phase, a.status.Error = "available", string(message)
-				_ = os.Remove(a.staged)
-				_ = os.Remove(a.staged + ".error")
-				a.staged, a.target = "", ""
-				a.checked = time.Now()
-			}
-		}
+		a.collectFailure()
 		if (a.status.Phase == "idle" || a.status.Phase == "available") && time.Since(a.checked) >= 5*time.Minute && time.Now().After(a.retryAt) {
 			a.status.Phase = "checking"
 			go a.refresh()
 		}
 		writeJSON(w, http.StatusOK, a.status)
-		return
-	}
-	var request struct {
-		Action string `json:"action"`
-	}
-	if err := decodeJSONBody(w, r, &request, 1024); err != nil {
-		writeAPIError(w, http.StatusBadRequest, err)
 		return
 	}
 	switch request.Action {
@@ -113,15 +126,13 @@ func (a *updateAPI) handle(w http.ResponseWriter, r *http.Request) {
 			writeAPIError(w, http.StatusConflict, errors.New("no update available to download"))
 			return
 		}
-		a.status.Phase, a.status.Error = "downloading", ""
-		a.status.Downloaded, a.status.Total = 0, 0
-		go a.download(a.status.Latest)
+		a.startDownload()
 	case "install":
 		if a.status.Phase != "ready" {
 			writeAPIError(w, http.StatusConflict, errors.New("update is not ready to install"))
 			return
 		}
-		if a.helper != nil && a.helper.ready() {
+		if !request.WithoutHelper && a.helper != nil && a.helper.ready() {
 			// The system authorization can take minutes.
 			a.status.Phase, a.status.Error = "installing", ""
 			go a.installWithHelper()
@@ -140,20 +151,65 @@ func (a *updateAPI) handle(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, a.status)
 }
 
-func (a *updateAPI) refresh() {
-	result := a.check(a.ctx)
+// checkNow answers with the result of a new check, unless an update is already
+// being downloaded or installed.
+func (a *updateAPI) checkNow(ctx context.Context, explicit bool) updateStatus {
+	a.mu.Lock()
+	for a.status.Phase == release.PhaseChecking && ctx.Err() == nil {
+		a.mu.Unlock()
+		select {
+		case <-ctx.Done():
+		case <-time.After(50 * time.Millisecond):
+		}
+		a.mu.Lock()
+	}
+	a.collectFailure()
+	switch a.status.Phase {
+	case release.PhaseIdle, release.PhaseAvailable, release.PhaseReady:
+	default:
+		defer a.mu.Unlock()
+		return a.status
+	}
+	a.status.Phase = release.PhaseChecking
+	a.mu.Unlock()
+	check := a.check
+	if explicit {
+		check = a.replace
+	}
+	err := a.refreshWith(check)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	status := a.status
+	if err != nil {
+		status.CheckError = err.Error()
+	}
+	return status
+}
+
+func (a *updateAPI) refresh() { _ = a.refreshWith(a.check) }
+
+func (a *updateAPI) refreshWith(check func(context.Context) updater.CheckResult) error {
+	result := check(a.ctx)
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.checked = time.Now()
 	a.status.Phase = "idle"
+	if a.staged != "" {
+		if result.Err != nil || (result.Newer && result.LatestTag == a.status.Latest) {
+			a.status.Phase = release.PhaseReady
+			return result.Err
+		}
+		a.discardStaged()
+	}
 	if result.Err != nil {
 		a.retryAt, _ = updater.RateLimitedUntil(result.Err)
-		return
+		return result.Err
 	}
 	a.status.Latest = result.LatestTag
 	if result.Newer {
 		a.status.Phase = "available"
 	}
+	return nil
 }
 
 func (a *updateAPI) download(tag string) {

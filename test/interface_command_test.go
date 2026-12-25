@@ -4,13 +4,23 @@ import (
 	"bytes"
 	"fmt"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkpolicy"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
 
 func TestInterfaceCommand(t *testing.T) {
 	setSolomonHome(t, t.TempDir())
+	mux := http.NewServeMux()
+	mux.HandleFunc("/__solomon/network-interfaces", server.HandleNetworkInterfaces)
+	local := httptest.NewServer(mux)
+	defer local.Close()
+	daemon.SetForTest(local.URL)
+	t.Cleanup(func() { daemon.SetForTest("") })
 	var out bytes.Buffer
 	deps := commands.Deps{Out: &out}
 	if matched, err := commands.DispatchBuiltinSlash(deps, []string{"/interface"}, "interface"); !matched || err != nil {

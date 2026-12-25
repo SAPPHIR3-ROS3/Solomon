@@ -2,21 +2,18 @@ package test
 
 import (
 	"bytes"
-	"encoding/json"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
 
 func TestAgentsGlobalTree(t *testing.T) {
 	t.Setenv("TERM", "dumb")
-	home := t.TempDir()
-	setSolomonHome(t, home)
+	setSolomonHome(t, t.TempDir())
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/__solomon/active-agents" {
 			t.Errorf("path = %s", r.URL.Path)
@@ -24,17 +21,8 @@ func TestAgentsGlobalTree(t *testing.T) {
 		_, _ = w.Write([]byte(`{"projects":[{"name":"other-project","agents":[{"id":"root","model":"model-a","reasoning":"high","fast":true,"intent":"Inspect code","children":[{"id":"child","model":"model-b","reasoning":"low","fast":false,"intent":"Run tests"}]}]}]}`))
 	}))
 	defer server.Close()
-	directory := filepath.Join(home, "run", "server")
-	if err := os.MkdirAll(directory, 0700); err != nil {
-		t.Fatal(err)
-	}
-	state, err := json.Marshal(map[string]string{"url": server.URL})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(directory, "state.json"), state, 0600); err != nil {
-		t.Fatal(err)
-	}
+	daemon.SetForTest(server.URL)
+	t.Cleanup(func() { daemon.SetForTest("") })
 	var out bytes.Buffer
 	if err := commands.Agents(commands.Deps{Out: &out, ProjRoot: "unrelated"}); err != nil {
 		t.Fatal(err)

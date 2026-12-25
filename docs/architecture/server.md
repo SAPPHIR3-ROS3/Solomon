@@ -12,7 +12,7 @@ The `solomon server` process is a user-scoped, detached local service. It can be
 
 In addition to `GET /health`, the server exposes the project, chat, customization,
 model and terminal APIs below. A chat run constructs the same
-`internal/agent/runtime.Runtime` used by `solomon exec --json`; the GUI receives
+`internal/agent/runtime.Runtime` used by `solomon exec --json`, which also runs in the daemon; the GUI receives
 its machine events over an SSE stream and reads the persisted session for the
 final snapshot. The run belongs to the daemon, not to an individual HTTP
 connection: a browser reload only closes its SSE subscription, and a later
@@ -54,6 +54,9 @@ Customization, model and terminal routes are also daemon-owned:
 | `GET /__solomon/terminal?path=...` (WebSocket upgrade) | Attach to a daemon-owned shell PTY with replay and resize. Add `mode=tui` for the Solomon REPL. |
 | `POST /__solomon/language-query` | Query a language server for a Solomon process outside the daemon. Served only to local processes of the same user; see [Language server](native-tools.md#language-server). |
 | `POST /__solomon/language?project=<id>` | Run one `languageServer` operation (definition, references, rename and the others) for the GUI editor or a terminal client; see [Editor and terminal access](native-tools.md#editor-and-terminal-access). |
+| `GET /__solomon/console` (WebSocket upgrade) | Run `exec`, `add` or `remove` for a terminal client: events, output and questions go to the terminal, answers and Ctrl+C come back. Served only to local processes of the same user. |
+| `GET /__solomon/acp` (WebSocket upgrade) | ACP server (`internal/server/editor`) behind `solomon acp`. Served only to local processes of the same user. |
+| `GET/POST /__solomon/update`, `GET/POST /__solomon/helper-update` | Update state and actions for the GUI, `solomon upgrade` and the terminal interface. Only the daemon looks for releases. |
 | `GET /__solomon/pprof/<kind>` | Capture a pprof profile. Served only to the local host; see [Profiling](../development/profiling.md). |
 
 The browser and Wails GUI use these same daemon routes. The daemon owns every

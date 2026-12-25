@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/catalog"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"net/http"
 )
@@ -27,6 +28,6 @@ func (a *modelAPI) handleDisconnectProvider(w http.ResponseWriter, r *http.Reque
 		writeAPIError(w, http.StatusBadRequest, err)
 		return
 	}
-	a.invalidate()
+	catalog.Invalidate()
 	writeJSON(w, http.StatusOK, map[string]bool{"removed": true})
 }

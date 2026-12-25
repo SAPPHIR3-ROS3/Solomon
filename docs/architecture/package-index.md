@@ -30,8 +30,14 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `cmd/solomonh/vaultsvc/machosign/` | Ad-hoc signature with the hardened runtime for the macOS daemon copy | [Vault](vault.md#hardening) |
 | `cmd/solomonh/service/` | Runs and installs the system service of the helper: Windows service, systemd unit, OpenRC script, start on request, launchd daemon | [Vault](vault.md) |
 | `internal/acp/` | ACP transport, session lifecycle, model configuration and client integration | [ACP integration](../user-guide/acp.md) |
+| `internal/acp/bridge/` | `solomon acp`: relays stdio to the daemon and resumes sessions after it restarts | [ACP integration](../user-guide/acp.md) |
+| `internal/catalog/` | Model catalog of the configured providers, discovered and cached by the daemon | [LLM layer](llm-layer.md) |
+| `internal/daemon/` | Client side of the daemon: state, discovery, start on demand, calls | [Local server](server.md) |
+| `internal/daemon/console/` | Commands that run in the daemon and print in a terminal | [Startup and CLI](startup-and-cli.md) |
+| `internal/daemon/release/` | Update state and actions of the daemon, for terminal clients | [Local server](server.md) |
 | `internal/modelreasoning/` | Automatic provider reasoning capability decoding and model-scoped metadata cache | [ACP integration](../user-guide/acp.md) |
 | `internal/server/` | Local HTTP host: health, Vite reverse proxy, process lifecycle | [Local server](server.md) |
+| `internal/server/editor/` | ACP server hosted by the daemon: sessions, prompts, permissions | [ACP integration](../user-guide/acp.md) |
 | `internal/server/customization/` | Customization HTTP APIs for rules, skills, models, and agents | [Local server](server.md) |
 | `internal/server/httpx/` | Shared HTTP request decoding and response helpers | [Local server](server.md) |
 | `internal/server/quota/` | Provider quota parsing and reset APIs | [Local server](server.md) |
@@ -171,7 +177,6 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/modelsapi/` | List models from provider API | [Supporting packages](supporting-packages.md) |
 | `internal/networkhttp/` | Refresh HTTP connection pools when system routes change and before retries | [Supporting packages](supporting-packages.md) |
 | `internal/networkpolicy/` | Persist interface selection, identify network devices, and control Solomon access through interfaces and Tailscale MagicDNS | [Interface and terminal](../user-guide/interface-and-terminal.md) |
-| `internal/modelcatalogcache/` | Persistent cache for provider model catalog lookups | [Supporting packages](supporting-packages.md) |
 | `internal/modelsdev/` | Development model catalog source and normalization | [Supporting packages](supporting-packages.md) |
 | `internal/logo/` | ASCII banner | [Supporting packages](supporting-packages.md) |
 | `internal/auth/anthropic/claude/` | Claude Sub OAuth, token refresh, shared SDK client and Claude Code version lookup/cache | [LLM layer](llm-layer.md) |
@@ -296,7 +301,6 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/profiling/` | Support |
 | `internal/support/` | Support |
 | `internal/support/launcher/` | Support |
-| `internal/modelcatalogcache/` | Support |
 | `internal/modelsapi/` | Support |
 | `internal/modelsdev/` | Support |
 | `internal/pathglob/` | Feature |
@@ -315,6 +319,12 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/roles/scoring/` | Feature |
 | `internal/search/` | Feature |
 | `internal/server/` | Core |
+| `internal/server/editor/` | Integration |
+| `internal/acp/bridge/` | Integration |
+| `internal/catalog/` | Core |
+| `internal/daemon/` | Core |
+| `internal/daemon/console/` | Core |
+| `internal/daemon/release/` | Core |
 | `internal/sandbox/compile/` | Feature |
 | `internal/sandbox/host/` | Feature |
 | `internal/sandbox/ipc/` | Feature |

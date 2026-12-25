@@ -1,20 +1,14 @@
 package sourcebuild
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
-	"net/url"
-	"os"
-	"path/filepath"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
 )
 
 // ErrDaemonUnavailable reports that no local daemon answered the request.
@@ -24,8 +18,7 @@ var ErrDaemonUnavailable = errors.New("no running Solomon daemon")
 // coordinator, so the request also works from inside a Solomon terminal.
 // An empty Root reuses the last rebuilt checkout.
 func Request(ctx context.Context, options Options) (Status, error) {
-	body, _ := json.Marshal(map[string]any{"directory": options.Root, "wait_idle": options.WaitIdle, "trigger": options.Trigger})
-	return daemonRequest(ctx, http.MethodPost, body)
+	return daemonRequest(ctx, http.MethodPost, map[string]any{"directory": options.Root, "wait_idle": options.WaitIdle, "trigger": options.Trigger})
 }
 
 // Start requests a rebuild from the daemon and launches the coordinator
@@ -53,59 +46,28 @@ func RequestStatus(ctx context.Context) (Status, error) {
 	return daemonRequest(ctx, http.MethodGet, nil)
 }
 
-func daemonRequest(ctx context.Context, method string, body []byte) (Status, error) {
-	home, err := paths.SolomonHome()
-	if err != nil {
-		return Status{}, err
-	}
-	data, err := os.ReadFile(filepath.Join(home, "run", "server", "state.json"))
-	if err != nil {
-		return Status{}, fmt.Errorf("%w: %v", ErrDaemonUnavailable, err)
-	}
-	var state struct {
-		URL string `json:"url"`
-	}
-	if err := json.Unmarshal(data, &state); err != nil {
-		return Status{}, fmt.Errorf("%w: %v", ErrDaemonUnavailable, err)
-	}
-	address, err := url.Parse(state.URL)
-	if err != nil || address.Scheme != "http" || address.Hostname() != "127.0.0.1" || address.User != nil {
-		return Status{}, fmt.Errorf("%w: invalid local daemon address", ErrDaemonUnavailable)
-	}
-	request, err := http.NewRequestWithContext(ctx, method, state.URL+"/__solomon/rebuild", bytes.NewReader(body))
-	if err != nil {
-		return Status{}, err
-	}
-	request.Header.Set("Content-Type", "application/json")
-	client := &http.Client{Transport: networkhttp.NewDefaultTransport(), Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	response, err := client.Do(request)
-	if err != nil {
-		return Status{}, fmt.Errorf("%w: %v", ErrDaemonUnavailable, err)
-	}
-	defer response.Body.Close()
-	data, err = io.ReadAll(io.LimitReader(response.Body, 256<<10))
-	if err != nil {
-		return Status{}, err
-	}
+func daemonRequest(ctx context.Context, method string, body any) (Status, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
 	var status Status
-	decodeErr := json.Unmarshal(data, &status)
-	if response.StatusCode < 300 && (decodeErr != nil || status.Phase == "") {
+	err := daemon.JSON(ctx, method, "/__solomon/rebuild", body, &status)
+	var refusal *daemon.Refusal
+	switch {
+	case errors.As(err, &refusal):
+		decodeErr := json.Unmarshal(refusal.Body, &status)
+		switch {
+		case refusal.Status == http.StatusNotFound || refusal.Status == http.StatusMethodNotAllowed:
+			// A daemon installed before source rebuilds existed.
+			return Status{}, fmt.Errorf("%w: the running daemon does not support rebuilds", ErrDaemonUnavailable)
+		case refusal.Status == http.StatusConflict && decodeErr == nil:
+			return status, ErrRunning
+		}
+		return Status{}, fmt.Errorf("rebuild request: %w", err)
+	case err != nil:
+		return Status{}, fmt.Errorf("%w: %v", ErrDaemonUnavailable, err)
+	case status.Phase == "":
 		// An older daemon may answer unknown routes with its web interface.
 		return Status{}, fmt.Errorf("%w: the running daemon does not support rebuilds", ErrDaemonUnavailable)
-	}
-	if response.StatusCode == http.StatusNotFound || response.StatusCode == http.StatusMethodNotAllowed {
-		// A daemon installed before source rebuilds existed.
-		return Status{}, fmt.Errorf("%w: the running daemon does not support rebuilds", ErrDaemonUnavailable)
-	}
-	if response.StatusCode == http.StatusConflict {
-		return status, ErrRunning
-	}
-	if response.StatusCode >= 300 {
-		message := status.Error
-		if message == "" {
-			message = string(bytes.TrimSpace(data))
-		}
-		return Status{}, fmt.Errorf("rebuild request: %s: %s", response.Status, message)
 	}
 	return status, nil
 }

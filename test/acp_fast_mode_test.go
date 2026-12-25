@@ -169,7 +169,7 @@ func TestModelFastModeUpdatePreservesOtherPreferences(t *testing.T) {
 
 func TestACPBinaryFastModePersists(t *testing.T) {
 	binary := acpBinary(t)
-	home, cwd := t.TempDir(), t.TempDir()
+	home, cwd := cliHome(t), t.TempDir()
 	files := map[string]string{
 		"mcp.json": `{"mcpServers":{}}`,
 		"config.toml": "[current]\nprovider = \"Cursor Sub\"\nmodel = \"test-model\"\n\n[providers.\"Cursor Sub\"]\nbase_url = \"https://api2.cursor.sh\"\n" +

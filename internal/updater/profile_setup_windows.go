@@ -12,7 +12,8 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 )
 
-func runWindowsProfileSetup(ctx context.Context, progress io.Writer) error {
+// UpdateShellProfile refreshes the PowerShell functions the installer added.
+func UpdateShellProfile(ctx context.Context, progress io.Writer) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -53,18 +54,4 @@ func runWindowsProfileSetup(ctx context.Context, progress io.Writer) error {
 		fmt.Fprintln(progress, "PowerShell profile updated.")
 	}
 	return nil
-}
-
-func windowsProfileSetupScriptLines() string {
-	return fmt.Sprintf(`Write-Host 'Updating PowerShell profile...'
-$setupScript = [System.IO.Path]::ChangeExtension([System.IO.Path]::GetTempFileName(), '.ps1')
-try {
-  Invoke-WebRequest -Uri '%s' -OutFile $setupScript -UseBasicParsing
-  & $setupScript -ProfileOnly
-} catch {
-  Write-Warning "PowerShell profile update failed: $_"
-} finally {
-  Remove-Item -Force $setupScript -ErrorAction SilentlyContinue
-}
-`, psQuote(installPS1RawURL))
 }

@@ -324,26 +324,13 @@ func (s *Server) handle(ctx context.Context, r request) {
 	}
 }
 
-var execution = make(chan struct{}, 1)
-
 func (s *Server) withRunner(lifetime, ctx context.Context, v *session, fn func() error) error {
-	select {
-	case execution <- struct{}{}:
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-	defer func() { <-execution }()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	cwd, err := os.Getwd()
-	if err != nil {
-		return err
+	if info, err := os.Stat(v.cwd); err != nil || !info.IsDir() {
+		return fmt.Errorf("the session directory is not available: %s", v.cwd)
 	}
-	if err = os.Chdir(v.cwd); err != nil {
-		return err
-	}
-	defer os.Chdir(cwd)
 	if v.runner == nil {
 		resources, cancel := context.WithCancel(lifetime)
 		stopSetup := context.AfterFunc(ctx, cancel)

@@ -100,7 +100,7 @@ Checkpoints: [Checkpoints](checkpoints.md). Instructions: [Project instructions]
 |------|-------------|
 | [`ci_run.go`](../../internal/agent/runtime/ci_run.go) | `runPromptOnceCI`, `ciEmit`, `streamOptsCI`, exit metadata |
 
-Active when `Runtime.EventSink` is set (`solomon exec --json` / `--jsonl`). Schema: [`internal/agent/cievents/`](../../internal/agent/cievents/). User guide: [Machine output](../user-guide/usage-and-commands.md#machine-readable-output---json---jsonl).
+Active when `Runtime.EventSink` is set (`solomon exec --json` / `--jsonl`, run by the daemon in [`one_shot.go`](../../internal/server/one_shot.go)). Schema: [`internal/agent/cievents/`](../../internal/agent/cievents/). User guide: [Machine output](../user-guide/usage-and-commands.md#machine-readable-output---json---jsonl).
 
 ## Cursor integration (runtime hooks)
 

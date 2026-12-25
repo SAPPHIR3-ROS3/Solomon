@@ -87,20 +87,41 @@ func syntheticExecConfig(baseURL, apiKey, model string) (*Root, *Provider, error
 	return cfg, ProviderByName(cfg, ciProviderName), nil
 }
 
-func ResolveExecConfig(existing *Root, opts ExecResolveOpts) (*Root, *Provider, error) {
+// ExecProvider is a provider given through the environment of a command.
+type ExecProvider struct {
+	BaseURL string `json:"base_url"`
+	APIKey  string `json:"api_key"`
+	Model   string `json:"model"`
+}
+
+func ReadExecProvider(envFile string) (*ExecProvider, error) {
+	if envFile != "" {
+		if err := loadEnvFile(envFile); err != nil {
+			return nil, fmt.Errorf("env-file: %w", err)
+		}
+	}
+	baseURL, apiKey, model, ok := credsFromEnv()
+	if !ok {
+		return nil, errors.New("missing OPENAI_BASE_URL, OPENAI_API_KEY, and MODEL_ID (config.toml incomplete and env/env-file not set)")
+	}
+	return &ExecProvider{BaseURL: baseURL, APIKey: apiKey, Model: model}, nil
+}
+
+// ExecConfig returns the saved configuration, or one made of the provider that
+// read returns when the saved one is incomplete.
+func ExecConfig(existing *Root, read func() (*ExecProvider, error)) (*Root, *Provider, error) {
 	if existing != nil {
 		if p, ok := tomlExecReady(existing); ok {
 			return existing, p, nil
 		}
 	}
-	if opts.EnvFile != "" {
-		if err := loadEnvFile(opts.EnvFile); err != nil {
-			return nil, nil, fmt.Errorf("env-file: %w", err)
-		}
+	provider, err := read()
+	if err != nil {
+		return nil, nil, err
 	}
-	baseURL, apiKey, model, ok := credsFromEnv()
-	if !ok {
-		return nil, nil, errors.New("missing OPENAI_BASE_URL, OPENAI_API_KEY, and MODEL_ID (config.toml incomplete and env/env-file not set)")
-	}
-	return syntheticExecConfig(baseURL, apiKey, model)
+	return syntheticExecConfig(provider.BaseURL, provider.APIKey, provider.Model)
+}
+
+func ResolveExecConfig(existing *Root, opts ExecResolveOpts) (*Root, *Provider, error) {
+	return ExecConfig(existing, func() (*ExecProvider, error) { return ReadExecProvider(opts.EnvFile) })
 }

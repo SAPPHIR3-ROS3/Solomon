@@ -1,25 +1,19 @@
-package main
+package editor
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands/connect"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelreasoning"
-	"os"
-	"path/filepath"
 	"strings"
-	"unicode/utf8"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/acp"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 )
 
-type acpState struct {
+type state struct {
 	Session    *chatstore.Session                     `json:"session"`
 	Provider   string                                 `json:"provider"`
 	Model      string                                 `json:"model"`
@@ -30,7 +24,7 @@ type acpState struct {
 	CostUSD    *float64                               `json:"costUSD,omitempty"`
 }
 
-func (r *acpRunner) StopReason() string {
+func (r *runner) StopReason() string {
 	switch r.runtime.LastFinishReason {
 	case llm.FinishReasonLength:
 		return "max_tokens"
@@ -40,44 +34,44 @@ func (r *acpRunner) StopReason() string {
 		return "end_turn"
 	}
 }
-func (r *acpRunner) Snapshot() (json.RawMessage, error) {
+func (r *runner) Snapshot() (json.RawMessage, error) {
 	sess, err := r.runtime.SnapshotSession()
 	if err != nil {
 		return nil, err
 	}
-	return json.Marshal(acpState{Session: sess, Provider: r.runtime.Prov.Name, Model: r.runtime.Model, Reasoning: r.runtime.Cfg.ReasoningEffort, FastMode: r.runtime.Cfg.FastMode, ModelModes: r.runtime.Cfg.ModelModes, Access: r.access, CostUSD: r.meter.total()})
+	return json.Marshal(state{Session: sess, Provider: r.runtime.Prov.Name, Model: r.runtime.Model, Reasoning: r.runtime.Cfg.ReasoningEffort, FastMode: r.runtime.Cfg.FastMode, ModelModes: r.runtime.Cfg.ModelModes, Access: r.access, CostUSD: r.meter.total()})
 }
-func (r *acpRunner) Restore(data json.RawMessage) error {
+func (r *runner) Restore(data json.RawMessage) error {
 	return r.RestoreContext(context.Background(), data)
 }
-func (r *acpRunner) RestoreContext(ctx context.Context, data json.RawMessage) error {
-	var state acpState
-	if err := json.Unmarshal(data, &state); err != nil {
+func (r *runner) RestoreContext(ctx context.Context, data json.RawMessage) error {
+	var saved state
+	if err := json.Unmarshal(data, &saved); err != nil {
 		return err
 	}
-	if state.Session == nil {
+	if saved.Session == nil {
 		return fmt.Errorf("missing saved conversation")
 	}
-	chatstore.FinishSessionLoad(state.Session)
-	r.runtime.Session = state.Session
-	if state.ModelModes != nil {
-		r.runtime.Cfg.ModelModes = state.ModelModes
+	chatstore.FinishSessionLoad(saved.Session)
+	r.runtime.Session = saved.Session
+	if saved.ModelModes != nil {
+		r.runtime.Cfg.ModelModes = saved.ModelModes
 	}
-	if err := r.Configure(ctx, "model", state.Provider+"/"+state.Model); err != nil {
+	if err := r.Configure(ctx, "model", saved.Provider+"/"+saved.Model); err != nil {
 		return err
 	}
-	r.runtime.Cfg.ReasoningEffort = state.Reasoning
-	if state.FastMode != nil {
-		r.runtime.Cfg.FastMode = state.FastMode
+	r.runtime.Cfg.ReasoningEffort = saved.Reasoning
+	if saved.FastMode != nil {
+		r.runtime.Cfg.FastMode = saved.FastMode
 	}
 	config.RememberCurrentModelMode(r.runtime.Cfg)
-	r.access = state.Access
+	r.access = saved.Access
 	r.applyAccess()
-	r.meter.restore(state.CostUSD)
-	r.plan.name = state.Session.ActivePlanName
+	r.meter.restore(saved.CostUSD)
+	r.plan.name = saved.Session.ActivePlanName
 	return nil
 }
-func (r *acpRunner) Configure(ctx context.Context, key, value string) error {
+func (r *runner) Configure(ctx context.Context, key, value string) error {
 	switch key {
 	case "mode":
 		switch value {
@@ -147,7 +141,7 @@ func (r *acpRunner) Configure(ctx context.Context, key, value string) error {
 			return fmt.Errorf("unknown provider or model")
 		}
 		cfgCopy := *r.runtime.Cfg
-		cfgCopy.ModelModes = cloneACPModelModes(r.runtime.Cfg.ModelModes)
+		cfgCopy.ModelModes = cloneModelModes(r.runtime.Cfg.ModelModes)
 		saved, err := config.LoadOptional()
 		if err != nil {
 			return err
@@ -181,7 +175,7 @@ func (r *acpRunner) Configure(ctx context.Context, key, value string) error {
 		return fmt.Errorf("unknown config option: %s", key)
 	}
 }
-func (r *acpRunner) Configuration() map[string]any {
+func (r *runner) Configuration() map[string]any {
 	current := r.runtime.Prov.Name + "/" + r.runtime.Model
 	models := []any{map[string]any{"value": current, "name": current}}
 	seen := map[string]bool{current: true}
@@ -226,92 +220,7 @@ func (r *acpRunner) Configuration() map[string]any {
 	options = append(options, r.accessOptions()...)
 	return map[string]any{"models": map[string]any{"currentModelId": current, "availableModels": legacy}, "configOptions": options}
 }
-func (r *acpRunner) PromptContent(ctx context.Context, blocks []acp.Content, emit func(acp.Update)) error {
-	var parts []string
-	for _, b := range blocks {
-		switch b.Type {
-		case "text":
-			parts = append(parts, b.Text)
-		case "resource_link":
-			parts = append(parts, fmt.Sprintf("Resource %s: %s", b.Name, b.URI))
-		case "resource":
-			resource := b.Resource
-			text := resource.Text
-			if resource.Blob != "" {
-				data, err := base64.StdEncoding.DecodeString(resource.Blob)
-				if err != nil {
-					return fmt.Errorf("invalid embedded resource: %w", err)
-				}
-				if strings.HasPrefix(resource.MimeType, "text/") && utf8.Valid(data) {
-					text = string(data)
-				} else {
-					path, err := saveACPAttachment(data, ".bin")
-					if err != nil {
-						return err
-					}
-					text = "Binary attachment saved at " + path
-				}
-			}
-			parts = append(parts, fmt.Sprintf("Resource %s:\n%s", resource.URI, text))
-		case "image":
-			data, err := base64.StdEncoding.DecodeString(b.Data)
-			if err != nil {
-				return fmt.Errorf("invalid image: %w", err)
-			}
-
-			ext := map[string]string{"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif"}[b.MimeType]
-			if ext == "" {
-				return fmt.Errorf("unsupported image MIME type: %s", b.MimeType)
-			}
-			path, err := saveACPAttachment(data, ext)
-			if err != nil {
-				return err
-			}
-
-			sess := r.runtime.Session
-			seq := sess.ImageSeq
-			sess.ImageSeq++
-			if sess.ImageFiles == nil {
-				sess.ImageFiles = map[int]string{}
-			}
-			sess.ImageFiles[seq] = path
-			parts = append(parts, llm.ImagePlaceholder(seq, path))
-		}
-	}
-
-	if opts, ok := r.Configuration()["configOptions"]; ok {
-		emit(acp.Update{"sessionUpdate": "config_option_update", "configOptions": opts})
-	}
-	return r.Prompt(ctx, strings.Join(parts, "\n"), emit)
-}
-
-func saveACPAttachment(data []byte, ext string) (string, error) {
-	home, err := paths.SolomonHome()
-	if err != nil {
-		return "", err
-	}
-	dir := filepath.Join(home, "acp", "attachments")
-	if err = os.MkdirAll(dir, 0700); err != nil {
-		return "", err
-	}
-	f, err := os.CreateTemp(dir, "attachment-*"+ext)
-	if err != nil {
-		return "", err
-	}
-	name := f.Name()
-	if _, err = f.Write(data); err != nil {
-		f.Close()
-		os.Remove(name)
-		return "", err
-	}
-	if err = f.Close(); err != nil {
-		os.Remove(name)
-		return "", err
-	}
-	return name, nil
-}
-
-func cloneACPModelModes(source map[string]map[string]config.ModelMode) map[string]map[string]config.ModelMode {
+func cloneModelModes(source map[string]map[string]config.ModelMode) map[string]map[string]config.ModelMode {
 	result := map[string]map[string]config.ModelMode{}
 	for provider, modes := range source {
 		result[provider] = map[string]config.ModelMode{}
@@ -322,6 +231,6 @@ func cloneACPModelModes(source map[string]map[string]config.ModelMode) map[strin
 	return result
 }
 
-func (r *acpRunner) reasoningCapability() modelreasoning.Capability {
+func (r *runner) reasoningCapability() modelreasoning.Capability {
 	return connect.ProviderReasoning(r.runtime.Prov, []string{r.runtime.Model})[r.runtime.Model]
 }

@@ -2,6 +2,7 @@ package commands
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands/connect"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/catalog"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 )
@@ -25,15 +27,7 @@ type slashCatalogPrefetch struct {
 
 type ProviderCatalogError struct {
 	Provider string
-	FullList bool
 	Err      error
-}
-
-func (e ProviderCatalogError) label() string {
-	if e.FullList {
-		return e.Provider + " (full list)"
-	}
-	return e.Provider
 }
 
 var slashCatalogCache struct {
@@ -93,72 +87,41 @@ func PrefetchSlashModelCatalog(ctx context.Context, cfg *config.Root, out io.Wri
 
 func runSlashCatalogPrefetch(ctx context.Context, cfg *config.Root, out io.Writer, p *slashCatalogPrefetch) {
 	defer close(p.done)
-	mixed, byProv, err, provErrs := buildSlashModelCatalogs(ctx, Deps{Ctx: ctx, Cfg: cfg, Out: out})
+	mixed, byProv, err, provErrs := buildSlashModelCatalogs(ctx, cfg, false)
 	p.mixed = mixed
 	p.byProvider = byProv
 	p.fetchErr = err
 	p.providerErrs = provErrs
 }
 
-func buildSlashModelCatalogs(ctx context.Context, d Deps) ([]ListedModel, map[string][]ListedModel, error, []ProviderCatalogError) {
-	providers := config.ProviderList(d.Cfg)
+func buildSlashModelCatalogs(ctx context.Context, cfg *config.Root, refresh bool) ([]ListedModel, map[string][]ListedModel, error, []ProviderCatalogError) {
+	providers := config.ProviderList(cfg)
 	if len(providers) == 0 {
 		return nil, nil, nil, nil
 	}
-	type providerBundle struct {
-		flagship []ListedModel
-		all      []ListedModel
-		err      error
-		fullList bool
+	found, err := catalog.Load(ctx, cfg, providers, refresh)
+	if err != nil {
+		return nil, nil, err, nil
 	}
-	results := make([]providerBundle, len(providers))
-	var wg sync.WaitGroup
-	wg.Add(len(providers))
-	for i := range providers {
-		i := i
-		pp := providers[i]
-		go func() {
-			defer wg.Done()
-			ids, err := connect.ListModelsForProvider(ctx, d.Cfg, &pp)
-			if err != nil {
-				results[i].err = err
-				return
-			}
-			flagship := make([]ListedModel, len(ids))
-			for j, mid := range ids {
-				flagship[j] = ListedModel{Prov: pp.Name, Model: mid}
-			}
-			results[i].flagship = flagship
-			allIDs, err := connect.ListModelsForProviderAll(ctx, d.Cfg, &pp)
-			if err != nil {
-				results[i].err = err
-				results[i].fullList = true
-				return
-			}
-			results[i].all = orderListedModelsByProvider(orderListedModelsFromIDs(pp.Name, allIDs), pp.Name)
-		}()
-	}
-	wg.Wait()
 	var mixed []ListedModel
-	byProv := make(map[string][]ListedModel, len(providers))
+	byProv := make(map[string][]ListedModel, len(found))
 	var firstErr error
 	var providerErrs []ProviderCatalogError
-	for i := range results {
-		if results[i].err != nil {
+	for i, provider := range found {
+		if provider.Error != "" {
+			err := errors.New(provider.Error)
 			if firstErr == nil {
-				firstErr = results[i].err
+				firstErr = err
 			}
-			providerErrs = append(providerErrs, ProviderCatalogError{
-				Provider: providers[i].Name,
-				FullList: results[i].fullList,
-				Err:      results[i].err,
-			})
+			providerErrs = append(providerErrs, ProviderCatalogError{Provider: provider.Provider, Err: err})
 			continue
 		}
-		mixed = append(mixed, results[i].flagship...)
-		if len(results[i].all) > 0 {
-			byProv[providers[i].Name] = results[i].all
+		all := orderListedModelsByProvider(orderListedModelsFromIDs(provider.Provider, provider.Models), provider.Provider)
+		if len(all) == 0 {
+			continue
 		}
+		byProv[provider.Provider] = all
+		mixed = append(mixed, orderListedModelsFromIDs(provider.Provider, connect.FlagshipModels(&providers[i], provider.Models))...)
 	}
 	return mixed, byProv, firstErr, providerErrs
 }
@@ -185,21 +148,21 @@ func waitSlashCatalogPrefetch(ctx context.Context, cfg *config.Root) *slashCatal
 func fetchSlashModelCatalogCached(ctx context.Context, d Deps) ([]ListedModel, map[string][]ListedModel, error) {
 	if StartupWasOffline() {
 		clearStartupOffline()
-		mixed, byProv, err, provErrs := buildSlashModelCatalogs(ctx, d)
+		mixed, byProv, err, provErrs := buildSlashModelCatalogs(ctx, d.Cfg, true)
 		updateActiveSlashCatalogPrefetch(mixed, byProv, err, provErrs)
 		return resolveSlashModelCatalogResult(d.Out, mixed, byProv, err, provErrs)
 	}
 	if p := waitSlashCatalogPrefetch(ctx, d.Cfg); p != nil {
 		return resolveSlashModelCatalogResult(d.Out, append([]ListedModel(nil), p.mixed...), cloneProviderCatalogMap(p.byProvider), p.fetchErr, p.providerErrs)
 	}
-	mixed, byProv, err, provErrs := buildSlashModelCatalogs(ctx, d)
+	mixed, byProv, err, provErrs := buildSlashModelCatalogs(ctx, d.Cfg, false)
 	return resolveSlashModelCatalogResult(d.Out, mixed, byProv, err, provErrs)
 }
 
 func resolveSlashModelCatalogResult(out io.Writer, mixed []ListedModel, byProv map[string][]ListedModel, err error, provErrs []ProviderCatalogError) ([]ListedModel, map[string][]ListedModel, error) {
 	if len(mixed) == 0 {
 		if len(provErrs) == 1 {
-			return mixed, byProv, fmt.Errorf("provider %s: %w", provErrs[0].label(), provErrs[0].Err)
+			return mixed, byProv, fmt.Errorf("provider %s: %w", provErrs[0].Provider, provErrs[0].Err)
 		}
 		return mixed, byProv, err
 	}
@@ -230,18 +193,6 @@ func cloneProviderCatalogMap(in map[string][]ListedModel) map[string][]ListedMod
 		out[k] = append([]ListedModel(nil), v...)
 	}
 	return out
-}
-
-func cachedProviderCatalogSlice(cfg *config.Root, prov string) ([]ListedModel, bool) {
-	p := waitSlashCatalogPrefetch(context.Background(), cfg)
-	if p == nil || p.byProvider == nil {
-		return nil, false
-	}
-	cat, ok := p.byProvider[prov]
-	if !ok || len(cat) == 0 {
-		return nil, false
-	}
-	return append([]ListedModel(nil), cat...), true
 }
 
 func InvalidateAndPrefetchSlashModelCatalog(ctx context.Context, cfg *config.Root, out io.Writer) {

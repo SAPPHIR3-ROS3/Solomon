@@ -2,21 +2,21 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
+	"os/signal"
 	"strings"
-	"time"
+	"syscall"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/project"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon/console"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
-
-	readline "github.com/chzyer/readline"
+	"golang.org/x/term"
 )
+
+const exitInterrupted = 130
 
 type execKind int
 
@@ -36,111 +36,109 @@ func detectExecSubcommand(args []string) (execKind, []string) {
 	return execNone, nil
 }
 
-func runExecCLI(ctx context.Context, kind execKind, argRest []string, preloaded *config.Root) {
+// runExecCLI sends the prompt to the daemon and prints what comes back.
+func runExecCLI(kind execKind, argRest []string) {
 	opts, err := cievents.ParseExecCLIArgs(argRest)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		exitExec(cievents.ClassifyExit(err))
+		code, _ := cievents.ClassifyExit(err)
+		os.Exit(code)
 	}
 	if opts.JSON && opts.JSONL {
 		fmt.Fprintln(os.Stderr, "cannot use --json and --jsonl together")
-		exitExec(cievents.ExitUsage, "usage")
+		os.Exit(cievents.ExitUsage)
+	}
+	if strings.TrimSpace(opts.Prompt) == "" {
+		command := "exec"
+		if kind == execTemp {
+			command = "temp exec"
+		}
+		fmt.Fprintf(os.Stderr, "usage: solomon %s [--json|--jsonl] [--env-file path] [--no-color] [--fail-on-tool-error] <prompt>\n", command)
+		os.Exit(cievents.ExitUsage)
 	}
 	machine := opts.JSON || opts.JSONL
-	if strings.TrimSpace(opts.Prompt) == "" {
-		usage := `usage: solomon exec [--json|--jsonl] [--env-file path] [--no-color] [--fail-on-tool-error] <prompt>`
-		if kind == execTemp {
-			usage = `usage: solomon temp exec [--json|--jsonl] [--env-file path] [--no-color] [--fail-on-tool-error] <prompt>`
-		}
-		fmt.Fprintln(os.Stderr, usage)
-		exitExec(cievents.ExitUsage, "usage")
-	}
-	var cfg *config.Root
-	var prov *config.Provider
-	if machine {
-		cfg, prov, err = config.ResolveExecConfig(preloaded, config.ExecResolveOpts{EnvFile: opts.EnvFile})
-		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			exitExec(cievents.ExitConfig, "config")
-		}
-	} else {
-		cfg = preloaded
-		if err := config.CredentialsUnavailable(cfg); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			exitExec(cievents.ExitConfig, "config")
-		}
-		if config.NeedsOnboard(cfg) {
-			fmt.Fprintln(os.Stderr, "config not set up; run solomon and use /onboard")
-			exitExec(cievents.ExitConfig, "config")
-		}
-		prov, err = config.ResolveProvider(cfg)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			exitExec(cievents.ExitConfig, "config")
-		}
-	}
-	wd, err := os.Getwd()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		exitExec(cievents.ExitGeneric, "error")
-	}
-	root, hex, err := project.Resolve(wd)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		exitExec(cievents.ExitGeneric, "error")
-	}
-	_ = root
 	if opts.NoColor {
 		_ = os.Setenv("NO_COLOR", "1")
 	}
 	termcolor.Init(termcolor.InitOptions{Out: os.Stdout, NoColor: opts.NoColor})
-	var rl *readline.Instance
-	if !machine {
-		var err2 error
-		rl, _, err2 = agentruntime.NewREPLReadline(termcolor.WrapUserReadline("You: "))
-		if err2 != nil {
-			fmt.Fprintln(os.Stderr, err2)
-			exitExec(cievents.ExitGeneric, "error")
-		}
-		if rl == nil {
-			fmt.Fprintln(os.Stderr, "interactive exec requires a terminal")
-			exitExec(cievents.ExitGeneric, "error")
-		}
-		defer rl.Close()
+	if !machine && !term.IsTerminal(int(os.Stdin.Fd())) {
+		fmt.Fprintln(os.Stderr, "interactive exec requires a terminal")
+		os.Exit(cievents.ExitGeneric)
 	}
-	sess := &chatstore.Session{
-		CreatedAt:      time.Now(),
-		LastMessageAt:  time.Now(),
-		CheckpointLast: -1,
-		CheckpointCP0:  true,
-	}
-	rt := agentruntime.NewRuntime(rl, cfg, prov, hex, root, sess)
-	if kind == execTemp {
-		rt.EphemeralSession = true
-	}
+	request := console.Exec{Prompt: opts.Prompt, Ephemeral: kind == execTemp, FailOnToolError: opts.FailOnToolError, Interactive: !machine}
+	terminal := console.Terminal{In: os.Stdin, Out: os.Stdout}
 	if machine {
-		if opts.JSONL {
-			rt.EventSink = cievents.NewJSONLEmitter(os.Stdout)
-		} else {
-			rt.EventSink = cievents.NewJSONCollector(os.Stdout)
+		if request.Provider, err = config.ReadExecProvider(opts.EnvFile); err != nil {
+			request.ProviderError = err.Error()
 		}
-		rt.FailOnToolError = opts.FailOnToolError
-	}
-	rt.InitMCP(ctx)
-	logging.Log(logging.INFO_LOG_LEVEL, "one-shot exec session", logging.LogOptions{Params: map[string]any{"machine": machine, "jsonl": opts.JSONL}})
-	err = rt.RunPromptOnce(ctx, opts.Prompt)
-	// Leaving the process skips deferred calls.
-	_ = rt.Close()
-	if err != nil {
-		if !machine {
-			fmt.Fprintln(os.Stderr, err)
+		terminal.In = nil
+		var sink cievents.Sink = cievents.NewJSONLEmitter(os.Stdout)
+		if opts.JSON {
+			sink = cievents.NewJSONCollector(os.Stdout)
 		}
-		code, _ := cievents.ClassifyExit(err)
-		exitExec(code, "")
+		terminal.Event = sink.Emit
+		terminal.Report = func(report console.Report) error {
+			return sink.FlushReport(report.Meta, report.ExitCode, report.ExitReason, report.FinalContent, report.Usage)
+		}
+	} else {
+		view := &promptView{out: os.Stdout}
+		terminal.Event, terminal.Summary = view.event, view.summary
 	}
-	exitExec(cievents.ExitOK, "ok")
+	reported := false
+	if report := terminal.Report; report != nil {
+		terminal.Report = func(value console.Report) error {
+			reported = true
+			return report(value)
+		}
+	}
+	code, message := consoleExit(runConsole(console.Request{Command: console.CommandExec, Exec: &request}, terminal))
+	if message != "" && !reported {
+		fmt.Fprintln(os.Stderr, message)
+	}
+	os.Exit(code)
 }
 
-func exitExec(code int, _ string) {
+func runConsole(request console.Request, terminal console.Terminal) error {
+	directory, err := os.Getwd()
+	if err != nil {
+		return err
+	}
+	request.Directory = directory
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return console.Run(ctx, request, terminal)
+}
+
+func consoleExit(err error) (int, string) {
+	if err == nil {
+		return cievents.ExitOK, ""
+	}
+	var exit *console.ExitError
+	if errors.As(err, &exit) {
+		return exit.Code, exit.Message
+	}
+	if errors.Is(err, console.ErrInterrupted) {
+		return exitInterrupted, ""
+	}
+	return cievents.ExitGeneric, err.Error()
+}
+
+// runSkillCLI runs solomon add and solomon remove.
+func runSkillCLI(command string, args []string) {
+	least, usage := 1, `usage: solomon add npx ... | skills.sh | skill <.md> [name] [global|project|local]`
+	if command == console.CommandRemove {
+		least, usage = 2, `usage: solomon remove skill <name>`
+	}
+	if len(args) < least {
+		fmt.Fprintln(os.Stderr, usage)
+		os.Exit(cievents.ExitUsage)
+	}
+	code, message := consoleExit(runConsole(console.Request{Command: command, Arguments: args}, console.Terminal{In: os.Stdin, Out: os.Stdout}))
+	if message != "" {
+		fmt.Fprintln(os.Stderr, message)
+	}
+	if code != cievents.ExitOK && code != exitInterrupted {
+		code = cievents.ExitGeneric
+	}
 	os.Exit(code)
 }

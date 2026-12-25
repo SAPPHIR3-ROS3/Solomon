@@ -4,13 +4,17 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/http"
 	"net/netip"
 	"slices"
 	"strings"
 	"text/tabwriter"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkpolicy"
 )
+
+const deviceLinksPath = "/__solomon/device-links"
 
 func RunAccess(ctx context.Context, out io.Writer, args []string) error {
 	const usage = "Usage: access [<interface> <ipv4> <on|off>]"
@@ -19,7 +23,8 @@ func RunAccess(ctx context.Context, out io.Writer, args []string) error {
 		_, err := fmt.Fprintln(out, usage)
 		return err
 	case len(args) == 3 && (args[2] == "on" || args[2] == "off"):
-		if err := networkpolicy.SetDevice(args[0], args[1], args[2] == "on"); err != nil {
+		change := map[string]any{"interface": args[0], "ip": args[1], "allowed": args[2] == "on"}
+		if err := daemon.Call(ctx, http.MethodPatch, deviceLinksPath, change, nil); err != nil {
 			return err
 		}
 		_, err := fmt.Fprintf(out, "%s %s access: %s\n", args[0], args[1], args[2])
@@ -28,8 +33,8 @@ func RunAccess(ctx context.Context, out io.Writer, args []string) error {
 		return fmt.Errorf("%s", usage)
 	}
 
-	links, err := networkpolicy.ListLinks(ctx)
-	if err != nil {
+	var links []networkpolicy.Link
+	if err := daemon.Call(ctx, http.MethodGet, deviceLinksPath, nil, &links); err != nil {
 		return err
 	}
 	table := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)

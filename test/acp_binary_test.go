@@ -65,7 +65,7 @@ func TestACPBinaryProviderAndRestore(t *testing.T) {
 		http.Error(w, "speech fixture unavailable", http.StatusNotImplemented)
 	}))
 	defer endpoint.Close()
-	home, cwd := t.TempDir(), t.TempDir()
+	home, cwd := cliHome(t), t.TempDir()
 	privateFile := filepath.Join(home, "private-check.txt")
 	if err := os.WriteFile(privateFile, []byte("private fixture"), 0600); err != nil {
 		t.Fatal(err)

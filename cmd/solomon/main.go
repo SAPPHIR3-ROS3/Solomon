@@ -11,17 +11,18 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge/tunnel"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"time"
 
 	servercli "github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomon/server"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands/connect"
 	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/multiline"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/catalog"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon/console"
 	cursorint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/cursor"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/lifecycle"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
@@ -36,7 +37,7 @@ import (
 )
 
 func init() {
-	config.RolesModelLister = connect.ListModelsForProviderAll
+	config.RolesModelLister = catalog.Models
 }
 
 func expandPathArg(raw string) string {
@@ -77,6 +78,8 @@ func resolveREPLWorkingDir(args []string) (string, error) {
 func main() {
 	useDaemonSecrets(os.Args)
 	if !(len(os.Args) >= 3 && os.Args[1] == "server" && os.Args[2] == "run") {
+		daemon.Ensure = servercli.EnsureDaemon
+		catalog.Remote = catalog.FromDaemon
 		agenttools.LanguageServers = serverruntime.LanguageServersThroughDaemon(servercli.EnsureDaemon)
 	}
 	if len(os.Args) == 3 && os.Args[1] == "install-permission-helper" && os.Args[2] == "--local-test" {
@@ -187,6 +190,14 @@ func main() {
 			return
 		}
 	}
+	if kind, rest := detectExecSubcommand(os.Args); kind != execNone {
+		runExecCLI(kind, rest)
+		return
+	}
+	if len(os.Args) >= 2 && (os.Args[1] == console.CommandAdd || os.Args[1] == console.CommandRemove) {
+		runSkillCLI(os.Args[1], os.Args[2:])
+		return
+	}
 	if !daemonTUIChild && desktopSetupRequired(os.Args) {
 		if _, err := prepareDesktop(); err != nil {
 			fmt.Fprintf(os.Stderr, "Unable to complete Solomon desktop setup: %v\nRetry this command when the release download is available.\n", err)
@@ -205,7 +216,10 @@ func main() {
 		return
 	}
 	if len(os.Args) >= 2 && os.Args[1] == "upgrade" {
-		runUpgradeCLI()
+		if err := runUpgradeCLI(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 		return
 	}
 	if len(os.Args) >= 2 && os.Args[1] == "init" {
@@ -240,6 +254,10 @@ func main() {
 		}
 		return
 	}
+	if !daemonTUIChild {
+		fmt.Fprintln(os.Stderr, "unknown command; run solomon help")
+		os.Exit(2)
+	}
 	ctx := context.Background()
 	lroot, err := paths.SolomonHome()
 	if err != nil {
@@ -249,9 +267,6 @@ func main() {
 	if _, err := paths.EnsureGlobalAgentsPath(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
-	}
-	if kind, _ := detectExecSubcommand(os.Args); kind != execNone {
-		ensureVaultDaemon(ctx)
 	}
 	// Loading the configuration already logs, when the vault does not answer.
 	logging.LogInit(logging.INFO_LOG_LEVEL)
@@ -275,76 +290,6 @@ func main() {
 	}
 	termcolor.Init(termcolor.InitOptions{Out: os.Stdout})
 	logging.Log(logging.INFO_LOG_LEVEL, "Solomon starting")
-	if kind, rest := detectExecSubcommand(os.Args); kind != execNone {
-		runExecCLI(ctx, kind, rest, cfg)
-		return
-	}
-	if len(os.Args) >= 2 && os.Args[1] == "add" {
-		wd, err := os.Getwd()
-		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			logging.Log(logging.ERROR_LOG_LEVEL, "get working directory failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
-			os.Exit(1)
-		}
-		root, hex, err := project.Resolve(wd)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			logging.Log(logging.ERROR_LOG_LEVEL, "resolve project failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
-			os.Exit(1)
-		}
-		if len(os.Args) < 3 {
-			fmt.Fprintln(os.Stderr, `usage: solomon add npx ... | skills.sh | skill <.md> [name] [global|project|local]`)
-			logging.Log(logging.WARNING_LOG_LEVEL, "CLI add: invalid usage")
-			os.Exit(2)
-		}
-		deps := commands.Deps{
-			Ctx:      ctx,
-			Out:      os.Stdout,
-			Stdin:    os.Stdin,
-			ProjHex:  hex,
-			ProjRoot: root,
-		}
-		logging.Log(logging.INFO_LOG_LEVEL, "CLI skill add")
-		if err := commands.Add(deps, os.Args[2:]); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			logging.Log(logging.ERROR_LOG_LEVEL, "CLI skill add failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
-			os.Exit(1)
-		}
-		return
-	}
-	if len(os.Args) >= 2 && os.Args[1] == "remove" {
-		wd, err := os.Getwd()
-		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			logging.Log(logging.ERROR_LOG_LEVEL, "get working directory failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
-			os.Exit(1)
-		}
-		root, hex, err := project.Resolve(wd)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			logging.Log(logging.ERROR_LOG_LEVEL, "resolve project failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
-			os.Exit(1)
-		}
-		if len(os.Args) < 4 {
-			fmt.Fprintln(os.Stderr, `usage: solomon remove skill <name>`)
-			logging.Log(logging.WARNING_LOG_LEVEL, "CLI remove: invalid usage")
-			os.Exit(2)
-		}
-		deps := commands.Deps{
-			Ctx:      ctx,
-			Out:      os.Stdout,
-			Stdin:    os.Stdin,
-			ProjHex:  hex,
-			ProjRoot: root,
-		}
-		logging.Log(logging.INFO_LOG_LEVEL, "CLI skill remove")
-		if err := commands.Remove(deps, os.Args[2:]); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			logging.Log(logging.ERROR_LOG_LEVEL, "CLI skill remove failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
-			os.Exit(1)
-		}
-		return
-	}
 	rl, readLine, rlErr := agentruntime.NewREPLReadline(termcolor.WrapUserReadline("You: "))
 	if rlErr != nil {
 		fmt.Fprintln(os.Stderr, rlErr)
@@ -375,11 +320,7 @@ func main() {
 			os.Exit(1)
 		}
 	}
-	replArgs := os.Args
-	if runtime.GOOS == "windows" && len(replArgs) >= 2 && (replArgs[1] == "tui" || replArgs[1] == "attach") {
-		replArgs = append([]string{replArgs[0]}, replArgs[2:]...)
-	}
-	wd, err := resolveREPLWorkingDir(replArgs)
+	wd, err := resolveREPLWorkingDir(os.Args)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		logging.Log(logging.ERROR_LOG_LEVEL, "resolve repl working directory failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
@@ -425,13 +366,11 @@ func main() {
 		Branches:               nil,
 		LastCommitOID:          "",
 	}
-	if daemonTUIChild {
-		restored, err := chatstore.ReadTerminalChat(os.Getenv("SOLOMON_TERMINAL_ID"), hex)
-		if err == nil {
-			sess = restored
-		} else if !errors.Is(err, os.ErrNotExist) {
-			fmt.Fprintln(os.Stderr, "restore terminal chat:", err)
-		}
+	restored, err := chatstore.ReadTerminalChat(os.Getenv("SOLOMON_TERMINAL_ID"), hex)
+	if err == nil {
+		sess = restored
+	} else if !errors.Is(err, os.ErrNotExist) {
+		fmt.Fprintln(os.Stderr, "restore terminal chat:", err)
 	}
 	multiline.EnsureCookedTTY()
 	rt := agentruntime.NewRuntime(rl, cfg, prov, hex, root, sess)

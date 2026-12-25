@@ -45,7 +45,7 @@ Status: implemented on Windows, Linux and macOS: vault, daemon launch through `s
 - A file chosen with `SOLOMON_MCP_CONFIG` is aligned the same way with keys of its own, `mcp-<file name>-<id>.<server>.<name>` (the id comes from the path). `mcp-<file name>-<id>.file` holds its path, so the daemon still follows the file when no session uses it. Moving the file moves its keys. The references written in it are valid only on that machine.
 - When restoring a backup, restore the configuration files before importing the vault.
 - The vault belongs to the standard home: a daemon with a custom `SOLOMON_HOME` keeps its secrets in its own files.
-- Without a running daemon, other processes have no access to vault secrets. The terminal starts it; `solomon exec` and `solomon acp` do too (`EnsureVaultDaemon`), silently and only through `solomonh`: without the helper, or with a custom `SOLOMON_HOME`, they go on without the vault. A failed start is a warning on stderr.
+- Without a running daemon, other processes have no access to vault secrets. The commands that need it start it (`daemon.Ensure`). `solomon exec` and `solomon acp` run inside the daemon, so they read secrets directly.
 
 ## Phase 4 implementation notes (Linux, macOS)
 

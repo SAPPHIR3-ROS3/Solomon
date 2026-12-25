@@ -90,6 +90,10 @@ func (a *UpdateAPIForTest) SetCheck(check func(context.Context) updater.CheckRes
 	a.api.check = check
 }
 
+func (a *UpdateAPIForTest) SetReplace(replace func(context.Context) updater.CheckResult) {
+	a.api.replace = replace
+}
+
 func (a *UpdateAPIForTest) SetPrepare(prepare func(context.Context, string, io.Writer) (string, string, error)) {
 	a.api.prepare = prepare
 }
@@ -191,6 +195,10 @@ func (a *HelperUpdateAPIForTest) Phase() string {
 	a.api.mu.Lock()
 	defer a.api.mu.Unlock()
 	return a.api.status.Phase
+}
+
+func (a *HelperUpdateAPIForTest) SetLocalProcess(local bool) {
+	a.api.localProcess = func(*http.Request) bool { return local }
 }
 
 func (a *HelperUpdateAPIForTest) Close() { a.api.close() }

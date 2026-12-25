@@ -1,47 +1,13 @@
 package agentruntime
 
 import (
-	"fmt"
 	"path/filepath"
 	"sort"
-	"strconv"
-	"strings"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 )
-
-func (r *Runtime) renderFileChanges(changes []filechanges.Change) {
-	added, removed := 0, 0
-	for _, c := range changes {
-		added += c.Added
-		removed += c.Removed
-	}
-	fmt.Fprintf(r.Out, "\n%s  %s %s\n", termcolor.WrapSystem(fmt.Sprintf("╭─ %d changed files", len(changes))), termcolor.WrapAssistant(fmt.Sprintf("+%d", added)), termcolor.WrapRed(fmt.Sprintf("-%d", removed)))
-	folders := map[string]bool{}
-	for _, c := range changes {
-		parts := strings.Split(c.Name, "/")
-		for i := 1; i < len(parts); i++ {
-			folder := strings.Join(parts[:i], "/")
-			if !folders[folder] {
-				folders[folder] = true
-				fmt.Fprintf(r.Out, "%s%s\n", termcolor.WrapThinking("│ "+strings.Repeat("  ", i-1)), termcolor.WrapTool(safeChangeLabel(parts[i-1])+"/"))
-			}
-		}
-		label := parts[len(parts)-1]
-		if strings.ContainsAny(label, "\x1b\r\n\t") {
-			label = strconv.Quote(label)
-		}
-		counts := termcolor.WrapAssistant(fmt.Sprintf("+%d", c.Added)) + " " + termcolor.WrapRed(fmt.Sprintf("-%d", c.Removed))
-		if c.Binary {
-			counts = termcolor.WrapThinking("binary")
-		}
-		fmt.Fprintf(r.Out, "%s%s  %s\n", termcolor.WrapThinking("│ "+strings.Repeat("  ", len(parts)-1)), termcolor.WrapWhite(label), counts)
-	}
-	fmt.Fprintln(r.Out, termcolor.WrapSystem("╰─"))
-	flushWriter(r.Out)
-}
 
 func (r *Runtime) recordChatFileChanges(seq int, changes []filechanges.Change, committed []filechanges.Commit, process string) {
 	r.mutateSession(func(s *chatstore.Session) {
@@ -150,33 +116,32 @@ func (r *Runtime) recordChatFileChanges(seq int, changes []filechanges.Change, c
 }
 func (r *Runtime) printChatFileChanges(seq int) {
 	var changes []filechanges.Change
-	r.mutateSession(func(s *chatstore.Session) {
-		if s.FileChangesTurn != seq {
-			return
-		}
-		for name, entry := range s.FileChanges {
-			c := filechanges.Change{Name: name, Binary: entry.Binary}
-			for _, count := range entry.AddedLines {
-				c.Added += count
-			}
-			for _, count := range entry.RemovedLines {
-				c.Removed += count
-			}
-			changes = append(changes, c)
-		}
-	})
+	r.mutateSession(func(s *chatstore.Session) { changes = TurnFileChanges(s, seq) })
 	if len(changes) == 0 {
 		return
 	}
-	sort.Slice(changes, func(i, j int) bool { return changes[i].Name < changes[j].Name })
-	r.renderFileChanges(changes)
+	tooling.WriteFileChanges(r.Out, changes)
+	flushWriter(r.Out)
 }
 
-func safeChangeLabel(label string) string {
-	if strings.ContainsAny(label, "\x1b\r\n\t") {
-		return strconv.Quote(label)
+// TurnFileChanges lists the files the turn started by checkpoint seq changed.
+func TurnFileChanges(s *chatstore.Session, seq int) []filechanges.Change {
+	if s == nil || s.FileChangesTurn != seq {
+		return nil
 	}
-	return label
+	var changes []filechanges.Change
+	for name, entry := range s.FileChanges {
+		c := filechanges.Change{Name: name, Binary: entry.Binary}
+		for _, count := range entry.AddedLines {
+			c.Added += count
+		}
+		for _, count := range entry.RemovedLines {
+			c.Removed += count
+		}
+		changes = append(changes, c)
+	}
+	sort.Slice(changes, func(i, j int) bool { return changes[i].Name < changes[j].Name })
+	return changes
 }
 
 func cleanLineCounts(entry *chatstore.FileChangeLedger) {

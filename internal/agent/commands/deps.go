@@ -128,7 +128,7 @@ func PrintProviderCatalogErrors(out io.Writer, errs []ProviderCatalogError) {
 	}
 	parts := make([]string, len(errs))
 	for i, e := range errs {
-		parts[i] = FormatProviderCatalogError(e.label(), e.Err)
+		parts[i] = FormatProviderCatalogError(e.Provider, e.Err)
 	}
 	PrintSystem(out, strings.Join(parts, "\n"+providerCatalogErrorSep+"\n"))
 }

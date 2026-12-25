@@ -174,7 +174,8 @@ func start(mode, devDir string, switchRunning bool) error {
 	} else {
 		args = append(args, "normal")
 	}
-	state, err := launchDaemon(args, startDaemon)
+	directory, _ := os.Getwd()
+	state, err := launchDaemon(args, directory, startDaemon)
 	if err != nil {
 		return err
 	}
@@ -184,10 +185,10 @@ func start(mode, devDir string, switchRunning bool) error {
 	return nil
 }
 
-type daemonStarter func(executable string, args []string, logFile *os.File, logPath string) (startedDaemon, error)
+type daemonStarter func(executable string, args []string, directory string, logFile *os.File, logPath string) (startedDaemon, error)
 
 // launchDaemon starts the daemon with starter and waits until it is healthy.
-func launchDaemon(args []string, starter daemonStarter) (serverruntime.State, error) {
+func launchDaemon(args []string, directory string, starter daemonStarter) (serverruntime.State, error) {
 	var none serverruntime.State
 	logPath, err := serverruntime.LogPath()
 	if err != nil {
@@ -205,7 +206,7 @@ func launchDaemon(args []string, starter daemonStarter) (serverruntime.State, er
 	if err != nil {
 		return none, err
 	}
-	daemon, err := starter(executable, args, logFile, logPath)
+	daemon, err := starter(executable, args, directory, logFile, logPath)
 	if err != nil {
 		return none, err
 	}

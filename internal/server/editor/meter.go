@@ -1,4 +1,4 @@
-package main
+package editor
 
 import (
 	"context"
@@ -48,7 +48,7 @@ func (m *sessionMeter) restore(cost *float64) {
 	m.cost = cost
 }
 
-func (r *acpRunner) noteUsage(usage llm.UsageStats, main bool) {
+func (r *runner) noteUsage(usage llm.UsageStats, main bool) {
 	r.meter.add(usage.CostUSD)
 	if !main || r.emit == nil {
 		return
@@ -68,7 +68,7 @@ func (r *acpRunner) noteUsage(usage llm.UsageStats, main bool) {
 	r.emit(update)
 }
 
-func (r *acpRunner) contextSize() int64 {
+func (r *runner) contextSize() int64 {
 	if catalog := r.meter.catalog.Load(); catalog != nil {
 		if model, ok := catalog.Lookup(r.runtime.Prov.Name, r.runtime.Prov.BaseURL, r.runtime.Model); ok && model.Limit.Context > 0 {
 			return int64(model.Limit.Context)

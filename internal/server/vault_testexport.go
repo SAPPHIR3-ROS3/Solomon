@@ -2,11 +2,9 @@ package server
 
 import (
 	"net/http"
-	"strings"
-	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
 )
 
@@ -33,12 +31,4 @@ func SecretsHandlerForTest(client *vault.Client) http.Handler {
 }
 
 // SetDaemonForTest points the relay client at url ("" forgets it).
-func SetDaemonForTest(url string) {
-	daemonURL.Lock()
-	defer daemonURL.Unlock()
-	daemonURL.url = strings.TrimRight(url, "/")
-	daemonURL.until = time.Now().Add(time.Hour)
-	if url == "" {
-		daemonURL.until = time.Time{}
-	}
-}
+func SetDaemonForTest(url string) { daemon.SetForTest(url) }

@@ -4,14 +4,20 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"strings"
 
-	helperinstall "github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon/release"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 )
+
+func updateNotice(status release.Update) *updater.Notice {
+	if !status.Offered() {
+		return nil
+	}
+	return &updater.Notice{Current: status.Current, Latest: status.Latest}
+}
 
 func (r *Runtime) refreshUpdateCheck(ctx context.Context, force bool) (*updater.Notice, error) {
 	r.updateMu.Lock()
@@ -23,31 +29,37 @@ func (r *Runtime) refreshUpdateCheck(ctx context.Context, force bool) (*updater.
 	}
 	r.updateMu.Unlock()
 
-	res := updater.CheckWithSourceTree(ctx, commands.LocalVersionString(), commands.BuildCommit(), commands.BuildCommitTime(), commands.BuildSourceTree())
-	if res.Err == nil && (res.LocalCommitRelation == "ahead" || res.LocalCommitRelation == "identical") {
-		commands.SetEffectiveReleaseVersion(res.LatestTag, res.MatchesReleaseSource)
-		res.Current = commands.LocalVersionString()
+	check := release.Settled
+	if force {
+		check = func(ctx context.Context) (release.Update, error) { return release.Check(ctx, false) }
 	}
-	var notice *updater.Notice
-	if res.Err == nil && res.Newer {
-		notice = res.Notice()
-	}
+	status, err := check(ctx)
+	notice := updateNotice(status)
 
 	r.updateMu.Lock()
 	r.updateChecked = true
-	r.updateCheckErr = res.Err
+	r.updateCheckErr = err
 	r.updateNotice = notice
 	r.updateMu.Unlock()
-	return notice, res.Err
+	return notice, err
+}
+
+func (r *Runtime) checkForUpgrade(ctx context.Context) (*updater.Notice, error) {
+	status, err := release.Check(ctx, true)
+	return updateNotice(status), err
+}
+
+func (r *Runtime) installUpdate(ctx context.Context, tag string) error {
+	r.setPendingUpdateTag(tag)
+	return release.Upgrade(ctx, r.Out)
 }
 
 func (r *Runtime) tryAutoUpdateInstall(ctx context.Context) (tag string, ok bool) {
 	notice := r.cachedUpdateNotice()
-	if notice == nil || r.Cfg == nil || !r.Cfg.AutoUpdateEnabled() {
+	if notice == nil || r.Cfg == nil || !r.Cfg.AutoUpdateEnabled() || updater.IsDevelopmentVersion(notice.Current) {
 		return "", false
 	}
-	helperinstall.UpdateWithSolomon(ctx, r.Out)
-	err := updater.RunSystemInstall(ctx, notice.Latest, io.Discard)
+	err := release.Upgrade(ctx, r.Out)
 	if errors.Is(err, updater.ErrRestartScheduled) {
 		return notice.Latest, true
 	}
@@ -74,25 +86,21 @@ func (r *Runtime) takePendingUpdateTag() string {
 	return tag
 }
 
-func (r *Runtime) exitForUpdateRestart(leadLine, tag string) {
+// exitForUpdateRestart leaves the terminal to the daemon, which is about to
+// restart into the new version.
+func (r *Runtime) exitForUpdateRestart(ctx context.Context, leadLine, tag string) {
 	tag = strings.TrimSpace(tag)
 	if tag == "" {
 		commands.PrintSystemErr(r.Out, fmt.Errorf("update restart: missing release tag"))
 		os.Exit(1)
 	}
 	r.shutdownForUpdateRestart(leadLine, tag)
-	if !updater.UsesExecInstallRestartAfterSystemInstall() {
-		os.Exit(0)
-	}
-	if err := updater.FinishUpgradeRestart(context.Background(), tag); err != nil {
+	// Keep the PTY alive until the daemon stops. Its clients then receive the
+	// restart notification and reconnect to the new daemon.
+	if err := release.WaitRestart(ctx, tag); err != nil {
 		commands.PrintSystemErr(r.Out, fmt.Errorf("update restart: %w", err))
 		commands.PrintSystem(r.Out, updater.InstallFallbackMessage(tag))
 		os.Exit(1)
-	}
-	if os.Getenv("SOLOMON_DAEMON_TUI") == "1" {
-		// Keep the PTY alive until the coordinator stops the daemon. Its clients
-		// then receive the restart notification and reconnect to the new daemon.
-		select {}
 	}
 	os.Exit(0)
 }

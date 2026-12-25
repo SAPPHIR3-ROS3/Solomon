@@ -2,14 +2,8 @@
 
 package server
 
-import (
-	"context"
-	"os"
-)
+import "os"
 
-// EnsureVaultDaemon does nothing: this system has no vault service.
-func EnsureVaultDaemon(context.Context) error { return nil }
-
-func startDaemon(executable string, args []string, logFile *os.File, _ string) (startedDaemon, error) {
-	return startDirect(executable, args, logFile)
+func startDaemon(executable string, args []string, directory string, logFile *os.File, _ string) (startedDaemon, error) {
+	return startDirect(executable, args, directory, logFile)
 }

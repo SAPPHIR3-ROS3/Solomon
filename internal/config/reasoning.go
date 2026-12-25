@@ -47,17 +47,24 @@ func ModelReasoning(p *Provider, model string) modelreasoning.Capability {
 	if p == nil {
 		return modelreasoning.Capability{}
 	}
-	origin := p.BaseURL
-	if p.EffectiveAuthKind() == AuthKindOAuthChatGPT {
-		origin = codex.ChatGPTSubAPIBase
+	return modelreasoning.Lookup(reasoningOrigin(p), model)
+}
+
+func StoreModelReasoning(p *Provider, model string, capability modelreasoning.Capability) {
+	modelreasoning.Store(reasoningOrigin(p), model, capability)
+}
+
+func reasoningOrigin(p *Provider) string {
+	switch {
+	case p.IsCursorSub():
+		return "cursor-sub"
+	case p.IsClaudeSub():
+		return "claude-sub"
+	case p.EffectiveAuthKind() == AuthKindOAuthChatGPT:
+		return codex.ChatGPTSubAPIBase
+	default:
+		return p.BaseURL
 	}
-	if p.IsClaudeSub() {
-		origin = "claude-sub"
-	}
-	if p.IsCursorSub() {
-		origin = "cursor-sub"
-	}
-	return modelreasoning.Lookup(origin, model)
 }
 
 func validateModelReasoning(p *Provider, model, effort string) error {

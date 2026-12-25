@@ -1,18 +1,27 @@
 package commands
 
 import (
+	"context"
 	"fmt"
 	"net"
+	"net/http"
 	"os"
 	"strconv"
 	"strings"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkpolicy"
 )
 
+const networkInterfacesPath = "/__solomon/network-interfaces"
+
 func Interface(d Deps, parts []string) error {
-	rows, err := networkpolicy.List()
-	if err != nil {
+	ctx := d.Ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	var rows []networkpolicy.Interface
+	if err := daemon.Call(ctx, http.MethodGet, networkInterfacesPath, nil, &rows); err != nil {
 		return err
 	}
 	if len(parts) != 1 {
@@ -36,24 +45,24 @@ func Interface(d Deps, parts []string) error {
 				if magicDNS {
 					target += ":magicdns"
 				}
-				if err := networkpolicy.Set(target, parts[2] == "on"); err != nil {
+				change := map[string]any{"name": target, "enabled": parts[2] == "on"}
+				var updated []networkpolicy.Interface
+				if err := daemon.Call(ctx, http.MethodPatch, networkInterfacesPath, change, &updated); err != nil {
 					return err
 				}
+				rows = updated
+				break
 			}
 		}
 		if !found {
 			return fmt.Errorf("unknown interface number %d; run %s", number, parts[0])
-		}
-		rows, err = networkpolicy.List()
-		if err != nil {
-			return err
 		}
 	}
 	out := d.Out
 	if out == nil {
 		out = os.Stdout
 	}
-	_, err = fmt.Fprint(out, strings.ReplaceAll(formatInterfaceList(rows), "/interface", parts[0]))
+	_, err := fmt.Fprint(out, strings.ReplaceAll(formatInterfaceList(rows), "/interface", parts[0]))
 	return err
 }
 

@@ -127,7 +127,7 @@ The development directory must contain `package.json` and `src/`. `solomon serve
 
 Skill installation commands are intentionally restricted: Solomon accepts only install commands that resolve to the `skills` package and its `add` subcommand (`npx ... skills add ...` or `npm exec ... skills add ...`). Shell chaining, redirects, unrelated packages, and unsupported flags are rejected.
 
-`exec` and `temp exec` use **shell tokenization**: quotes group words for the shell; they are not smart quotes passed into Solomon.
+`exec` and `temp exec` run in the daemon, in the current directory, and start it if it is off; commands see the environment of the daemon. They use **shell tokenization**: quotes group words for the shell; they are not smart quotes passed into Solomon.
 
 ### Machine-readable output (`--json`, `--jsonl`)
 

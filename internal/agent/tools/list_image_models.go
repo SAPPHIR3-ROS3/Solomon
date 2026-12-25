@@ -5,13 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"sync"
-	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands/connect"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/catalog"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsdev"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/videogen"
 )
 
 const listImageModelsDescription = "List image generation models available from the configured providers, the chat model's provider first, marking the default chosen in the model picker's Image tab (or the first listed when unset). Pass a listed provider and model to generateImage to use a different model. ImageModels fields: Models []ImageModel{Provider, Model, Default}, Count, Default *ImageModel."
@@ -49,45 +45,29 @@ func firstImageModel(models []mediaModelEntry, providerName string) (mediaModelE
 
 // availableMediaModels lists the models of all providers that produce output, the chat model's provider first.
 func availableMediaModels(ctx context.Context, cfg *config.Root, output string, chosen config.Current) []mediaModelEntry {
-	ctx, cancel := context.WithTimeout(ctx, 55*time.Second)
-	defer cancel()
-	catalog, _ := modelsdev.Load(ctx)
-	providers := config.ProviderList(cfg)
+	providers := slices.DeleteFunc(config.ProviderList(cfg), func(provider config.Provider) bool {
+		return provider.IsClaudeSub() || provider.EffectiveAPIProtocol() == config.APIProtocolAnthropic
+	})
 	slices.SortStableFunc(providers, func(a, b config.Provider) int {
 		return boolRank(a.Name != cfg.Current.Provider) - boolRank(b.Name != cfg.Current.Provider)
 	})
-	found := make([][]mediaModelEntry, len(providers))
-	var wg sync.WaitGroup
-	for i := range providers {
-		provider := providers[i]
-		if provider.IsClaudeSub() || provider.EffectiveAPIProtocol() == config.APIProtocolAnthropic {
+	models := []mediaModelEntry{}
+	found, err := catalog.Load(ctx, cfg, providers, false)
+	if err != nil {
+		return models
+	}
+	for _, provider := range found {
+		if provider.Error != "" {
 			continue
 		}
-		wg.Add(1)
-		go func(i int) {
-			defer wg.Done()
-			ids, err := connect.ListModelsForProviderAll(ctx, cfg, &provider)
-			if err != nil {
-				return
+		hidden := config.HiddenModelIDs(cfg, provider.Provider, provider.Models)
+		for _, id := range provider.Models {
+			if slices.Contains(hidden, id) || !slices.Contains(provider.Metadata[id].Outputs, output) {
+				continue
 			}
-			hidden := config.HiddenModelIDs(cfg, provider.Name, ids)
-			for _, id := range ids {
-				if slices.Contains(hidden, id) {
-					continue
-				}
-				model, ok := catalog.Lookup(provider.Name, provider.BaseURL, id)
-				if !slices.Contains(videogen.OutputModalities(&provider, id, model, ok), output) {
-					continue
-				}
-				isDefault := provider.Name == chosen.Provider && id == chosen.Model
-				found[i] = append(found[i], mediaModelEntry{Provider: provider.Name, Model: id, Default: isDefault})
-			}
-		}(i)
-	}
-	wg.Wait()
-	models := []mediaModelEntry{}
-	for _, entries := range found {
-		models = append(models, entries...)
+			isDefault := provider.Provider == chosen.Provider && id == chosen.Model
+			models = append(models, mediaModelEntry{Provider: provider.Provider, Model: id, Default: isDefault})
+		}
 	}
 	return models
 }

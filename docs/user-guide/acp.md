@@ -1,6 +1,6 @@
 # Agent Client Protocol
 
-Run `solomon acp` to serve stable ACP v1 over stdio. Messages use newline-delimited JSON-RPC 2.0; stdout is reserved for the protocol and diagnostics go to stderr. No new dependency is needed. Configure T3 Code with executable `solomon` and arguments `["acp"]`.
+Run `solomon acp` to serve stable ACP v1 over stdio. Messages use newline-delimited JSON-RPC 2.0; stdout is reserved for the protocol and diagnostics go to stderr. The command relays messages to the ACP server in the Solomon daemon, which it starts when needed. After a daemon restart, sessions resume with the next message. Tools see the environment of the daemon, not of the editor. Configure T3 Code with executable `solomon` and arguments `["acp"]`.
 
 ## Supported agent methods
 
@@ -34,7 +34,7 @@ Filesystem access and command execution use Solomon's native tools. ACP's `fs/*`
 
 Conversations, provider/model selection, reasoning settings, mode, and replay history are stored under `$SOLOMON_HOME/acp/sessions` (normally `~/.solomon/acp/sessions`). Images and binary attachments are stored under `acp/attachments`. Session files are written atomically with owner-only permissions. Authentication uses existing Solomon provider credentials; missing configuration returns ACP's authentication-required error. No separate ACP login/logout method is advertised.
 
-Prompt execution is serialized because existing Solomon tools use the process working directory. Each conversation retains independent context and cancellation remains responsive while another session is running. Transport errors are reported and disconnecting cancels active work.
+Each conversation has its own context and working directory, and different sessions can run prompts at the same time. Transport errors are reported and disconnecting cancels active work.
 
 Audio prompts are not advertised because Solomon's completion backend has no audio input path. Additional workspace roots and elicitation are likewise not advertised. Unknown methods return method-not-found; malformed requests, unsupported content, and invalid configuration values return protocol errors. ACP v2 is a draft and is not negotiated.
 

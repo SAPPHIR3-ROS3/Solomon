@@ -1,4 +1,4 @@
-package main
+package editor
 
 import (
 	"errors"
@@ -15,7 +15,7 @@ type planView struct {
 	items []plan.TodoItem
 }
 
-func (r *acpRunner) emitPlan() {
+func (r *runner) emitPlan() {
 	if r.emit == nil || r.runtime.Session == nil {
 		return
 	}
