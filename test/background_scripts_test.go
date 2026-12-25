@@ -22,7 +22,7 @@ import (
 
 func pauseCommand(seconds int) string {
 	if runtime.GOOS == "windows" {
-		return fmt.Sprintf("ping -n %d 127.0.0.1", seconds+1)
+		return fmt.Sprintf("Start-Sleep -Seconds %d", seconds)
 	}
 	return fmt.Sprintf("sleep %d", seconds)
 }
@@ -178,9 +178,13 @@ func TestActiveRunsAndRunLogs(t *testing.T) {
 
 func TestScriptLocksFollowTheRun(t *testing.T) {
 	rt := newTurnLoopRuntime(t, &turnScriptBackend{}, nil, nil)
+	root, err := filepath.EvalSymlinks(rt.ProjRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
 	owner := func(path string) string {
 		t.Helper()
-		locks, err := filelocks.List(rt.ProjRoot)
+		locks, err := filelocks.List(root)
 		if err != nil {
 			t.Fatal(err)
 		}

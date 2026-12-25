@@ -97,7 +97,7 @@ func shellPlaces(root string) []shellPlace {
 	return []shellPlace{
 		{name: "sandbox", policy: sandbox},
 		{name: "sandbox with Web policy", policy: sandbox, managed: true},
-		{name: "host", host: true, policy: usage.Policy{Level: "full", Root: root, Files: "workspace"}},
+		{name: "host", host: true, policy: usage.Policy{Level: "ask-execution", Root: root, Files: "workspace"}},
 	}
 }
 
@@ -169,7 +169,7 @@ func TestBackgroundShellServesItsPort(t *testing.T) {
 
 func TestBackgroundShellReportsFailures(t *testing.T) {
 	rt := newTurnLoopRuntime(t, &turnScriptBackend{}, nil, nil)
-	if _, err := shellCall(t.Context(), t, rt, map[string]any{"command": "echo broken&& exit 3", "run_in_background": true}); err == nil || !strings.Contains(err.Error(), "exit code 3") || !strings.Contains(err.Error(), "broken") {
+	if _, err := shellCall(t.Context(), t, rt, map[string]any{"command": "echo broken; exit 3", "run_in_background": true}); err == nil || !strings.Contains(err.Error(), "exit code 3") || !strings.Contains(err.Error(), "broken") {
 		t.Fatalf("early failure: %v", err)
 	}
 	if _, err := shellCall(t.Context(), t, rt, map[string]any{"command": "echo x", "ports": []int{4000}}); err == nil || !strings.Contains(err.Error(), "StartShell") {
