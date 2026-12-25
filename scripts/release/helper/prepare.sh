@@ -25,6 +25,7 @@ for spec in linux/amd64 linux/arm64 windows/amd64 windows/arm64 darwin/amd64 dar
   [[ "$goos" == windows ]] && out="${out}.exe"
   CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -trimpath \
     -ldflags="-s -w -X main.version=$TAG -X main.revision=$REVISION" -o "$out" ./cmd/solomonh
+  bash scripts/release/helper/installable.sh "$goos" "$out"
 done
 
 cp backup/checksums.txt dist/checksums.txt

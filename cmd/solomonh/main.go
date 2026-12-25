@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -69,7 +70,9 @@ func run(args []string) error {
 		return service.Restart(installed)
 	}
 	if len(args) < 3 || len(args) > 5 || args[0] != "permission" || (args[1] != "files" && args[1] != "web" && args[1] != "usage" && args[1] != "backend") {
-		return fmt.Errorf("usage: solomonh permission <files|web|usage|backend> <level> [default|maximum]")
+		// Installers look for the install command in the binary. A constant that is
+		// only compared may be split into machine instructions; this text is not.
+		return errors.New("usage: solomonh permission <files|web|usage|backend> <level> [default|maximum]\n       solomonh " + service.InstallCommand)
 	}
 	installed, err := installedCopy()
 	if err != nil {

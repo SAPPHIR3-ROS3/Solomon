@@ -21,6 +21,7 @@ for spec in linux/amd64 linux/arm64 windows/amd64 windows/arm64 darwin/amd64 dar
     helper="${helper}.exe"
   fi
   CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -trimpath -ldflags="-s -w -X main.version=$VER" -o "$helper" ./cmd/solomonh
+  bash scripts/release/helper/installable.sh "$goos" "$helper"
 done
 if [[ "$VER" == nightly-* ]]; then
   version=$("./dist/solomon-${VER}-linux-amd64" version --binary)

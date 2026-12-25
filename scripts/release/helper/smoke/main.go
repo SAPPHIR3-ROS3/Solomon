@@ -65,6 +65,9 @@ func candidate(ctx context.Context, dir, tag string) error {
 	if err := checkVersion(next.path, next.release); err != nil {
 		return fmt.Errorf("candidate: %w", err)
 	}
+	if !hasService(next.path) {
+		return errors.New("installers do not find the service in the candidate")
+	}
 	// What users have now: the newest published helper.
 	if err := install.PermissionHelper(ctx, os.Stdout); err != nil {
 		return fmt.Errorf("install the published helper: %w", err)
