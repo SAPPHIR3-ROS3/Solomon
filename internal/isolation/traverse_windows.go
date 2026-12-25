@@ -74,6 +74,7 @@ func grantWindowsAncestors(roots []string, privateHome string) {
 func grantTraverse(path string, sid *windows.SID) error {
 	aclMutex.Lock()
 	defer aclMutex.Unlock()
+	defer lockPermissions(path)()
 	name, err := windows.UTF16PtrFromString(path)
 	if err != nil {
 		return err

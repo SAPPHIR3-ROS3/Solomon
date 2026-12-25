@@ -19,10 +19,12 @@ var aclMutex sync.Mutex
 func containerACL(path string, sid *windows.SID, mode windows.ACCESS_MODE, access windows.ACCESS_MASK, inherit bool) error {
 	start := time.Now()
 	aclMutex.Lock()
+	unlock := lockPermissions(path)
 	locked := time.Now()
 	stageStart := locked
 	stage := "read security descriptor"
 	defer func() {
+		unlock()
 		aclMutex.Unlock()
 		if elapsed := time.Since(start); elapsed >= 2*time.Second {
 			// Diagnostic is a no-op before logging is configured, unlike Log,
