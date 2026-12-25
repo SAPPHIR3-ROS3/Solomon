@@ -3,17 +3,15 @@ package updater
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
-	"regexp"
 	"strconv"
 	"strings"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 )
-
-var nightlyVersion = regexp.MustCompile(`^nightly-([0-9]{4})-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$`)
 
 var releaseListAPI = "https://api.github.com/repos/SAPPHIR3-ROS3/Solomon/releases"
 
@@ -22,8 +20,6 @@ func SetReleaseListAPIURL(url string) func() {
 	releaseListAPI = url
 	return func() { releaseListAPI = previous }
 }
-
-func IsNightlyTag(tag string) bool { return nightlyVersion.MatchString(tag) }
 
 func nightlyKey(tag string) []int {
 	match := nightlyVersion.FindStringSubmatch(tag)
@@ -56,7 +52,11 @@ func channelReleaseTag(ctx context.Context) (string, error) {
 	return newest, nil
 }
 
-func latestNightlyTag(ctx context.Context) (string, error) {
+// ErrNoNightly means that no nightly is published.
+var ErrNoNightly = errors.New("no nightly release is published")
+
+// LatestNightlyTag returns the tag of the newest published nightly.
+func LatestNightlyTag(ctx context.Context) (string, error) {
 	releases, err := publishedReleases(ctx)
 	if err != nil {
 		return "", err
@@ -68,7 +68,7 @@ func latestNightlyTag(ctx context.Context) (string, error) {
 		}
 	}
 	if newest == "" {
-		return "", fmt.Errorf("no nightly release is published")
+		return "", ErrNoNightly
 	}
 	return newest, nil
 }

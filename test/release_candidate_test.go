@@ -63,6 +63,8 @@ func TestHelperReleasePlan(t *testing.T) {
 	other := commit("README.md")
 	vaultChange := commit("internal/vault/vault.go")
 	last := commit("docs/x.md")
+	trustChange := commit("internal/updater/build_version.go")
+	updaterChange := commit("internal/updater/check.go")
 	const fake = `jobs() { jq -n "{$1} | {jobs: to_entries | map({name: .key, conclusion: .value})}"; }
 case "$*" in
  "run list"*workflow_dispatch*) echo "${RUNNING:-0}" ;;
@@ -79,6 +81,8 @@ esac
 	for _, tc := range []struct{ name, event, head, base, assets, want string }{
 		{"unchanged since the last good push", "push", last, vaultChange, r2, "revision=3 skip=true"},
 		{"changed in an earlier failed push", "push", last, other, r2, "revision=3 skip=false"},
+		{"trusted releases changed", "push", updaterChange, last, r2, "revision=3 skip=false"},
+		{"rest of the updater changed", "push", updaterChange, trustChange, r2, "revision=3 skip=true"},
 		{"no good push known", "push", last, "", r2, "revision=3 skip=false"},
 		{"same as the release", "push", other, "", "", "revision=2 skip=true"},
 		{"requested", "workflow_dispatch", last, last, r2, "revision=3 skip=false"},

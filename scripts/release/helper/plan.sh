@@ -13,7 +13,12 @@ escaped=${tag//./\\.}
 current=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' |
   sed -nE "s/^solomonh-${escaped}-r([0-9]+)-.*/\1/p" | sort -n | tail -1)
 
-unchanged_since() { git diff --quiet "$1" HEAD -- cmd/solomonh internal/vault; }
+# The updater files decide which Solomon binaries the vault trusts.
+sources=(cmd/solomonh internal/vault)
+for file in build_version.go release_assets.go signed_release.go release_key.pem; do
+  sources+=("internal/updater/$file")
+done
+unchanged_since() { git diff --quiet "$1" HEAD -- "${sources[@]}"; }
 
 skip=false
 if [[ "$EVENT_NAME" == push ]]; then

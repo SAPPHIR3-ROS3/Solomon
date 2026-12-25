@@ -4,6 +4,8 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -18,7 +20,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 )
 
-const usage = "usage: smoke candidate <assets-dir> <tag> | smoke published <tag> <revision>"
+const usage = "usage: smoke candidate <assets-dir> <tag> | smoke published <tag> <revision> | smoke nightly <tag>"
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -31,15 +33,14 @@ func run(args []string) error {
 	if os.Getenv("GITHUB_ACTIONS") != "true" {
 		return fmt.Errorf("this check replaces the installed helper and runs only on a CI runner")
 	}
-	if len(args) != 3 {
-		return fmt.Errorf("%s", usage)
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Minute)
 	defer cancel()
-	switch args[0] {
-	case "candidate":
+	switch {
+	case len(args) == 2 && args[0] == "nightly":
+		return nightly(ctx, args[1])
+	case len(args) == 3 && args[0] == "candidate":
 		return candidate(ctx, args[1], args[2])
-	case "published":
+	case len(args) == 3 && args[0] == "published":
 		revision, err := strconv.Atoi(args[2])
 		if err != nil {
 			return err
@@ -127,13 +128,40 @@ func candidate(ctx context.Context, dir, tag string) error {
 	if err := check("daemon restart", next); err != nil {
 		return err
 	}
-	if previous.release.Digest == next.release.Digest {
+	if previous.release.Digest != next.release.Digest {
+		if err := replace("back to "+previous.release.Label(), previous); err != nil {
+			return err
+		}
+		if err := replace("again to "+next.release.Label(), next); err != nil {
+			return err
+		}
+	}
+	tag, err = updater.LatestNightlyTag(ctx)
+	if errors.Is(err, updater.ErrNoNightly) {
 		return nil
 	}
-	if err := replace("back to "+previous.release.Label(), previous); err != nil {
+	if err != nil {
 		return err
 	}
-	return replace("again to "+next.release.Label(), next)
+	return vault.checkNightly(ctx, tag)
+}
+
+// nightly checks that the helper users have, the newest one of the stable
+// release, serves the vault to a published nightly.
+func nightly(ctx context.Context, tag string) error {
+	if err := install.PermissionHelper(ctx, os.Stdout); err != nil {
+		return fmt.Errorf("install the published helper: %w", err)
+	}
+	installed, err := agentpermissions.InstalledHelper()
+	if err != nil {
+		return err
+	}
+	if err := serviceReady(installed); err != nil {
+		return err
+	}
+	vault := &vaultCheck{key: rand.Text(), seen: make(chan string, 1)}
+	defer vault.close()
+	return vault.checkNightly(ctx, tag)
 }
 
 // readCandidate verifies the manifest in dir and returns its newest helper for

@@ -5,7 +5,12 @@ import (
 	"strings"
 )
 
-var releaseVersion = regexp.MustCompile(`^v?[0-9]+\.[0-9]+\.[0-9]+$`)
+var (
+	releaseVersion = regexp.MustCompile(`^v?[0-9]+\.[0-9]+\.[0-9]+$`)
+	nightlyVersion = regexp.MustCompile(`^nightly-([0-9]{4})-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$`)
+)
+
+func IsNightlyTag(tag string) bool { return nightlyVersion.MatchString(tag) }
 
 func releaseBase(value string) string {
 	value = strings.TrimSpace(value)

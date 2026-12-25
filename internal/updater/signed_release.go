@@ -118,7 +118,7 @@ func currentSignedManifest(ctx context.Context, version string) (string, []byte,
 func nightlySignedManifest(ctx context.Context, tag string) (string, []byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	latest, err := latestNightlyTag(ctx)
+	latest, err := LatestNightlyTag(ctx)
 	if err != nil {
 		return "", nil, fmt.Errorf("check current release online: %w", err)
 	}

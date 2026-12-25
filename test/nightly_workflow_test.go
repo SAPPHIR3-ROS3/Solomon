@@ -186,6 +186,10 @@ func TestNightlyWaitsForEveryCheck(t *testing.T) {
 			t.Errorf("the nightly starts without %s", condition)
 		}
 	}
+	finish := workflow.Jobs["nightly_finish"]
+	if needs, _ := finish.Needs.([]any); !slices.Contains(needs, any("nightly_smoke")) || !strings.Contains(string(data), "RESULT: ${{ needs.nightly_smoke.result }}") {
+		t.Error("a nightly without a working vault stays published")
+	}
 	for _, name := range []string{"candidate_smoke", "post_release_smoke", "rollback"} {
 		if !strings.Contains(workflow.Jobs[name].If, "github.event_name == 'workflow_dispatch'") {
 			t.Errorf("%s runs for a nightly", name)

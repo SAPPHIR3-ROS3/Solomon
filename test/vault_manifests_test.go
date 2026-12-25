@@ -65,7 +65,7 @@ func TestVaultManifestsKeepSignedReleases(t *testing.T) {
 			t.Fatalf("tag %q accepted", tag)
 		}
 	}
-	for _, tag := range []string{"v2026.3.0", "v2026.4.0", "v2026.5.0", "v2026.6.0", "v2026.7.0"} {
+	for _, tag := range []string{"v2026.3.0", "v2026.4.0", "v2026.5.0", "v2026.6.0", "nightly-2026-12-25"} {
 		if ok, err := allows(tag, digest); !ok || err != nil {
 			t.Fatalf("%s: %t %v", tag, ok, err)
 		}

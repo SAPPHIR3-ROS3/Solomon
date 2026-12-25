@@ -67,20 +67,53 @@ func newVaultCheck(ctx context.Context, tag string, manifest []byte) (*vaultChec
 		fmt.Printf("Solomon %s has no vault: only the helper itself is checked.\n", tag)
 		return check, nil
 	}
-	if check.server, err = net.Listen("tcp", "127.0.0.1:0"); err != nil {
-		return nil, err
+	return check, check.use(path)
+}
+
+// use makes path the Solomon of the check and starts its provider.
+func (v *vaultCheck) use(path string) error {
+	v.solomon = path
+	if v.server != nil {
+		return nil
 	}
-	check.solomon = path
+	var err error
+	if v.server, err = net.Listen("tcp", "127.0.0.1:0"); err != nil {
+		return err
+	}
 	go func() {
-		_ = http.Serve(check.server, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = http.Serve(v.server, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			select {
-			case check.seen <- r.Header.Get("Authorization"):
+			case v.seen <- r.Header.Get("Authorization"):
 			default:
 			}
 			_, _ = io.WriteString(w, "ok")
 		}))
 	}()
-	return check, nil
+	return nil
+}
+
+// checkNightly goes on with the nightly tag, as a user who switches to it, with
+// the installed helper.
+func (v *vaultCheck) checkNightly(ctx context.Context, tag string) error {
+	manifest, _, err := updater.ReleaseManifest(ctx, tag)
+	if err != nil {
+		return err
+	}
+	path, err := downloadSolomon(ctx, tag, manifest)
+	if err != nil {
+		return err
+	}
+	if err := v.use(path); err != nil {
+		return err
+	}
+	if err := v.restartDaemon(ctx); err != nil {
+		return fmt.Errorf("start %s: %w", tag, err)
+	}
+	if err := v.check(ctx); err != nil {
+		return fmt.Errorf("%s: %w", tag, err)
+	}
+	fmt.Printf("%s: ok, with the vault\n", tag)
+	return nil
 }
 
 func downloadSolomon(ctx context.Context, tag string, manifest []byte) (string, error) {

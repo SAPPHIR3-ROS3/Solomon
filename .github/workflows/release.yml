@@ -293,9 +293,27 @@ jobs:
           PREVIOUS_TAG: ${{ needs.release.outputs.previous_tag }}
         run: bash scripts/release/rollback.sh
 
-  # Withdraws a nightly that was not published, so that a later commit can be it.
+  # The helper of the stable release must serve the vault to the nightly.
+  nightly_smoke:
+    needs: [nightly_plan, release]
+    if: ${{ !cancelled() && needs.nightly_plan.outputs.ver != '' && needs.release.result == 'success' }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: go run ./scripts/release/helper/smoke nightly "${{ needs.nightly_plan.outputs.ver }}"
+
+  # Withdraws a nightly that failed, so that a later commit can be it.
   nightly_finish:
-    needs: [nightly_plan, desktop_assets, release]
+    needs: [nightly_plan, desktop_assets, release, nightly_smoke]
     if: ${{ always() && needs.nightly_plan.outputs.ver != '' }}
     runs-on: ubuntu-latest
     permissions:
@@ -307,7 +325,7 @@ jobs:
       - env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
           VER: ${{ needs.nightly_plan.outputs.ver }}
-          RESULT: ${{ needs.release.result }}
+          RESULT: ${{ needs.nightly_smoke.result }}
         run: bash scripts/release/nightly/finish.sh
 
   cleanup:
