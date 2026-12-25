@@ -1,4 +1,5 @@
 set -e
+if [[ "$VER" == nightly-* ]]; then bash "$(dirname "${BASH_SOURCE[0]}")/nightly/notes.sh"; fi
 notes=$(find changelog -name "${VER}.md" -print -quit || true)
 if [ -z "$notes" ]; then
   notes=$(mktemp)

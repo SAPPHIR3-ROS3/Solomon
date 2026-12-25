@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [[ -n "${NIGHTLY_TAG:-}" ]]; then
+  echo "ver=$NIGHTLY_TAG" >> "$GITHUB_OUTPUT"
+  echo "VER=$NIGHTLY_TAG" >> "$GITHUB_ENV"
+  exit 0
+fi
 git fetch --tags origin
 Y=$(date -u +%Y)
 M=$((10#$(date -u +%m)))
@@ -32,3 +37,4 @@ if [[ -n "$REQUESTED_RELEASE_TAG" ]]; then
 fi
 
 echo "ver=$VER" >> "$GITHUB_OUTPUT"
+echo "VER=$VER" >> "$GITHUB_ENV"

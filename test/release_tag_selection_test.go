@@ -20,7 +20,7 @@ func TestReleaseWorkflowAcceptsOnlyNewCalendarTags(t *testing.T) {
 		{"v2026.1024.5; echo injected", ""}, {"v2026.1024.5-dev", ""},
 	} {
 		t.Run("requested="+tc.tag, func(t *testing.T) {
-			output := filepath.Join(t.TempDir(), "output")
+			output, environment := filepath.Join(t.TempDir(), "output"), filepath.Join(t.TempDir(), "env")
 			fixture := `
 git() {
  case "$*" in
@@ -34,7 +34,7 @@ date() {
 }
 ` + script
 			command := exec.Command(installerBash(t), "-c", fixture)
-			command.Env = append(os.Environ(), "REQUESTED_RELEASE_TAG="+tc.tag, "GITHUB_OUTPUT="+filepath.ToSlash(output))
+			command.Env = append(os.Environ(), "REQUESTED_RELEASE_TAG="+tc.tag, "NIGHTLY_TAG=", "GITHUB_OUTPUT="+filepath.ToSlash(output), "GITHUB_ENV="+filepath.ToSlash(environment))
 			logs, err := command.CombinedOutput()
 			if tc.want == "" {
 				if err == nil {
@@ -48,6 +48,9 @@ date() {
 			selected, err := os.ReadFile(output)
 			if err != nil || strings.TrimSpace(string(selected)) != "ver="+tc.want {
 				t.Fatalf("version=%s, %v", selected, err)
+			}
+			if exported, err := os.ReadFile(environment); err != nil || strings.TrimSpace(string(exported)) != "VER="+tc.want {
+				t.Fatalf("later steps get %s, %v", exported, err)
 			}
 		})
 	}

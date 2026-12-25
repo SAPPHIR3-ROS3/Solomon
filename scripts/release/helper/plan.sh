@@ -17,9 +17,22 @@ unchanged_since() { git diff --quiet "$1" HEAD -- cmd/solomonh internal/vault; }
 
 skip=false
 if [[ "$EVENT_NAME" == push ]]; then
-  # The last push whose whole run passed: what changed since then was never
-  # published, also when the push that changed it failed.
-  base=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml --branch main --event push --status success --limit 1 --json headSha --jq '.[0].headSha // ""')
+  # The last push whose tests and helper jobs passed: what changed since then
+  # was never published, also when the push that changed it failed. A nightly
+  # that is still building, or that failed, does not count.
+  base=""
+  runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml --branch main --event push --limit 20 --json databaseId,headSha --jq '.[] | "\(.databaseId) \(.headSha)"')
+  while read -r run sha; do
+    [[ -n "$run" && "$run" != "${GITHUB_RUN_ID:-}" ]] || continue
+    jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100")
+    if jq -e '[.jobs[] | {name, conclusion}]
+      | (map(select(.name | startswith("test ("))) | length > 0 and all(.conclusion == "success"))
+      and (map(select(.name | startswith("helper_"))) | all(.conclusion == "success" or .conclusion == "skipped"))
+      and any(.name == "helper_rollback")' <<< "$jobs" >/dev/null; then
+      base=$sha
+      break
+    fi
+  done <<< "$runs"
   if [[ -n "$base" ]] && git cat-file -e "$base^{commit}" 2>/dev/null && unchanged_since "$base"; then
     skip=true
   elif [[ -z "$current" ]] && unchanged_since "$tag"; then

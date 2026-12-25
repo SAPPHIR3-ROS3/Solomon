@@ -30,6 +30,9 @@ func runReleaseScript(t *testing.T, script, fake, dir string, env ...string) (st
 }
 
 func TestHelperReleasePlan(t *testing.T) {
+	if _, err := exec.LookPath("jq"); err != nil {
+		t.Skip("jq is not installed")
+	}
 	git := func(dir string, args ...string) string {
 		t.Helper()
 		command := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@example.invalid"}, args...)...)
@@ -60,9 +63,14 @@ func TestHelperReleasePlan(t *testing.T) {
 	other := commit("README.md")
 	vaultChange := commit("internal/vault/vault.go")
 	last := commit("docs/x.md")
-	const fake = `case "$*" in
+	const fake = `jobs() { jq -n "{$1} | {jobs: to_entries | map({name: .key, conclusion: .value})}"; }
+case "$*" in
  "run list"*workflow_dispatch*) echo "${RUNNING:-0}" ;;
- "run list"*) echo "$BASE" ;;
+ "run list"*) echo "9 current"; echo "8 unfinished"; echo "7 helperfailed"; [[ -z "$BASE" ]] || echo "6 $BASE" ;;
+ *runs/8/*) jobs '"test (a)":null,"helper_rollback":null' ;;
+ *runs/7/*) jobs '"test (a)":"success","helper_published":"failure","helper_rollback":"success"' ;;
+ *runs/6/*) jobs '"test (a)":"success","helper_plan":"success","helper_rollback":"skipped","release":"failure","nightly_finish":null' ;;
+ api*) exit 1 ;;
  "release view"*tagName*) echo v2026.1.0 ;;
  "release view"*) echo "$ASSETS" ;;
 esac
@@ -79,7 +87,7 @@ esac
 			git(repo, "checkout", "-q", tc.head)
 			path := filepath.Join(t.TempDir(), "output")
 			output, _, err := runReleaseScript(t, "scripts/release/helper/plan.sh", fake, repo,
-				"EVENT_NAME="+tc.event, "BASE="+tc.base, "ASSETS="+tc.assets, "GITHUB_OUTPUT="+filepath.ToSlash(path))
+				"EVENT_NAME="+tc.event, "GITHUB_RUN_ID=9", "BASE="+tc.base, "ASSETS="+tc.assets, "GITHUB_OUTPUT="+filepath.ToSlash(path))
 			if err != nil {
 				t.Fatalf("%v %s", err, output)
 			}

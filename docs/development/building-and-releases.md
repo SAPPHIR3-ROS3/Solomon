@@ -158,6 +158,7 @@ When the calendar year advances, create a new major module path (e.g. `.../Solom
 |-------|--------|
 | Push, pull request | vet, tests and build |
 | Push to `main` that changed `solomonh` or the vault | the same, then a [helper revision](#helper-revisions) |
+| First push of the day to `main` that passes | the same, then the [nightly](#nightly-builds) |
 | **Run workflow**, `Full release` | a new release |
 | **Run workflow**, `Helper revision` or `Withdraw helper revision` | publishes or withdraws a helper revision |
 | **Run workflow** with `smoke_release_tag` | checks a published release again |
@@ -190,9 +191,19 @@ that release tag.
 Windows upgrade checks start the CLI through WMI with the runner user's environment,
 because the Actions job forbids the process breakaway requested by older updaters.
 
+### Nightly builds
+
+The first commit that passes CI on a given day (`Europe/Rome`, when the checks end) becomes the prerelease `nightly-YYYY-MM-DD`. The order of the pushes does not matter: a push that fails is ignored, one that passes after midnight belongs to the new day, and when two run together the first to pass wins.
+
+`nightly_plan` runs after the tests and the helper jobs of the push. It claims the day with the ref `refs/nightly/YYYY-MM-DD`, which only one run can create, and stops when the claim or the tag exists. The build then uses the same `desktop_assets` and `release` jobs as a stable release, on the commit that passed, with the same assets and signature. `nightly_finish` removes the claim and, when the build failed, the tag and the prerelease, so the next commit that passes becomes the nightly. A failed nightly turns the run red, but its tests and helper revision still count as passed.
+
+A nightly is never promoted to the latest release, so only clients with `update_channel = "nightly"` see it.
+
+Versions compare by date: a stable release of the same day is newer than its nightly. The `solomonh` helper always comes from the stable release, and it must know nightly tags to give a nightly daemon vault access: publish a stable release, or a helper revision, that contains this support before relying on nightlies.
+
 ### Helper revisions
 
-A push to `main` that changes `cmd/solomonh/` or `internal/vault/` publishes a helper revision instead of a full release. Changes count since the last push whose run passed, so a revision blocked by a failure goes out with the fix. The workflow builds every platform's helper as revision `rN` of the current release (`solomonh-<tag>-rN-<os>-<arch>`), with the same `main.version` and a `main.revision` that `solomonh version` prints. The original assets stay in place, and the release's `checksums.txt` keeps every earlier line, so helpers installed from earlier revisions of that release still verify. Only the new lines are appended and the manifest is signed again. A push whose helper sources match the release tag publishes nothing while no revision exists.
+A push to `main` that changes `cmd/solomonh/` or `internal/vault/` publishes a helper revision instead of a full release. Changes count since the last push whose tests and helper jobs passed, so a revision blocked by a failure goes out with the fix. The workflow builds every platform's helper as revision `rN` of the current release (`solomonh-<tag>-rN-<os>-<arch>`), with the same `main.version` and a `main.revision` that `solomonh version` prints. The original assets stay in place, and the release's `checksums.txt` keeps every earlier line, so helpers installed from earlier revisions of that release still verify. Only the new lines are appended and the manifest is signed again. A push whose helper sources match the release tag publishes nothing while no revision exists.
 
 Nothing is published before it was tried:
 

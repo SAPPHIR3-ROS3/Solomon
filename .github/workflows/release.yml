@@ -1,11 +1,13 @@
 name: Release
-# The only release process. A push to main runs the tests and, when solomonh
-# or the vault changed, publishes a helper revision. A manual run publishes a
-# full release, or does the one action chosen below.
+# The only release process. A push to main runs the tests, publishes a helper
+# revision when solomonh or the vault changed, and the first commit of the day to
+# pass becomes the nightly. A manual run does the one action chosen below.
 run-name: ${{ github.event_name == 'workflow_dispatch' && (inputs.smoke_release_tag != '' && format('Check {0}', inputs.smoke_release_tag) || inputs.action) || '' }}
 
 on:
   push:
+    branches: ["**"]
+    tags-ignore: ["nightly-*"]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -35,6 +37,10 @@ permissions:
   contents: read
   actions: read
 
+env:
+  DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+  RELEASE_TOKEN_CONFIGURED: ${{ secrets.RELEASE_TOKEN != '' }}
+
 jobs:
   prior_test_status:
     if: github.event_name == 'workflow_dispatch' && inputs.smoke_release_tag == '' && inputs.action != 'Withdraw helper revision'
@@ -44,9 +50,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Check release workflow permissions
-        env:
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          RELEASE_TOKEN_CONFIGURED: ${{ secrets.RELEASE_TOKEN != '' }}
         run: bash scripts/check_release_workflow_permissions.sh
       - name: Check whether this commit already passed CI
         id: check
@@ -94,14 +97,31 @@ jobs:
           part: ${{ matrix.part }}
           workers: ${{ matrix.workers }}
 
+  # Runs once everything else of the push passed: the first to get here wins.
+  nightly_plan:
+    needs: [test, helper_plan, helper_candidate, helper_smoke, helper_publish, helper_published, helper_rollback]
+    if: |
+      !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.test.result == 'success' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      ver: ${{ steps.plan.outputs.ver }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.RELEASE_TOKEN || github.token }}
+      - id: plan
+        run: bash scripts/release/nightly/plan.sh
+
   desktop_assets:
     if: |
-      always() &&
-      github.event_name == 'workflow_dispatch' && inputs.action == 'Full release' &&
-      needs.prior_test_status.result == 'success' &&
-      (needs.test.result == 'success' ||
-       (needs.test.result == 'skipped' && needs.prior_test_status.outputs.skip_tests == 'true'))
-    needs: [prior_test_status, test]
+      always() && (needs.nightly_plan.outputs.ver != '' ||
+      (inputs.action == 'Full release' && needs.prior_test_status.result == 'success' &&
+       (needs.test.result == 'success' ||
+        (needs.test.result == 'skipped' && needs.prior_test_status.outputs.skip_tests == 'true'))))
+    needs: [prior_test_status, test, nightly_plan]
     strategy:
       fail-fast: false
       matrix:
@@ -125,14 +145,8 @@ jobs:
           path: desktop-dist/*
 
   release:
-    if: |
-      always() &&
-      github.event_name == 'workflow_dispatch' &&
-      needs.prior_test_status.result == 'success' &&
-      needs.desktop_assets.result == 'success' &&
-      (needs.test.result == 'success' ||
-       (needs.test.result == 'skipped' && needs.prior_test_status.outputs.skip_tests == 'true'))
-    needs: [prior_test_status, test, desktop_assets]
+    if: ${{ always() && needs.desktop_assets.result == 'success' }}
+    needs: [nightly_plan, desktop_assets]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -144,78 +158,52 @@ jobs:
         with:
           fetch-depth: 0
           token: ${{ secrets.RELEASE_TOKEN || github.token }}
-
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-
       - uses: actions/setup-node@v7
         with:
           node-version: lts/*
           check-latest: true
-
       - uses: ./.github/actions/bundle
-
       - id: version
         name: Resolve calendar version tag
         env:
+          NIGHTLY_TAG: ${{ needs.nightly_plan.outputs.ver }}
           REQUESTED_RELEASE_TAG: ${{ inputs.release_tag }}
         run: bash scripts/release/version.sh
-
       - name: Prepare release source with embedded assets
-        env:
-          VER: ${{ steps.version.outputs.ver }}
         run: bash scripts/release/source.sh
-
       - name: Verify release source archive builds without bundlers
         run: bash scripts/check_release_source.sh
-
       - name: Record current stable release
         id: baseline
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
         run: |
-          set -euo pipefail
           tag=$(gh api repos/"$GITHUB_REPOSITORY"/releases/latest --jq .tag_name)
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-
-      - name: Create and push tag
-        env:
-          VER: ${{ steps.version.outputs.ver }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          RELEASE_TOKEN_CONFIGURED: ${{ secrets.RELEASE_TOKEN != '' }}
+      - name: Create tag, unless the default branch changed the workflows
         run: |
-          set -e
-          # Check again in case the default branch advanced during the builds.
           bash scripts/check_release_workflow_permissions.sh
           git tag -a "$VER" -m "Calendar release $VER"
-          git push origin "$VER"
-          echo "Pushed tag $VER"
-
       - name: Build release executables
-        env:
-          VER: ${{ steps.version.outputs.ver }}
         run: bash scripts/release/build.sh
-
       - uses: actions/download-artifact@v8
         with:
           pattern: desktop-*
           path: desktop-dist
           merge-multiple: true
-
       - name: Collect native desktop executables and checksums
-        env:
-          VER: ${{ steps.version.outputs.ver }}
         run: bash scripts/release/collect.sh
-
       - name: Sign release checksums
         env:
           SOLOMON_RELEASE_SIGNING_KEY: ${{ secrets.SOLOMON_RELEASE_SIGNING_KEY }}
         run: bash scripts/release/sign.sh
-
+      - name: Push tag
+        run: git push origin "refs/tags/$VER"
       - name: Create GitHub prerelease
         env:
-          VER: ${{ steps.version.outputs.ver }}
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
         run: bash scripts/release/publish.sh
 
@@ -278,16 +266,13 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
-
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-
       - name: Upgrade from earlier releases (macOS / Linux)
         if: runner.os != 'Windows'
         shell: bash
         run: bash scripts/check_upgrade_smoke.sh
-
       - name: Upgrade from earlier releases (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -295,7 +280,7 @@ jobs:
 
   rollback:
     needs: [release, candidate_smoke, promote, post_release_smoke]
-    if: ${{ always() && needs.release.result == 'success' && inputs.smoke_release_tag == '' && needs.post_release_smoke.result != 'success' }}
+    if: ${{ always() && github.event_name == 'workflow_dispatch' && needs.release.result == 'success' && inputs.smoke_release_tag == '' && needs.post_release_smoke.result != 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -308,9 +293,26 @@ jobs:
           PREVIOUS_TAG: ${{ needs.release.outputs.previous_tag }}
         run: bash scripts/release/rollback.sh
 
+  # Withdraws a nightly that was not published, so that a later commit can be it.
+  nightly_finish:
+    needs: [nightly_plan, desktop_assets, release]
+    if: ${{ always() && needs.nightly_plan.outputs.ver != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.RELEASE_TOKEN || github.token }}
+      - env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+          VER: ${{ needs.nightly_plan.outputs.ver }}
+          RESULT: ${{ needs.release.result }}
+        run: bash scripts/release/nightly/finish.sh
+
   cleanup:
     needs: [desktop_assets, release, candidate_smoke, promote, post_release_smoke, rollback]
-    if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.smoke_release_tag == '' && inputs.action == 'Full release' }}
+    if: ${{ always() && needs.desktop_assets.result != 'skipped' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
