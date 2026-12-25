@@ -17,7 +17,7 @@ import (
 )
 
 func TestServerRuntime_forceStopCleansViteProcessGroup(t *testing.T) {
-	port := freeServerPortForTest(t)
+	port := freePort(t)
 	directory := t.TempDir()
 	scriptPath := filepath.Join(directory, "vite-tree")
 	script := "#!/bin/sh\n\"$SOLOMON_TEST_BINARY\" -test.run=TestServerViteHelperProcess -- vite \"$@\"\n"

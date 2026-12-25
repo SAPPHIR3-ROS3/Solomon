@@ -71,15 +71,3 @@ func occupyConfiguredServerPortForTest(t *testing.T) int {
 	t.Setenv("SOLOMON_SERVER_PORT", strconv.Itoa(port))
 	return port
 }
-func freeServerPortForTest(t *testing.T) int {
-	t.Helper()
-	listener, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	port := listener.Addr().(*net.TCPAddr).Port
-	if err := listener.Close(); err != nil {
-		t.Fatal(err)
-	}
-	return port
-}

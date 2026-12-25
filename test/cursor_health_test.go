@@ -143,12 +143,7 @@ func TestManagedNodeHandshakeLifecycle(t *testing.T) {
 	cursorint.DefaultManager().Stop()
 	t.Cleanup(func() { cursorint.DefaultManager().Stop() })
 	t.Setenv("SOLOMON_CURSOR_API_ROOT", root)
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	port := listener.Addr().(*net.TCPAddr).Port
-	_ = listener.Close()
+	port := freePort(t)
 	cwd := t.TempDir()
 	mgr := &cursorint.Manager{Port: port}
 	ctx := context.Background()

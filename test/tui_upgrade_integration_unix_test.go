@@ -139,7 +139,7 @@ func init(){ if address:=os.Getenv("SOLOMON_UPGRADE_FIXTURE"); address!="" { bas
 			t.Setenv("HOME", home)
 			t.Setenv("USERPROFILE", home)
 			setSolomonHome(t, appHome)
-			t.Setenv("SOLOMON_SERVER_PORT", fmt.Sprint(freeServerPortForTest(t)))
+			t.Setenv("SOLOMON_SERVER_PORT", fmt.Sprint(freePort(t)))
 			binary := filepath.Join(home, "solomon")
 			oldBytes, _ := os.ReadFile(oldBinary)
 			if err := os.WriteFile(binary, oldBytes, 0700); err != nil {

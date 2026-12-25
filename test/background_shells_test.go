@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -26,14 +28,35 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/test/wfptest"
 )
 
+// freePort avoids the ports that systems hand out by themselves: a test process
+// that runs at the same time could get the same one before it is used.
 func freePort(t *testing.T) int {
 	t.Helper()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+	for range 100 {
+		port := 10000 + rand.IntN(22000)
+		if portIsFree("127.0.0.1", port) && portIsFree("::1", port) {
+			return port
+		}
 	}
-	defer listener.Close()
-	return listener.Addr().(*net.TCPAddr).Port
+	t.Fatal("no free port")
+	return 0
+}
+
+func portIsFree(host string, port int) bool {
+	listener, err := net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(port)))
+	if err == nil {
+		_ = listener.Close()
+	}
+	// Without IPv6 the address itself is missing.
+	return err == nil || host == "::1" && !ipv6Loopback()
+}
+
+func ipv6Loopback() bool {
+	listener, err := net.Listen("tcp", "[::1]:0")
+	if err == nil {
+		_ = listener.Close()
+	}
+	return err == nil
 }
 
 func serverCommand(t *testing.T, node, python string) string {
@@ -129,8 +152,7 @@ func (p shellPlace) addresses() []string {
 	addresses := []string{"127.0.0.1", "localhost"}
 	if !p.host {
 		addresses = append(addresses, "0.0.0.0")
-		if listener, err := net.Listen("tcp", "[::1]:0"); err == nil {
-			_ = listener.Close()
+		if ipv6Loopback() {
 			addresses = append(addresses, "::1", "::")
 		}
 	}

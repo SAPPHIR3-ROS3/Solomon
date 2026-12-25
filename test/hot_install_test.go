@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -63,12 +62,7 @@ func runHotInstallWithRegisteredDesktop(t *testing.T, cancelDuringStop bool, fai
 	if cancelDuringStop {
 		t.Setenv("SOLOMON_HOT_INSTALL_DELAY_EXIT", "1")
 	}
-	listener, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("SOLOMON_SERVER_PORT", fmt.Sprint(listener.Addr().(*net.TCPAddr).Port))
-	listener.Close()
+	t.Setenv("SOLOMON_SERVER_PORT", fmt.Sprint(freePort(t)))
 	cliName := "solomon"
 	if runtime.GOOS == "windows" {
 		cliName += ".exe"
@@ -280,7 +274,7 @@ func TestHotInstallRejectsConcurrentUpdater(t *testing.T) {
 	if runtime.GOOS == "darwin" {
 		t.Setenv("HOME", dir)
 	}
-	t.Setenv("SOLOMON_SERVER_PORT", fmt.Sprint(freeServerPortForTest(t)))
+	t.Setenv("SOLOMON_SERVER_PORT", fmt.Sprint(freePort(t)))
 	called := false
 	err := lifecycle.HotInstall(context.Background(), "missing-binary", "missing-gui", func() error {
 		called = true

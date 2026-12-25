@@ -43,7 +43,7 @@ func TestServerLifecycleIntegration(t *testing.T) {
 		t.Run(variant, func(t *testing.T) {
 			home := t.TempDir()
 			setSolomonHome(t, filepath.Join(home, "home"))
-			t.Setenv("SOLOMON_SERVER_PORT", strconv.Itoa(freeServerPortForTest(t)))
+			t.Setenv("SOLOMON_SERVER_PORT", strconv.Itoa(freePort(t)))
 			gui := filepath.Join(home, "gui")
 			entry := filepath.Join(gui, "node_modules", "vite", "bin", "vite.js")
 			if err := os.MkdirAll(filepath.Dir(entry), 0700); err != nil {

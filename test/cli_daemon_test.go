@@ -26,7 +26,7 @@ func cliHome(t *testing.T) string {
 	t.Helper()
 	home := t.TempDir()
 	setSolomonHome(t, home)
-	t.Setenv("SOLOMON_SERVER_PORT", strconv.Itoa(freeServerPortForTest(t)))
+	t.Setenv("SOLOMON_SERVER_PORT", strconv.Itoa(freePort(t)))
 	t.Setenv("SOLOMON_SERVER_HOST", "127.0.0.1")
 	t.Setenv("SOLOMON_MCP_CONFIG", filepath.Join(home, "mcp.json"))
 	if err := os.WriteFile(filepath.Join(home, "mcp.json"), []byte(`{"mcpServers":{}}`), 0o600); err != nil {

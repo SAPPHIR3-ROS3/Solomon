@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -109,12 +108,7 @@ func testCoordinatedDaemonUpdate(t *testing.T, mode string) {
 	}
 	dir := t.TempDir()
 	setSolomonHome(t, filepath.Join(dir, "home"))
-	listener, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	port := listener.Addr().(*net.TCPAddr).Port
-	listener.Close()
+	port := freePort(t)
 	t.Setenv("SOLOMON_SERVER_PORT", fmt.Sprint(port))
 	const tag = "v2099.1.0"
 	name := "solomon"
