@@ -7,6 +7,7 @@ import react from '@vitejs/plugin-react';
 import {chromium} from 'playwright-core';
 const fixture=`import React from 'react'; import {createRoot} from 'react-dom/client';
 import {ChatView} from '/src/chat/ChatView.tsx';
+import {ChatListButton} from '/src/shell/sidebar/elements.tsx';
 import '/src/styles.css';import '/src/home/welcome.css';import '/src/chat/chat.css';
 window.sent=[];window.failSend=false;window.holdSend=false;
 const messages=Array.from({length:60},(_,index)=>({id:String(index),role:index%2?'assistant':'user',content:'Message '+index+'\\nSecond line\\nThird line'}));
@@ -22,7 +23,7 @@ function Fixture(){
  const send=async(id,text)=>{if(window.failSend)throw new Error('Send unavailable');window.sent.push({id,text});if(window.holdSend)await new Promise(resolve=>window.finishSend=resolve)};
  return React.createElement(React.Fragment,null,
  React.createElement('nav',{style:{position:'fixed',zIndex:100,top:0,right:0}},
- ...['a','b'].map(id=>React.createElement('button',{id:'chat-'+id,key:id,onClick:()=>{setVisible(true);setID(id)}},'Chat '+id)),
+ ...['a','b'].map(id=>React.createElement('div',{id:'chat-'+id,key:id},React.createElement(ChatListButton,{chatID:id,projectID,isFocused:visible&&chat.id===id,title:'Chat '+id,timeLabel:'',onClick:()=>{setVisible(true);setID(id)}}))),
  React.createElement('button',{id:'editor',onClick:()=>setVisible(false)},'Editor'),React.createElement('button',{id:'agent',onClick:()=>setVisible(true)},'Agent'),
  React.createElement('button',{id:'project-a',onClick:()=>setProject('project-a')},'Project A'),React.createElement('button',{id:'project-b',onClick:()=>setProject('project-b')},'Project B')),
  visible?React.createElement(ChatView,{key:projectID+id,chat,openSubagentRequest:subchatRequest,onOpenedSubagentRequest:()=>setSubchatRequest(null),loadSubchat:async subchatID=>({id:subchatID,projectID,source:'daemon',title:'Scroll child',subchatStatus:'done',messages}),onSend:send,onDeleteMessage(){},onStopTool(){},onStopStreaming(){}}):null);
@@ -57,18 +58,25 @@ test('the work counter stays above the composer as tool calls are appended',asyn
 });
 test('drafts survive view/chat/project changes and reload; clear only after successful send',async t=>{
  const page=await openPage(t);await input(page).fill('Draft A\nKeep whitespace  ');
+ assert.equal(await page.locator('.has-draft').count(),0);
  await page.locator('#editor').click();await page.locator('#agent').click();assert.equal(await input(page).inputValue(),'Draft A\nKeep whitespace  ');
- await page.locator('#chat-b').click();assert.equal(await input(page).inputValue(),'');await input(page).fill('Draft B');
+ await page.locator('#chat-b').click();assert.equal(await input(page).inputValue(),'');await page.locator('#chat-a .has-draft .side-panel-chat-draft-icon').waitFor();await input(page).fill('Draft B');
+ assert.equal(await page.locator('#chat-b .has-draft').count(),0);
  await page.locator('#chat-a').click();assert.equal(await input(page).inputValue(),'Draft A\nKeep whitespace  ');
+ assert.equal(await page.locator('#chat-a .has-draft').count(),0);
+ await page.locator('#chat-b .has-draft .side-panel-chat-draft-icon').waitFor();
  await page.locator('#project-b').click();assert.equal(await input(page).inputValue(),'');await input(page).fill('Other project');
  await page.locator('#project-a').click();assert.equal(await input(page).inputValue(),'Draft A\nKeep whitespace  ');
- await page.reload();assert.equal(await input(page).inputValue(),'Draft A\nKeep whitespace  ');
+ await page.reload();await page.locator('#chat-b .has-draft .side-panel-chat-draft-icon').waitFor();assert.equal(await input(page).inputValue(),'Draft A\nKeep whitespace  ');
  await page.evaluate(()=>window.failSend=true);await page.getByRole('button',{name:'Send',exact:true}).click();
  await page.locator('#chat-b').click();assert.equal(await input(page).inputValue(),'Draft B');
  await page.locator('#chat-a').click();assert.equal(await input(page).inputValue(),'Draft A\nKeep whitespace  ');
  await page.evaluate(()=>window.failSend=false);await page.getByRole('button',{name:'Send',exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('textarea')?.value==='');
+ assert.equal(await page.locator('#chat-a .has-draft').count(),0);
+ await page.locator('#chat-b .has-draft .side-panel-chat-draft-icon').waitFor();
  await page.locator('#chat-b').click();assert.equal(await input(page).inputValue(),'Draft B');
+ assert.equal(await page.locator('#chat-a .has-draft').count(),0);
  await page.locator('#chat-a').click();assert.equal(await input(page).inputValue(),'');
 });
 test('async sends cannot erase another chat or a newer draft',async t=>{

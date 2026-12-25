@@ -1,3 +1,4 @@
+import { composerDraftKey, useComposerHasText } from "../../chat/composerDrafts";
 import { CHAT_REFERENCE } from "../../chat/references";
 import { useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 
@@ -18,6 +19,7 @@ type ChatListButtonProps = {
   chatID: string;
   projectID?: string;
   dateTime?: string;
+  isFocused?: boolean;
   isAwaitingInput?: boolean;
   isWorking?: boolean;
   isUnreadCompleted?: boolean;
@@ -31,11 +33,14 @@ type ChatListButtonProps = {
   title: string;
 };
 
-export function ChatListButton({ chatID, dateTime, isAwaitingInput = false, isWorking = false, isUnreadCompleted = false, onClick, onContextMenu, onContextMenuKey, onLongPress, onSwipeDelete, projectID, timeLabel, timeTitle, title }: ChatListButtonProps) {
+export function ChatListButton({ chatID, dateTime, isFocused = false, isAwaitingInput = false, isWorking = false, isUnreadCompleted = false, onClick, onContextMenu, onContextMenuKey, onLongPress, onSwipeDelete, projectID, timeLabel, timeTitle, title }: ChatListButtonProps) {
   const suppressClick = useRef(false);
   const hold = useRef<{ timer: number; x: number; y: number; startX: number; startY: number; fired: boolean; moved: boolean; swiped: boolean } | null>(null);
   const showUnreadCompleted = isUnreadCompleted && !isWorking;
-  const statusLabel = isAwaitingInput ? `${title}, input required` : showUnreadCompleted ? `${title}, completed, unread` : undefined;
+  const hasDraftText = useComposerHasText(composerDraftKey(projectID, chatID));
+  const showDraft = hasDraftText && !isFocused;
+  const status = isAwaitingInput ? "input required" : showUnreadCompleted ? "completed, unread" : "";
+  const statusLabel = status || showDraft ? [title, status, showDraft ? "unsent draft" : ""].filter(Boolean).join(", ") : undefined;
 
   function finishHold(kind: "up" | "cancel") {
     const gesture = hold.current;
@@ -98,7 +103,7 @@ export function ChatListButton({ chatID, dateTime, isAwaitingInput = false, isWo
   }
 
   return (
-    <button aria-busy={isWorking || undefined} aria-label={statusLabel} className={`side-panel-chat${isWorking ? " is-working" : showUnreadCompleted ? " is-unread-completed" : ""}${isAwaitingInput ? " is-awaiting-input" : ""}`} key={chatID}
+    <button aria-busy={isWorking || undefined} aria-label={statusLabel} className={`side-panel-chat${isWorking ? " is-working" : showUnreadCompleted ? " is-unread-completed" : ""}${isAwaitingInput ? " is-awaiting-input" : ""}${showDraft ? " has-draft" : ""}`} key={chatID}
       draggable={Boolean(projectID)}
       onDragStart={(event) => {
         if (!projectID) return;
@@ -107,7 +112,15 @@ export function ChatListButton({ chatID, dateTime, isAwaitingInput = false, isWo
       }}
       onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } onClick(); }} onContextMenu={onContextMenu} onKeyDown={onContextMenuKey} onPointerDown={onPointerDown} title={title} type="button">
       {isWorking || showUnreadCompleted ? <span aria-hidden="true" className={`side-panel-chat-working-dot${showUnreadCompleted ? " is-completed" : ""}`} /> : null}
-      <span>{title}</span>
+      <span>
+        {showDraft ? (
+          <svg aria-hidden="true" className="side-panel-chat-draft-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+            <path d="m16 4 4 4L9 19l-5 1 1-5L16 4Z" />
+            <path d="m13 7 4 4" />
+          </svg>
+        ) : null}
+        {title}
+      </span>
       <time dateTime={dateTime} title={timeTitle}>{timeLabel}</time>
     </button>
   );

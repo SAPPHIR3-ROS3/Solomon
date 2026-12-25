@@ -94,6 +94,10 @@ export function useComposerDraftActions(key: string) {
   }, [key]);
 }
 
+export function useComposerHasText(key: string) {
+  return useSyncExternalStore(subscribe, () => Boolean(readComposerDraft(key).text.trim()), () => false);
+}
+
 export function useComposerCanSend(key: string, acceptsMessages: boolean) {
   return useSyncExternalStore(subscribe, () => {
     const { text, images } = readComposerDraft(key);

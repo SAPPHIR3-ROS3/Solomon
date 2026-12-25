@@ -375,6 +375,7 @@ export function SidePanel({
                         <ChatListButton
                           chatID={chat.id}
                           projectID={project.id}
+                          isFocused={focusedChatID === chat.id}
                           dateTime={chat.lastMessageAt}
                           isWorking={streamingChatIDs?.has(chat.id) || activeAgentChatIDs.has(chat.id)}
                           isAwaitingInput={markers.chatIDs.has(chat.id)}
