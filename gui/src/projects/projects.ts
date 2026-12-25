@@ -38,6 +38,7 @@ const HOME_STATS_CACHE_KEY = "solomon:home-stats";
 const PROJECT_SIDEBAR_CACHE_KEY = "solomon:project-sidebar";
 
 export type ProjectChatSummary = {
+  completed?: boolean;
   id: string;
   lastMessageAt: string;
   title: string;
@@ -58,6 +59,7 @@ export type Project = {
   name: string;
   path: string;
   chatCount: number;
+  completedCount?: number;
   tokenStats?: ProjectTokenStats;
 };
 
@@ -68,10 +70,13 @@ export type CachedHomeStats = {
 
 export type ReasoningEffort = "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 
+export type SidebarVersion = "v1" | "v2";
+
 export type ProjectSidebarData = {
   fastMode: boolean;
   projects: Project[];
   reasoningEffort: ReasoningEffort;
+  sidebarVersion: SidebarVersion;
   userName: string;
 };
 
@@ -282,6 +287,12 @@ export async function expandProjectSidebar(chatLimit: number): Promise<ProjectSi
     sidebarChatLimit = Math.min(10000, chatLimit);
     projectSidebarCacheNeedsRefresh = true;
   }
+  return fetchProjectSidebarData();
+}
+
+export async function refreshProjectSidebar(): Promise<ProjectSidebarData> {
+  await projectSidebarRequest?.catch(() => undefined);
+  invalidateProjectSidebarDataCache();
   return fetchProjectSidebarData();
 }
 

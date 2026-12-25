@@ -4,7 +4,7 @@ import { invalidateProjectSidebarDataCache, type Project } from "../../projects/
 
 type PinAction = "pin" | "unpin" | "swap";
 
-export function visibleProjectChats(project: Project, limit: number) {
+export function visibleProjectChats(project: Project, limit = Number.POSITIVE_INFINITY) {
   const ranks = new Map((project.pinnedChats ?? []).map((id, index) => [id, index]));
   const pinned = project.chats.filter((chat) => ranks.has(chat.id))
     .sort((left, right) => ranks.get(left.id)! - ranks.get(right.id)!);

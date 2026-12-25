@@ -14,10 +14,12 @@ type apiProject struct {
 	Name           string           `json:"name"`
 	Path           string           `json:"path"`
 	ChatCount      int              `json:"chatCount"`
+	CompletedCount int              `json:"completedCount"`
 	TokenStats     apiTokenStats    `json:"tokenStats"`
 }
 
 type apiChatSummary struct {
+	Completed     bool      `json:"completed,omitempty"`
 	ID            string    `json:"id"`
 	LastMessageAt time.Time `json:"lastMessageAt"`
 	Title         string    `json:"title"`
@@ -40,6 +42,7 @@ type apiProjectSidebar struct {
 	FastMode        bool         `json:"fastMode"`
 	Projects        []apiProject `json:"projects"`
 	ReasoningEffort string       `json:"reasoningEffort"`
+	SidebarVersion  string       `json:"sidebarVersion"`
 	UserName        string       `json:"userName"`
 }
 

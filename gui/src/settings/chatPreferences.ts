@@ -1,6 +1,7 @@
 import { reportGUIError } from "../diagnostics";
 import { useSyncExternalStore } from "react";
 import { serverEndpoint } from "../platform";
+import { PROJECTS_CHANGED_EVENT } from "../projects/projects";
 
 export type FloatingLettersDensity = "low" | "medium" | "high" | "max";
 
@@ -122,6 +123,11 @@ function onFocus() { if (!state.saving) void refreshChatPreferences(); }
 function setPreference(key: keyof ChatPreferences, enabled: boolean) { return savePreferences({ chat: { [key]: enabled } }); }
 export function setUserName(userName: string) { return savePreferences({ general: { userName } }); }
 export function setAdvancedSetting(key: string, value: string | number | boolean) { return savePreferences({ advanced: { [key]: value } }); }
+export async function setCompleteChatsAfterDays(days: string) {
+  await setAdvancedSetting("complete_chats_after_days", Number(days));
+  window.dispatchEvent(new CustomEvent(PROJECTS_CHANGED_EVENT));
+}
+export function setInboxSidebar(enabled: boolean) { return setAdvancedSetting("sidebar_version", enabled ? "v2" : "v1").catch(() => {}); }
 export function setResponseLanguage(responseLanguage: string) { return savePreferences({ general: { responseLanguage } }); }
 export function setAutoCollapseToolCalls(enabled: boolean) { return setPreference("autoCloseToolCalls", enabled).catch(() => {}); }
 export function setStartToolCallsCollapsed(enabled: boolean) { return setPreference("startToolCallsCollapsed", enabled).catch(() => {}); }

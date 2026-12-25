@@ -320,15 +320,18 @@ func TestDatabaseSidebarMergesBeforeLimiting(t *testing.T) {
 	if err := os.WriteFile(path, raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	got, err := chatstore.ListSidebarSummaries(project, 2)
-	if err != nil || len(got) != 2 || got[0].ID != legacy.ID || got[1].ID != "fractional" {
+	options := chatstore.SidebarOptions{CompletedLimit: 2, Completed: func(*chatstore.Session) bool { return true }}
+	summaries, err := chatstore.ListSidebarSummaries(project, options)
+	got := summaries.Completed
+	if err != nil || summaries.CompletedCount != 4 || len(got) != 2 || got[0].ID != legacy.ID || got[1].ID != "fractional" {
 		t.Fatalf("limited sidebar = %v, %v", got, err)
 	}
 	if err := chatstore.WriteSession(project, legacy); err != nil {
 		t.Fatal(err)
 	}
-	got, err = chatstore.ListSidebarSummaries(project, 2)
-	if err != nil || len(got) != 2 || got[0].ID != legacy.ID || got[1].ID != "fractional" {
+	summaries, err = chatstore.ListSidebarSummaries(project, options)
+	got = summaries.Completed
+	if err != nil || summaries.CompletedCount != 4 || len(got) != 2 || got[0].ID != legacy.ID || got[1].ID != "fractional" {
 		t.Fatalf("imported legacy duplicated or reordered: %v, %v", got, err)
 	}
 }

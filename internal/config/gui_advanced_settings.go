@@ -12,7 +12,7 @@ import (
 func guiAdvancedSpecs() map[string]SettingSpec {
 	all := SettingsSpecs()
 	specs := map[string]SettingSpec{}
-	for _, key := range []string{"compaction_threshold_tokens", "subagent_timeout_minutes", "subagent_max_depth", "research_timeout_seconds", "research_max_rounds", "research_max_urls_per_round", "research_max_content_chars"} {
+	for _, key := range []string{"complete_chats_after_days", "compaction_threshold_tokens", "subagent_timeout_minutes", "subagent_max_depth", "research_timeout_seconds", "research_max_rounds", "research_max_urls_per_round", "research_max_content_chars"} {
 		specs[key] = all[key]
 	}
 	specs["server_port"] = SettingSpec{Type: "integer", Min: 1, Max: 65535}
@@ -94,6 +94,12 @@ func validateGUIAdvancedSettings(patch map[string]json.RawMessage) error {
 			}
 			continue
 		}
+		if key == "sidebar_version" {
+			if err := validateSidebarVersion(raw); err != nil {
+				return err
+			}
+			continue
+		}
 		if key == "log_level" {
 			var level string
 			if err := json.Unmarshal(raw, &level); err != nil {
@@ -129,6 +135,8 @@ func guiAdvancedValues(root *Root) map[string]any {
 		maxLines = DefaultToolOutputMaxLines
 	}
 	return map[string]any{
+		"sidebar_version":             root.EffectiveSidebarVersion(),
+		"complete_chats_after_days":   root.EffectiveCompleteChatsAfterDays(),
 		"compaction_threshold_tokens": EffectiveCompactionThresholdTokens(root),
 		"subagent_timeout_minutes":    SubagentTimeout(root),
 		"subagent_max_depth":          SubagentDepthLimit(root),

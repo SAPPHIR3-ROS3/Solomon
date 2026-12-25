@@ -67,6 +67,8 @@ Solomon Desktop uses the same helper from **Settings → Access → Permissions*
 | `[tools].cursor_internal_tools` | **Deprecated** — always normalized to `false`; `/cursortools off` confirms; see [Cursor integration](#cursor-integration-tool-execution) |
 | `response_language` | Reply language; when empty, follows the system language (English if it cannot be detected) |
 | `compaction_threshold_tokens` | Auto compaction threshold |
+| `sidebar_version` | Chat sidebar of the GUI and the prototype terminal: `v2` (default) is the inbox with a shared **Completed** section, `v1` the classic list. Same as **Settings → Chat → Inbox side panel** and `/sidebar v1\|v2` in the prototype terminal |
+| `complete_chats_after_days` | Days without activity before a chat moves to **Completed** in the GUI sidebar (**Settings → Chat → Complete inactive chats**). Default `7`; `0` disables it. Pinned chats never move |
 | `sandbox.environment` | Names of extra environment variables that sandboxed commands can read, for example `["GH_TOKEN"]`. Agents can see their values. Locale, time zone, editor and toolchain directories are always passed (default empty) |
 | `tool_output.max_bytes`, `tool_output.max_lines` | Tool result truncation before LLM (defaults 65536 / 2048) |
 | `tool_output.compress` | Shorten long logs, searches and JSON lists for the model, and cut older outputs as the context grows (default `true`) |

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { createServer } from "vite";
+import { createServer } from "./support/vite.mjs";
 
 const server = await createServer({ root: fileURLToPath(new URL("..", import.meta.url)), configFile: false, server: { middlewareMode: true, hmr: false } });
 after(() => server.close());
-const { applyProjectChatActivity, recordProjectChatActivity, PROJECT_CHAT_ACTIVITY_EVENT } = await server.ssrLoadModule("/src/projects/chatActivity.ts");
+const { applyProjectChatActivity, forgetProjectChatActivity, recordProjectChatActivity, PROJECT_CHAT_ACTIVITY_EVENT } = await server.ssrLoadModule("/src/projects/chatActivity.ts");
 
 test("sending immediately promotes the chat and its project, including across stale refreshes", (t) => {
   const originalWindow = globalThis.window;
@@ -53,4 +53,18 @@ test("sending immediately promotes the chat and its project, including across st
   assert.equal(afterNextSend[0].chats[0].lastMessageAt, "2026-10-20T16:00:00.000Z");
   const deleted = [{ ...projects[1], chats: [], chatCount: 0 }];
   assert.equal(applyProjectChatActivity(deleted)[0].chats.length, 0, "local activity must not resurrect deleted chats");
+});
+
+test("sending reopens a completed chat until it is completed again", (t) => {
+  const originalWindow = globalThis.window;
+  globalThis.window = new EventTarget();
+  t.after(() => { globalThis.window = originalWindow; });
+  const projects = [{ id: "project", chatCount: 2, completedCount: 2, chats: ["sent", "other"].map((id) => ({ id, title: id, completed: true, lastMessageAt: "2026-10-01T00:00:00Z" })) }];
+  recordProjectChatActivity("project", "sent");
+  const once = applyProjectChatActivity(projects);
+  assert.deepEqual(once[0].chats.map((chat) => chat.completed), [false, true]);
+  assert.equal(once[0].completedCount, 1);
+  assert.equal(applyProjectChatActivity(once)[0].completedCount, 1);
+  forgetProjectChatActivity("project", "sent");
+  assert.deepEqual(applyProjectChatActivity(projects)[0], projects[0]);
 });

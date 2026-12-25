@@ -17,6 +17,7 @@ export function formatRelativeTime(dateTime: string) {
 
 type ChatListButtonProps = {
   chatID: string;
+  detail?: string;
   projectID?: string;
   dateTime?: string;
   isFocused?: boolean;
@@ -33,7 +34,7 @@ type ChatListButtonProps = {
   title: string;
 };
 
-export function ChatListButton({ chatID, dateTime, isFocused = false, isAwaitingInput = false, isWorking = false, isUnreadCompleted = false, onClick, onContextMenu, onContextMenuKey, onLongPress, onSwipeDelete, projectID, timeLabel, timeTitle, title }: ChatListButtonProps) {
+export function ChatListButton({ chatID, dateTime, detail, isFocused = false, isAwaitingInput = false, isWorking = false, isUnreadCompleted = false, onClick, onContextMenu, onContextMenuKey, onLongPress, onSwipeDelete, projectID, timeLabel, timeTitle, title }: ChatListButtonProps) {
   const suppressClick = useRef(false);
   const hold = useRef<{ timer: number; x: number; y: number; startX: number; startY: number; fired: boolean; moved: boolean; swiped: boolean } | null>(null);
   const showUnreadCompleted = isUnreadCompleted && !isWorking;
@@ -121,6 +122,7 @@ export function ChatListButton({ chatID, dateTime, isFocused = false, isAwaiting
         ) : null}
         {title}
       </span>
+      {detail ? <small>{detail}</small> : null}
       <time dateTime={dateTime} title={timeTitle}>{timeLabel}</time>
     </button>
   );
@@ -204,6 +206,30 @@ export function CustomizationIcon() {
   return (
     <svg viewBox="4 7 15 17">
       <path d="M5 22H16V19A2.5 2.5 0 0 1 16 14V12H13A2.5 2.5 0 0 0 8 12H5V22Z" />
+    </svg>
+  );
+}
+
+export function CheckIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <path d="m5 12.5 4.5 4.5L19 7.5" />
+    </svg>
+  );
+}
+
+export function ReopenIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <path d="M4 9h10a5 5 0 0 1 0 10h-3M8 5 4 9l4 4" />
+    </svg>
+  );
+}
+
+export function ChevronIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <path d="m9 6 6 6-6 6" />
     </svg>
   );
 }

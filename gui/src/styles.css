@@ -18,5 +18,6 @@
 @import "./styles/projects.css";
 @import "./styles/removal.css";
 @import "./styles/chats.css";
+@import "./styles/completion.css";
 @import "./styles/terminal.css";
 @import "./styles/platform.css";

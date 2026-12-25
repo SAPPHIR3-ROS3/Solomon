@@ -12,6 +12,7 @@ export type ActiveAgentNode = {
   parentChatID?: string;
   parentToolCallID?: string;
   projectID: string;
+  provider?: string;
   rootChatID?: string;
   phase?: string;
   status: string;
@@ -51,9 +52,21 @@ export function activeAgentChatIDsFromProjects(projects: ActiveAgentProject[]): 
   return chatIDs;
 }
 
-export async function fetchChatActivity(): Promise<{ activeChatIDs: Set<string>; awaitingInput: AwaitingInput[] }> {
+export function activeSubagentProviders(projects: ActiveAgentProject[]): Map<string, string[]> {
+  const providers = new Map<string, string[]>();
+  const visit = (node: ActiveAgentNode) => {
+    if (node.kind === "subagent" && node.rootChatID && ACTIVE_AGENT_STATUSES.has(node.status)) {
+      providers.set(node.rootChatID, [...providers.get(node.rootChatID) ?? [], node.provider ?? ""]);
+    }
+    node.children?.forEach(visit);
+  };
+  projects.forEach((project) => project.agents.forEach(visit));
+  return providers;
+}
+
+export async function fetchChatActivity(): Promise<{ activeChatIDs: Set<string>; awaitingInput: AwaitingInput[]; subagentProviders: Map<string, string[]> }> {
   const { awaitingInput, projects } = await refreshActiveAgents();
-  return { activeChatIDs: activeAgentChatIDsFromProjects(projects), awaitingInput };
+  return { activeChatIDs: activeAgentChatIDsFromProjects(projects), awaitingInput, subagentProviders: activeSubagentProviders(projects) };
 }
 
 export function getCachedActiveAgents(): ActiveAgentProject[] | null {
@@ -213,6 +226,7 @@ export function activeAgentNodesFromPayload(value: unknown): ActiveAgentNode[] {
     parentChatID: typeof record.parentChatID === "string" ? record.parentChatID : undefined,
     parentToolCallID: typeof record.parentToolCallID === "string" ? record.parentToolCallID : undefined,
     projectID: record.projectID,
+    provider: typeof record.provider === "string" ? record.provider : undefined,
     rootChatID: typeof record.rootChatID === "string" ? record.rootChatID : undefined,
     phase: typeof record.phase === "string" ? record.phase : undefined,
     status,

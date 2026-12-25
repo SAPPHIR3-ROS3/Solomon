@@ -1,11 +1,26 @@
-import { setShowFileChanges, setFloatingLettersDensity, setFloatingLetters, setAutoCollapseToolCalls, setStartToolCallsCollapsed, setStartReasoningCollapsed, setComposerQuotaBars, useGUIChatPreferencesState, refreshChatPreferences } from "./chatPreferences";
+import { AutoSaveSetting } from "./AutoSaveSetting";
+import { setCompleteChatsAfterDays, setInboxSidebar, setShowFileChanges, setFloatingLettersDensity, setFloatingLetters, setAutoCollapseToolCalls, setStartToolCallsCollapsed, setStartReasoningCollapsed, setComposerQuotaBars, useGUIChatPreferencesState, refreshChatPreferences } from "./chatPreferences";
 import "./chat-settings.css";
+
+const completion = {
+  id: "complete-chats-after-days",
+  label: "Complete inactive chats",
+  description: "Days without activity before a chat moves to Completed in the side panel. Use 0 to complete chats only by hand. Pinned chats never move.",
+};
 
 export function ChatSettings({ query }: { query: string }) {
   const preferences = useGUIChatPreferencesState();
   const autoCollapse = preferences.chat.autoCloseToolCalls;
   const startCollapsed = preferences.chat.startToolCallsCollapsed;
+  const isInbox = preferences.advanced.sidebar_version !== "v1";
   const settings = [
+    {
+      id: "inbox-side-panel",
+      label: "Inbox side panel",
+      description: "Show active chats under each project and finished ones in a shared Completed section. Turn this off for the classic list with the latest chats of each project.",
+      enabled: isInbox,
+      setEnabled: setInboxSidebar,
+    },
     {
       id: "file-changes",
       label: "File changes",
@@ -49,12 +64,15 @@ export function ChatSettings({ query }: { query: string }) {
       setEnabled: setFloatingLetters,
     },
   ];
+  const showCompletion = isInbox && `${completion.label} ${completion.description}`.toLowerCase().includes(query.trim().toLowerCase());
   const matches = settings.filter(({ label, description }) => `${label} ${description}`.toLowerCase().includes(query.trim().toLowerCase()));
 
   return (
     <section aria-label="Chat settings" className="settings-models">
       <header className="settings-models-header"><h1>Chat</h1></header>
       <div className="settings-models-content">
+        {showCompletion ? <AutoSaveSetting {...completion} min={0} max={3650} save={setCompleteChatsAfterDays}
+          saved={String(preferences.advanced.complete_chats_after_days ?? 7)} /> : null}
         {matches.map(({ id, label, description, enabled, setEnabled }) => (
           <div className="settings-model-row settings-chat-row" key={id}>
             <div className="settings-model-row-copy">
@@ -93,7 +111,7 @@ export function ChatSettings({ query }: { query: string }) {
             <button className="settings-chat-retry" disabled={preferences.saving} onClick={() => void refreshChatPreferences()} type="button">Retry</button>
           </div>
         ) : null}
-        {!matches.length ? <p className="settings-models-empty">No chat settings match this search.</p> : null}
+        {!matches.length && !showCompletion ? <p className="settings-models-empty">No chat settings match this search.</p> : null}
       </div>
     </section>
   );

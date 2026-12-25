@@ -146,6 +146,8 @@ type Root struct {
 	WebFetch                     WebFetchConfig                  `toml:"web_fetch,omitempty"`
 	Export                       Export                          `toml:"export,omitempty"`
 	Roles                        Roles                           `toml:"roles,omitempty"`
+	SidebarVersion               string                          `toml:"sidebar_version,omitempty"`
+	CompleteChatsAfterDays       *int                            `toml:"complete_chats_after_days,omitempty"`
 	AutoUpdate                   *bool                           `toml:"autoupdate,omitempty"`
 	InstallLayout                string                          `toml:"install_layout,omitempty"`
 	HelperUpdate                 string                          `toml:"helper_update,omitempty"`

@@ -73,7 +73,7 @@
 
 .side-panel-chat:hover,
 .side-panel-chat:focus-visible,
-.side-panel-chat-row:has(.side-panel-chat-pin:hover) .side-panel-chat {
+.side-panel-chat-row:has(:is(.side-panel-chat-pin, .side-panel-chat-complete, .side-panel-chat-reopen):hover) .side-panel-chat {
   background: var(--color-surface-raised);
   color: var(--color-text);
 }
@@ -84,7 +84,7 @@
 }
 
 .side-panel-chat.has-draft:is(:hover, :focus-visible),
-.side-panel-chat-row:has(.side-panel-chat-pin:hover) .side-panel-chat.has-draft {
+.side-panel-chat-row:has(:is(.side-panel-chat-pin, .side-panel-chat-complete, .side-panel-chat-reopen):hover) .side-panel-chat.has-draft {
   background: color-mix(in srgb, var(--color-crown-gold) 27%, transparent);
 }
 

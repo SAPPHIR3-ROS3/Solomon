@@ -42,6 +42,8 @@ func SettingsSpecs() map[string]SettingSpec {
 		"fast_mode":                           {Field: "FastMode", Type: "boolean"},
 		"anonymize":                           {Field: "Anonymize", Type: "boolean"},
 		"autoupdate":                          {Field: "AutoUpdate", Type: "boolean"},
+		"sidebar_version":                     {Field: "SidebarVersion", Type: "string", Enum: []string{SidebarVersionList, SidebarVersionInbox}},
+		"complete_chats_after_days":           {Field: "CompleteChatsAfterDays", Type: "integer", Min: 0, Max: 3650},
 		"subagent_max_depth":                  {Field: "SubagentMaxDepth", Type: "integer", Min: 1, Max: 32},
 		"subagent_timeout_minutes":            {Field: "SubagentTimeoutMinutes", Type: "integer", Min: 1, Max: 180},
 		"max_response_tokens":                 {Field: "MaxResponseTokens", Type: "integer", Min: 1, Max: 1048576},

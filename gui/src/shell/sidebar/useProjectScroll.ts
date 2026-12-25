@@ -5,7 +5,7 @@ import type { TemporaryWorkspace } from "../../projects/temporaryWorkspace";
 const MIN_SCROLL_THUMB_HEIGHT = 28;
 type ProjectScrollThumb = { height: number; isVisible: boolean; top: number };
 
-export function useProjectScroll({ bottomInset, openProjectIds, projects, temporaryWorkspace, visibleChatCounts }: { bottomInset: number; openProjectIds: Set<string>; projects: Project[]; temporaryWorkspace: TemporaryWorkspace | null; visibleChatCounts: Map<string, number> }) {
+export function useProjectScroll({ bottomInset, listLayout, openProjectIds, projects, temporaryWorkspace }: { bottomInset: number; listLayout: string; openProjectIds: Set<string>; projects: Project[]; temporaryWorkspace: TemporaryWorkspace | null }) {
   const projectsListRef = useRef<HTMLElement>(null);
   const [projectScrollThumb, setProjectScrollThumb] = useState<ProjectScrollThumb>({ height: 0, isVisible: false, top: 0 });
   const [projectScrollShadowOpacity, setProjectScrollShadowOpacity] = useState(0);
@@ -43,7 +43,7 @@ export function useProjectScroll({ bottomInset, openProjectIds, projects, tempor
       resizeObserver.disconnect();
       list.removeEventListener("scroll", updateScrollThumb);
     };
-  }, [bottomInset, openProjectIds, projects, temporaryWorkspace?.id, visibleChatCounts]);
+  }, [bottomInset, listLayout, openProjectIds, projects, temporaryWorkspace?.id]);
 
   function startProjectScrollThumbDrag(event: ReactPointerEvent<HTMLDivElement>) {
     const list = projectsListRef.current;

@@ -1,32 +1,35 @@
-import { ChatPin, useChatPins, usePinDrag, visibleProjectChats } from "./sidebar/Pins";
+import { useChatPins, usePinDrag, visibleProjectChats } from "./sidebar/Pins";
 import { chatFolderOverrides, saveFolderState } from "../projects/folders";
 import { awaitingInputMarkers, type AwaitingInput } from "./sidebar/awaitingInput";
-import { ShowMoreChats } from "./ShowMoreChats";
+import { ChatRow } from "./sidebar/ChatRow";
+import { CompletedChats } from "./sidebar/CompletedChats";
+import { splitCompletedChats } from "./sidebar/completed";
+import { useChatCompletion } from "./sidebar/useChatCompletion";
+import { ProjectMenu } from "./sidebar/ProjectMenu";
 import { RemovalDialog } from "./sidebar/RemovalDialog";
 import { useProjectScroll } from "./sidebar/useProjectScroll";
 import { Search } from "./sidebar/Search";
 import { Actions } from "./sidebar/Actions";
-import { ChatListButton, formatRelativeTime, FolderIcon, PlusIcon, ProjectTerminalIcon, SettingsIcon, CloseIcon } from "./sidebar/elements";
+import { formatRelativeTime, FolderIcon, PlusIcon, ProjectTerminalIcon } from "./sidebar/elements";
 export { ChatListButton } from "./sidebar/elements";
 import type { OpenChatContextMenu } from "./useChatContextMenu";
 import { clampMenuPoint, usePointMenuDismiss } from "./menus";
 import { promptDialog } from "./surfaces/store";
-import { copyText } from "../chat/chatClipboard";
-import { type CSSProperties, type FormEvent, type KeyboardEvent, type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
-import { cacheUserName, fetchProjectRemovalInfo, fetchProjectSidebarData, getCachedProjectSidebarData, getCachedUserName, PROJECTS_CHANGED_EVENT, type Project, type ProjectRemovalInfo, removeProjectFromDisk, removeProjectFromSidebar, saveUserName } from "../projects/projects";
+import { type CSSProperties, type KeyboardEvent, type MouseEvent, useEffect, useMemo, useState } from "react";
+import { cacheUserName, fetchProjectRemovalInfo, fetchProjectSidebarData, getCachedProjectSidebarData, getCachedUserName, PROJECTS_CHANGED_EVENT, type Project, type ProjectChatSummary, type ProjectRemovalInfo, removeProjectFromDisk, removeProjectFromSidebar, type ProjectSidebarData } from "../projects/projects";
 import { applyProjectChatActivity, PROJECT_CHAT_ACTIVITY_EVENT } from "../projects/chatActivity";
+import { useGUIChatPreferencesState } from "../settings/chatPreferences";
 import type { TemporaryWorkspace } from "../projects/temporaryWorkspace";
 import { SidePanelResizeHandle } from "./SidePanelResizeHandle";
 import { fetchChatActivity } from "./ActiveAgentsPage";
 import type { AppUpdate } from "./useAppUpdate";
-import { UpdateButton } from "./UpdateButton";
-import { HelperUpdateButton } from "./HelperUpdateButton";
-import { useHelperUpdate } from "./useHelperUpdate";
+import { ShowMoreChats } from "./ShowMoreChats";
+import { User } from "./sidebar/User";
 
-const INITIAL_CHAT_LIMIT = 5;
 const PROJECT_CONTEXT_MENU_HEIGHT = 158;
 const PROJECT_CONTEXT_MENU_WIDTH = 200;
 const ACTIVE_AGENT_POLL_MS = 1000;
+const LIST_CHAT_LIMIT = 5;
 
 type ProjectContextMenu = { project: Project; x: number; y: number };
 
@@ -81,13 +84,17 @@ export function SidePanel({
   temporaryWorkspace,
   width,
 }: SidePanelProps) {
-  const helperUpdate = useHelperUpdate();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [projects, setProjects] = useState<Project[]>(() => applyProjectChatActivity(getCachedProjectSidebarData()?.projects ?? []));
   const pins = useChatPins((id, pinnedChats) => setProjects((items) => items.map((item) => item.id === id ? { ...item, pinnedChats } : item)));
   const pinDrag = usePinDrag(pins.change);
   const [activeAgentChatIDs, setActiveAgentChatIDs] = useState<ReadonlySet<string>>(() => new Set());
   const [awaitingInput, setAwaitingInput] = useState<AwaitingInput[]>([]);
+  const [subagentProviders, setSubagentProviders] = useState<ReadonlyMap<string, string[]>>(() => new Map());
+  const [version, setVersion] = useState(() => getCachedProjectSidebarData()?.sidebarVersion ?? "v2");
+  const [visibleChatCounts, setVisibleChatCounts] = useState<ReadonlyMap<string, number>>(() => new Map());
+  const preferredVersion = useGUIChatPreferencesState().advanced.sidebar_version;
+  const completion = useChatCompletion(applySidebar);
   const [projectContextMenu, setProjectContextMenu] = useState<ProjectContextMenu | null>(null);
   const [projectRemovalDialog, setProjectRemovalDialog] = useState<ProjectRemovalDialog | null>(null);
   const [projectRemovalError, setProjectRemovalError] = useState("");
@@ -95,14 +102,8 @@ export function SidePanel({
   const [isRemovingProject, setIsRemovingProject] = useState(false);
   const [isTemporaryWorkspaceOpen, setIsTemporaryWorkspaceOpen] = useState(true);
   const openProjectIds = useMemo(() => new Set(projects.filter((project) => !(chatFolderOverrides.get(project.id) ?? project.chatsCollapsed)).map((project) => project.id)), [projects]);
-  const [visibleChatCounts, setVisibleChatCounts] = useState<Map<string, number>>(() => new Map());
-  const { projectsListRef, projectScrollThumb, projectScrollShadowOpacity, projectBottomScrollShadowOpacity, startProjectScrollThumbDrag } = useProjectScroll({ bottomInset, openProjectIds, projects, temporaryWorkspace, visibleChatCounts });
+  const { projectsListRef, projectScrollThumb, projectScrollShadowOpacity, projectBottomScrollShadowOpacity, startProjectScrollThumbDrag } = useProjectScroll({ bottomInset, listLayout: `${version}:${[...visibleChatCounts.values()]}`, openProjectIds, projects, temporaryWorkspace });
   const [userName, setUserName] = useState(() => getCachedUserName() ?? "");
-  const [userNameDraft, setUserNameDraft] = useState("");
-  const [isEditingUserName, setIsEditingUserName] = useState(false);
-  const [isSavingUserName, setIsSavingUserName] = useState(false);
-  const [userNameError, setUserNameError] = useState("");
-  const userNameInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -115,6 +116,7 @@ export function SidePanel({
         if (cancelled) return;
         setActiveAgentChatIDs(next.activeChatIDs);
         setAwaitingInput(next.awaitingInput);
+        setSubagentProviders(next.subagentProviders);
       } catch {
         // Preserve the last confirmed active state during a transient daemon outage.
       } finally {
@@ -138,7 +140,7 @@ export function SidePanel({
       void fetchProjectSidebarData(requestController.signal)
         .then((data) => {
           if (requestController.signal.aborted || currentController !== requestController) return;
-          setProjects(applyProjectChatActivity(data.projects));
+          applySidebar(data);
           const nextUserName = data.userName.trim();
           cacheUserName(nextUserName);
           setUserName(nextUserName);
@@ -159,16 +161,19 @@ export function SidePanel({
   }, []);
 
   useEffect(() => {
-    if (!isEditingUserName) return;
-    userNameInputRef.current?.focus();
-    userNameInputRef.current?.select();
-  }, [isEditingUserName]);
-
-  useEffect(() => {
     if (temporaryWorkspace) setIsTemporaryWorkspaceOpen(true);
   }, [temporaryWorkspace?.id]);
 
+  useEffect(() => {
+    if (preferredVersion && preferredVersion !== version) void completion.reload().catch(() => undefined);
+  }, [preferredVersion]);
+
   usePointMenuDismiss(!!projectContextMenu, () => setProjectContextMenu(null));
+
+  function applySidebar(data: ProjectSidebarData) {
+    setProjects(applyProjectChatActivity(data.projects));
+    setVersion(data.sidebarVersion);
+  }
 
   function openProjectContextMenu(project: Project, x: number, y: number) {
     setProjectContextMenu({ project, ...clampMenuPoint(x, y, PROJECT_CONTEXT_MENU_WIDTH, PROJECT_CONTEXT_MENU_HEIGHT) });
@@ -241,34 +246,27 @@ export function SidePanel({
     }
   }
 
-  function beginUserNameEdit() {
-    setUserNameDraft(userName);
-    setUserNameError("");
-    setIsEditingUserName(true);
-  }
+  const isInbox = version === "v2";
+  const isWorking = (chatID: string) => Boolean(streamingChatIDs?.has(chatID) || activeAgentChatIDs.has(chatID));
+  const chats = splitCompletedChats(projects, completion.pending, (chatID) => isWorking(chatID) || awaitingInput.some((entry) => entry.chatID === chatID));
 
-  function cancelUserNameEdit() {
-    if (isSavingUserName) return;
-    setIsEditingUserName(false);
-    setUserNameDraft(userName);
-    setUserNameError("");
-  }
-
-  async function submitUserNameEdit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setIsSavingUserName(true);
-    setUserNameError("");
-    try {
-      const savedUserName = await saveUserName(userNameDraft.trim());
-      const nextUserName = savedUserName.trim();
-      cacheUserName(nextUserName);
-      setUserName(nextUserName);
-      setIsEditingUserName(false);
-    } catch {
-      setUserNameError("Could not save the name. Try again.");
-    } finally {
-      setIsSavingUserName(false);
-    }
+  function chatButton(project: Project, chat: ProjectChatSummary) {
+    return {
+      chatID: chat.id,
+      projectID: project.id,
+      isFocused: focusedChatID === chat.id,
+      dateTime: chat.lastMessageAt,
+      isWorking: isWorking(chat.id),
+      isUnreadCompleted: unreadCompletedChatIDs?.has(chat.id),
+      onClick: () => onOpenProjectChat(project, chat.id),
+      onContextMenu: (event: MouseEvent<HTMLButtonElement>) => handleChatContextMenu(event, project.id, chat.id, chat.title),
+      onContextMenuKey: (event: KeyboardEvent<HTMLButtonElement>) => handleChatContextMenuKey(event, project.id, chat.id, chat.title),
+      onLongPress: (x: number, y: number) => { setProjectContextMenu(null); onOpenChatContextMenu(project.id, chat.id, chat.title, x, y); },
+      onSwipeDelete: () => onDeleteChat(project.id, chat.id, chat.title),
+      timeLabel: formatRelativeTime(chat.lastMessageAt),
+      timeTitle: `Last interaction: ${chat.lastMessageAt}`,
+      title: chat.title,
+    };
   }
 
   return (
@@ -276,7 +274,7 @@ export function SidePanel({
       aria-label="Side panel"
       className="side-panel"
       id="side-panel"
-      style={{ "--side-panel-bottom-inset": `${bottomInset}px` } as CSSProperties}
+      style={{ "--side-panel-bottom-inset": `${bottomInset}px`, "--side-panel-bottom-scroll-shadow-opacity": projectBottomScrollShadowOpacity } as CSSProperties}
     >
       <SidePanelResizeHandle onWidthChange={onWidthChange} side="left" width={width} />
       <div className="side-panel-head" />
@@ -320,10 +318,9 @@ export function SidePanel({
         ) : null}
         {projects.map((project) => {
           const isProjectOpen = openProjectIds.has(project.id);
-          const visibleChatCount = visibleChatCounts.get(project.id) ?? INITIAL_CHAT_LIMIT;
-          const visibleChats = visibleProjectChats(pinDrag.ordered(project), visibleChatCount);
-          const remainingChatCount = Math.max(project.chatCount, project.chats.length) - visibleChats.length;
-          const hasMoreChats = remainingChatCount > 0 && visibleChats.length < 10000;
+          const projectChats = chats.active.get(project.id) ?? [];
+          const visibleChats = visibleProjectChats({ ...pinDrag.ordered(project), chats: projectChats }, isInbox ? undefined : visibleChatCounts.get(project.id) ?? LIST_CHAT_LIMIT);
+          const hasMoreChats = projectChats.length > visibleChats.length;
           const markers = awaitingInputMarkers({ awaitingInput, focusedChatID, hasMoreChats, isProjectOpen, projectID: project.id, visibleChatIDs: visibleChats.map((chat) => chat.id) });
 
           return (
@@ -370,33 +367,20 @@ export function SidePanel({
                 <div className="side-panel-project-children">
                   {visibleChats.map((chat) => {
                     const pinned = project.pinnedChats?.includes(chat.id) ?? false;
-                    const timeLabel = formatRelativeTime(chat.lastMessageAt);
                     return (
-                      <div key={chat.id} {...pinDrag.row(project.id, chat.id, pinned)}>
-                        <ChatListButton
-                          chatID={chat.id}
-                          projectID={project.id}
-                          isFocused={focusedChatID === chat.id}
-                          dateTime={chat.lastMessageAt}
-                          isWorking={streamingChatIDs?.has(chat.id) || activeAgentChatIDs.has(chat.id)}
-                          isAwaitingInput={markers.chatIDs.has(chat.id)}
-                          isUnreadCompleted={unreadCompletedChatIDs?.has(chat.id)}
-                          onClick={() => onOpenProjectChat(project, chat.id)}
-                          onContextMenu={(event) => handleChatContextMenu(event, project.id, chat.id, chat.title)}
-                          onContextMenuKey={(event) => handleChatContextMenuKey(event, project.id, chat.id, chat.title)}
-                          onLongPress={(x, y) => { setProjectContextMenu(null); onOpenChatContextMenu(project.id, chat.id, chat.title, x, y); }}
-                          onSwipeDelete={() => onDeleteChat(project.id, chat.id, chat.title)}
-                          timeLabel={timeLabel}
-                          timeTitle={`Last interaction: ${chat.lastMessageAt}`}
-                          title={chat.title}
-                        />
-                        <ChatPin pinned={pinned} timeLabel={timeLabel}
-                          toggle={() => void pins.change(project.id, pinned ? "unpin" : "pin", chat.id)} />
-                      </div>
+                      <ChatRow
+                        key={chat.id}
+                        button={{ ...chatButton(project, chat), isAwaitingInput: markers.chatIDs.has(chat.id) }}
+                        onComplete={isInbox ? () => void completion.change(project.id, chat.id, true) : undefined}
+                        onTogglePin={() => void pins.change(project.id, pinned ? "unpin" : "pin", chat.id).then(() => pinned ? completion.reload() : undefined).catch(() => undefined)}
+                        pinned={pinned}
+                        row={pinDrag.row(project.id, chat.id, pinned)}
+                        subagentProviders={subagentProviders.get(chat.id) ?? []}
+                      />
                     );
                   })}
                   {hasMoreChats ? (
-                    <ShowMoreChats isAwaitingInput={markers.showMore} project={project} visible={visibleChats.length} step={INITIAL_CHAT_LIMIT}
+                    <ShowMoreChats isAwaitingInput={markers.showMore} project={project} visible={visibleChats.length} step={LIST_CHAT_LIMIT}
                       onProjects={(items) => setProjects(applyProjectChatActivity(items))}
                       onCount={(count) => setVisibleChatCounts((counts) => new Map(counts).set(project.id, count))} />
                   ) : null}
@@ -405,7 +389,7 @@ export function SidePanel({
             </section>
           );
         })}
-        {pins.error ? <div role="alert">{pins.error}</div> : null}
+        {pins.error || completion.error ? <div role="alert">{pins.error || completion.error}</div> : null}
       </nav>
         <div aria-hidden="true" className="side-panel-project-scrollbar">
           {projectScrollThumb.isVisible ? (
@@ -417,72 +401,24 @@ export function SidePanel({
           ) : null}
         </div>
       </div>
-      <div
-        className={`side-panel-user${isEditingUserName ? " is-editing" : ""}`}
-        style={{ "--side-panel-bottom-scroll-shadow-opacity": projectBottomScrollShadowOpacity } as CSSProperties}
-      >
-        {isEditingUserName ? (
-          <form className="side-panel-user-edit" onSubmit={submitUserNameEdit}>
-            <input
-              aria-label="User name"
-              autoComplete="name"
-              className="side-panel-user-name-input"
-              disabled={isSavingUserName}
-              onChange={(event) => setUserNameDraft(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") cancelUserNameEdit();
-              }}
-              ref={userNameInputRef}
-              value={userNameDraft}
-            />
-            <button
-              aria-label="Cancel editing user name"
-              className="side-panel-user-cancel"
-              disabled={isSavingUserName}
-              onClick={cancelUserNameEdit}
-              title="Cancel"
-              type="button"
-            >
-              <CloseIcon />
-            </button>
-          </form>
-        ) : (
-          <>
-            <button className="side-panel-user-name" onDoubleClick={beginUserNameEdit} title="Double-click to edit" type="button">
-              {userName || "User"}
-            </button>
-            <UpdateButton update={appUpdate} />
-            {/* An app update installs the helper too. */}
-            {!appUpdate.status || appUpdate.status.phase === "idle" ? <HelperUpdateButton update={helperUpdate} /> : null}
-            <button aria-label="User settings" className="side-panel-user-settings" onClick={onOpenSettings} title="User settings" type="button">
-              <SettingsIcon />
-            </button>
-          </>
-        )}
-        {userNameError ? <span className="side-panel-user-error" role="status">{userNameError}</span> : null}
-      </div>
+      <CompletedChats
+        button={({ chat, project }) => chatButton(project, chat)}
+        chats={chats.completed}
+        isCollapsed={completion.isCollapsed}
+        onReopen={({ chat, project }) => void completion.change(project.id, chat.id, false)}
+        onShowMore={() => void completion.showMore().catch(() => undefined)}
+        onToggle={completion.toggle}
+        total={chats.total}
+        visible={completion.visible}
+      />
+      <User appUpdate={appUpdate} name={userName} onName={setUserName} onOpenSettings={onOpenSettings} />
       {projectContextMenu ? (
-        <div
-          aria-label={`Actions for ${projectContextMenu.project.name}`}
-          className="project-context-menu"
-          onPointerDown={(event) => event.stopPropagation()}
-          role="menu"
-          style={{ left: projectContextMenu.x, top: projectContextMenu.y }}
-        >
-          <button onClick={() => { void renameProject(projectContextMenu.project); setProjectContextMenu(null); }} role="menuitem" type="button">
-            Rename
-          </button>
-          <button onClick={() => { void copyText(projectContextMenu.project.path); setProjectContextMenu(null); }} role="menuitem" type="button">
-            Copy absolute path
-          </button>
-          <div className="project-context-menu-divider" role="separator" />
-          <button onClick={() => { openProjectRemovalDialog(projectContextMenu.project, false); setProjectContextMenu(null); }} role="menuitem" type="button">
-            Remove from sidebar
-          </button>
-          <button className="is-danger" onClick={() => { openProjectRemovalDialog(projectContextMenu.project, true); setProjectContextMenu(null); }} role="menuitem" type="button">
-            Remove from disk
-          </button>
-        </div>
+        <ProjectMenu
+          {...projectContextMenu}
+          onClose={() => setProjectContextMenu(null)}
+          onRemove={(removeData) => openProjectRemovalDialog(projectContextMenu.project, removeData)}
+          onRename={() => void renameProject(projectContextMenu.project)}
+        />
       ) : null}
       {projectRemovalDialog ? <RemovalDialog projectRemovalDialog={projectRemovalDialog} projectRemovalError={projectRemovalError} projectRemovalInfo={projectRemovalInfo} isRemovingProject={isRemovingProject} onCancel={() => setProjectRemovalDialog(null)} onConfirm={() => void confirmProjectRemoval()} /> : null}
     </aside>

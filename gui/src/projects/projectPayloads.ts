@@ -17,7 +17,7 @@ import { normalizeReasoningEffort } from "./projects";
 
 export function projectSidebarDataFromPayload(payload: unknown): ProjectSidebarData {
   if (!payload || typeof payload !== "object" || !("projects" in payload) || !Array.isArray(payload.projects)) {
-    return { fastMode: true, projects: [], reasoningEffort: "none", userName: "" };
+    return { fastMode: true, projects: [], reasoningEffort: "none", sidebarVersion: "v2", userName: "" };
   }
   return {
     fastMode: "fastMode" in payload && typeof payload.fastMode === "boolean" ? payload.fastMode : true,
@@ -25,6 +25,7 @@ export function projectSidebarDataFromPayload(payload: unknown): ProjectSidebarD
     reasoningEffort: "reasoningEffort" in payload && typeof payload.reasoningEffort === "string"
       ? normalizeReasoningEffort(payload.reasoningEffort)
       : "none",
+    sidebarVersion: "sidebarVersion" in payload && payload.sidebarVersion === "v1" ? "v1" : "v2",
     userName: "userName" in payload && typeof payload.userName === "string" ? payload.userName : "",
   };
 }

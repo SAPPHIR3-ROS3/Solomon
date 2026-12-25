@@ -13,6 +13,14 @@ type FolderState struct {
 }
 
 func ReadFolderState(ctx context.Context, home, projectID, panel string) (*FolderState, error) {
+	return ReadPanelState[FolderState](ctx, home, projectID, panel)
+}
+
+func WriteFolderState(ctx context.Context, home, projectID, panel string, state FolderState) error {
+	return WritePanelState(ctx, home, projectID, panel, state)
+}
+
+func ReadPanelState[T any](ctx context.Context, home, projectID, panel string) (*T, error) {
 	db, err := BorrowData(ctx, home)
 	if err != nil {
 		return nil, err
@@ -26,14 +34,14 @@ func ReadFolderState(ctx context.Context, home, projectID, panel string) (*Folde
 	if err != nil {
 		return nil, err
 	}
-	var state FolderState
+	var state T
 	if err := json.Unmarshal([]byte(payload), &state); err != nil {
 		return nil, err
 	}
 	return &state, nil
 }
 
-func WriteFolderState(ctx context.Context, home, projectID, panel string, state FolderState) error {
+func WritePanelState(ctx context.Context, home, projectID, panel string, state any) error {
 	payload, err := json.Marshal(state)
 	if err != nil {
 		return err
