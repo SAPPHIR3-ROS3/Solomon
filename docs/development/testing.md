@@ -10,13 +10,14 @@ How Solomon tests are organized, which style to use, and shared helpers. Command
 | Colocation | Do **not** add `*_test.go` next to `internal/` sources |
 | Enforcement | [`test/test_layout_test.go`](../../test/test_layout_test.go) checks Go's `go list -test ./...` metadata and fails when Go detects tests outside `test/` |
 | Init | [`test/init_test.go`](../../test/init_test.go) — `TestMain` sets logging for the suite |
-| CI | `go vet ./...`, documentation/package checks, and tests; Linux runs `CGO_ENABLED=1 go test ./... -count=1 -race -timeout 20m`, while macOS/Windows run `go test ./... -count=1` ([`release.yml`](../../.github/workflows/release.yml)) |
+| CI | `go vet ./...`, documentation/package checks, and tests on Linux, Windows and macOS; Linux uses the race detector ([`release.yml`](../../.github/workflows/release.yml), see [CI parts](#ci-parts)) |
 
 Run everything:
 
 ```bash
 go test ./... -count=1
-CGO_ENABLED=1 go test ./... -count=1 -race -timeout 20m  # Linux CI parity
+go run ./scripts/test_shards                             # the same tests in parallel processes
+CGO_ENABLED=1 go run ./scripts/test_shards -race         # Linux CI parity
 ```
 
 Focused:
@@ -27,7 +28,16 @@ go test ./test -run TestLegacy -count=1
 go test ./test -run TestRepl -count=1
 ```
 
-The Linux race suite uses a 20-minute package timeout because the shared `test/` package includes integration tests that compile and run sandbox scripts. The race detector and all assertions remain enabled.
+### CI parts
+
+On each platform one `checks` job ([`checks`](../../.github/actions/checks/action.yml)) runs beside the test jobs ([`tests`](../../.github/actions/tests/action.yml)). A test job runs one part of the suite with [`scripts/test_shards`](../../scripts/test_shards/main.go):
+
+- It builds each test package once and divides `test/` into groups of whole files. `-part 2/3` takes every third group, so the parts never overlap and together hold every test that the binary lists. A listed test that did not run is an error.
+- `-workers` processes take the groups from one queue. Most tests wait more than they compute, so a runner takes as many as it has cores. A test must therefore not depend on the state of the computer: use temporary folders and free ports, and wait for a condition instead of a fixed time.
+- `test/windows` and `test/darwin` change settings of the computer. Each runs whole, in one process of the first part.
+- The log ends with the slowest tests. To change the number of parts, edit the matrix in `release.yml`.
+
+With `-race`, two packages of the WASM compiler (`wazero`) are built without the race detector, which makes them ten times slower. They only compute; everything else, including Solomon and the rest of `wazero`, stays instrumented.
 
 ## Test pyramid (Solomon)
 

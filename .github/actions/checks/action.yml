@@ -1,0 +1,45 @@
+name: Checks
+description: Everything that a push must pass besides the Go test suite
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v7
+      with:
+        go-version-file: go.mod
+        cache-dependency-path: |
+          go.sum
+          .github/actions/checks/action.yml
+    - uses: actions/setup-node@v7
+      with:
+        node-version: lts/*
+        cache: npm
+        cache-dependency-path: gui/package-lock.json
+    - uses: ./.github/actions/bundle
+    - name: Vet and check the documentation
+      shell: bash
+      run: |
+        go vet ./...
+        go run scripts/check_doc_paths.go
+        go run scripts/check_package_index.go
+    - name: Verify install script GOPATH bin PATH setup (Unix)
+      if: runner.os != 'Windows'
+      shell: bash
+      run: bash scripts/check_install_path.sh
+    - name: Verify install script GOPATH bin PATH setup (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: ./scripts/check_install_path.ps1
+    - name: Verify Windows desktop build and registration
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: ./scripts/check_desktop_install.ps1
+    - name: Verify app update interactions
+      if: runner.os == 'Linux'
+      shell: bash
+      working-directory: gui
+      env:
+        SOLOMON_TEST_BROWSER: /usr/bin/google-chrome
+      run: npm run test:update
+    - name: Build solomon with embedded version metadata
+      shell: bash
+      run: bash scripts/build_with_metadata.sh

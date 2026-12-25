@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/windows/registry"
 )
@@ -46,10 +47,14 @@ func TestBackgroundShellLeavesNothingBehind(t *testing.T) {
 			if _, err := callRuntimeTool(t, rt, "activeRuns", map[string]any{"action": "stop", "runId": id}); err != nil {
 				t.Fatal(err)
 			}
-			for _, name := range sandboxProfiles(t) {
-				if !slices.Contains(before, name) {
-					t.Errorf("the AppContainer profile %s was left behind", name)
-				}
+			// Other test processes create profiles too, and remove them later.
+			left := slices.DeleteFunc(sandboxProfiles(t), func(name string) bool { return slices.Contains(before, name) })
+			for deadline := time.Now().Add(time.Minute); len(left) > 0 && time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+				current := sandboxProfiles(t)
+				left = slices.DeleteFunc(left, func(name string) bool { return !slices.Contains(current, name) })
+			}
+			if len(left) > 0 {
+				t.Errorf("AppContainer profiles left behind: %v", left)
 			}
 			entries, err := os.ReadDir(temp)
 			if err != nil {

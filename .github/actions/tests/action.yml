@@ -1,0 +1,43 @@
+name: Tests
+description: Run one part of the Go test suite
+inputs:
+  part:
+    description: Part of the suite, such as 2/3
+    required: true
+  workers:
+    description: Test processes that run together
+    required: true
+runs:
+  using: composite
+  steps:
+    # The cache belongs to the first job that saves its key: this file keeps it
+    # apart from jobs that compile much less.
+    - uses: actions/setup-go@v7
+      with:
+        go-version-file: go.mod
+        cache-dependency-path: |
+          go.sum
+          .github/actions/tests/action.yml
+    - uses: actions/setup-node@v7
+      with:
+        node-version: lts/*
+        cache: npm
+        cache-dependency-path: gui/package-lock.json
+    - uses: ./.github/actions/bundle
+    - name: Run tests
+      shell: bash
+      env:
+        PART: ${{ inputs.part }}
+        WORKERS: ${{ inputs.workers }}
+        CGO_ENABLED: ${{ runner.os == 'Linux' && '1' || '0' }}
+        SOLOMON_WINDOWS_SHELL_TRACE: "1"
+      run: |
+        mkdir -p "$RUNNER_TEMP/suites"
+        go run ./scripts/test_shards -part "$PART" -workers "$WORKERS" -race="$CGO_ENABLED" -dir "$RUNNER_TEMP/suites"
+    - name: Verify desktop process selection (Linux)
+      if: runner.os == 'Linux' && startsWith(inputs.part, '1/')
+      shell: bash
+      working-directory: test
+      run: |
+        "$RUNNER_TEMP/suites/suite0.test" -test.run '^TestCoordinatedUpdateSelectsOnlyExactDesktopExecutable$' -test.count=5 -test.v | tee "$RUNNER_TEMP/selection.txt"
+        [ "$(grep -c '^--- PASS' "$RUNNER_TEMP/selection.txt")" = 5 ]

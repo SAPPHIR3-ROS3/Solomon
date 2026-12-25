@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memoryprofile"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
@@ -94,29 +95,35 @@ func TestMemoryProfileIsolatesRegisteredDesktopTree(t *testing.T) {
 		}
 	}
 	collector := memoryprofile.New(home)
-	collector.Sample()
-	sample := collector.Report().Samples[0]
+	latest := func() memoryprofile.Sample {
+		collector.Sample()
+		samples := collector.Report().Samples
+		return samples[len(samples)-1]
+	}
+	sample := latest()
 	if sample.Desktop.Processes != 0 || sample.WebKit.Processes != 0 {
 		t.Fatal("included unregistered processes")
 	}
 	publish(record)
-	collector.Sample()
-	sample = collector.Report().Samples[1]
+	// The kernel can leave a process that just started out of its children.
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		if sample = latest(); sample.WebKit.Processes == 1 || time.Now().After(deadline) {
+			break
+		}
+	}
 	if sample.Server.Processes != 1 || sample.Desktop.Processes != 1 || sample.WebKit.Processes != 1 {
 		t.Fatalf("scope: %+v", sample)
 	}
 	record.Identity = "reused-pid"
 	publish(record)
-	collector.Sample()
-	sample = collector.Report().Samples[2]
+	sample = latest()
 	if sample.Desktop.Processes != 0 || sample.WebKit.Processes != 0 {
 		t.Fatal("accepted stale process identity")
 	}
 	record.Identity = processidentity.Read(root.Process.Pid)
 	record.Executable = copyBinary(sleep, "solomon")
 	publish(record)
-	collector.Sample()
-	sample = collector.Report().Samples[3]
+	sample = latest()
 	if sample.Desktop.Processes != 0 || sample.WebKit.Processes != 0 {
 		t.Fatal("accepted mismatched executable")
 	}

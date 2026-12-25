@@ -361,11 +361,11 @@ func startServerAtAddressForTest(t *testing.T, options serverruntime.Options, li
 	go func() { errs <- serverruntime.Run(ctx, options) }()
 
 	var state serverruntime.State
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
 		loaded, err := serverruntime.LoadState()
 		if err == nil {
-			response, requestErr := (&http.Client{Timeout: 100 * time.Millisecond}).Get(loaded.URL + "/health")
+			response, requestErr := (&http.Client{Timeout: time.Second}).Get(loaded.URL + "/health")
 			if requestErr == nil && response.StatusCode == http.StatusOK {
 				_ = response.Body.Close()
 				state = loaded

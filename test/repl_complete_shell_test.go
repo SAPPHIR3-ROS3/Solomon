@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/replcomplete"
 )
@@ -42,11 +43,21 @@ func TestReplComplete_shellPathBin(t *testing.T) {
 	}
 }
 
+// completeGoForTest retries: completion gives the go command 200 ms to answer,
+// which a busy test machine can exceed.
+func completeGoForTest(text string) ([][]rune, int) {
+	line := []rune(text)
+	for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+		replcomplete.ReplCompleteResetGoCacheForTest()
+		suffixes, off := replcomplete.ReplCompleteDo(replcomplete.ReplCompleteEnv{}, line, len(line))
+		if len(suffixes) > 0 || time.Now().After(deadline) {
+			return suffixes, off
+		}
+	}
+}
+
 func TestReplComplete_goSubcommand(t *testing.T) {
-	replcomplete.ReplCompleteResetGoCacheForTest()
-	env := replcomplete.ReplCompleteEnv{}
-	line := []rune("!go te")
-	suffixes, off := replcomplete.ReplCompleteDo(env, line, len(line))
+	suffixes, off := completeGoForTest("!go te")
 	if off != len("te") {
 		t.Fatalf("offset=%d want 2 (go subcommand prefix)", off)
 	}
@@ -97,10 +108,7 @@ func TestReplComplete_addSubcommand(t *testing.T) {
 }
 
 func TestReplComplete_goSubcommandAfterGoSpace(t *testing.T) {
-	replcomplete.ReplCompleteResetGoCacheForTest()
-	env := replcomplete.ReplCompleteEnv{}
-	line := []rune("!go ")
-	suffixes, off := replcomplete.ReplCompleteDo(env, line, len(line))
+	suffixes, off := completeGoForTest("!go ")
 	if off != 0 {
 		t.Fatalf("offset=%d want 0 (empty go subcommand prefix)", off)
 	}

@@ -64,64 +64,35 @@ jobs:
         (github.event_name == 'workflow_dispatch' && inputs.smoke_release_tag == '' &&
           needs.prior_test_status.result == 'success' && needs.prior_test_status.outputs.skip_tests != 'true')
       )
+    name: test (${{ matrix.os }}, ${{ matrix.part }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        include:
+          - {os: ubuntu-latest, part: checks}
+          - {os: ubuntu-latest, part: 1/3, workers: 4}
+          - {os: ubuntu-latest, part: 2/3, workers: 4}
+          - {os: ubuntu-latest, part: 3/3, workers: 4}
+          - {os: windows-latest, part: checks}
+          - {os: windows-latest, part: 1/3, workers: 3}
+          - {os: windows-latest, part: 2/3, workers: 3}
+          - {os: windows-latest, part: 3/3, workers: 3}
+          - {os: macos-latest, part: checks}
+          - {os: macos-latest, part: 1/2, workers: 3}
+          - {os: macos-latest, part: 2/2, workers: 3}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     env:
       CGO_ENABLED: "0"
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: ./.github/actions/checks
+        if: matrix.part == 'checks'
+      - uses: ./.github/actions/tests
+        if: matrix.part != 'checks'
         with:
-          go-version-file: go.mod
-          cache: true
-      - uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
-          check-latest: true
-          cache: npm
-          cache-dependency-path: gui/package-lock.json
-      - uses: ./.github/actions/bundle
-      - run: go vet ./...
-      - run: go run scripts/check_doc_paths.go
-      - run: go run scripts/check_package_index.go
-      - name: Verify install script GOPATH bin PATH setup (Unix)
-        if: runner.os != 'Windows'
-        shell: bash
-        run: bash scripts/check_install_path.sh
-      - name: Verify install script GOPATH bin PATH setup (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: ./scripts/check_install_path.ps1
-      - name: Verify Windows desktop build and registration
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: ./scripts/check_desktop_install.ps1
-      - name: Verify desktop process selection (Linux)
-        if: runner.os == 'Linux'
-        run: CGO_ENABLED=1 go test ./test -race -run '^TestCoordinatedUpdateSelectsOnlyExactDesktopExecutable$' -count=5
-      - name: Run tests
-        shell: bash
-        env:
-          SOLOMON_WINDOWS_SHELL_TRACE: "1"
-        run: |
-          if [ "${{ runner.os }}" = "Linux" ]; then
-            CGO_ENABLED=1 go test ./... -count=1 -race -timeout 20m
-          else
-            go test ./... -count=1 -timeout 20m
-          fi
-      - name: Verify app update interactions
-        if: runner.os == 'Linux'
-        working-directory: gui
-        env:
-          SOLOMON_TEST_BROWSER: /usr/bin/google-chrome
-        run: npm run test:update
-
-      - name: Build solomon with embedded version metadata
-        shell: bash
-        run: bash scripts/build_with_metadata.sh
+          part: ${{ matrix.part }}
+          workers: ${{ matrix.workers }}
 
   desktop_assets:
     if: |
