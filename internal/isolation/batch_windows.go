@@ -48,7 +48,7 @@ func BeginShellBatch(ctx context.Context) (context.Context, func()) {
 }
 
 func newWindowsSandboxProfile() (*windowsSandboxProfile, error) {
-	name, err := windows.UTF16PtrFromString("Solomon.Sandbox." + rand.Text())
+	name, err := windows.UTF16PtrFromString(fmt.Sprintf("Solomon.Sandbox.%d.%s", os.Getpid(), rand.Text()))
 	if err != nil {
 		return nil, err
 	}

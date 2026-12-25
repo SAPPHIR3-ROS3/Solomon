@@ -54,6 +54,13 @@ func (o *liveOutput) sendLocked() {
 	o.pending = nil
 }
 
+// flush makes what the script printed so far arrive before what is sent next.
+func (o *liveOutput) flush() {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.sendLocked()
+}
+
 func (o *liveOutput) close() {
 	o.mu.Lock()
 	defer o.mu.Unlock()

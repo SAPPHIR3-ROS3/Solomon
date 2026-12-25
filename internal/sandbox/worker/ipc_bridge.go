@@ -17,9 +17,11 @@ type IPCBridge struct {
 	conn  *conn
 	runID string
 	seq   atomic.Uint64
+	live  *liveOutput
 }
 
 func (b *IPCBridge) Call(ctx context.Context, name string, args json.RawMessage) (json.RawMessage, error) {
+	b.live.flush()
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

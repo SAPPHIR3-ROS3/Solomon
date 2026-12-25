@@ -29,7 +29,9 @@ const (
 	partialOutputLines   = 100
 )
 
-var promoteScriptAfter = time.Minute
+var newScriptPromotion = func(promote func()) *approvalwait.Budget {
+	return approvalwait.NewBudget(time.Minute, promote)
+}
 
 var errScriptUnresponsive = errors.New("the script passed its time limit and did not stop by itself, so its worker was closed")
 
@@ -71,7 +73,7 @@ func startScript(ctx context.Context, env *Env, wasm []byte, args orchestrateArg
 	s.env = s.scriptEnv(env)
 	watchdog := approvalwait.NewBudget(args.Timeout+scriptStopGrace, func() { cancel(errScriptUnresponsive) })
 	promote := make(chan struct{})
-	promotion := approvalwait.NewBudget(promoteScriptAfter, func() { close(promote) })
+	promotion := newScriptPromotion(func() { close(promote) })
 	ctx = approvalwait.With(webaccess.WithBackground(ctx, run.Background), func(waiting bool) {
 		for _, budget := range []*approvalwait.Budget{watchdog, promotion} {
 			if waiting {

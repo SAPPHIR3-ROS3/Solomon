@@ -43,17 +43,10 @@ func TestReplComplete_shellPathBin(t *testing.T) {
 	}
 }
 
-// completeGoForTest retries: completion gives the go command 200 ms to answer,
-// which a busy test machine can exceed.
 func completeGoForTest(text string) ([][]rune, int) {
+	defer replcomplete.ReplCompleteResetGoCacheForTest(time.Minute)()
 	line := []rune(text)
-	for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(50 * time.Millisecond) {
-		replcomplete.ReplCompleteResetGoCacheForTest()
-		suffixes, off := replcomplete.ReplCompleteDo(replcomplete.ReplCompleteEnv{}, line, len(line))
-		if len(suffixes) > 0 || time.Now().After(deadline) {
-			return suffixes, off
-		}
-	}
+	return replcomplete.ReplCompleteDo(replcomplete.ReplCompleteEnv{}, line, len(line))
 }
 
 func TestReplComplete_goSubcommand(t *testing.T) {

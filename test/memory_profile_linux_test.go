@@ -4,12 +4,11 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"testing"
-	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memoryprofile"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
@@ -21,18 +20,20 @@ func TestMemoryProfileDesktopHelper(t *testing.T) {
 		return
 	}
 	if childPath == "none" {
-		time.Sleep(time.Minute)
+		_, _ = io.Copy(io.Discard, os.Stdin)
 		return
 	}
 	child := memoryProfileHelper(childPath, "none")
+	child.Stdin = os.Stdin
 	if err := child.Start(); err != nil {
 		os.Exit(2)
 	}
 	fmt.Println(child.Process.Pid)
-	child.Wait()
+	_ = child.Wait()
 	os.Exit(0)
 }
 
+// memoryProfileHelper returns a process that runs until its input closes.
 func memoryProfileHelper(path, child string) *exec.Cmd {
 	command := exec.Command(path, "-test.run=^TestMemoryProfileDesktopHelper$")
 	command.Env = append(os.Environ(), "SOLOMON_MEMORY_TEST_CHILD="+child)
@@ -61,29 +62,31 @@ func TestMemoryProfileIsolatesRegisteredDesktopTree(t *testing.T) {
 		t.Fatal(err)
 	}
 	unrelated := memoryProfileHelper(webkitPath, "none")
+	unrelatedInput, err := unrelated.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := unrelated.Start(); err != nil {
 		t.Fatal(err)
 	}
-	defer func() { unrelated.Process.Kill(); unrelated.Wait() }()
+	defer func() { _ = unrelatedInput.Close(); _ = unrelated.Wait() }()
 	root := memoryProfileHelper(rootPath, webkitPath)
 	output, err := root.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	input, err := root.StdinPipe()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := root.Start(); err != nil {
 		t.Fatal(err)
 	}
-	defer func() { root.Process.Kill(); root.Wait() }()
+	defer func() { _ = input.Close(); _ = root.Wait() }()
 	scanner := bufio.NewScanner(output)
 	if !scanner.Scan() {
 		t.Fatal("desktop helper did not start")
 	}
-	childPID, err := strconv.Atoi(scanner.Text())
-	if err != nil {
-		t.Fatal(err)
-	}
-	child, _ := os.FindProcess(childPID)
-	defer child.Kill()
 	record := memoryprofile.Process{PID: root.Process.Pid, Identity: processidentity.Read(root.Process.Pid), Executable: rootPath, Kind: "desktop"}
 	publish := func(record memoryprofile.Process) {
 		data, _ := json.Marshal(record)

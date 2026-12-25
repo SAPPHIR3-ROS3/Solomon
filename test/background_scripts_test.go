@@ -4,10 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -18,6 +21,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 )
 
 func pauseCommand(seconds int) string {
@@ -36,8 +40,10 @@ func scriptCall(id, body string, options map[string]any) llm.AssistantToolCall {
 	return llm.AssistantToolCall{ID: id, Name: "orchestrate", Arguments: string(raw)}
 }
 
-func slowScript(seconds int) string {
-	return fmt.Sprintf("fmt.Println(\"first line\")\n_, err := sdk.ShellWithTimeout(%q, \"pause\", 300)\nfmt.Println(\"last line\", err)", pauseCommand(seconds))
+func slowScript(seconds int) string { return scriptWithCommand(pauseCommand(seconds), false) }
+
+func scriptWithCommand(command string, host bool) string {
+	return fmt.Sprintf("fmt.Println(\"first line\")\n_, err := sdk.ShellWithTimeout(%q, \"pause\", 300, %t)\nfmt.Println(\"last line\", err)", command, host)
 }
 
 func callRuntimeTool(t *testing.T, r *agentruntime.Runtime, name string, args map[string]any) (map[string]any, error) {
@@ -98,27 +104,40 @@ fmt.Println("script output")`, map[string]any{"run_in_background": true})}},
 }
 
 func TestSlowScriptMovesToTheBackground(t *testing.T) {
-	var rt *agentruntime.Runtime
-	var launch string
-	// A busy machine may need longer than the limit just to start the script.
-	for limit := 8; limit <= 32 && !strings.Contains(launch, "first line"); limit *= 2 {
-		restore := agenttools.SetScriptPromotionForTest(time.Duration(limit) * time.Second)
-		backend := &turnScriptBackend{protocol: llm.ProtocolOpenAI, turns: []llm.AssistantTurnResult{
-			{ToolCalls: []llm.AssistantToolCall{scriptCall("slow", slowScript(limit+4), nil)}},
-			{Content: "waiting"},
-			{Content: "finished"},
-		}}
-		rt = newTurnLoopRuntime(t, backend, nil, nil)
-		err := rt.RunAgentTurnsForTest(t.Context())
-		restore()
-		if err != nil {
-			t.Fatal(err)
-		}
-		launch = rt.Session.Messages[2].APIContent
+	var promote func()
+	defer agenttools.SetScriptPromotionForTest(func(now func()) { promote = now })()
+	answer := make(chan struct{})
+	finish := sync.OnceFunc(func() { close(answer) })
+	// The command of the script lasts until this server answers it.
+	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		promote()
+		<-answer
+	}))
+	defer server.Close()
+	defer finish()
+	curl := "curl"
+	if runtime.GOOS == "windows" {
+		curl = "curl.exe"
 	}
+	turns := 0
+	backend := &turnScriptBackend{protocol: llm.ProtocolOpenAI, turns: []llm.AssistantTurnResult{
+		{ToolCalls: []llm.AssistantToolCall{scriptCall("slow", scriptWithCommand(curl+" -sS --noproxy 127.0.0.1 "+server.URL, true), nil)}},
+		{Content: "waiting"},
+		{Content: "finished"},
+	}, onTurn: func() {
+		if turns++; turns == 2 {
+			finish()
+		}
+	}}
+	rt := newTurnLoopRuntime(t, backend, nil, nil)
+	ctx := usage.WithPolicy(t.Context(), usage.Policy{Level: "full", Root: rt.ProjRoot, Files: "workspace"})
+	if err := rt.RunAgentTurnsForTest(ctx); err != nil {
+		t.Fatal(err)
+	}
+	launch := rt.Session.Messages[2].APIContent
 	for _, want := range []string{`"runId"`, "first line", "shell: pause"} {
 		if !strings.Contains(launch, want) {
-			t.Fatalf("missing %q in %q", want, launch)
+			t.Fatalf("missing %q in %q\nresult: %s", want, launch, rt.Session.Messages[2].Content)
 		}
 	}
 	completion := rt.Session.Messages[len(rt.Session.Messages)-2]

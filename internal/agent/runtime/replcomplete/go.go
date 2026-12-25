@@ -14,6 +14,7 @@ var (
 	goSubcmdCacheMu  sync.Mutex
 	goSubcmdCache    []string
 	goSubcmdCacheKey string
+	goCommandLimit   = 200 * time.Millisecond
 )
 
 var goHelpCommandLine = regexp.MustCompile(`^\t([a-z][a-z0-9]*)\s`)
@@ -46,7 +47,7 @@ func cachedGoSubcommands() ([]string, bool) {
 }
 
 func goVersionKey() (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), goCommandLimit)
 	defer cancel()
 	cmd := childproc.CommandContext(ctx, "go", "version")
 	out, err := cmd.Output()
@@ -61,7 +62,7 @@ func loadGoSubcommandsFromToolchain() ([]string, string) {
 	if err != nil {
 		return nil, ""
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), goCommandLimit)
 	defer cancel()
 	cmd := childproc.CommandContext(ctx, "go", "help")
 	out, err := cmd.Output()
@@ -85,9 +86,12 @@ func loadGoSubcommandsFromToolchain() ([]string, string) {
 	return list, key
 }
 
-func ReplCompleteResetGoCacheForTest() {
+func ReplCompleteResetGoCacheForTest(limit time.Duration) (restore func()) {
+	previous := goCommandLimit
+	goCommandLimit = limit
 	goSubcmdCacheMu.Lock()
 	goSubcmdCache = nil
 	goSubcmdCacheKey = ""
 	goSubcmdCacheMu.Unlock()
+	return func() { goCommandLimit = previous }
 }
