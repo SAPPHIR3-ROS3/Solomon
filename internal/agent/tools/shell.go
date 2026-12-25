@@ -83,6 +83,23 @@ func execShell(ctx context.Context, env *Env, raw json.RawMessage) (any, error) 
 	if err := checkFileLocks(env, scope.Paths); err != nil {
 		return nil, err
 	}
+	background, ports, err := backgroundOptions(rawMap)
+	if err != nil {
+		return nil, err
+	}
+	if background {
+		host := false
+		if value, ok := rawMap["trueshell"]; ok {
+			if err := json.Unmarshal(value, &host); err != nil {
+				return nil, err
+			}
+		}
+		result, err := startBackgroundShell(ctx, env, backgroundShell{command: command, intent: intent, ports: ports, host: host, filePaths: requested})
+		if err == nil {
+			noteFileUse(env, scope.Paths, result)
+		}
+		return result, err
+	}
 	result, err := withShellCheckpoint(env, command, scope, func(env *Env) (any, error) {
 		return WithShellChangeTracking(ctx, env, command, func() (any, error) {
 			return runShell(ctx, env, rawMap, command, intent, requested)
@@ -123,6 +140,7 @@ func runShell(ctx context.Context, env *Env, rawMap map[string]json.RawMessage, 
 	} else if directApproved {
 		cctx = webbridge.WithDirectApproved(cctx)
 	}
+	cctx = withChatPorts(cctx, env)
 	preparedAt := time.Now()
 	closeWeb, err := isolation.PrepareShell(cctx, c, trueShell, requested)
 	if elapsed := time.Since(preparedAt); elapsed >= time.Second || err != nil {

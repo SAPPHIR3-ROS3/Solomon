@@ -14,6 +14,7 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/portrelay"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 	"golang.org/x/sys/windows"
@@ -54,15 +55,17 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 	var profile *windowsSandboxProfile
 	var commandSID *windows.SID
 	var release func()
-	batch, _ := ctx.Value(windowsBatchKey{}).(*windowsShellBatch)
 	_, scoped := ctx.Value(shellPathsKey{}).([]string)
+	batch, _ := ctx.Value(windowsBatchKey{}).(*windowsShellBatch)
+	if shared := sharedWindowsBatch(ctx, policy); shared != nil {
+		batch = shared
+	}
 	if batch != nil && scoped {
 		var workspace []string
-		profile, workspace, err = batch.acquire(ctx, policy)
+		profile, workspace, release, err = batch.acquire(ctx, policy)
 		if err != nil {
 			return nil, err
 		}
-		release = batch.mu.Unlock
 		if len(roots) < len(workspace) || !slices.Equal(roots[:len(workspace)], workspace) {
 			release()
 			return nil, fmt.Errorf("shell batch workspace changed during preparation")
@@ -122,6 +125,11 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 	if socket != "" {
 		roots = append(roots, filepath.Dir(socket))
 	}
+	ports, portDirs, err := portrelay.From(ctx).Isolate()
+	if err != nil {
+		return fail(err)
+	}
+	roots = append(roots, portDirs...)
 	pathCapabilities, err := grantWindowsPaths(ctx, roots, windowsWorkspaceRoot(policy), commandSID, &changed)
 	if err != nil {
 		return fail(err)
@@ -200,21 +208,7 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 	}
 	cmd.Cancel = func() error { return windows.TerminateJobObject(job, 1) }
 	cmd.WaitDelay = 3 * time.Second
-	activations.Store(cmd, func() error {
-		process, err := windows.OpenProcess(windows.PROCESS_SET_QUOTA|windows.PROCESS_TERMINATE|windows.PROCESS_SUSPEND_RESUME, false, uint32(cmd.Process.Pid))
-		if err != nil {
-			return err
-		}
-		defer windows.CloseHandle(process)
-		if err := windows.AssignProcessToJobObject(job, process); err != nil {
-			return err
-		}
-		status, _, _ := windows.NewLazySystemDLL("ntdll.dll").NewProc("NtResumeProcess").Call(uintptr(process))
-		if int32(status) < 0 {
-			return windows.NTStatus(status)
-		}
-		return nil
-	})
+	activations.Store(cmd, func() error { return resumeInJob(cmd, job) })
 	directory := cmd.Dir
 	if directory != "" {
 		directory, err = longWindowsPath(directory)
@@ -253,6 +247,9 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 	if socket != "" {
 		cmd.Env = append(cmd.Env, "SOLOMON_WEB_SOCKET="+socket)
 	}
+	if ports != "" {
+		cmd.Env = append(cmd.Env, portrelay.Env+"="+ports)
+	}
 	pythonPath, err := windowsPythonShim(scratch)
 	if err != nil {
 		return fail(err)
@@ -267,12 +264,12 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 		}
 		cmd.Env = append(cmd.Env, key+"="+value)
 	}
-	if socket != "" {
+	if socket != "" || ports != "" {
 		executable, err := os.Executable()
 		if err != nil {
 			return fail(err)
 		}
-		if !scoped && !windowsSharedExecutable(executable) {
+		if (!scoped || socket == "") && !windowsSharedExecutable(executable) {
 			if err := grant(executable, windows.GRANT_ACCESS, windows.FILE_GENERIC_READ|windows.FILE_GENERIC_EXECUTE); err != nil {
 				return fail(err)
 			}
@@ -280,9 +277,11 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 		childArgs := []string{executable, "web-proxy-child", cmd.Path, cmd.SysProcAttr.CmdLine}
 		cmd.Path, cmd.Args = executable, append(childArgs, cmd.Args[1:]...)
 		cmd.SysProcAttr.CmdLine = ""
-		closeProxy, err = webbridge.ConfigureSandboxProxy(ctx, cmd, socket)
-		if err != nil {
-			return fail(err)
+		if socket != "" {
+			closeProxy, err = webbridge.ConfigureSandboxProxy(ctx, cmd, socket)
+			if err != nil {
+				return fail(err)
+			}
 		}
 	}
 	if err := ctx.Err(); err != nil {

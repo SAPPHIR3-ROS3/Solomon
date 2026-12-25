@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"fmt"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/portrelay"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 	"os"
@@ -115,6 +116,23 @@ func container(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket s
 		}
 		args = append(args, "--env", "SOLOMON_WEB_SOCKET="+socket)
 	}
+	ports := ""
+	if access := portrelay.From(ctx); runtime.GOOS == "linux" {
+		var dirs []string
+		if ports, dirs, err = access.Isolate(); err != nil {
+			return err
+		}
+		for _, dir := range dirs {
+			if err := bind(dir, dir, true); err != nil {
+				return err
+			}
+		}
+		if ports != "" {
+			args = append(args, "--env", portrelay.Env+"="+ports)
+		}
+	} else if access.Server != nil {
+		return fmt.Errorf("commands in a %s sandbox cannot open ports on this system; select the Internal sandbox", policy.Backend)
+	}
 	if runtime.GOOS == "linux" {
 		if executable, err := childproc.Executable(); err == nil {
 			if err := bind(executable, "/tmp/solomon-tools/solomon", true); err != nil {
@@ -125,7 +143,7 @@ func container(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket s
 	for key := range policy.Environment {
 		args = append(args, "--env", key)
 	}
-	if socket != "" && runtime.GOOS == "linux" {
+	if (socket != "" || ports != "") && runtime.GOOS == "linux" {
 		args = append(args, "--entrypoint", "/tmp/solomon-tools/solomon", containerImage, "web-proxy-child", cmd.Path)
 	} else {
 		args = append(args, "--entrypoint", cmd.Path, containerImage)

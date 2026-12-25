@@ -70,6 +70,8 @@ func (r *Runtime) runNestedWithConfig(ctx context.Context, cfg NestedRunConfig) 
 	}
 	ctx, releaseLocks := r.withSubagentIdentity(ctx, sess)
 	defer releaseLocks()
+	ctx, stopRuns := r.withOwnRuns(ctx, sess)
+	defer stopRuns()
 	system := cfg.SysPrompt
 	if system == "" {
 		system = sess.SysPrompt
@@ -148,6 +150,9 @@ func (r *Runtime) runNestedWithConfig(ctx context.Context, cfg NestedRunConfig) 
 	}
 	for iteration := 0; iteration < 512; iteration++ {
 		if err := ctx.Err(); err != nil {
+			return NestedRunResult{Output: transcript.String(), SubchatID: id, Status: chatstore.SubStatusPaused}, err
+		}
+		if _, err := r.deliverNestedCompletions(ctx, sess, &msgs, &nestedCheckpointSeq, false); err != nil {
 			return NestedRunResult{Output: transcript.String(), SubchatID: id, Status: chatstore.SubStatusPaused}, err
 		}
 		dur := time.Duration(config.SubagentTimeout(r.Cfg)) * time.Minute
@@ -278,6 +283,11 @@ func (r *Runtime) runNestedWithConfig(ctx context.Context, cfg NestedRunConfig) 
 			continue
 		}
 		if len(invs) == 0 {
+			if delivered, err := r.deliverNestedCompletions(ctx, sess, &msgs, &nestedCheckpointSeq, true); err != nil {
+				return NestedRunResult{Output: transcript.String(), SubchatID: id, Status: chatstore.SubStatusPaused}, err
+			} else if delivered {
+				continue
+			}
 			flushUsageStats()
 			sess.RateLimitNotice, sess.RateLimitResetAt = "", time.Time{}
 			sess.Status = chatstore.SubStatusDone

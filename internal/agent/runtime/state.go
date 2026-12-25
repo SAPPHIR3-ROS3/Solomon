@@ -6,6 +6,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runs"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/atmention"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/checkpoint/staging"
@@ -27,7 +28,9 @@ import (
 type Runtime struct {
 	ActiveServerSettings func() map[string]any
 	commandOnly          bool
-	subagentCompletions  completionQueue
+	subagentCompletions  runs.Inbox
+	lostShellsChat       string
+	processWatch         processWatch
 
 	RL *readline.Instance
 
@@ -81,6 +84,8 @@ type Runtime struct {
 	OnUsage       func(usage llm.UsageStats, main bool)
 	SaveSettings  func(*config.Root) error
 	HostPersisted bool
+	KeepRuns      bool
+	RunsChat      string
 
 	LastFinishReason string
 	ciPrompt         string

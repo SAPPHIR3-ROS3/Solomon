@@ -27,6 +27,7 @@ type turnScriptBackend struct {
 	turnN    int
 	textN    int
 	requests []llm.TurnRequest
+	onTurn   func()
 }
 
 func (b *turnScriptBackend) Protocol() llm.Protocol { return b.protocol }
@@ -35,6 +36,9 @@ func (b *turnScriptBackend) StreamTurn(ctx context.Context, req llm.TurnRequest,
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.requests = append(b.requests, req)
+	if b.onTurn != nil {
+		b.onTurn()
+	}
 	i := b.turnN
 	b.turnN++
 	if i < len(b.turnErr) && b.turnErr[i] != nil {

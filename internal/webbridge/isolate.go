@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/portrelay"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge/tunnel"
 )
@@ -61,6 +62,13 @@ func Isolate(ctx context.Context, cmd *exec.Cmd) (func(), error) {
 		}
 		stack.add(closeIsolation)
 		cmd.Env = append(cmd.Environ(), socketEnv+"="+socket)
+		ports, _, err := portrelay.From(ctx).Isolate()
+		if err != nil {
+			return fail(err)
+		}
+		if ports != "" {
+			cmd.Env = append(cmd.Env, portrelay.Env+"="+ports)
+		}
 		closeProxy, err := ConfigureSandboxProxy(ctx, cmd, socket)
 		if err != nil {
 			return fail(err)
@@ -162,7 +170,11 @@ func startIsolated(cmd *exec.Cmd, policy func() context.Context, mode namespace)
 	if err != nil {
 		return "", nil, err
 	}
-	if err := isolateNetwork(cmd, socket, mode); err != nil {
+	var ports portrelay.Access
+	if mode == namespaceShell {
+		ports = portrelay.From(policy())
+	}
+	if err := isolateNetwork(cmd, socket, mode, ports); err != nil {
 		close()
 		return "", nil, err
 	}

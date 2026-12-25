@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/portrelay"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge/tunnel"
 )
 
@@ -25,6 +26,18 @@ func RunProxyChild(args []string) int {
 }
 
 func runProxyChild(args []string) error {
+	ports := os.Getenv(portrelay.Env)
+	if err := portrelay.StartChild(ports); err != nil {
+		return err
+	}
+	if len(args) != 0 && ports != "" && os.Getenv(socketEnv) == "" {
+		cmd, err := proxyChildCommand(args)
+		if err != nil {
+			return err
+		}
+		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+		return runRelayCommand(cmd)
+	}
 	if len(args) == 0 || os.Getenv(socketEnv) == "" || os.Getenv(relayPasswordEnv) == "" {
 		return fmt.Errorf("missing managed proxy configuration")
 	}

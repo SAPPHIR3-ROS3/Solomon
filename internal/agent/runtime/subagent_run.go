@@ -45,7 +45,7 @@ func (r *Runtime) runSubagent(ctx context.Context, cfg NestedRunConfig) (NestedR
 	if cfg.RunInBackground {
 		return r.startSubagentBackground(ctx, cfg)
 	}
-	r.subagentCompletions.begin()
+	r.subagentCompletions.Begin()
 	result, err := r.runNestedWithConfig(ctx, cfg)
 	r.finishSubagent(cfg, result, err)
 	return result, err
@@ -79,7 +79,7 @@ func (r *Runtime) startSubagentBackground(ctx context.Context, cfg NestedRunConf
 	}
 	title := sess.Title
 	_ = subagentRuns.UpsertActiveEntry(r.activeEntryFor(sess))
-	r.subagentCompletions.begin()
+	r.subagentCompletions.Begin()
 	go func() {
 		defer subagentRuns.FinishRun(id)
 		defer cancel()

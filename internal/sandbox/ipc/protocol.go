@@ -48,6 +48,12 @@ type ToolResponse struct {
 	Error  string          `json:"error,omitempty"`
 }
 
+type RunOutput struct {
+	Type  string `json:"type"`
+	RunID string `json:"run_id"`
+	Text  string `json:"text"`
+}
+
 type RunDone struct {
 	Type       string `json:"type"`
 	RunID      string `json:"id"`
@@ -68,6 +74,7 @@ const (
 	TypeToolRequest  = "tool_request"
 	TypeToolResponse = "tool_response"
 	TypeToolWait     = "tool_wait"
+	TypeRunOutput    = "run_output"
 	TypeRunDone      = "run_done"
 	TypeShutdown     = "shutdown"
 )

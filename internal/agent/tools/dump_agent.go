@@ -3,7 +3,7 @@ package tools
 func BuildAgentToolDump() (string, error) {
 	b := &dumpBuilder{}
 	appendSessionToolDumps(b)
-	if err := b.add(docsRetrievalDump, searchSkillDump, installSkillDump, loadSkillDump, searchToolsDump, orchestrateDump, subagentDump, listSubAgentsDump, switchModeDump); err != nil {
+	if err := b.add(docsRetrievalDump, searchSkillDump, installSkillDump, loadSkillDump, searchToolsDump, orchestrateDump, subagentDump, listSubAgentsDump, activeRunsDump, runLogsDump, switchModeDump); err != nil {
 		return "", err
 	}
 	return b.String(), nil

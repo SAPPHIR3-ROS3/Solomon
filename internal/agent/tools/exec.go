@@ -97,7 +97,7 @@ func isInternalToolName(name string) bool {
 		"createPlan", "editPlan", "buildPlan", "addTodo", "todoList", "checkTodo", "removeTodo", "checkPlan", "deletePlan",
 		"shell", "readFile", "readBigMedia", "generateImage", "listImageModels", "generateVideo", "listVideoModels", "cropImage", "createWidget", "listWidgets", "exportMedia", "analyzePDFFast", "analyzePDFFull", "readPDFPage", "readPDFPages", "searchInPDF", "extractPDFImages", "annotatePDF", "editPDFPages", "mergePDFs", "deletePDFPages", "editFile", "find", "listDir", "tree", "subagent", "fetchWeb", "webSearch",
 		"deepResearch", "researchStatus", "cloakBrowser", "httpRequest", "stat", "copyFile", "createDir", "languageServer", "fileLock",
-		"searchTools", "orchestrate", "settings", "customizeUI", "switchMode", "listSubAgents":
+		"searchTools", "orchestrate", "settings", "customizeUI", "switchMode", "listSubAgents", "activeRuns", "runLogs":
 		return true
 	default:
 		_, visual := visualToolByName(name)
@@ -124,7 +124,7 @@ func modeAllowed(env *Env, mode, tool string) bool {
 			return true
 		}
 		switch tool {
-		case "searchTools", "orchestrate", "settings", "customizeUI", "switchMode", "subagent":
+		case "searchTools", "orchestrate", "settings", "customizeUI", "switchMode", "subagent", "activeRuns", "runLogs":
 			return false
 		default:
 			return isInternalToolName(tool) || isSkillToolName(tool)
@@ -134,7 +134,7 @@ func modeAllowed(env *Env, mode, tool string) bool {
 	switch m {
 	case "agent":
 		switch tool {
-		case "searchTools", "orchestrate", "settings", "customizeUI", "switchMode", "loadSkill", "searchSkill", "installSkill", "subagent", "listSubAgents":
+		case "searchTools", "orchestrate", "settings", "customizeUI", "switchMode", "loadSkill", "searchSkill", "installSkill", "subagent", "listSubAgents", "activeRuns", "runLogs":
 			return true
 		default:
 			if isPlanTool(tool) {
@@ -282,6 +282,10 @@ func dispatchInternal(ctx context.Context, env *Env, mode string, inv tooling.In
 		return execCustomizeUI(ctx, inv.Args)
 	case "switchMode":
 		return execSwitchMode(ctx, env, inv.Args)
+	case "activeRuns":
+		return execActiveRuns(ctx, env, inv.Args)
+	case "runLogs":
+		return execRunLogs(env, inv.Args)
 	case "listSubAgents":
 		return execListSubAgents(env, inv.Args)
 	default:

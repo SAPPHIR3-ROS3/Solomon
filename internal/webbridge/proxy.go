@@ -24,7 +24,6 @@ import (
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 )
 
@@ -224,6 +223,9 @@ func (p *interceptProxy) checkRequest(ctx context.Context, fullURL, method strin
 	if denied, rule := webaccess.DomainBlocked(parsed.Hostname(), config.EffectiveWebFetchBlockedDomains(cfg)); denied {
 		return fmt.Errorf("domain blocked (%s): %s", rule, parsed.Host)
 	}
+	if chatPort(p.policy, parsed) != nil {
+		return nil
+	}
 	return webaccess.Check(ctx, webaccess.Request{URL: fullURL, Method: method})
 }
 
@@ -251,7 +253,7 @@ func (p *interceptProxy) handleHTTP(w http.ResponseWriter, r *http.Request) {
 	upstreamReq.ContentLength = r.ContentLength
 	upstreamReq.Host = r.Host
 	copyProxyHeaders(upstreamReq.Header, r.Header, checkScheme == "ws")
-	resp, err := networkhttp.DefaultClient.Transport.RoundTrip(upstreamReq)
+	resp, err := p.roundTrip(upstreamReq)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
@@ -352,7 +354,7 @@ func (p *interceptProxy) serveHTTPStream(conn net.Conn, reader *bufio.Reader, sc
 		upstreamReq.Host = host
 		copyProxyHeaders(upstreamReq.Header, req.Header, isWS)
 		upstreamReq.Header.Del("Expect")
-		resp, err := networkhttp.DefaultClient.Transport.RoundTrip(upstreamReq)
+		resp, err := p.roundTrip(upstreamReq)
 		_ = req.Body.Close()
 		if err != nil {
 			writeProxyError(conn, http.StatusBadGateway, err.Error())

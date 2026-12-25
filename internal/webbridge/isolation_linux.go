@@ -11,6 +11,7 @@ import (
 	"syscall"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/portrelay"
 )
 
 var namespaceLoopback = func(mode namespace) bool {
@@ -23,7 +24,7 @@ var namespaceLoopback = func(mode namespace) bool {
 var browserLoopback = sync.OnceValue(func() bool { return probeNamespaceLoopback(namespaceBrowser) })
 var shellLoopback = sync.OnceValue(func() bool { return probeNamespaceLoopback(namespaceShell) })
 
-func isolateNetwork(cmd *exec.Cmd, _ string, mode namespace) error {
+func isolateNetwork(cmd *exec.Cmd, _ string, mode namespace, _ portrelay.Access) error {
 	if !namespaceLoopback(mode) {
 		return isolateWithBubblewrap(cmd)
 	}

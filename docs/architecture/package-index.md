@@ -43,6 +43,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/agent/slash/` | Slash command dispatch (`dispatch.go`) | [Skills and slash](skills-and-slash.md) |
 | `internal/agent/runtime/` | REPL, turns, session I/O, MCP init, Cursor hooks | [Runtime hub](runtime.md) |
 | `internal/agent/filelocks/` | Registry of the files that running agents reserve or edit | [Native tools](native-tools.md#file-locks-between-agents) |
+| `internal/agent/runs/` | Registry, logs and result delivery of background scripts and shell processes | [Background runs](background-runs.md) |
 | `internal/agent/shellscope/` | Files that a shell command may change, read from its text | [Agent turn pipeline](agent-turn-pipeline.md#tool-call-batches) |
 | `internal/agent/subagent/` | Active subagent registry and lifecycle tracking | [Runtime hub](runtime.md) |
 | `internal/agent/runtime/btw/` | Transient `/btw` side questions and output buffering | [Agent turn pipeline](agent-turn-pipeline.md#btw-side-stream) |
@@ -146,6 +147,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 | Path | Role | Article |
 |------|------|---------|
 | `internal/processconsole/` | Hidden Windows consoles for background rebuild commands and their subprocesses | [Building and releases](../development/building-and-releases.md) |
+| `internal/portrelay/` | Ports of sandboxed background processes on `localhost` | [Background runs](background-runs.md#ports) |
 | `internal/processidentity/` | Process creation identity for safe lifecycle cleanup on Linux, macOS and Windows | [Building and releases](../development/building-and-releases.md) |
 | `internal/lifecycle/` | Linux, Windows and macOS daemon/client update coordination and recovery | [Building and releases](../development/building-and-releases.md) |
 | `internal/sourcebuild/` | Detached `make hot-install` coordinator for rebuilding a running Solomon from a source checkout | [Building and releases](../development/building-and-releases.md#rebuild-from-inside-solomon) |

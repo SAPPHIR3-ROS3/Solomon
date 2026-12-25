@@ -52,7 +52,7 @@ Exact slash names and branch rules: [`checkpoint_cmds.go`](../../internal/agent/
 - `/rewind` removes the discarded edits from the log, because later checkpoints reuse their numbers.
 - Compaction restarts the numbers. Edits made before it become part of the starting state and are never undone (`Store.EnterEpoch`).
 - Shell commands are undone when their text names the files they change, as `mv`, `rm`, `sed -i` and `>` do. Directories are followed up to 1000 files and 64 MB per command. When a discarded command changed something else, both commands say that it may not have been undone completely.
-- Both commands first stop the chat's background subagents and drop their undelivered results.
+- Both commands first stop the chat's background subagents and scripts and drop their undelivered results. Shell processes started with `sdk.StartShell` keep running.
 
 ## Git OID
 

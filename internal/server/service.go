@@ -8,6 +8,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
 	guibundle "github.com/SAPPHIR3-ROS3/Solomon/v2026/gui"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runs"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/database"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memoryprofile"
@@ -428,6 +429,7 @@ func Run(ctx context.Context, options Options) error {
 		}
 		// Let hijacked terminal connections send their restart notice.
 		terminalAPI.WaitClients()
+		_ = runs.Default.Close(shutdownCtx)
 		close(shutdownDone)
 	}()
 	err = httpServer.Serve(listener)

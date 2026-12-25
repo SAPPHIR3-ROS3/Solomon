@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runs"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/title"
@@ -132,6 +133,7 @@ func (r *Runtime) runDeferredChatTitleFinalize(ctx context.Context) {
 		_ = chatstore.RemoveSessionPath(r.ProjHex, oldID)
 		return
 	}
+	runs.Default.RenameChat(r.ProjHex, oldID, r.Session.ID)
 	if err := widgets.RenameChat(r.ProjHex, oldID, r.Session.ID); err != nil {
 		logging.Log(logging.WARNING_LOG_LEVEL, "move widgets after rename failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
 	}

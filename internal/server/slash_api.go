@@ -96,6 +96,7 @@ func (a *chatAPI) handleSendSlashCommand(w http.ResponseWriter, r *http.Request,
 		defer a.finishRun(key, run)
 		rt := agentruntime.NewCommandRuntime(run.ctx, cfg, prov, projectID, root, sess, content, func(rt *agentruntime.Runtime) {
 			rt.FileAccess, rt.WebAccess = agentpermissions.ChatAccess(agentpermissions.Active(), sess.FileAccess, sess.WebAccess)
+			rt.KeepRuns = true
 			rt.ApproveWeb = a.webAccess.Approver(key)
 			rt.ApproveUsage = a.webAccess.UsageApprover(key)
 			a.attachBrowser(run.ctx, rt, projectID, chatID)

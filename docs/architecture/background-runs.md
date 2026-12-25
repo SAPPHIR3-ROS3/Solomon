@@ -1,0 +1,69 @@
+# Background runs
+
+## Purpose
+
+An agent can leave an `orchestrate` script or a shell process running while it does something else. Both are **runs**: they have an ID, an identity for file locks, a log and one place that lists them.
+
+## Packages and files
+
+| Path | Role |
+|------|------|
+| [`internal/agent/runs/`](../../internal/agent/runs/) | Registry, logs, saved records, delivery inbox |
+| [`internal/agent/tools/script_run.go`](../../internal/agent/tools/script_run.go) | Runs of `orchestrate`, promotion to the background |
+| [`internal/agent/tools/shell_background.go`](../../internal/agent/tools/shell_background.go) | Runs of `sdk.StartShell` |
+| [`internal/agent/tools/active_runs.go`](../../internal/agent/tools/active_runs.go) | The native tools `activeRuns` and `runLogs` |
+| [`internal/portrelay/`](../../internal/portrelay/) | Ports of a sandboxed process on `localhost` |
+| [`internal/agent/runtime/completions.go`](../../internal/agent/runtime/completions.go) | Delivery of results to the agent |
+
+## Scripts
+
+`orchestrate` accepts `run_in_background` and `timeout_minutes` (default 30, at most 120). The script is compiled first, so a script that does not compile fails at once. The tool then returns a `runId`, and the turn stays open until the script ends: the result reaches the model as a hidden message, and the GUI shows it in the original tool call.
+
+A script started without `run_in_background` moves to the background by itself after one minute, not counting the time spent waiting for approvals. The model receives the `runId`, the output so far and the calls in progress. If the script does not stop 30 seconds after its limit, its worker is closed.
+
+A chat has at most four scripts and four shell processes in the background. A script that should move while four are already there keeps blocking its tool call until a place is free.
+
+Scripts end with their turn: stopping the chat, an error or the tool limit stops them too, and so do `/goto` and `/rewind`. A subagent waits for its own scripts.
+
+### File locks
+
+Each script has its own identity for [file locks](native-tools.md#file-locks-between-agents). When a script that blocked its call ends well, its locks pass to the agent. The locks of a background, failed or stopped script are released. `sdk.UnlockFiles` in a script also frees the locks of the agent that started it.
+
+## Shell processes
+
+`sdk.StartShell(command, ports, intent, trueshell...)` starts a dev server, a watcher or another process without a time limit. It returns when every declared port answers, or after 20 seconds. The process belongs to the chat: it stays alive between turns and ends with `activeRuns`, when the chat is deleted, or when Solomon closes. The agent is told at its next step that a process ended. The process of a subagent passes to the agent that started the subagent.
+
+### Ports
+
+Ports are declared at the start, and the approval shows them. A port in use on the computer is an error before the process starts. A sandboxed process has no network of its own, so Solomon carries the connections:
+
+1. Solomon listens on `localhost` only, never on the LAN.
+2. A helper in the sandbox connects outwards to Solomon through a Unix socket and hands each connection to the process.
+3. Other sandboxed commands of the same chat find the same port on their own `localhost`. Requests through the managed Web proxy to a declared port need no Web approval.
+
+| System | How the port is opened |
+|--------|------------------------|
+| Linux, also with Docker and Podman | Solomon listens on both loopback addresses |
+| macOS | The sandbox shares the loopback of the computer; the profile allows the declared ports |
+| Windows | The process occupies one loopback address, Solomon the other, and the commands of the chat share the AppContainer of the process. Use `localhost`, not `127.0.0.1` |
+
+Docker and Podman on macOS and Windows cannot open ports. A process that runs on the host opens its ports itself, so it must listen on `localhost`.
+
+### File changes
+
+Files that a process changes while a turn is running appear among the changes of that turn, with the probable process. `/goto` and `/rewind` do not undo them.
+
+## Tools
+
+`activeRuns` lists runs, waits for one or stops it. `runLogs` returns the last lines, only the new ones, or those with a given text, also after the run ended. Logs are kept with the temporary files of the chat, up to 10 MB each; older output is dropped. An agent sees its own runs and those of its subagents, and the main agent sees all runs of the chat.
+
+## Related tests
+
+- [`test/background_scripts_test.go`](../../test/background_scripts_test.go)
+- [`test/background_shells_test.go`](../../test/background_shells_test.go)
+
+## See also
+
+- [Native tools](native-tools.md)
+- [Plan vs build](plan-vs-build.md)
+- [Usage and isolation](usage.md)

@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"sync"
 	"time"
@@ -27,6 +28,7 @@ const (
 type Config struct {
 	MaxToolCalls int
 	Timeout      time.Duration
+	Output       io.Writer
 }
 
 type Runner struct {
@@ -100,6 +102,10 @@ func (rn *Runner) Run(ctx context.Context, wasm []byte) (output string, err erro
 		rn.cache[key] = compiled
 	}
 	var stdout, stderr bytes.Buffer
+	live := rn.cfg.Output
+	if live == nil {
+		live = io.Discard
+	}
 	runCtx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	sess := &session{
@@ -109,6 +115,8 @@ func (rn *Runner) Run(ctx context.Context, wasm []byte) (output string, err erro
 		caller:   rn.caller,
 		shared:   newSharedStore(),
 		stdout:   &stdout,
+		live:     live,
+		limit:    rn.cfg.Timeout,
 	}
 	sess.budget = approvalwait.NewBudget(rn.cfg.Timeout, func() {
 		cancel(&TimeoutError{Scope: "orchestrate script", Limit: rn.cfg.Timeout})
@@ -118,7 +126,7 @@ func (rn *Runner) Run(ctx context.Context, wasm []byte) (output string, err erro
 	main := &instance{branch: -1, budget: sess.budget, cancel: cancel}
 	instCtx := context.WithValue(context.WithValue(runCtx, sessionKey{}, sess), instanceKey{}, main)
 	cfg := wazero.NewModuleConfig().
-		WithStdout(&stdout).
+		WithStdout(io.MultiWriter(&stdout, live)).
 		WithStderr(&stderr).
 		WithName(sess.name)
 	mod, err := rn.runtime.InstantiateModule(instCtx, compiled, cfg)

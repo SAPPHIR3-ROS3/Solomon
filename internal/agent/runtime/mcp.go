@@ -162,6 +162,9 @@ func (r *Runtime) Close() error {
 		return nil
 	}
 	var closeErrors []error
+	if err := r.closeRuns(); err != nil {
+		closeErrors = append(closeErrors, err)
+	}
 	if r != nil && r.MCP != nil {
 		if err := r.MCP.Close(); err != nil {
 			closeErrors = append(closeErrors, err)

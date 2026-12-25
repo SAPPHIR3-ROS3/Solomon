@@ -6,16 +6,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"slices"
-	"strings"
-	"sync"
+	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mediaartifact"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/compile"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/parent"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/openai/openai-go/v2"
 )
@@ -23,26 +19,33 @@ import (
 func signatureOrchestrate(source, intent string) {}
 
 type orchestrateArgs struct {
-	Source string `json:"source"`
-	Intent string `json:"intent"`
+	Source          string
+	Intent          string
+	RunInBackground bool
+	Timeout         time.Duration
 }
 
 func orchestrateOpenAI(permissions string) openai.ChatCompletionToolUnionParam {
-	return nativeToolUnion("orchestrate", "Run a Go orchestration script (package main) that calls deferred Solomon tools via the sandbox SDK. Use searchTools for exact SDK signatures before writing the script. SDK helpers include file reads/edits, Find/Glob/Grep, ListDir/Tree, Shell, web/docs/research, plan helpers, and connected MCP tools through sdk.mcp.<tool>(intent, args). sdk.Parallel runs independent work in concurrent branches; search \"parallel\" for its contract. Scripts run in WASM: use sdk.Shell for shell commands (not os/exec). sdk.Shell returns (string, error) — assign output to a variable and fmt.Println it; bare sdk.Shell calls do not appear in the tool result. Read/transform/write files via SDK — do not paste large bodies with backticks into Go raw strings. Only fmt.Print/Println/Printf in main() is captured in the tool result output field. Compile failures return error_type=compile_error with source_hash, attempt, max_attempts, and retryable; do not repeat an identical source after a compile failure. In Go, := requires at least one new variable in the current scope; use = to reassign existing variables, or separate repeated operations into blocks."+permissions, map[string]any{
-		"source": map[string]any{"type": "string", "description": "Complete Go source: package main, import sandbox SDK via import \"sdk\", func main(); use the exact signatures returned by searchTools"},
-		"intent": map[string]any{"type": "string", "description": "Brief phrase describing what this script does"},
+	return nativeToolUnion("orchestrate", "Run a Go orchestration script (package main) that calls deferred Solomon tools via the sandbox SDK. Use searchTools for exact SDK signatures before writing the script. SDK helpers include file reads/edits, Find/Glob/Grep, ListDir/Tree, Shell, web/docs/research, plan helpers, and connected MCP tools through sdk.mcp.<tool>(intent, args). sdk.Parallel runs independent work in concurrent branches; search \"parallel\" for its contract. Scripts run in WASM: use sdk.Shell for shell commands (not os/exec). sdk.Shell returns (string, error) — assign output to a variable and fmt.Println it; bare sdk.Shell calls do not appear in the tool result. Read/transform/write files via SDK — do not paste large bodies with backticks into Go raw strings. Only fmt.Print/Println/Printf in main() is captured in the tool result output field. Compile failures return error_type=compile_error with source_hash, attempt, max_attempts, and retryable; do not repeat an identical source after a compile failure. By default the call waits for the script; a script still running after about 60 seconds moves to the background and the call returns its runId, partial output and the calls in progress. Set run_in_background true for long work that does not block you: the call returns a runId at once and the result is delivered to you when the script ends. Follow background scripts with activeRuns and runLogs. In Go, := requires at least one new variable in the current scope; use = to reassign existing variables, or separate repeated operations into blocks."+permissions, map[string]any{
+		"source":            map[string]any{"type": "string", "description": "Complete Go source: package main, import sandbox SDK via import \"sdk\", func main(); use the exact signatures returned by searchTools"},
+		"intent":            map[string]any{"type": "string", "description": "Brief phrase describing what this script does"},
+		"run_in_background": map[string]any{"type": "boolean", "description": "Return a runId at once and keep the script running; its result is delivered when it ends"},
+		"timeout_minutes":   map[string]any{"type": "integer", "minimum": 1, "maximum": int(maxScriptTimeout.Minutes()), "description": "Limit for the whole script, default 30. Waiting for approvals is not counted"},
 	}, []string{"source", "intent"})
 }
 
 var orchestrateDump = toolDump{"orchestrate", "Run multi-tool Go scripts compiled to WASM. Import sandbox SDK via import \"sdk\" only and use the exact signatures from searchTools. Helpers include ReadFile, ReadFileLines, ReplaceInFile, WriteFile, DeleteFile, RenameFile, Find/Glob/Grep, ListDir/Tree, Shell (not os/exec), WebSearch, FetchWeb, DocsRetrieval, plan and research helpers, plus connected MCP tools through sdk.mcp.<tool>(intent, args). sdk.Parallel runs independent work in concurrent branches. Do not embed markdown backticks in Go raw strings — ReadFile/transform/WriteFile instead. sdk.Shell returns (string, error): assign to a variable and fmt.Println it — bare calls are invisible in the tool result. Compile failures include source_hash and retry metadata; fix the source and do not repeat an identical failed script. Use = when reassigning existing variables; := requires a new variable in the current scope. Put repeated operations in separate blocks when reusing local names. Only fmt.Print/Println/Printf in main() is captured in the tool result output field.", signatureOrchestrate}
 
 func execOrchestrate(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
-	var a orchestrateArgs
-	if err := json.Unmarshal(raw, &a); err != nil {
+	a, err := parseOrchestrateArgs(raw)
+	if err != nil {
 		return nil, err
 	}
 	if env == nil {
 		return nil, fmt.Errorf("orchestrate: runtime environment unavailable")
+	}
+	if a.RunInBackground && env.Inbox == nil {
+		return nil, fmt.Errorf("orchestrate: run_in_background is not available in this session")
 	}
 	cacheDir, _ := compile.CacheDir()
 	var mcpTools []compile.MCPToolBinding
@@ -60,105 +63,31 @@ func execOrchestrate(ctx context.Context, env *Env, raw json.RawMessage) (any, e
 		logging.Log(logging.WARNING_LOG_LEVEL, "orchestrate compile failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
 		return orchestrateCompileErrorResult(a.Source, err), nil
 	}
-	var calls []orchestrateCall
-	var callsMu sync.Mutex
-	sequence := map[int]int{}
-	var eventsMu sync.Mutex
-	var attachments []images.Attachment
-	var attachmentsMu sync.Mutex
-	ctx, closeShellBatch := isolation.BeginShellBatch(ctx)
-	defer closeShellBatch()
-	done, err := parent.RunGlobal(ctx, wasm, deferredExecMode(env), func(ctx context.Context, name string, args json.RawMessage) (json.RawMessage, error) {
-		branch := parent.Branch(ctx)
-		callsMu.Lock()
-		index := len(calls)
-		sequence[branch]++
-		call := orchestrateCall{ID: fmt.Sprintf("%s/sdk/%d", env.ParentToolCallID, sequence[branch]), Name: name, Arguments: args}
-		if branch > 0 {
-			call.Branch = new(int)
-			*call.Branch = branch - 1
-			call.ID = fmt.Sprintf("%s/sdk/b%d/%d", env.ParentToolCallID, branch-1, sequence[branch])
-		}
-		inv := tooling.Invocation{Name: name, Args: args, ToolCallID: call.ID}
-		calls = append(calls, call)
-		callsMu.Unlock()
-		if name != "shell" && env.DeferredToolStart != nil {
-			eventsMu.Lock()
-			env.DeferredToolStart(inv)
-			eventsMu.Unlock()
-		}
-		result, callErr := orchestrateHostCall(ctx, env, inv, func(imgs []images.Attachment) {
-			attachmentsMu.Lock()
-			defer attachmentsMu.Unlock()
-			attachments = append(attachments, imgs...)
-		})
-		if callErr != nil {
-			result, _ = json.Marshal(map[string]any{"error": callErr.Error()})
-		}
-		failure := orchestrationCallFailure(name, result, callErr)
-		callsMu.Lock()
-		calls[index].Result = result
-		calls[index].failure = failure
-		callsMu.Unlock()
-		if name != "shell" && env.DeferredToolResult != nil {
-			eventsMu.Lock()
-			env.DeferredToolResult(inv, result, callErr)
-			eventsMu.Unlock()
-		}
-		return result, callErr
-	})
-	if err != nil {
-		logging.Log(logging.WARNING_LOG_LEVEL, "orchestrate sandbox run failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
-		return nil, err
+	return startScript(ctx, env, wasm, a)
+}
+
+func parseOrchestrateArgs(raw json.RawMessage) (orchestrateArgs, error) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return orchestrateArgs{}, err
 	}
-	callsMu.Lock()
-	recorded := slices.Clone(calls)
-	callsMu.Unlock()
-	attachmentsMu.Lock()
-	collected := slices.Clone(attachments)
-	attachmentsMu.Unlock()
-	out := map[string]any{
-		"ok":             done.Error == "",
-		"tool_calls":     done.ToolCalls,
-		"sdk_tool_calls": recorded,
-		"duration_ms":    done.DurationMs,
-	}
-	if strings.TrimSpace(done.Output) != "" {
-		out["output"] = done.Output
-	}
-	if done.Error != "" {
-		out["error"] = done.Error
-	}
-	for _, call := range recorded {
-		if call.failure != "" {
-			count, _ := out["failed_sdk_calls"].(int)
-			out["failed_sdk_calls"] = count + 1
-			if count == 0 {
-				out["sdk_error"] = call.failure
+	a := orchestrateArgs{Timeout: defaultScriptTimeout}
+	for name, target := range map[string]*string{"source": &a.Source, "intent": &a.Intent} {
+		if value, ok := fields[name]; ok {
+			if err := json.Unmarshal(value, target); err != nil {
+				return orchestrateArgs{}, err
 			}
 		}
 	}
-	if notices := callNotices(recorded); len(notices) > 0 {
-		out["notices"] = notices
+	a.RunInBackground, _ = ParseJSONBool(fields["run_in_background"])
+	if value, ok := fields["timeout_minutes"]; ok {
+		var minutes int
+		if err := json.Unmarshal(value, &minutes); err != nil || minutes < 1 || minutes > int(maxScriptTimeout.Minutes()) {
+			return orchestrateArgs{}, fmt.Errorf("orchestrate: timeout_minutes must be between 1 and %d", int(maxScriptTimeout.Minutes()))
+		}
+		a.Timeout = time.Duration(minutes) * time.Minute
 	}
-	if len(collected) > 0 {
-		out[images.ToolAttachmentsKey] = collected
-		vision, previews := 0, 0
-		for _, a := range collected {
-			if a.PresentationOnly {
-				previews++
-			} else {
-				vision++
-			}
-		}
-		if vision > 0 {
-			out["images_attached"] = vision
-		}
-		if previews > 0 {
-			out["media_previews"] = previews
-		}
-	}
-	return out, nil
+	return a, nil
 }
 
 func orchestrateCompileErrorResult(source string, err error) map[string]any {

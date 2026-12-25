@@ -132,7 +132,7 @@ func hardDenyCorrectionHint(toolName string) string {
 	case "askquestion":
 		return "Ask the user in plain text instead of AskQuestion."
 	case "await":
-		return "Use synchronous orchestrate or subagent async polling instead of Await."
+		return "Use native activeRuns with action wait instead of Await."
 	case "applypatch":
 		return "Use orchestrate with the sandbox write/replace SDK for edits; unified diff ApplyPatch is not supported."
 	default:
@@ -188,7 +188,7 @@ func redirectCorrectionHint(toolName string) string {
 	case "editFile":
 		return "Cursor edits are disabled. Call searchTools, then orchestrate with sdk.WriteFile, sdk.ReplaceInFile, or sdk.DeleteFile."
 	case "shell":
-		return "Cursor Shell is disabled. Call searchTools, then orchestrate with sdk.Shell (sync only)."
+		return "Cursor Shell is disabled. Call searchTools, then orchestrate with sdk.Shell, or sdk.StartShell for dev servers and watchers."
 	case "find":
 		return "Cursor Grep/Glob are disabled. Call searchTools, then orchestrate with sdk.Glob, sdk.Grep, or sdk.GrepLines."
 	case "listDir":

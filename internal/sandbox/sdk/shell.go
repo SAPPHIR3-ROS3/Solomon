@@ -47,6 +47,26 @@ func ShellWithPaths(command, intent string, filePaths []string, timeoutSeconds .
 	return r.Output, nil
 }
 
+func StartShell(command string, ports []int, intent string, trueshell ...bool) (string, error) {
+	args := map[string]any{"command": command, "intent": intent, "run_in_background": true}
+	if len(ports) > 0 {
+		args["ports"] = ports
+	}
+	if len(trueshell) > 0 {
+		args["trueshell"] = trueshell[0]
+	}
+	raw, err := callTool("shell", args)
+	if err != nil {
+		return "", err
+	}
+	m, err := unmarshalToolMap(raw)
+	if err != nil {
+		return "", err
+	}
+	runID, _ := m["runId"].(string)
+	return runID, nil
+}
+
 func shellCall(command, intent string, secs int, filePaths []string, trueshell ...bool) (ShellOutput, error) {
 	args := map[string]any{"command": command, "intent": intent}
 	if len(trueshell) > 0 {

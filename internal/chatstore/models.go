@@ -134,6 +134,7 @@ type FileChangeLedger struct {
 	Binary       bool           `json:"binary,omitempty"`
 	BeforeExists bool           `json:"before_exists"`
 	AfterExists  bool           `json:"after_exists"`
+	Process      string         `json:"process,omitempty"`
 }
 
 // FileChangeSummary is a saved view of this chat's pending changes at turn end.
@@ -142,6 +143,7 @@ type FileChangeSummary struct {
 	Added        int      `json:"added"`
 	Removed      int      `json:"removed"`
 	Binary       bool     `json:"binary,omitempty"`
+	Process      string   `json:"process,omitempty"`
 	AddedLines   []string `json:"addedLines,omitempty"`
 	RemovedLines []string `json:"removedLines,omitempty"`
 }

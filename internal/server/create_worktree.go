@@ -30,6 +30,7 @@ func handleCreateProjectWorktree(w http.ResponseWriter, r *http.Request, project
 	name := prompt
 	if cfg, prov, err := loadChatRuntimeConfig(); err == nil {
 		rt := agentruntime.NewRuntime(nil, cfg, prov, projectID, root, &chatstore.Session{})
+		rt.KeepRuns = true
 		defer rt.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), chatTitleTimeout)
 		generated, err := rt.GenerateWorktreeName(ctx, prompt)

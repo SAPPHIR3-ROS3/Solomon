@@ -31,6 +31,8 @@ func NativeToolParamsWithPermissions(ctx context.Context, mode string) ([]openai
 			orchestrateOpenAI(PermissionDescription(ctx)),
 			subagentOpenAI(),
 			listSubAgentsOpenAI(),
+			activeRunsOpenAI(),
+			runLogsOpenAI(),
 			switchModeOpenAI(),
 			settingsOpenAI(),
 			customizeUIOpenAI(),

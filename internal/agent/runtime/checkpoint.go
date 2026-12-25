@@ -2,11 +2,13 @@ package agentruntime
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runs"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/checkpoint"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/checkpoint/staging"
@@ -171,10 +173,11 @@ func (r *Runtime) stopBackgroundRuns() error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if err := StopChatSubagents(ctx, r.ProjHex, r.Session.ID); err != nil {
+	err := errors.Join(StopChatSubagents(ctx, r.ProjHex, r.Session.ID), runs.Default.StopChat(ctx, r.ProjHex, r.Session.ID, runs.Orchestrate))
+	if err != nil {
 		return fmt.Errorf("background work of this chat did not stop: %w", err)
 	}
-	r.subagentCompletions.discard()
+	r.subagentCompletions.Discard()
 	return nil
 }
 

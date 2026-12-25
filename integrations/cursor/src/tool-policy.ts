@@ -82,6 +82,8 @@ export const SOLOMON_CANONICAL_TOOLS = new Set([
   "loadSkill",
   "searchSkill",
   "orchestrate",
+  "activeRuns",
+  "runLogs",
   "switchMode",
   "listSubAgents",
 ]);
@@ -262,7 +264,7 @@ export function hardDenyCorrectionHint(toolName: string): string | null {
     case "askquestion":
       return "Ask the user in plain text instead of AskQuestion.";
     case "await":
-      return "Use synchronous orchestrate or subagent async polling instead of Await.";
+      return "Use native activeRuns with action wait instead of Await.";
     case "applypatch":
       return "Use orchestrate with the sandbox write/replace SDK for edits; unified diff ApplyPatch is not supported.";
     default:
@@ -329,7 +331,7 @@ export function redirectCorrectionHint(toolName: string): string | null {
     case "editFile":
       return "Cursor edits are disabled. Call searchTools, then orchestrate with sdk.WriteFile, sdk.ReplaceInFile, or sdk.DeleteFile.";
     case "shell":
-      return "Cursor Shell is disabled. Call searchTools, then orchestrate with sdk.Shell (sync only).";
+      return "Cursor Shell is disabled. Call searchTools, then orchestrate with sdk.Shell, or sdk.StartShell for dev servers and watchers.";
     case "find":
       return "Cursor Grep/Glob are disabled. Call searchTools, then orchestrate with sdk.Glob, sdk.Grep, or sdk.GrepLines.";
     case "listDir":
@@ -411,7 +413,7 @@ export function correctionHintForBlockedTool(
   if (allowedNames && cursorToolRedirectTarget(toolName.trim()) === "subagent" && !allowedNames.has("subagent")) {
     return "Nested agent execution is not exposed in this request; continue in plain text.";
   }
-  if (allowedNames?.has("orchestrate") && !allowedNames.has("subagent") && toolName.trim().replace(/_/g, "").toLowerCase() === "await") {
+  if (allowedNames?.has("orchestrate") && !allowedNames.has("activeRuns") && !allowedNames.has("subagent") && toolName.trim().replace(/_/g, "").toLowerCase() === "await") {
     return "Use synchronous native orchestrate instead of Await.";
   }
   const hint = hardDenyCorrectionHint(toolName) ?? redirectCorrectionHint(toolName);

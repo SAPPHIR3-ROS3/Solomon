@@ -43,7 +43,7 @@ func (r *Runtime) renderFileChanges(changes []filechanges.Change) {
 	flushWriter(r.Out)
 }
 
-func (r *Runtime) recordChatFileChanges(seq int, changes []filechanges.Change, committed []filechanges.Commit) {
+func (r *Runtime) recordChatFileChanges(seq int, changes []filechanges.Change, committed []filechanges.Commit, process string) {
 	r.mutateSession(func(s *chatstore.Session) {
 		turn := seq
 		for i := len(s.Messages) - 1; i >= 0; i-- {
@@ -107,7 +107,7 @@ func (r *Runtime) recordChatFileChanges(seq int, changes []filechanges.Change, c
 				entry.RemovedLines[line] += count
 			}
 			cleanLineCounts(&entry)
-			entry.AfterExists = c.AfterExists
+			entry.AfterExists, entry.Process = c.AfterExists, process
 			entry.Binary = entry.Binary || c.Binary
 			if !entry.Binary && len(entry.AddedLines) == 0 && len(entry.RemovedLines) == 0 && entry.BeforeExists == entry.AfterExists {
 				delete(s.FileChanges, c.Name)
@@ -193,6 +193,7 @@ func cleanLineCounts(entry *chatstore.FileChangeLedger) {
 }
 
 func (r *Runtime) saveTurnFileChanges(seq int) error {
+	r.recordProcessChanges(seq)
 	changed := false
 	r.mutateSession(func(s *chatstore.Session) {
 		if s == nil || s.FileChangesTurn != seq {
@@ -200,7 +201,7 @@ func (r *Runtime) saveTurnFileChanges(seq int) error {
 		}
 		var summary []chatstore.FileChangeSummary
 		for name, entry := range s.FileChanges {
-			c := chatstore.FileChangeSummary{Path: name, Binary: entry.Binary}
+			c := chatstore.FileChangeSummary{Path: name, Binary: entry.Binary, Process: entry.Process}
 			for _, count := range entry.AddedLines {
 				c.Added += count
 			}

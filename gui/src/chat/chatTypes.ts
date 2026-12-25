@@ -107,6 +107,7 @@ export type ChatFileChange = {
   added: number;
   removed: number;
   binary?: boolean;
+  process?: string;
   addedLines?: string[];
   removedLines?: string[];
 };

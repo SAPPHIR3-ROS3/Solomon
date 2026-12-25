@@ -18,6 +18,7 @@ const referenceBytes = 220
 var verbatimTools = map[string]bool{
 	"readFile": true, "loadSkill": true, "searchSkill": true, "searchTools": true, "docsRetrieval": true,
 	"readChat": true, "searchCompaction": true, "subagent": true, "listSubAgents": true, "settings": true,
+	"activeRuns": true, "runLogs": true,
 	"listChats": true, "searchChats": true, "queryChats": true, "chatStats": true,
 	"buildPlan": true, "checkPlan": true, "createPlan": true, "editPlan": true,
 }

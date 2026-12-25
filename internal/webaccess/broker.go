@@ -68,6 +68,7 @@ func (b *Broker) approve(ctx context.Context, chat string, req Request, mode str
 			req.Intent = "Run " + req.Tool
 		}
 	}
+	req.Background = inBackground(ctx)
 	pending := Pending{Request: req, ID: rand.Text(), Mode: mode, reply: make(chan bool, 1), done: make(chan struct{}), ctx: ctx}
 	if b.pending == nil {
 		b.pending = make(map[string][]Pending)

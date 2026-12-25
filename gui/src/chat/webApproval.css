@@ -38,6 +38,7 @@
 .web-approval-redirects ol { margin: 4px 0; max-height: 100px; overflow: auto; overflow-wrap: anywhere; }
 .web-approval-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 3px; }
 .web-approval-actions [data-action="deny"] { background: transparent; border-color: var(--color-border); }
+.web-approval-background { align-self: center; margin-left: auto; padding-right: 14px; color: var(--color-text-muted); font-size: 12px; }
 .chat-rate-limit-resume-card.web-approval ~ .chat-composer .welcome-composer {
   background: color-mix(in srgb, var(--color-canvas) 72%, transparent);
   backdrop-filter: blur(18px);

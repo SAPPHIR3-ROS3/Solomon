@@ -129,6 +129,7 @@ func (a *chatAPI) handleSendChatMessage(w http.ResponseWriter, r *http.Request, 
 	go func() {
 		rt := agentruntime.NewRuntime(nil, cfg, prov, projectID, projectRoot, sess)
 		rt.ActiveServerSettings = a.ActiveServerSettings
+		rt.KeepRuns = true
 		rt.Mode = mode
 		rt.FileAccess = fileAccess
 		rt.WebAccess, rt.ApproveWeb = webAccess, a.webAccess.Approver(key)

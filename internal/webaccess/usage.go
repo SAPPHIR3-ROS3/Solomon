@@ -23,6 +23,10 @@ func (b *Broker) UsageApproverWithPrompt(chat string, prompt func(context.Contex
 			return b.approve(ctx, chat, base, "usage", prompt)
 		}
 		network := parseShellNetwork(base.Command)
+		if note := backgroundNote(req.Arguments); note != "" && base.Command != "" {
+			base.Command += note
+			base.Summary = base.Command
+		}
 		if len(network.Links) == 0 {
 			base.Reusable = base.Command != ""
 			return b.approve(ctx, chat, base, "usage", prompt)
@@ -37,6 +41,24 @@ func (b *Broker) UsageApproverWithPrompt(chat string, prompt func(context.Contex
 		}
 		return nil
 	}
+}
+
+func backgroundNote(raw json.RawMessage) string {
+	var args struct {
+		Background bool  `json:"run_in_background"`
+		Ports      []int `json:"ports"`
+	}
+	if json.Unmarshal(raw, &args) != nil || !args.Background {
+		return ""
+	}
+	note := "\nKeeps running in the background"
+	for i, port := range args.Ports {
+		if i == 0 {
+			note += ", opens"
+		}
+		note += fmt.Sprintf(" localhost:%d", port)
+	}
+	return note
 }
 
 func allChatsSummary(raw json.RawMessage) string {

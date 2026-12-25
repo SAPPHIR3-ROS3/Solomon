@@ -151,6 +151,55 @@ func Release(agent Agent, paths []string) (int, error) {
 	return released, err
 }
 
+func Renew(agent Agent) error {
+	return updateHeld(agent, func(locks []Lock) []Lock {
+		now := time.Now()
+		for i := range locks {
+			if locks[i].AgentID != agent.ID {
+				continue
+			}
+			lifetime := useLifetime
+			if locks[i].Exclusive {
+				lifetime = lockLifetime
+			}
+			locks[i].Expires = now.Add(lifetime)
+		}
+		return locks
+	})
+}
+
+func Transfer(from, to Agent) error {
+	return updateHeld(from, func(locks []Lock) []Lock {
+		moving := slices.Clone(locks)
+		locks = slices.DeleteFunc(locks, func(lock Lock) bool { return lock.AgentID == from.ID })
+		for _, lock := range moving {
+			if lock.AgentID != from.ID {
+				continue
+			}
+			index := slices.IndexFunc(locks, func(other Lock) bool {
+				return other.AgentID == to.ID && other.Path == lock.Path && other.Exclusive == lock.Exclusive
+			})
+			if index >= 0 {
+				if lock.Expires.After(locks[index].Expires) {
+					locks[index].Expires = lock.Expires
+				}
+				continue
+			}
+			lock.AgentID, lock.Agent = to.ID, to.Name
+			locks = append(locks, lock)
+		}
+		return locks
+	})
+}
+
+func updateHeld(agent Agent, change func([]Lock) []Lock) error {
+	locks, err := read()
+	if err != nil || !slices.ContainsFunc(locks, func(lock Lock) bool { return lock.AgentID == agent.ID }) {
+		return err
+	}
+	return update(func(locks []Lock) ([]Lock, error) { return change(locks), nil })
+}
+
 func List(root string) ([]Lock, error) {
 	locks, err := read()
 	if err != nil {

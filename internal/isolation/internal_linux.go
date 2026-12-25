@@ -3,6 +3,7 @@ package isolation
 import (
 	"context"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/portrelay"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 	"os"
@@ -78,6 +79,19 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 		args = append(args, "--ro-bind", filepath.Dir(socket), filepath.Dir(socket))
 		environment["SOLOMON_WEB_SOCKET"] = socket
 	}
+	ports := ""
+	if !webbridge.DirectApproved(ctx) {
+		var dirs []string
+		if ports, dirs, err = portrelay.From(ctx).Isolate(); err != nil {
+			return nil, err
+		}
+		for _, dir := range dirs {
+			args = append(args, "--ro-bind", dir, dir)
+		}
+		if ports != "" {
+			environment[portrelay.Env] = ports
+		}
+	}
 	if executable, err := childproc.Executable(); err == nil {
 		args = append(args, "--ro-bind", executable, "/tmp/solomon-tools/solomon")
 	}
@@ -96,7 +110,7 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 		cmd.Env = append(cmd.Env, key+"="+value)
 	}
 	args = append(args, "--chdir", cmd.Dir, "--")
-	if socket != "" {
+	if socket != "" || ports != "" {
 		args = append(args, "/tmp/solomon-tools/solomon", "web-proxy-child")
 	}
 	args = append(args, cmd.Path)

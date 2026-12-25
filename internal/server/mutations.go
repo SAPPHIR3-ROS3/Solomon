@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runs"
 	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
@@ -160,6 +161,12 @@ func (a *chatAPI) handleDeleteChat(w http.ResponseWriter, _ *http.Request, proje
 		writeAPIError(w, status, err)
 		return
 	}
+	stopping, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := runs.Default.StopChat(stopping, projectID, chatID); err != nil {
+		writeAPIError(w, http.StatusGatewayTimeout, err)
+		return
+	}
 	chatIDs, err := chatstore.DeleteChat(projectID, chatID)
 	if err != nil {
 		writeAPIError(w, http.StatusInternalServerError, err)
@@ -282,8 +289,10 @@ func (a *chatAPI) handleSubchat(w http.ResponseWriter, r *http.Request, projectI
 		}
 		rt := agentruntime.NewRuntime(nil, cfg, prov, projectID, root, &chatstore.Session{ID: "subchat-control"})
 		rt.ActiveServerSettings = a.ActiveServerSettings
+		rt.KeepRuns = true
 		rt.WebAccess = agentpermissions.Active().Web
 		if sub, err := chatstore.FindSubSessionByID(projectID, subchatID); err == nil && sub.ParentChatID != "" {
+			rt.RunsChat = sub.ParentChatID
 			parent, err := chatstore.ReadSession(projectID, sub.ParentChatID)
 			if err != nil {
 				_ = rt.Close()

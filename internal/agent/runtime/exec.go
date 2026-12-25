@@ -41,13 +41,16 @@ func (r *Runtime) toolEnv(inv tooling.Invocation) *agenttools.Env {
 			r.ciEmit(event)
 		},
 		RecordFileChanges: func(changes []filechanges.Change, committed []filechanges.Commit) {
-			r.recordChatFileChanges(checkpointSeq, changes, committed)
+			r.processWatch.toolChanged(changes, committed)
+			r.recordChatFileChanges(checkpointSeq, changes, committed, "")
 		},
+		WatchProcessChanges: r.watchProcessChanges,
 		FileChangesError: func(err error) {
 			logging.Diagnostic("file change tracking unavailable", map[string]any{"error": err.Error()})
 		},
 		ChatID:        r.currentSessionID(),
 		CurrentChatID: r.currentSessionID,
+		RunsChatID:    r.runsChat,
 		ProjHex:       r.ProjHex,
 		ProjRoot:      r.ProjRoot,
 		FileAccess:    r.FileAccess,
@@ -79,6 +82,9 @@ func (r *Runtime) toolEnv(inv tooling.Invocation) *agenttools.Env {
 		CheckpointBaseline:      r.checkpointBaseline,
 		CheckpointRecordEdit: func(kind, path, renameTo string, content []byte) {
 			r.checkpointRecordEditAt(checkpointSeq, kind, path, renameTo, content)
+		},
+		CheckpointRecordLateEdit: func(kind, path, renameTo string, content []byte) {
+			r.checkpointRecordEditAt(currentCheckpoint, kind, path, renameTo, content)
 		},
 		CheckpointCpSeq:     func() int { return checkpointSeq },
 		AllowDeferredTools:  false,
@@ -123,6 +129,7 @@ func (r *Runtime) execTool(ctx context.Context, inv tooling.Invocation) (any, er
 	ctx = r.usageContext(r.webContext(ctx))
 	env := r.toolEnv(inv)
 	env.Agent = r.agentIdentity(ctx)
+	env.Inbox = r.inbox(ctx)
 	env.ParentToolCallID = inv.ToolCallID
 	if seq, nested := ctx.Value(editCheckpointKey{}).(int); nested {
 		env.CheckpointRecordEdit = func(kind, path, renameTo string, content []byte) {

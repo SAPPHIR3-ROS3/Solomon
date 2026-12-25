@@ -19,8 +19,6 @@ Task ordinate con questa **priorità**: (1) **indipendenza** — prima le voci c
 
 - **Allineamento esperienza Windows con Linux/macOS:** oggi Solomon gira su Windows ma con compromessi e fork per OS (es. `termcolor.WrapUserReadline` e limiti ANSI readline, `/clear` assente in cmd.exe, input console/multiline, clipboard via PowerShell, rilevamento shell, banner e test spesso saltati su `GOOS=windows`). **Cosa manca:** audit delle divergenze UX tra piattaforme; parità per terminale interattivo (colori, pulizia schermo, paste immagini, hotkey REPL) su Windows Terminal e PowerShell; riduzione dei percorsi `*_windows.go` / `*_unix.go` dove fattibile; test e documentazione setup Windows allineati al flusso macOS/Linux.
 
-- **Shell async + `Await` (parità Cursor / Composer):** oggi `shell` in Solomon è **sincrono**; `subagent` e `deepResearch` hanno già `run_in_background`. Cursor espone `Shell` con `block_until_ms: 0` + tool `Await` per poll su `task_id`. Il sidecar parsa già `run_in_background` dagli argomenti shell Cursor ma Go non lo esegue. **Cosa manca:** registry task shell in background, API poll (equivalente `Await`), integrazione orchestrate/SDK se serve; fino ad allora il proxy Cursor blocca `Await` e redirige a orchestrate sincrono o `subagent` async. Vedi [Cursor integration](docs/architecture/cursor-integration.md).
-
 ---
 
 ## EXTREMELY LOW PRIORITY

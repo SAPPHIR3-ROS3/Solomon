@@ -54,13 +54,15 @@ func handleRun(ctx context.Context, c *conn, req ipc.RunRequest) error {
 	if timeout <= 0 {
 		timeout = run.DefaultTimeout
 	}
-	rn, err := run.NewRunner(ctx, caller, run.Config{MaxToolCalls: caller.MaxCalls, Timeout: timeout})
+	live := &liveOutput{conn: c, runID: req.ID}
+	rn, err := run.NewRunner(ctx, caller, run.Config{MaxToolCalls: caller.MaxCalls, Timeout: timeout, Output: live})
 	if err != nil {
 		return c.send(ipc.RunDone{Type: ipc.TypeRunDone, RunID: req.ID, Error: err.Error()})
 	}
 	defer rn.Close(ctx)
 
 	output, runErr := rn.Run(ctx, req.WASM)
+	live.close()
 	done := ipc.RunDone{
 		Type:       ipc.TypeRunDone,
 		RunID:      req.ID,

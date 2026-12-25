@@ -170,7 +170,7 @@ const POLICY_MATRIX: PolicyMatrixRow[] = [
   { id: "hardDeny-AskQuestion", tool: "AskQuestion", class: "hardDeny", hintIncludes: "plain text", orchestrateFooter: false },
   { id: "hardDeny-browser", tool: "browser_navigate", class: "hardDeny", hintIncludes: "browser tools", orchestrateFooter: false },
   { id: "hardDeny-mcp-external", tool: "mcp:external", class: "hardDeny", blockedLabel: "mcp:external", hintIncludes: "External MCP", orchestrateFooter: false },
-  { id: "hardDeny-Await", tool: "Await", class: "hardDeny", hintIncludes: "orchestrate or subagent", orchestrateFooter: false },
+  { id: "hardDeny-Await", tool: "Await", class: "hardDeny", hintIncludes: "activeRuns", orchestrateFooter: false },
   { id: "hardDeny-ApplyPatch", tool: "ApplyPatch", class: "hardDeny", hintIncludes: "ApplyPatch is not supported", orchestrateFooter: false },
 ];
 

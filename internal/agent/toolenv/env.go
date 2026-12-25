@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/filelocks"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runs"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/cloak"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
@@ -38,12 +39,18 @@ type SubagentResponse struct {
 
 type Env struct {
 	Agent                                filelocks.Agent
+	Launcher                             filelocks.Agent
+	Inbox                                *runs.Inbox
+	InBackground                         func() bool
+	CheckpointRecordLateEdit             func(kind, path, renameTo string, content []byte)
 	DeferredToolStart                    func(tooling.Invocation)
 	DeferredToolResult                   func(tooling.Invocation, json.RawMessage, error)
+	WatchProcessChanges                  func()
 	RecordFileChanges                    func([]filechanges.Change, []filechanges.Commit)
 	FileChangesError                     func(error)
 	ChatID                               string
 	CurrentChatID                        func() string
+	RunsChatID                           func() string
 	ProjHex                              string
 	ProjRoot                             string
 	FileAccess                           string

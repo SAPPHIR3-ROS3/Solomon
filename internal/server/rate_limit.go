@@ -256,6 +256,7 @@ func (a *chatAPI) resumeRateLimitedChat(run *chatRun, projectID, root, surface s
 	cfg.ReasoningEffort, cfg.FastMode = target.ReasoningEffort, target.FastMode
 	rt := agentruntime.NewRuntime(nil, cfg, prov, projectID, root, sess)
 	rt.ActiveServerSettings = a.ActiveServerSettings
+	rt.KeepRuns = true
 	rt.FileAccess = fileAccess
 	rt.WebAccess = webAccess
 	rt.Usage = usageAccess

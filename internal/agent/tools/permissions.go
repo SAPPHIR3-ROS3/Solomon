@@ -38,7 +38,7 @@ func PermissionDescription(ctx context.Context) string {
 	web := webaccess.Level(ctx)
 	if web != "" && policy.Level != "read-only" {
 		if runtime.GOOS == "linux" || runtime.GOOS == "darwin" {
-			shell += " Web-managed shell commands may have an isolated loopback even on the host execution path. A background process in an isolated shell is not a persistent service reachable from the user's browser."
+			shell += " Web-managed shell commands may have an isolated loopback even on the host execution path. A process started inside an ordinary shell command ends with it and is not reachable from the user's browser; use sdk.StartShell with its ports for a server."
 		} else {
 			shell += " Web policy also applies to host commands."
 		}

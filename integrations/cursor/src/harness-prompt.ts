@@ -10,6 +10,8 @@ let cachedToolsClauseTemplate: string | undefined;
 const SOLOMON_NATIVE_ENTRY_TOOLS = [
   "searchTools",
   "orchestrate",
+  "activeRuns",
+  "runLogs",
   "subagent",
   "listSubAgents",
   "switchMode",

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"sync"
 	"time"
 
@@ -73,6 +74,8 @@ type session struct {
 	shared   *sharedStore
 	budget   *approvalwait.Budget
 	stdout   *bytes.Buffer
+	live     io.Writer
+	limit    time.Duration
 	log      []logEntry
 	forks    int
 }
@@ -159,6 +162,7 @@ type gate struct {
 	mu     sync.Mutex
 	opened bool
 	buf    bytes.Buffer
+	live   io.Writer
 }
 
 const maxBranchOutput = 1 << 20
@@ -172,6 +176,9 @@ func (g *gate) open() {
 func (g *gate) Write(p []byte) (int, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	if g.opened && g.live != nil {
+		_, _ = g.live.Write(p)
+	}
 	if g.opened && g.buf.Len() < maxBranchOutput {
 		g.buf.Write(p[:min(len(p), maxBranchOutput-g.buf.Len())])
 	}

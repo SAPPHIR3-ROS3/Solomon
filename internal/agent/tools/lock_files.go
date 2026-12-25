@@ -78,7 +78,7 @@ func execFileLock(ctx context.Context, env *Env, raw json.RawMessage) (any, erro
 		settled()
 		return map[string]any{"ok": true, "locked": args.Paths}, nil
 	case "unlock":
-		released, err := filelocks.Release(env.Agent, paths)
+		released, err := releaseHeldLocks(env, paths)
 		return map[string]any{"ok": err == nil, "released": released}, err
 	case "list":
 		locks, err := filelocks.List(root)
@@ -88,13 +88,22 @@ func execFileLock(ctx context.Context, env *Env, raw json.RawMessage) (any, erro
 		entries := make([]fileLockEntry, 0, len(locks))
 		for _, lock := range locks {
 			entries = append(entries, fileLockEntry{
-				Path: relPathOrDot(root, lock.Path), Agent: lock.Agent, Intent: lock.Intent, Mine: lock.AgentID == env.Agent.ID, Locked: lock.Exclusive,
+				Path: relPathOrDot(root, lock.Path), Agent: lock.Agent, Intent: lock.Intent, Mine: lock.AgentID == env.Agent.ID || lock.AgentID == env.Launcher.ID, Locked: lock.Exclusive,
 				Since: lock.Since.UTC().Format(time.RFC3339), Expires: lock.Expires.UTC().Format(time.RFC3339),
 			})
 		}
 		return map[string]any{"locks": entries}, nil
 	}
 	return nil, fmt.Errorf("fileLock: action must be lock, unlock or list")
+}
+
+func releaseHeldLocks(env *Env, paths []string) (int, error) {
+	released, err := filelocks.Release(env.Agent, paths)
+	if err != nil || env.Launcher.ID == "" || len(paths) == 0 && env.InBackground != nil && env.InBackground() {
+		return released, err
+	}
+	inherited, err := filelocks.Release(env.Launcher, paths)
+	return released + inherited, err
 }
 
 func resolvedPaths(paths []string) []string {

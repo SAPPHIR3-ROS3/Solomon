@@ -27,6 +27,7 @@ type Request struct {
 	Sections   []string        `json:"sections,omitempty"`
 	Reusable   bool            `json:"reusable,omitempty"`
 	AllChats   bool            `json:"allChats,omitempty"`
+	Background bool            `json:"background,omitempty"`
 	Method     string          `json:"method,omitempty"`
 	Redirects  []Redirect      `json:"redirects,omitempty"`
 }
@@ -47,12 +48,22 @@ type policy struct {
 
 type contextKey struct{}
 type intentKey struct{}
+type backgroundKey struct{}
 
 func WithIntent(ctx context.Context, intent string) context.Context {
 	if intent = strings.TrimSpace(intent); intent != "" {
 		return context.WithValue(ctx, intentKey{}, intent)
 	}
 	return ctx
+}
+
+func WithBackground(ctx context.Context, background func() bool) context.Context {
+	return context.WithValue(ctx, backgroundKey{}, background)
+}
+
+func inBackground(ctx context.Context) bool {
+	background, _ := ctx.Value(backgroundKey{}).(func() bool)
+	return background != nil && background()
 }
 
 func Level(ctx context.Context) string {

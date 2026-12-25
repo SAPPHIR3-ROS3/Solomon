@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/host"
@@ -18,7 +17,6 @@ import (
 const (
 	MaxActiveBranches    = 8
 	MaxBranches          = 256
-	BranchTimeout        = 5 * time.Minute
 	ParallelMaxToolCalls = 1024
 )
 
@@ -79,13 +77,13 @@ func (s *session) runBranch(ctx context.Context, index int, replay []logEntry, h
 		branch:   index,
 		replay:   replay,
 		forkHash: hash,
-		stdout:   &gate{},
+		stdout:   &gate{live: &branchLines{out: s.live, prefix: fmt.Sprintf("[branch %d] ", index)}},
 		stderr:   &gate{},
 		parent:   s.budget,
 		cancel:   cancel,
 	}
-	inst.budget = approvalwait.NewBudget(BranchTimeout, func() {
-		cancel(&TimeoutError{Scope: fmt.Sprintf("branch %d", index), Limit: BranchTimeout})
+	inst.budget = approvalwait.NewBudget(s.limit, func() {
+		cancel(&TimeoutError{Scope: fmt.Sprintf("branch %d", index), Limit: s.limit})
 	})
 	defer inst.budget.Stop()
 	defer s.shared.releaseAll(inst)

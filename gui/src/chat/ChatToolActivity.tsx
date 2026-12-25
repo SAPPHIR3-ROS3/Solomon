@@ -63,7 +63,7 @@ export function ToolCallCard({ tool }: { tool: ChatToolCall }) {
   const isResearchStatus = tool.name === "researchStatus";
   const isRename = tool.name === "editFile" && Boolean(tool.renameTo);
   const isDelete = tool.name === "editFile" && Boolean(tool.delete);
-  const isInlineTool = tool.name === "shell" || tool.name === "readFile" || isFind || tool.name === "listDir" || tool.name === "tree" || tool.name === "editFile" || tool.name === "loadSkill" || isSearchSkill || isSearchTools || isListSubAgents || isResearchStatus || tool.name === "deepResearch" || tool.name === "docsRetrieval" || isCreatePlan || isEditPlan || isBuildPlan || isAddTodo || isTodoList || isCheckTodo || isRemoveTodo || isCheckPlan || isDeletePlan || isFetchWeb || isWebSearch || isHTTPRequest || tool.name === "languageServer";
+  const isInlineTool = tool.name === "shell" || tool.name === "readFile" || isFind || tool.name === "listDir" || tool.name === "tree" || tool.name === "editFile" || tool.name === "loadSkill" || isSearchSkill || isSearchTools || isListSubAgents || tool.name === "activeRuns" || tool.name === "runLogs" || isResearchStatus || tool.name === "deepResearch" || tool.name === "docsRetrieval" || isCreatePlan || isEditPlan || isBuildPlan || isAddTodo || isTodoList || isCheckTodo || isRemoveTodo || isCheckPlan || isDeletePlan || isFetchWeb || isWebSearch || isHTTPRequest || tool.name === "languageServer";
   const isDangerousArgument = isDelete || isRemoveTodo || isDeletePlan;
   const inlineCommand = isListSubAgents
     ? ""

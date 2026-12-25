@@ -53,6 +53,7 @@ Built-in OpenAI function tools implemented in Go (plan and build sets), plus rou
 | `exportMedia` | deferred (orchestrate / legacy XML); copies widgets or `chat://` images to the project folder, or wherever the Files access level allows |
 | `deepResearch`, `researchStatus` | chat native; deferred in agent mode (orchestrate / legacy XML) |
 | `searchTools`, `orchestrate`, `switchMode` | agent |
+| `activeRuns`, `runLogs` | agent; control background scripts and shell processes and read their output, see [Background runs](background-runs.md) |
 | `parallel`, `shared` (catalog entries for `sdk.Parallel` and `sdk.Shared*`) | orchestrate SDK only; see [Parallel branches](plan-vs-build.md#parallel-branches) |
 | `fetchWeb`, `webSearch`, `switchMode` | chat |
 | `customizeUI` | agent and chat; prepare and switch Solomon's frontend without restarting the daemon |

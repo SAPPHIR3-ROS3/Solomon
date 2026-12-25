@@ -23,7 +23,7 @@ function ChangeRow({ node, expanded, onToggle }: { node: FileChangeNode; expande
   const fileAction = useWorkspaceFiles()(node.change?.path ?? node.path);
   const FileRow = fileAction ? "button" : "div";
   return <li>
-    {node.change ? <FileRow className="file-changes-row is-file" title={node.path} onClick={fileAction} {...(fileAction ? { type: "button" as const, "aria-label": `Open ${node.path} in editor` } : {})}>
+    {node.change ? <FileRow className="file-changes-row is-file" title={node.change.process ? `${node.path}\nProbably changed by: ${node.change.process}` : node.path} onClick={fileAction} {...(fileAction ? { type: "button" as const, "aria-label": `Open ${node.path} in editor` } : {})}>
       <span className="file-changes-chevron-spacer" /><FileIcon fileName={node.name} /><span className="file-changes-path">{node.name}</span><Counts {...node} binary={node.change.binary} />
     </FileRow> : <>
       <button className="file-changes-row" type="button" aria-expanded={open} aria-label={`${open ? "Collapse" : "Expand"} ${node.path}`} onClick={() => onToggle(node.path)} title={node.path}>

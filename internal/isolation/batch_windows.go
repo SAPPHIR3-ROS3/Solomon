@@ -20,6 +20,8 @@ type windowsShellBatch struct {
 	profile *windowsSandboxProfile
 	roots   []os.FileInfo
 	closed  bool
+	shared  bool
+	users   int
 }
 
 type windowsSandboxProfile struct {
@@ -72,7 +74,7 @@ func (p *windowsSandboxProfile) close() {
 	_ = windows.FreeSid(p.sid)
 }
 
-func (b *windowsShellBatch) acquire(ctx context.Context, policy usage.Policy) (*windowsSandboxProfile, []string, error) {
+func windowsBatchRoots(policy usage.Policy) ([]string, []os.FileInfo, error) {
 	roots, err := windowsShellRoots(policy, nil)
 	if err != nil {
 		return nil, nil, err
@@ -84,6 +86,14 @@ func (b *windowsShellBatch) acquire(ctx context.Context, policy usage.Policy) (*
 			return nil, nil, err
 		}
 	}
+	return roots, identities, nil
+}
+
+func (b *windowsShellBatch) acquire(ctx context.Context, policy usage.Policy) (*windowsSandboxProfile, []string, func(), error) {
+	roots, identities, err := windowsBatchRoots(policy)
+	if err != nil {
+		return nil, nil, nil, err
+	}
 	b.mu.Lock()
 	keep := false
 	defer func() {
@@ -92,34 +102,38 @@ func (b *windowsShellBatch) acquire(ctx context.Context, policy usage.Policy) (*
 		}
 	}()
 	if err := ctx.Err(); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	if b.closed {
-		return nil, nil, fmt.Errorf("shell batch is closed")
+		return nil, nil, nil, fmt.Errorf("shell batch is closed")
 	}
 	if b.profile == nil {
 		profile, err := newWindowsSandboxProfile()
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		profile.capabilities, err = grantWindowsPaths(ctx, roots, windowsWorkspaceRoot(policy), profile.sid, &profile.grants)
 		if err != nil {
 			profile.close()
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		b.profile, b.roots = profile, identities
 	} else {
 		if len(b.roots) != len(identities) {
-			return nil, nil, fmt.Errorf("shell batch Files scope changed")
+			return nil, nil, nil, fmt.Errorf("shell batch Files scope changed")
 		}
 		for i, identity := range identities {
 			if !os.SameFile(b.roots[i], identity) {
-				return nil, nil, fmt.Errorf("shell batch workspace changed")
+				return nil, nil, nil, fmt.Errorf("shell batch workspace changed")
 			}
 		}
 	}
+	if b.shared {
+		b.users++
+		return b.profile, roots, b.leave, nil
+	}
 	keep = true
-	return b.profile, roots, nil
+	return b.profile, roots, b.mu.Unlock, nil
 }
 
 // Per-command capabilities prevent later tokens for the same profile from

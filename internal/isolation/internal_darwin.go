@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/portrelay"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
@@ -114,6 +115,7 @@ func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket st
 			cmd.Env[0] = "PATH=" + shims + string(os.PathListSeparator) + strings.TrimPrefix(cmd.Env[0], "PATH=")
 		}
 	}
+	profile += webbridge.DarwinPorts(portrelay.From(ctx))
 	if webbridge.DirectApproved(ctx) {
 		// Direct network does not include solomonh, which starts daemons
 		// outside the sandbox.

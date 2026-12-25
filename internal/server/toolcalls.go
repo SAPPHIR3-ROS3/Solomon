@@ -276,6 +276,9 @@ func toolInput(name string, args map[string]any, raw string) string {
 			return value
 		}
 	}
+	if name == "activeRuns" || name == "runLogs" {
+		return strings.TrimSpace(stringField(args, "action") + " " + stringField(args, "runId"))
+	}
 	if name == "listSubAgents" || name == "todoList" {
 		return ""
 	}

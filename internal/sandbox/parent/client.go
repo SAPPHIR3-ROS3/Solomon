@@ -22,6 +22,12 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/ipc"
 )
 
+type Options struct {
+	Mode    string
+	Timeout time.Duration
+	Output  func(string)
+}
+
 type ToolExec func(ctx context.Context, name string, args json.RawMessage) (json.RawMessage, error)
 
 type Client struct {
@@ -121,7 +127,11 @@ func (c *Client) pingLocked(ctx context.Context) (err error) {
 	return nil
 }
 
-func (c *Client) Run(ctx context.Context, wasm []byte, mode string, exec ToolExec) (done ipc.RunDone, err error) {
+func (c *Client) Run(ctx context.Context, wasm []byte, mode string, exec ToolExec) (ipc.RunDone, error) {
+	return c.RunScript(ctx, wasm, Options{Mode: mode}, exec)
+}
+
+func (c *Client) RunScript(ctx context.Context, wasm []byte, options Options, exec ToolExec) (done ipc.RunDone, err error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.closed {
@@ -142,9 +152,12 @@ func (c *Client) Run(ctx context.Context, wasm []byte, mode string, exec ToolExe
 		Type:       ipc.TypeRun,
 		ID:         id,
 		WASM:       wasm,
-		Mode:       mode,
+		Mode:       options.Mode,
 		MaxCalls:   DefaultMaxCalls,
 		TimeoutSec: DefaultTimeoutSec,
+	}
+	if options.Timeout > 0 {
+		req.TimeoutSec = int(options.Timeout.Seconds())
 	}
 	if err := c.writeJSON(req); err != nil {
 		c.markBroken()
@@ -179,6 +192,15 @@ func (c *Client) Run(ctx context.Context, wasm []byte, mode string, exec ToolExe
 				return ipc.RunDone{}, fmt.Errorf("unexpected sandbox tool request run ID %q", tr.RunID)
 			}
 			calls.start(func() { c.serveToolRequest(execCtx, tr, exec, calls) })
+		case ipc.TypeRunOutput:
+			var output ipc.RunOutput
+			if err := json.Unmarshal(line, &output); err != nil {
+				c.markBroken()
+				return ipc.RunDone{}, err
+			}
+			if output.RunID == id && options.Output != nil {
+				options.Output(output.Text)
+			}
 		case ipc.TypeRunDone:
 			var done ipc.RunDone
 			if err := json.Unmarshal(line, &done); err != nil {
@@ -322,6 +344,10 @@ func ensureGlobalLocked(ctx context.Context) error {
 }
 
 func RunGlobal(ctx context.Context, wasm []byte, mode string, exec ToolExec) (ipc.RunDone, error) {
+	return RunScript(ctx, wasm, Options{Mode: mode}, exec)
+}
+
+func RunScript(ctx context.Context, wasm []byte, options Options, exec ToolExec) (ipc.RunDone, error) {
 	var toolDispatched atomic.Bool
 	firstExec := func(ctx context.Context, name string, args json.RawMessage) (json.RawMessage, error) {
 		toolDispatched.Store(true)
@@ -330,7 +356,7 @@ func RunGlobal(ctx context.Context, wasm []byte, mode string, exec ToolExec) (ip
 		}
 		return exec(ctx, name, args)
 	}
-	done, err := runOnce(ctx, wasm, mode, firstExec)
+	done, err := runOnce(ctx, wasm, options, firstExec)
 	if err == nil || !isIPCDead(err) || toolDispatched.Load() || ctx.Err() != nil {
 		if err != nil {
 			logging.Log(logging.WARNING_LOG_LEVEL, "sandbox run failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
@@ -340,14 +366,14 @@ func RunGlobal(ctx context.Context, wasm []byte, mode string, exec ToolExec) (ip
 		return done, err
 	}
 	logging.Log(logging.WARNING_LOG_LEVEL, "sandbox worker ipc dead; retrying run", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
-	return runOnce(ctx, wasm, mode, firstExec)
+	return runOnce(ctx, wasm, options, firstExec)
 }
 
 // runOnce uses the retained global worker when it is idle. If another
 // RunGlobal call is already using that worker, it starts a dedicated worker so
 // independent orchestration calls do not queue behind one another on the
 // global Client mutex.
-func runOnce(ctx context.Context, wasm []byte, mode string, exec ToolExec) (ipc.RunDone, error) {
+func runOnce(ctx context.Context, wasm []byte, options Options, exec ToolExec) (ipc.RunDone, error) {
 	client, shared, err := acquireGlobalRunClient(ctx)
 	if err != nil {
 		return ipc.RunDone{}, err
@@ -356,7 +382,7 @@ func runOnce(ctx context.Context, wasm []byte, mode string, exec ToolExec) (ipc.
 		defer client.Close()
 	}
 	defer releaseGlobalRunClient(client, shared)
-	return client.Run(ctx, wasm, mode, exec)
+	return client.RunScript(ctx, wasm, options, exec)
 }
 
 func acquireGlobalRunClient(ctx context.Context) (*Client, bool, error) {

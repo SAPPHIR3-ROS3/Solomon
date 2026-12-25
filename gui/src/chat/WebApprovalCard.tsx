@@ -10,6 +10,7 @@ type WebRequest = {
   toolCallId?: string;
   parentTool?: string;
   host?: boolean;
+  background?: boolean;
   id: string;
   mode: string;
   url?: string;
@@ -140,6 +141,7 @@ function ApprovalPrompt({ request, onDecision }: { request: WebRequest; onDecisi
           <button key={action} type="button" className="chat-rate-limit-resume-button" disabled={saving}
             data-action={action} onClick={() => void decide(action)}>{label}</button>
         ))}
+        {request.background && <span className="web-approval-background">In background</span>}
       </div>
       {error && <span role="alert">{error}</span>}
     </section>
