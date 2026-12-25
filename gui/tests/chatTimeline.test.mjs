@@ -25,6 +25,9 @@ test("the saved rate limit notice follows the interrupted model when selection c
   assert.equal(rateLimitNoticeForModel(chat, { provider: "other-provider", model: "limited-model" }), undefined);
   assert.equal(rateLimitNoticeForModel(chat, null), chat.rateLimitNotice);
   assert.equal(rateLimitNoticeForModel({ ...chat, rateLimitResume: undefined }, { provider: "subscription", model: "other-model" }), chat.rateLimitNotice);
+  const continued = preserveLiveWorkState(chat, liveChatFromPayload({ id: "chat", title: "Chat", messages: [] }, "project"));
+  assert.equal(continued.rateLimitNotice, undefined);
+  assert.equal(continued.rateLimitResume, undefined);
 });
 
 test("resend appears only on the latest user turn between delete and copy", () => {

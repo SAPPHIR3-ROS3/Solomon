@@ -98,6 +98,9 @@ func (a *chatAPI) runPromptTurn(turn promptTurn) error {
 		close(titleDone)
 	}
 
+	if turn.resumeRateLimit {
+		discardAnsweredRateLimit(turn.projectID, turn.sess)
+	}
 	promptErr := rt.RunPromptOnce(assistantCtx, turn.content)
 	if promptErr != nil {
 		logging.Diagnostic("chat prompt failed", map[string]any{"error_type": fmt.Sprintf("%T", promptErr), "canceled": assistantCtx.Err() != nil})

@@ -7,6 +7,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
 	"io"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
@@ -67,12 +68,75 @@ func rateLimitTarget(cfg *config.Root, rt *agentruntime.Runtime) chatstore.RateL
 	}
 }
 
+func lastUserPromptAt(sess *chatstore.Session) time.Time {
+	streams := [][]chatstore.Message{sess.Messages}
+	if n := len(sess.UncompactedRaw); n > 0 {
+		streams = append(streams, sess.UncompactedRaw[n-1].Messages)
+	}
+	for _, messages := range streams {
+		for _, message := range slices.Backward(messages) {
+			if message.Role == "user" && !message.GUIHidden {
+				return message.CreatedAt
+			}
+		}
+	}
+	return time.Time{}
+}
+
+func rateLimitAnswered(projectID string, sess *chatstore.Session) bool {
+	if sess.RateLimitNotice == "" {
+		return false
+	}
+	target, err := savedRateLimitTarget(sess)
+	if err != nil || target.ResumeParent {
+		return false
+	}
+	agents, err := rateLimitedSubagents(projectID, sess)
+	if err != nil {
+		logging.Diagnostic("unable to inspect rate-limited subagents", map[string]any{"error": err.Error()})
+		return false
+	}
+	promptAt := lastUserPromptAt(sess)
+	return !slices.ContainsFunc(agents, func(agent *chatstore.SubSession) bool {
+		return !agent.CreatedAt.Before(promptAt)
+	})
+}
+
+func discardAnsweredRateLimit(projectID string, sess *chatstore.Session) {
+	if !rateLimitAnswered(projectID, sess) {
+		return
+	}
+	agents, err := rateLimitedSubagents(projectID, sess)
+	if err != nil {
+		logging.Diagnostic("unable to inspect rate-limited subagents", map[string]any{"error": err.Error()})
+		return
+	}
+	dropAnsweredSubagents(projectID, agents, lastUserPromptAt(sess))
+	sess.RateLimitNotice, sess.RateLimitResume = "", nil
+}
+
+func dropAnsweredSubagents(projectID string, agents []*chatstore.SubSession, promptAt time.Time) []*chatstore.SubSession {
+	return slices.DeleteFunc(agents, func(agent *chatstore.SubSession) bool {
+		if !agent.CreatedAt.Before(promptAt) {
+			return false
+		}
+		agent.RateLimitNotice, agent.RateLimitResetAt = "", time.Time{}
+		if err := chatstore.WriteSubSession(projectID, agent); err != nil {
+			logging.Diagnostic("unable to clear an answered subagent rate limit", map[string]any{"error": err.Error()})
+		}
+		return true
+	})
+}
+
 func saveRateLimitState(projectID string, sess *chatstore.Session, target chatstore.RateLimitResume, promptErr error) {
 	notice, reset, limited := llm.RateLimitDetails(promptErr, time.Now())
 	target.ResumeParent = limited
 	agents, err := rateLimitedSubagents(projectID, sess)
 	if err != nil {
 		logging.Diagnostic("unable to inspect rate-limited subagents", map[string]any{"error": err.Error()})
+	}
+	if !limited {
+		agents = dropAnsweredSubagents(projectID, agents, lastUserPromptAt(sess))
 	}
 	for _, agent := range agents {
 		if notice == "" {
@@ -128,7 +192,7 @@ func (a *chatAPI) handleRateLimitSchedule(w http.ResponseWriter, r *http.Request
 		writeAPIError(w, http.StatusNotFound, err)
 		return
 	}
-	if sess.RateLimitNotice == "" {
+	if sess.RateLimitNotice == "" || rateLimitAnswered(projectID, sess) {
 		writeAPIError(w, http.StatusConflict, errors.New("chat has no rate-limited run"))
 		return
 	}

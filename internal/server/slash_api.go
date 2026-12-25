@@ -108,6 +108,7 @@ func (a *chatAPI) handleSendSlashCommand(w http.ResponseWriter, r *http.Request,
 		rt.Surface = surface
 		before := len(sess.Messages)
 		startedAt := time.Now().UTC()
+		discardAnsweredRateLimit(projectID, sess)
 		commandErr := rt.RunGUISlash(run.ctx, content)
 		// Name a new chat after the skill request once the turn ends, so the title request never competes with it.
 		if generateTitle && run.ctx.Err() == nil {

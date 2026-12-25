@@ -23,9 +23,13 @@ func apiChatFromSession(projectID string, sess *chatstore.Session, run *chatRun)
 		status = "running"
 		runStartedAt = run.startedAt.UTC().Format(time.RFC3339Nano)
 	}
+	notice := sess.RateLimitNotice
+	if run != nil || rateLimitAnswered(projectID, sess) {
+		notice = ""
+	}
 	resetAt := ""
 	var resume *apiRateLimitTarget
-	if sess.RateLimitNotice != "" {
+	if notice != "" {
 		if target, err := savedRateLimitTarget(sess); err == nil {
 			if !target.ResetAt.IsZero() {
 				resetAt = target.ResetAt.Format(time.RFC3339Nano)
@@ -47,7 +51,7 @@ func apiChatFromSession(projectID string, sess *chatstore.Session, run *chatRun)
 		Messages:         apiMessagesFromSession(projectID, sess.ID, sess.Messages, sess.ImageFiles, sess.UncompactedRaw, run != nil),
 		Mode:             "agent",
 		ProjectID:        projectID,
-		RateLimitNotice:  sess.RateLimitNotice,
+		RateLimitNotice:  notice,
 		RunStartedAt:     runStartedAt,
 		Status:           status,
 		Title:            sessionTitle(sess),

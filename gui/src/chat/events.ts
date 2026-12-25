@@ -212,7 +212,6 @@ export function preserveLiveWorkState(previous: Chat, next: LiveChat): LiveChat 
     if (!Number.isFinite(message.checkpointSeq) || !Number.isFinite(message.workStartedAt)) continue;
     startedAtByCheckpoint.set(message.checkpointSeq, message.workStartedAt);
   }
-  const rateLimitNotice = next.rateLimitNotice ?? (previous.rateLimitScheduledAt === undefined ? previous.rateLimitNotice : undefined);
   const rateLimitResume = next.rateLimitResume
     ? { ...previous.rateLimitResume, ...next.rateLimitResume }
     : previous.rateLimitResume;
@@ -224,8 +223,7 @@ export function preserveLiveWorkState(previous: Chat, next: LiveChat): LiveChat 
       const workStartedAt = startedAtByCheckpoint.get(message.checkpointSeq);
       return workStartedAt === undefined ? message : { ...message, workStartedAt };
     }),
-    rateLimitNotice,
-    rateLimitResume: rateLimitNotice ? rateLimitResume : undefined,
+    rateLimitResume: next.rateLimitNotice ? rateLimitResume : undefined,
     runStartedAt: next.runStartedAt ?? previous.runStartedAt,
   };
 }
