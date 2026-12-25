@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,7 +20,11 @@ func TestMemoryProfileDesktopHelper(t *testing.T) {
 	if childPath == "" {
 		return
 	}
-	child := exec.Command(childPath, "60")
+	if childPath == "none" {
+		time.Sleep(time.Minute)
+		return
+	}
+	child := memoryProfileHelper(childPath, "none")
 	if err := child.Start(); err != nil {
 		os.Exit(2)
 	}
@@ -30,45 +33,39 @@ func TestMemoryProfileDesktopHelper(t *testing.T) {
 	os.Exit(0)
 }
 
+func memoryProfileHelper(path, child string) *exec.Cmd {
+	command := exec.Command(path, "-test.run=^TestMemoryProfileDesktopHelper$")
+	command.Env = append(os.Environ(), "SOLOMON_MEMORY_TEST_CHILD="+child)
+	return command
+}
+
 func TestMemoryProfileIsolatesRegisteredDesktopTree(t *testing.T) {
 	home := t.TempDir()
 	directory := filepath.Join(home, "run", "clients")
 	if err := os.MkdirAll(directory, 0700); err != nil {
 		t.Fatal(err)
 	}
-	copyBinary := func(source, name string) string {
-		t.Helper()
-		in, err := os.Open(source)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer in.Close()
-		name = filepath.Join(home, name)
-		out, err := os.OpenFile(name, os.O_CREATE|os.O_WRONLY, 0700)
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, err = io.Copy(out, in)
-		out.Close()
-		if err != nil {
-			t.Fatal(err)
-		}
-		return name
-	}
-	executable, _ := os.Executable()
-	rootPath := copyBinary(executable, "solomon-desktop")
-	sleep, err := exec.LookPath("sleep")
+	executable, err := os.Executable()
 	if err != nil {
-		t.Skip("sleep unavailable")
+		t.Fatal(err)
 	}
-	webkitPath := copyBinary(sleep, "WebKitWebProcess")
-	unrelated := exec.Command(webkitPath, "60")
+	rootPath, webkitPath := filepath.Join(home, "solomon-desktop"), filepath.Join(home, "WebKitWebProcess")
+	data, err := os.ReadFile(executable)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(rootPath, data, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Link(rootPath, webkitPath); err != nil {
+		t.Fatal(err)
+	}
+	unrelated := memoryProfileHelper(webkitPath, "none")
 	if err := unrelated.Start(); err != nil {
 		t.Fatal(err)
 	}
 	defer func() { unrelated.Process.Kill(); unrelated.Wait() }()
-	root := exec.Command(rootPath, "-test.run=^TestMemoryProfileDesktopHelper$")
-	root.Env = append(os.Environ(), "SOLOMON_MEMORY_TEST_CHILD="+webkitPath)
+	root := memoryProfileHelper(rootPath, webkitPath)
 	output, err := root.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -105,12 +102,7 @@ func TestMemoryProfileIsolatesRegisteredDesktopTree(t *testing.T) {
 		t.Fatal("included unregistered processes")
 	}
 	publish(record)
-	// The kernel can leave a process that just started out of its children.
-	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(20 * time.Millisecond) {
-		if sample = latest(); sample.WebKit.Processes == 1 || time.Now().After(deadline) {
-			break
-		}
-	}
+	sample = latest()
 	if sample.Server.Processes != 1 || sample.Desktop.Processes != 1 || sample.WebKit.Processes != 1 {
 		t.Fatalf("scope: %+v", sample)
 	}
@@ -121,7 +113,10 @@ func TestMemoryProfileIsolatesRegisteredDesktopTree(t *testing.T) {
 		t.Fatal("accepted stale process identity")
 	}
 	record.Identity = processidentity.Read(root.Process.Pid)
-	record.Executable = copyBinary(sleep, "solomon")
+	record.Executable = filepath.Join(home, "solomon")
+	if err := os.WriteFile(record.Executable, nil, 0700); err != nil {
+		t.Fatal(err)
+	}
 	publish(record)
 	sample = latest()
 	if sample.Desktop.Processes != 0 || sample.WebKit.Processes != 0 {
