@@ -10,6 +10,9 @@ import (
 
 type subagentDepthKey struct{}
 type subagentCallerKey struct{}
+type editCheckpointKey struct{}
+
+const currentCheckpoint = -1
 
 func subagentConfigDepth(ctx context.Context, cfg NestedRunConfig) NestedRunConfig {
 	if cfg.Depth <= 0 {

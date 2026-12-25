@@ -4,9 +4,10 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
@@ -18,17 +19,21 @@ type Baseline struct {
 }
 
 type Op struct {
-	CpSeq    int    `json:"cp_seq"`
-	Kind     string `json:"kind"`
-	Path     string `json:"path"`
-	RenameTo string `json:"rename_to,omitempty"`
-	Blob     string `json:"blob,omitempty"`
+	CpSeq    int     `json:"cp_seq"`
+	Branch   *string `json:"branch,omitempty"`
+	Kind     string  `json:"kind"`
+	Path     string  `json:"path"`
+	RenameTo string  `json:"rename_to,omitempty"`
+	Blob     string  `json:"blob,omitempty"`
+	Base     bool    `json:"base,omitempty"`
+	Hidden   bool    `json:"hidden,omitempty"`
 }
 
 type Store struct {
 	Dir       string              `json:"-"`
 	Baselines map[string]Baseline `json:"baselines"`
 	Ops       []Op                `json:"ops"`
+	Epoch     *int                `json:"epoch,omitempty"`
 }
 
 func Load(dir string) (*Store, error) {
@@ -107,13 +112,15 @@ func (s *Store) RecordBefore(absPath string) error {
 	return s.Save()
 }
 
-func (s *Store) RecordOp(cpSeq int, kind, absPath, renameTo string, content []byte) error {
+func (s *Store) RecordOp(cpSeq int, branch, kind, absPath, renameTo string, content []byte) error {
 	if s == nil {
 		return nil
 	}
 	absPath = filepath.Clean(absPath)
-	renameTo = filepath.Clean(renameTo)
-	op := Op{CpSeq: cpSeq, Kind: kind, Path: absPath, RenameTo: renameTo}
+	if renameTo != "" {
+		renameTo = filepath.Clean(renameTo)
+	}
+	op := Op{CpSeq: cpSeq, Branch: &branch, Kind: kind, Path: absPath, RenameTo: renameTo}
 	if content != nil {
 		blob, err := s.writeBlob(content)
 		if err != nil {
@@ -153,13 +160,32 @@ func randomBlobName() string {
 	return filepath.Join("blobs", hex.EncodeToString(b[:])+".bin")
 }
 
-func sortedOps(ops []Op) []Op {
-	out := append([]Op(nil), ops...)
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].CpSeq != out[j].CpSeq {
-			return out[i].CpSeq < out[j].CpSeq
+func (s *Store) EnterEpoch(epoch int) error {
+	if s == nil || s.Epoch != nil && *s.Epoch == epoch {
+		return nil
+	}
+	s.Epoch = &epoch
+	if epoch > 0 {
+		s.Ops = slices.DeleteFunc(s.Ops, func(op Op) bool { return op.Hidden })
+		for i := range s.Ops {
+			s.Ops[i].Base = true
 		}
-		return i < j
+		s.dropUnusedBaselines()
+	}
+	return s.Save()
+}
+
+func (s *Store) Prune(keep func(Op) bool) error {
+	if s == nil {
+		return nil
+	}
+	s.Ops = slices.DeleteFunc(s.Ops, func(op Op) bool { return !op.Base && !keep(op) })
+	s.dropUnusedBaselines()
+	return s.Save()
+}
+
+func (s *Store) dropUnusedBaselines() {
+	maps.DeleteFunc(s.Baselines, func(path string, _ Baseline) bool {
+		return !slices.ContainsFunc(s.Ops, func(op Op) bool { return op.Path == path || op.RenameTo == path })
 	})
-	return out
 }

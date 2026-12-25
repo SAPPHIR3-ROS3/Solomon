@@ -101,7 +101,7 @@ func TestOrchestrateDeferredEditsShareCheckpointSeq(t *testing.T) {
 			_ = store.RecordBefore(path)
 		},
 		CheckpointRecordEdit: func(kind, path, renameTo string, content []byte) {
-			_ = store.RecordOp(cpSeq, kind, path, renameTo, content)
+			_ = store.RecordOp(cpSeq, "", kind, path, renameTo, content)
 		},
 	}
 	patch := func(body string) {
@@ -114,7 +114,7 @@ func TestOrchestrateDeferredEditsShareCheckpointSeq(t *testing.T) {
 	}
 	patch("v0")
 	patch("v0+")
-	res, err := store.RestoreToCheckpoint(cpSeq-1, proj)
+	res, err := store.Restore(upTo(cpSeq-1), proj)
 	if err != nil {
 		t.Fatal(err)
 	}

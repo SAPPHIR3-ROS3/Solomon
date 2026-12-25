@@ -58,16 +58,18 @@ func (r *Runtime) toolEnv(inv tooling.Invocation) *agenttools.Env {
 			}
 			return r.ToolOut.OpenSpill(r.currentSessionID(), path)
 		},
-		Cfg:                     r.Cfg,
-		ActiveServerSettings:    r.ActiveServerSettings,
-		ReloadSettings:          r.reloadSettings,
-		MCP:                     r.MCP,
-		Cloak:                   r.Cloak,
-		WebSearch:               r.WebSearch,
-		WebFetch:                r.WebFetch,
-		RunNested:               r.runNested,
-		RunNestedWithSystem:     r.runNestedWithSystem,
-		RunSubagent:             r.runSubagentFromTool,
+		Cfg:                  r.Cfg,
+		ActiveServerSettings: r.ActiveServerSettings,
+		ReloadSettings:       r.reloadSettings,
+		MCP:                  r.MCP,
+		Cloak:                r.Cloak,
+		WebSearch:            r.WebSearch,
+		WebFetch:             r.WebFetch,
+		RunNested:            r.runNested,
+		RunNestedWithSystem:  r.runNestedWithSystem,
+		RunSubagent: func(ctx context.Context, req agenttools.SubagentRequest) (agenttools.SubagentResponse, error) {
+			return r.runSubagentFromTool(context.WithValue(ctx, editCheckpointKey{}, checkpointSeq), req)
+		},
 		StartResearch:           r.startResearchFromTool,
 		ResearchStatus:          r.researchStatusFromTool,
 		SetMode:                 func(m string) { r.Mode = m },
@@ -121,6 +123,11 @@ func (r *Runtime) execTool(ctx context.Context, inv tooling.Invocation) (any, er
 	env := r.toolEnv(inv)
 	env.Agent = r.agentIdentity(ctx)
 	env.ParentToolCallID = inv.ToolCallID
+	if seq, nested := ctx.Value(editCheckpointKey{}).(int); nested {
+		env.CheckpointRecordEdit = func(kind, path, renameTo string, content []byte) {
+			r.checkpointRecordEditAt(seq, kind, path, renameTo, content)
+		}
+	}
 	return agenttools.Exec(ctx, env, r.Mode, inv)
 }
 

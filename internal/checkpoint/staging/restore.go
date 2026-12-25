@@ -14,7 +14,7 @@ type RestoreResult struct {
 	Warnings     []string
 }
 
-func (s *Store) RestoreToCheckpoint(seq int, projRoot string) (RestoreResult, error) {
+func (s *Store) Restore(contains func(seq int, branch *string) bool, projRoot string) (RestoreResult, error) {
 	var res RestoreResult
 	if s == nil {
 		return res, nil
@@ -54,8 +54,9 @@ func (s *Store) RestoreToCheckpoint(seq int, projRoot string) (RestoreResult, er
 			p = next
 		}
 	}
-	for _, op := range sortedOps(s.Ops) {
-		if op.CpSeq > seq {
+	for i, op := range s.Ops {
+		s.Ops[i].Hidden = !op.Base && !contains(op.CpSeq, op.Branch)
+		if s.Ops[i].Hidden {
 			continue
 		}
 		switch op.Kind {
@@ -89,7 +90,7 @@ func (s *Store) RestoreToCheckpoint(seq int, projRoot string) (RestoreResult, er
 	}
 	for _, op := range s.Ops {
 		touched[resolve(op.Path)] = struct{}{}
-		if op.RenameTo != "" {
+		if op.RenameTo != "" && op.RenameTo != "." {
 			touched[filepath.Clean(op.RenameTo)] = struct{}{}
 		}
 	}
@@ -121,12 +122,12 @@ func (s *Store) RestoreToCheckpoint(seq int, projRoot string) (RestoreResult, er
 		}
 	}
 	for _, w := range res.Warnings {
-		logging.Log(logging.WARNING_LOG_LEVEL, "checkpoint restore warning", logging.LogOptions{Params: map[string]any{"seq": seq, "warning": w}})
+		logging.Log(logging.WARNING_LOG_LEVEL, "checkpoint restore warning", logging.LogOptions{Params: map[string]any{"warning": w}})
 	}
 	if res.FilesWritten > 0 || res.FilesRemoved > 0 {
-		logging.Log(logging.INFO_LOG_LEVEL, "checkpoint restore complete", logging.LogOptions{Params: map[string]any{"seq": seq, "written": res.FilesWritten, "removed": res.FilesRemoved}})
+		logging.Log(logging.INFO_LOG_LEVEL, "checkpoint restore complete", logging.LogOptions{Params: map[string]any{"written": res.FilesWritten, "removed": res.FilesRemoved}})
 	}
-	return res, nil
+	return res, s.Save()
 }
 
 func stringsHasPrefix(path, root string) bool {

@@ -8,7 +8,8 @@ Version messages within a session with checkpoint sequences and branch suffixes;
 
 | Package / file | Responsibility |
 |----------------|----------------|
-| `internal/checkpoint/` | `Bump`, `StampMsg`, labels, truncate, full id types |
+| `internal/checkpoint/` | `Bump`, `StampMsg`, labels, truncate, timelines, full id types |
+| `internal/checkpoint/staging/` | Edit log, workspace restore |
 | `internal/agent/runtime/checkpoint.go` | `ApplyGotoCheckpoint`, staging |
 | `internal/agent/commands/checkpoint_cmds.go` | Slash checkpoint UX |
 | `internal/chatstore/checkpoint_sync.go` | `LastCommitOID` sync |
@@ -44,7 +45,13 @@ Exact slash names and branch rules: [`checkpoint_cmds.go`](../../internal/agent/
 
 ## File staging
 
-`editFile` calls record a per-session staging log under `chats/<session-id>/staging/` (baselines on first touch, operations tagged with checkpoint seq). `ApplyGotoCheckpoint` replays baselines and ops up to the target seq on the project root before truncating the transcript. Shell mutations are not staged in v1.
+`editFile` calls record a per-session staging log under `chats/<session-id>/staging/` (baselines on first touch, operations in the order they happened, tagged with checkpoint seq and branch suffix). `ApplyGotoCheckpoint` and `ApplyRewindCheckpoint` replay the baselines and the operations that belong to the target's timeline (`checkpoint.NewTimeline`) on the project root, then change the transcript. Shell mutations are not staged.
+
+- An edit belongs to the checkpoint of the chat when it happens. A synchronous subagent uses the tool call that started it; a background subagent uses the chat's latest checkpoint at the time of each edit. The subagent's own checkpoint numbers only label its transcript.
+- `/goto` keeps the edits of every branch, so jumping back to a branch restores its files. Branch suffixes are unique within a session.
+- `/rewind` removes the discarded edits from the log, because later checkpoints reuse their numbers.
+- Compaction restarts the numbers. Edits made before it become part of the starting state and are never undone (`Store.EnterEpoch`).
+- Both commands first stop the chat's background subagents and drop their undelivered results.
 
 ## Git OID
 

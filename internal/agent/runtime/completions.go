@@ -59,6 +59,12 @@ func (q *completionQueue) take(ctx context.Context, wait bool) ([]string, error)
 	}
 }
 
+func (q *completionQueue) discard() {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.pending = nil
+}
+
 func (r *Runtime) finishSubagent(cfg NestedRunConfig, result NestedRunResult, err error) {
 	task := strings.TrimSpace(cfg.Task)
 	status := strings.TrimSpace(result.Status)

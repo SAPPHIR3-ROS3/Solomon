@@ -29,10 +29,10 @@ func TestStagingRestoreAfterPatchAndGoto(t *testing.T) {
 	if err := os.WriteFile(file, []byte("after"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.RecordOp(1, "patch", file, "", []byte("after")); err != nil {
+	if err := store.RecordOp(1, "", "patch", file, "", []byte("after")); err != nil {
 		t.Fatal(err)
 	}
-	res, err := store.RestoreToCheckpoint(0, proj)
+	res, err := store.Restore(upTo(0), proj)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,10 +70,10 @@ func TestStagingRestoreRename(t *testing.T) {
 	if err := os.Rename(src, dst); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.RecordOp(1, "rename", src, dst, []byte("data")); err != nil {
+	if err := store.RecordOp(1, "", "rename", src, dst, []byte("data")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.RestoreToCheckpoint(0, proj); err != nil {
+	if _, err := store.Restore(upTo(0), proj); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(dst); !os.IsNotExist(err) {
@@ -86,4 +86,8 @@ func TestStagingRestoreRename(t *testing.T) {
 	if string(b) != "data" {
 		t.Fatalf("got %q", b)
 	}
+}
+
+func upTo(target int) func(int, *string) bool {
+	return func(seq int, _ *string) bool { return seq <= target }
 }

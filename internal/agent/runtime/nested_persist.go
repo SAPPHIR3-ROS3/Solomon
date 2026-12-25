@@ -65,6 +65,9 @@ func (r *Runtime) runNestedWithConfig(ctx context.Context, cfg NestedRunConfig) 
 		}
 	}()
 	ctx = context.WithValue(ctx, subagentDepthKey{}, subagentSessionDepth(sess))
+	if _, spawned := ctx.Value(editCheckpointKey{}).(int); cfg.RunInBackground || !spawned {
+		ctx = context.WithValue(ctx, editCheckpointKey{}, currentCheckpoint)
+	}
 	ctx, releaseLocks := r.withSubagentIdentity(ctx, sess)
 	defer releaseLocks()
 	system := cfg.SysPrompt

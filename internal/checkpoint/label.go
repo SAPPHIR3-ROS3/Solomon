@@ -67,7 +67,7 @@ func NextForkSuffix(s *chatstore.Session, forkAtDisplay int) string {
 
 	maxIdx := -1
 	for _, m := range s.Messages {
-		if m.CheckpointSeq == forkAtDisplay && m.CheckpointBranchKey != "" {
+		if m.CheckpointBranchKey != "" {
 			idx := suffixToIndex(m.CheckpointBranchKey)
 			if idx > maxIdx {
 				maxIdx = idx
@@ -76,7 +76,7 @@ func NextForkSuffix(s *chatstore.Session, forkAtDisplay int) string {
 	}
 	for _, seg := range s.Branches {
 		for _, m := range seg.Messages {
-			if m.CheckpointSeq == forkAtDisplay && m.CheckpointBranchKey != "" {
+			if m.CheckpointBranchKey != "" {
 				idx := suffixToIndex(m.CheckpointBranchKey)
 				if idx > maxIdx {
 					maxIdx = idx
