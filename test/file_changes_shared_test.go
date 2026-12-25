@@ -22,7 +22,7 @@ import (
 func sharedProject(t *testing.T) string {
 	t.Helper()
 	t.Setenv("TMPDIR", t.TempDir())
-	root := t.TempDir()
+	root := canonicalTempDir(t)
 	if err := exec.Command("git", "init", "--quiet", root).Run(); err != nil {
 		t.Skip(err)
 	}
