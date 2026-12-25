@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createServer } from "vite";
+import { createServer } from "./support/vite.mjs";
 import react from "@vitejs/plugin-react";
 import { chromium } from "playwright-core";
 

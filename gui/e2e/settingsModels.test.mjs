@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
-import { createServer } from "vite";
+import { createServer } from "../tests/support/vite.mjs";
 
 const info = (...outputs) => ({ context: 0, input: ["text", "image"], output: 0, outputs });
 const catalog = {

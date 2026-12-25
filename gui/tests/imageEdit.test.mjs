@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { createServer } from 'vite';
+import { createServer } from './support/vite.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 

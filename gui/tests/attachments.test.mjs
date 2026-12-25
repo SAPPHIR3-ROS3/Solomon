@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { createServer } from 'vite';
+import { createServer } from './support/vite.mjs';
 
 const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, server: { middlewareMode: true, hmr: false } });
 const { attachmentFiles, attachmentPaths, readNativeAttachments } = await server.ssrLoadModule('/src/home/attachments.ts');

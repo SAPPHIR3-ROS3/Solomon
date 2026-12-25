@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
-import { createServer } from 'vite';
+import { createServer } from '../tests/support/vite.mjs';
 import { chromium } from 'playwright-core';
 import react from '@vitejs/plugin-react';
 

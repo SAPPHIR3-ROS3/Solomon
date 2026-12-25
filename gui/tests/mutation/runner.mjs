@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { readFile, writeFile, unlink } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { createServer as viteCreateServer } from "vite";
+import { createServer as viteCreateServer } from "../support/vite.mjs";
 
 const root = new URL("../../", import.meta.url);
 
@@ -45,8 +45,8 @@ async function main() {
     }
   }
   const original = await readFile(new URL(catalog.test, root), "utf8");
-  const importPattern = /import \{ createServer \} from ["']vite["'];/;
-  if (!importPattern.test(original)) throw new Error("Test must import createServer from vite");
+  const importPattern = /import \{ createServer \} from "\.\/support\/vite\.mjs";/;
+  if (!importPattern.test(original)) throw new Error("Test must import createServer from ./support/vite.mjs");
   const temporary = new URL(`tests/.mutation-${process.pid}.mjs`, root);
   const path = fileURLToPath(temporary);
   await writeFile(temporary, original.replace(importPattern, `import { createServer } from ${JSON.stringify(import.meta.url)};`), { flag: "wx" });

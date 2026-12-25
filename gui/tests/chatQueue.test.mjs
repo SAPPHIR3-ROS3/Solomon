@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { createServer } from "vite";
+import { createServer } from "./support/vite.mjs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 const server = await createServer({ root: fileURLToPath(new URL("..", import.meta.url)), configFile: false, plugins: [{ name: "mock-notification-control", enforce: "pre", resolveId(id) { if (id.endsWith("/notifications/Notifications")) return "virtual:notifications"; }, load(id) { if (id === "virtual:notifications") return "export const NotificationControl = () => null;"; } }], server: { middlewareMode: true, hmr: false }, esbuild: { jsx: "automatic" } });

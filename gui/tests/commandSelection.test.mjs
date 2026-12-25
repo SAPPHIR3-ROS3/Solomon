@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createServer } from "vite";
+import { createServer } from "./support/vite.mjs";
 
 const server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false } });
 const { installCommandSelection } = await server.ssrLoadModule("/src/terminal-panel/commandSelection.ts");

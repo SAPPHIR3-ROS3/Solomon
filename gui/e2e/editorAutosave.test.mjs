@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { createServer } from "vite";
+import { createServer } from "../tests/support/vite.mjs";
 import react from "@vitejs/plugin-react";
 import { chromium } from "playwright-core";
 import { startDaemon } from "../tests/support/daemon.mjs";

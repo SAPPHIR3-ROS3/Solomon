@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
-import { createServer } from 'vite';
+import { createServer } from './support/vite.mjs';
 const server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false } });
 after(() => server.close());
 const { keepImagePreviewOpen } = await server.ssrLoadModule('/src/chat/imagePreview.ts');

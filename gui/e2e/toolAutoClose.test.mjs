@@ -5,7 +5,7 @@ import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createServer } from "vite";
+import { createServer } from "../tests/support/vite.mjs";
 import { chromium } from "playwright-core";
 import { startDaemon } from "../tests/support/daemon.mjs";
 

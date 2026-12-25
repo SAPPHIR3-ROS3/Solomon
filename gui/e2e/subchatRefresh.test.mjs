@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { createServer } from "vite";
+import { createServer } from "../tests/support/vite.mjs";
 import { chromium } from "playwright-core";
 
 const fixtureSource = `

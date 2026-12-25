@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {after,test} from 'node:test';
 import {existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {createServer} from 'vite';
+import {createServer} from '../tests/support/vite.mjs';
 import react from '@vitejs/plugin-react';
 import {chromium} from 'playwright-core';
 const fixture=`import React from 'react'; import {createRoot} from 'react-dom/client';
