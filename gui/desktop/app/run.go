@@ -77,7 +77,7 @@ func Run() {
 		AssetServer: &assetserver.Options{
 			Handler: serverruntime.DesktopFrontend(),
 		},
-		BackgroundColour: &options.RGBA{R: 23, G: 25, B: 27, A: 1},
+		BackgroundColour: &options.RGBA{R: 6, G: 28, B: 59, A: 1},
 		Bind: []interface{}{
 			bridge,
 		},

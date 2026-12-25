@@ -43,14 +43,12 @@
   backdrop-filter: blur(18px);
 }
 
-.web-approval-section select {
-  max-width: 85%;
-  background: var(--color-surface);
-  color: var(--color-text-muted);
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
-  font: inherit;
-}
+.web-approval-scope { align-items: center; display: flex; gap: 6px; }
+.web-approval-scope > span:first-child { flex: none; }
+.web-approval-scope .shared-select { flex: 0 1 420px; }
+.web-approval-scope .shared-select-trigger { border-radius: 6px; color: var(--color-text-muted); font: inherit; height: 26px; padding: 4px 8px; }
+.web-approval-scope .shared-select-menu { bottom: calc(100% + 4px); font: inherit; max-height: 180px; top: auto; }
+.chat-rate-limit-resume-card.web-approval:has(.shared-select-trigger[aria-expanded="true"]) { z-index: 3; }
 
 .web-approval pre.web-approval-section {
   display: block;

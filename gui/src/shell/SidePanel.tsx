@@ -10,6 +10,7 @@ import { ChatListButton, formatRelativeTime, FolderIcon, PlusIcon, ProjectTermin
 export { ChatListButton } from "./sidebar/elements";
 import type { OpenChatContextMenu } from "./useChatContextMenu";
 import { clampMenuPoint, usePointMenuDismiss } from "./menus";
+import { promptDialog } from "./surfaces/store";
 import { copyText } from "../chat/chatClipboard";
 import { type CSSProperties, type FormEvent, type KeyboardEvent, type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { cacheUserName, fetchProjectRemovalInfo, fetchProjectSidebarData, getCachedProjectSidebarData, getCachedUserName, PROJECTS_CHANGED_EVENT, type Project, type ProjectRemovalInfo, removeProjectFromDisk, removeProjectFromSidebar, saveUserName } from "../projects/projects";
@@ -200,8 +201,8 @@ export function SidePanel({
     onOpenChatContextMenu(projectID, chatID, title, rect.left + 12, rect.bottom + 4);
   }
 
-  function renameProject(project: Project) {
-    const name = window.prompt("Project name", project.name)?.trim();
+  async function renameProject(project: Project) {
+    const name = (await promptDialog({ title: "Rename project", label: "Project name", value: project.name, confirmLabel: "Rename" }))?.trim();
     if (!name || name === project.name) return;
     setProjects((currentProjects) => currentProjects.map((currentProject) => (
       currentProject.id === project.id ? { ...currentProject, name } : currentProject
@@ -468,7 +469,7 @@ export function SidePanel({
           role="menu"
           style={{ left: projectContextMenu.x, top: projectContextMenu.y }}
         >
-          <button onClick={() => { renameProject(projectContextMenu.project); setProjectContextMenu(null); }} role="menuitem" type="button">
+          <button onClick={() => { void renameProject(projectContextMenu.project); setProjectContextMenu(null); }} role="menuitem" type="button">
             Rename
           </button>
           <button onClick={() => { void copyText(projectContextMenu.project.path); setProjectContextMenu(null); }} role="menuitem" type="button">

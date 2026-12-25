@@ -9,6 +9,7 @@ import { useImageDrop } from "./atMention/useImageDrop";
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { ImageLightbox } from "./ImageLightbox";
+import { currentDialog } from "../shell/surfaces/store";
 import { clipboardImageFiles, readNativeClipboardImage } from "./clipboardImages";
 import { notifyError } from "../notifications/store";
 import type { ComposerImageAttachment, ComposerTerminalClip } from "../chat/composerTypes";
@@ -134,6 +135,7 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
     if (selectedImageID === null) return;
     const previousOverflow = document.body.style.overflow;
     const closeOnEscape = (event: globalThis.KeyboardEvent) => {
+      if (currentDialog()) return;
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();

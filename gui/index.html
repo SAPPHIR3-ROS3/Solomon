@@ -8,6 +8,37 @@
     <link rel="apple-touch-icon" href="/icons/180.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <title>Solomon</title>
+    <style>
+      html { background: #061c3b; color-scheme: dark; }
+      #startup-recovery:not([hidden]) {
+        align-items: center;
+        background: #061c3b;
+        color: #e8e5df;
+        display: flex;
+        flex-direction: column;
+        font: 15px/1.5 "Geist", ui-sans-serif, system-ui, sans-serif;
+        gap: 16px;
+        inset: 0;
+        justify-content: center;
+        padding: 24px;
+        position: fixed;
+        text-align: center;
+      }
+      #startup-recovery p { margin: 0; }
+      #startup-recovery button {
+        background: #0d3566;
+        border: 1px solid #174875;
+        border-radius: 8px;
+        color: inherit;
+        cursor: pointer;
+        font: inherit;
+        font-size: 14px;
+        min-height: 44px;
+        padding: 0 18px;
+      }
+      #startup-recovery button:hover { background: #082a54; }
+      #startup-recovery button:focus-visible { outline: 2px solid #86c9f2; outline-offset: 2px; }
+    </style>
   </head>
   <body>
     <div id="root"></div>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { confirmDialog } from "../shell/surfaces/store";
 import { serverEndpoint } from "../platform";
 
 export const vaultSearchText = "Advanced Vault secrets master password lock unlock export import backup keys solomonh";
@@ -41,6 +42,10 @@ export function VaultSetting() {
     try { setNotice(await action()); setForm(""); setFields({}); setFile(null); await refresh(); }
     catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
     finally { setBusy(false); }
+  }
+  async function deleteKey(key: string) {
+    if (!await confirmDialog({ title: "Delete this secret?", message: `This permanently removes ${key} from the vault.`, confirmLabel: "Delete", danger: true })) return;
+    await run(async () => { await vaultRequest(`/keys?key=${encodeURIComponent(key)}`, "DELETE"); return `Deleted ${key}.`; });
   }
   const field = (name: string, label: string) => <label className="settings-vault-field">
     <span>{label}</span>
@@ -128,9 +133,7 @@ export function VaultSetting() {
     {ready && !status.locked ? <ul className="settings-vault-keys" aria-label="Stored secrets">
       {status.keys.length === 0 ? <li><small>No stored secrets.</small></li> : status.keys.map(key => <li key={key}>
         <span><code>{key}</code>{status.addresses?.[key] ? <small> → {status.addresses[key]}</small> : null}</span>
-        <button aria-label={`Delete ${key}`} className="settings-dev-browse" disabled={busy} onClick={() => {
-          if (window.confirm(`Delete ${key} from the vault?`)) void run(async () => { await vaultRequest(`/keys?key=${encodeURIComponent(key)}`, "DELETE"); return `Deleted ${key}.`; });
-        }} type="button">Delete</button>
+        <button aria-label={`Delete ${key}`} className="settings-dev-browse" disabled={busy} onClick={() => void deleteKey(key)} type="button">Delete</button>
       </li>)}
     </ul> : null}
   </div>;

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { promptDialog } from "../shell/surfaces/store";
 import type { ComposerImageAttachment } from "../chat/composerTypes";
 import { canvasPoint, cropStrokes, drawStroke, moveStroke, scaleStroke, strokeContains, type Point, type Stroke, type StrokeKind, type ImageEditHistory } from "./imageEdit";
 
@@ -152,8 +153,9 @@ export function ImageLightbox(props: Props) {
       return;
     }
     if (props.tool === "text") {
-      const text = window.prompt("Text", "");
-      if (text) commit({ ...current, strokes: [...current.strokes, { color: props.color, kind: "text", points: [point], size: props.textSize, text }] });
+      void promptDialog({ title: "Add text", label: "Text", confirmLabel: "Add" }).then((text) => {
+        if (text) commit({ ...current, strokes: [...current.strokes, { color: props.color, kind: "text", points: [point], size: props.textSize, text }] });
+      });
       return;
     }
     if (props.tool === "cursor") {

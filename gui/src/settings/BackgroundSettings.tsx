@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { confirmDialog } from "../shell/surfaces/store";
 import { initialClient, nativeBindings, reloadPage, serverEndpoint } from "../platform";
 
 export const backgroundSearchText = "General Enable daemon background start keep awake sleep laptop lid";
@@ -39,7 +40,7 @@ export function BackgroundSettings() {
   async function changeDaemon() {
     const bridge = nativeBindings()?.ServerBridge;
     if (!bridge?.SetDaemonEnabled) { setError("Manual daemon control requires the updated desktop app."); return; }
-    if (running && !window.confirm("Stop the daemon? This interrupts running agents and terminals.")) return;
+    if (running && !await confirmDialog({ title: "Stop the daemon?", message: "This interrupts running agents and terminals.", confirmLabel: "Stop daemon", danger: true })) return;
     setBusy(true); setError("");
     try {
       const online = await bridge.SetDaemonEnabled(!running);

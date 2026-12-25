@@ -212,11 +212,6 @@
   margin-top: 12px;
 }
 
-.settings-rebuild-option input {
-  accent-color: var(--color-accent);
-  margin: 0;
-}
-
 .settings-rebuild-option:has(input:disabled) {
   cursor: default;
   opacity: .45;

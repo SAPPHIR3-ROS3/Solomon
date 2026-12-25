@@ -24,7 +24,8 @@ test("offline desktop can retry startup, persist Keep awake, and stop explicitly
         import React from 'react';
         import {createRoot} from 'react-dom/client';
         import {BackgroundSettings} from '/src/settings/BackgroundSettings.tsx';
-        createRoot(document.getElementById('root')).render(React.createElement(BackgroundSettings));
+        import {Surfaces} from '/src/shell/surfaces/index.tsx';
+        createRoot(document.getElementById('root')).render(React.createElement(React.Fragment, null, React.createElement(BackgroundSettings), React.createElement(Surfaces)));
       `;
     },
   }], server: { host: "127.0.0.1", port: 0 } });
@@ -71,8 +72,13 @@ test("offline desktop can retry startup, persist Keep awake, and stop explicitly
     assert.equal(awake, true);
     await page.reload();
     await page.waitForFunction(() => document.querySelector('[aria-labelledby="awake-label"]')?.getAttribute("aria-checked") === "true");
-    page.once("dialog", dialog => dialog.accept());
+    const confirmation = page.getByRole("alertdialog", { name: "Stop the daemon?" });
     await daemon.click();
+    await confirmation.getByRole("button", { name: "Cancel" }).click();
+    await confirmation.waitFor({ state: "detached" });
+    assert.equal(await daemon.getAttribute("aria-checked"), "true");
+    await daemon.click();
+    await confirmation.getByRole("button", { name: "Stop daemon" }).click();
     await page.waitForFunction(() => document.querySelector('[aria-labelledby="daemon-label"]')?.getAttribute("aria-checked") === "false");
     assert.equal(await keepAwake.isDisabled(), true);
   } finally {

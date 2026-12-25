@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { confirmDialog } from "../shell/surfaces/store";
 import { initialClient, nativeBindings } from "../platform";
 
 export const restartServicesSearchText = "Advanced Restart services force daemon helper solomonh password administrator";
@@ -11,7 +12,7 @@ export function RestartServicesSetting() {
   async function restart() {
     const bridge = nativeBindings()?.ServerBridge;
     if (!bridge?.RestartServices) { setError("Restarting services requires the updated desktop app."); return; }
-    if (!window.confirm("Force restart all Solomon services? Running agents and terminals are interrupted.")) return;
+    if (!await confirmDialog({ title: "Restart all services?", message: "Running agents and terminals are interrupted.", confirmLabel: "Restart", danger: true })) return;
     setBusy(true); setError(""); setDone(false);
     try {
       await bridge.RestartServices();

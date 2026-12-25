@@ -13,6 +13,7 @@ type WailsEnvironment = {
   OnFileDropOff?: () => void;
   Environment?: () => Promise<unknown>;
   BrowserOpenURL?: (url: string) => void;
+  ClipboardGetText?: () => Promise<string>;
   ClipboardSetText?: (text: string) => Promise<boolean>;
 };
 

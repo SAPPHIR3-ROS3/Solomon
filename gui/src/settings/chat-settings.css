@@ -234,11 +234,6 @@
   border-color: var(--color-accent);
 }
 
-.settings-letter-density input {
-  accent-color: var(--color-accent);
-  margin: 0;
-}
-
 .settings-letter-density:disabled { opacity: .5; }
 .settings-letter-density:disabled label { cursor: default; }
 .settings-letter-density label:has(:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; }

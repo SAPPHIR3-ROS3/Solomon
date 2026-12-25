@@ -4,6 +4,7 @@ import { ProviderRow } from "./ProviderRow";
 import { disconnectProvider } from "../projects/disconnect";
 import { useEffect, useState } from "react";
 import { Select } from "../Select";
+import { confirmDialog } from "../shell/surfaces/store";
 import {
   cacheModelVisibility,
   connectProvider,
@@ -213,8 +214,8 @@ export function ModelsPage() {
             {state.catalog.providers.map((provider) => (
               <ProviderRow
                 key={provider.provider}
-                onRemove={() => {
-                  if (!window.confirm(`Remove provider "${provider.provider}" and its saved credentials?`)) return;
+                onRemove={async () => {
+                  if (!await confirmDialog({ title: "Remove this provider?", message: `This removes ${provider.provider} and its saved credentials.`, confirmLabel: "Remove", danger: true })) return;
                   void disconnectProvider(provider.provider).then(() => loadCatalog(true)).catch((error) => setState(current => ({ ...current, error: String(error) })));
                 }}
                 onRelogin={() => void reloginProviderAccount(provider.provider)}

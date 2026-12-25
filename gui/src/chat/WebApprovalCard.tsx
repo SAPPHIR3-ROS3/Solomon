@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { Select } from "../Select";
 import { serverEndpoint } from "../platform";
 import "./webApproval.css";
 
@@ -130,12 +131,10 @@ function ApprovalPrompt({ request, onDecision }: { request: WebRequest; onDecisi
           <span className="web-approval-tooltip" id={urlID} role="tooltip">{request.url}</span>
         </div>
       </div>}
-      {!isUsage && request.mode === "ask-new-links" && section && <label className="web-approval-section">
-        Section · {sections.length === 1 ? section : <select value={section} disabled={saving}
-          onChange={(event) => setSection(event.target.value)}>
-          {sections.map((scope) => <option key={scope}>{scope}</option>)}
-        </select>}
-      </label>}
+      {!isUsage && request.mode === "ask-new-links" && section && <div className="web-approval-section web-approval-scope">
+        <span>Section ·</span> {sections.length === 1 ? section : <Select label="Section" value={section} disabled={saving}
+          options={sections.map((scope) => ({ value: scope, label: scope }))} onChange={setSection} />}
+      </div>}
       <div className="web-approval-actions">
         {[...actions, ["deny", "Deny"]].map(([action, label]) => (
           <button key={action} type="button" className="chat-rate-limit-resume-button" disabled={saving}

@@ -5,6 +5,7 @@ import { installTextHistory } from "./textHistory";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { Surfaces } from "./shell/surfaces";
 import { AppErrorBoundary } from "./shell/AppErrorBoundary";
 import { fetchIdentities } from "./projects/identities";
 
@@ -37,6 +38,7 @@ createRoot(document.getElementById("root")!, {
   <StrictMode>
     <AppErrorBoundary>
       <App />
+      <Surfaces />
     </AppErrorBoundary>
   </StrictMode>,
 );

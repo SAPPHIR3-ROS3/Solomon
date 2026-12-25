@@ -1,0 +1,41 @@
+.project-removal-dialog-backdrop.surface-dialog-backdrop { z-index: 10010; }
+
+.surface-dialog-field {
+  font: 13px/1.4 "Geist", ui-sans-serif, system-ui, sans-serif;
+  margin-top: 16px;
+}
+
+.surface-dialog-field input { font: inherit; font-size: 14px; }
+
+.surface-dialog-field input:focus-visible {
+  border-color: var(--focus-ring);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.project-context-menu.surface-text-menu {
+  min-width: 150px;
+  z-index: 10020;
+}
+
+.surface-hint {
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px #0006;
+  color: var(--color-text);
+  font: 12px/1.45 "Geist", ui-sans-serif, system-ui, sans-serif;
+  inset: auto;
+  margin: 0;
+  max-width: min(420px, calc(100vw - 16px));
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  padding: 5px 8px;
+  pointer-events: none;
+  position: fixed;
+  white-space: pre-line;
+  width: max-content;
+  z-index: 10030;
+}
+
+.surface-hint.is-invalid { border-color: #e57373; }

@@ -101,7 +101,8 @@ test('web permission popup shows redirect and truncated URL, then sends a sectio
   assert.equal(await target.evaluate(node => node.scrollWidth > node.clientWidth), true);
   await target.focus();
   assert.equal(await popup.getByRole('tooltip').innerText(), longURL);
-  await popup.getByRole('combobox').selectOption('https://studio.itch.io');
+  await popup.getByRole('combobox').click();
+  await popup.getByRole('option', { name: 'https://studio.itch.io', exact: true }).click();
   await popup.getByRole('button', { name: 'Allow section for this chat' }).click();
   await popup.waitFor({ state: 'detached' });
   assert.deepEqual(decision, { id: 'web-approval', action: 'chat-section', section: 'https://studio.itch.io' });

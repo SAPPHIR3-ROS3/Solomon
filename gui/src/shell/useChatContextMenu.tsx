@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { clampMenuPoint, usePointMenuDismiss } from "./menus";
+import { promptDialog } from "./surfaces/store";
 import { copyText } from "../chat/chatClipboard";
 
 const CHAT_CONTEXT_MENU_HEIGHT = 120;
@@ -54,11 +55,11 @@ export function useChatContextMenu({ onRenameChat, onDeleteChat }: {
     setChatContextMenu({ chatID, projectID, title, ...clampMenuPoint(x, y, CHAT_CONTEXT_MENU_WIDTH, CHAT_CONTEXT_MENU_HEIGHT) });
   }
 
-  function renameChatFromContextMenu() {
+  async function renameChatFromContextMenu() {
     if (!chatContextMenu) return;
     const menu = chatContextMenu;
-    const title = window.prompt("Thread name", menu.title)?.trim();
     setChatContextMenu(null);
+    const title = (await promptDialog({ title: "Rename thread", label: "Thread name", value: menu.title, confirmLabel: "Rename" }))?.trim();
     if (!title || title === menu.title) return;
     void onRenameChat(menu.projectID, menu.chatID, title).catch(() => {
       // The main app displays the request error.
@@ -112,7 +113,7 @@ export function useChatContextMenu({ onRenameChat, onDeleteChat }: {
           <button onClick={() => { void copyText(chatContextMenu.chatID); setChatContextMenu(null); }} role="menuitem" type="button">
             Copy chat ID
           </button>
-          <button onClick={renameChatFromContextMenu} role="menuitem" type="button">
+          <button onClick={() => void renameChatFromContextMenu()} role="menuitem" type="button">
             Rename thread
           </button>
           <div className="project-context-menu-divider" role="separator" />
