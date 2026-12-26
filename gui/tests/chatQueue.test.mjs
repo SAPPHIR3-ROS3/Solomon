@@ -22,7 +22,16 @@ test("the first prompt stays in the transcript while the assistant starts", () =
 test("queued prompts render in order above the composer and outside the transcript", () => {
   const queuedMessages = [
     { id: "user-second", role: "user", content: "Second prompt\r\nHidden second line" },
-    { id: "user-third", role: "user", content: "", images: [{ name: "test.png", url: "data:image/png;base64,AAAA" }] },
+    {
+      id: "user-third",
+      role: "user",
+      content: "[img-1: test.png]\n[img-2] Hidden attachment line",
+      images: [
+        { name: "test.png", tag: "[img-1: test.png]", url: "data:image/png;base64,AAAA" },
+        { name: "paste.png", tag: "[img-2]", url: "data:image/png;base64,BBBB" },
+      ],
+    },
+    { id: "user-fourth", role: "user", content: "", images: [{ name: "legacy.png", url: "data:image/png;base64,CCCC" }] },
   ];
   const [transcript, composer] = sections(renderToStaticMarkup(createElement(ChatView, { ...props, queuedMessages })));
   assert.match(transcript, /First prompt/);
@@ -30,6 +39,12 @@ test("queued prompts render in order above the composer and outside the transcri
   assert.match(composer, /aria-label="Queued messages" aria-live="polite"/);
   assert.ok(composer.indexOf("Second prompt") < composer.indexOf("test.png"));
   assert.ok(composer.indexOf("test.png") < composer.indexOf('class="chat-composer"'));
-  assert.doesNotMatch(composer, /Hidden second line|data:image/);
-  assert.equal([...composer.matchAll(/aria-label="Remove queued message [12]"/g)].length, 2);
+  assert.doesNotMatch(composer, /Hidden second line|Hidden attachment line/);
+  assert.match(composer, /class="composer-image-tag chat-image-tag">\[img-1: test\.png\]/);
+  assert.match(composer, /class="composer-image-tag chat-image-tag">\[img-2\]/);
+  assert.match(composer, /alt="Open preview of test\.png" src="data:image\/png;base64,AAAA"/);
+  assert.match(composer, /alt="Open preview of paste\.png" src="data:image\/png;base64,BBBB"/);
+  assert.match(composer, /alt="Open preview of legacy\.png" src="data:image\/png;base64,CCCC"/);
+  assert.ok(composer.indexOf('alt="Open preview of test.png"') < composer.indexOf("[img-1: test.png]"));
+  assert.equal([...composer.matchAll(/aria-label="Remove queued message [123]"/g)].length, 3);
 });

@@ -1,6 +1,18 @@
 import { CloseIcon } from "../ChatIcons";
+import { ChatImageAttachments } from "../ChatMessageParts";
 import type { ChatMessage } from "../chatTypes";
+import { decorateText } from "../rehypeImageTags";
 import "./style.css";
+
+function renderPreview(text: string) {
+  return decorateText({ type: "text", value: text }).map((part, index) =>
+    part.type === "text" ? part.value : (
+      <span className={(part.properties.className as string[]).join(" ")} key={index}>
+        {part.children.map((child) => child.type === "text" ? child.value : "")}
+      </span>
+    ),
+  );
+}
 
 export function MessageQueue({ messages, onRemove }: { messages: readonly ChatMessage[]; onRemove: (messageID: string) => void }) {
   if (!messages.length) return null;
@@ -11,10 +23,16 @@ export function MessageQueue({ messages, onRemove }: { messages: readonly ChatMe
       <ul aria-label="Queued messages" aria-live="polite" className="chat-pending-messages">
         {messages.map((message, index) => {
           const firstLine = message.content.trimStart().split(/[\r\n]/, 1)[0].trimEnd();
-          const attachments = [...(message.images ?? []).map((image) => image.name), ...(message.clips ?? []).map(() => "Terminal output")];
+          const images = (message.images ?? []).filter((image) => image.kind !== "file" && image.kind !== "video");
+          const attachments = [...(message.images ?? []).map((image) => image.tag || image.name), ...(message.clips ?? []).map(() => "Terminal output")];
+          const extraTags = firstLine ? images.flatMap(({ tag }) => tag && !firstLine.includes(tag) ? [tag] : []) : [];
           return (
             <li className="chat-pending-row" key={message.id}>
-              <span className="chat-pending-preview">{firstLine || attachments.join(", ") || "Queued message"}</span>
+              <div className="chat-pending-content">
+                {images.length > 0 ? <ChatImageAttachments fit images={images} /> : null}
+                <div className="chat-pending-preview">{renderPreview(firstLine || attachments.join(", ") || "Queued message")}</div>
+                {extraTags.length > 0 ? <div className="chat-pending-preview">{renderPreview(extraTags.join(" "))}</div> : null}
+              </div>
               <button
                 aria-label={`Remove queued message ${index + 1}`}
                 className="chat-delete-message"

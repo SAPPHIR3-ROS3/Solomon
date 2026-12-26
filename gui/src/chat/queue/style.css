@@ -27,12 +27,16 @@
   z-index: 1;
 }
 
+.chat-pending-messages:has(.chat-message-images) {
+  max-height: calc(3 * var(--queue-row-height) + 116px);
+}
+
 .chat-pending-row {
   align-items: center;
   box-sizing: border-box;
   display: flex;
   gap: 8px;
-  height: var(--queue-row-height);
+  min-height: var(--queue-row-height);
   padding: 0 8px 0 16px;
 }
 
@@ -40,9 +44,17 @@
   border-top: 1px solid color-mix(in srgb, var(--color-border) 48%, transparent);
 }
 
+.chat-pending-content {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.chat-pending-content:has(.chat-message-images) {
+  padding-block: 4px;
+}
+
 .chat-pending-preview {
   color: var(--color-text);
-  flex: 1 1 auto;
   font: 400 13px/1.35 "Geist", sans-serif;
   min-width: 0;
   overflow: hidden;
