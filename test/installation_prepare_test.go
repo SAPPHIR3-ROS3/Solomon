@@ -34,9 +34,15 @@ func TestSourceInstallPreparationFailureLeavesDaemonAndBinaryUntouched(t *testin
 	if output, err := exec.Command("go", "build", "-o", failingMake, makeSource).CombinedOutput(); err != nil {
 		t.Fatalf("build failing compiler fixture: %v\n%s", err, output)
 	}
+	installer := filepath.Join(dir, "hot_install"+suffix)
+	build := exec.Command("go", "build", "-o", installer, "./scripts/hot_install")
+	build.Dir = repoRoot(t)
+	if output, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build installer: %v\n%s", err, output)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	command := exec.CommandContext(ctx, "go", "run", "./scripts/hot_install", target, failingMake, dir)
+	command := exec.CommandContext(ctx, installer, target, failingMake, dir)
 	command.Dir = repoRoot(t)
 	if output, err := command.CombinedOutput(); err == nil || !strings.Contains(string(output), "running service preserved") {
 		t.Fatalf("preparation failure: %v\n%s", err, output)

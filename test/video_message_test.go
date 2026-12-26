@@ -40,7 +40,11 @@ func TestVideoMessageCarriesPathAndSpeech(t *testing.T) {
 		if _, err := backend.StreamTurn(context.Background(), req, io.Discard, llm.StreamOpts{}); err != nil {
 			t.Fatal(err)
 		}
-		if len(bodies) != 1 || strings.Contains(bodies[0], "video_url") != native || !strings.Contains(bodies[0], path) || !strings.Contains(bodies[0], "transcribed automatically") {
+		wirePath, err := json.Marshal(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(bodies) != 1 || strings.Contains(bodies[0], "video_url") != native || !strings.Contains(bodies[0], strings.Trim(string(wirePath), `"`)) || !strings.Contains(bodies[0], "transcribed automatically") {
 			t.Fatalf("%s: path or transcript missing", name)
 		}
 	}
