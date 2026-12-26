@@ -17,6 +17,7 @@ func TestSearchSkill_fallsBackToFullFileWhenDescriptionMiss(t *testing.T) {
 		t.Setenv("USERPROFILE", home)
 	}
 	t.Setenv("HOME", home)
+	setSolomonHome(t, filepath.Join(home, ".solomon"))
 	regPath := filepath.Join(home, ".solomon", "skills.json")
 	if err := os.MkdirAll(filepath.Dir(regPath), 0o700); err != nil {
 		t.Fatal(err)
@@ -62,6 +63,7 @@ func TestSearchSkill_meetsDefaultNormalizedThreshold(t *testing.T) {
 		t.Setenv("USERPROFILE", home)
 	}
 	t.Setenv("HOME", home)
+	setSolomonHome(t, filepath.Join(home, ".solomon"))
 	regPath := filepath.Join(home, ".solomon", "skills.json")
 	if err := os.MkdirAll(filepath.Dir(regPath), 0o700); err != nil {
 		t.Fatal(err)
@@ -107,6 +109,7 @@ func TestSearchSkill_noMatchWhenScoreZero(t *testing.T) {
 		t.Setenv("USERPROFILE", home)
 	}
 	t.Setenv("HOME", home)
+	setSolomonHome(t, filepath.Join(home, ".solomon"))
 	regPath := filepath.Join(home, ".solomon", "skills.json")
 	if err := os.MkdirAll(filepath.Dir(regPath), 0o700); err != nil {
 		t.Fatal(err)
@@ -140,6 +143,7 @@ func TestSearchSkill_minNormFilters(t *testing.T) {
 		t.Setenv("USERPROFILE", home)
 	}
 	t.Setenv("HOME", home)
+	setSolomonHome(t, filepath.Join(home, ".solomon"))
 	regPath := filepath.Join(home, ".solomon", "skills.json")
 	if err := os.MkdirAll(filepath.Dir(regPath), 0o700); err != nil {
 		t.Fatal(err)
@@ -173,6 +177,7 @@ func TestResolveSkillForLoad_slashAndName(t *testing.T) {
 		t.Setenv("USERPROFILE", home)
 	}
 	t.Setenv("HOME", home)
+	setSolomonHome(t, filepath.Join(home, ".solomon"))
 	regPath := filepath.Join(home, ".solomon", "skills.json")
 	if err := os.MkdirAll(filepath.Dir(regPath), 0o700); err != nil {
 		t.Fatal(err)
@@ -216,6 +221,7 @@ func TestResolveForcedSkillCommand_longestNameWithRemainder(t *testing.T) {
 		t.Setenv("USERPROFILE", home)
 	}
 	t.Setenv("HOME", home)
+	setSolomonHome(t, filepath.Join(home, ".solomon"))
 	regPath := filepath.Join(home, ".solomon", "skills.json")
 	if err := os.MkdirAll(filepath.Dir(regPath), 0o700); err != nil {
 		t.Fatal(err)

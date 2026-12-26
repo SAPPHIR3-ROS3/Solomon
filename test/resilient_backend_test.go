@@ -236,3 +236,33 @@ func TestResilientBackend_CircuitResetOnFirstSuccess(t *testing.T) {
 		t.Fatal("circuit should reset on successful turn")
 	}
 }
+
+func TestResilientBackend_UsageLimitStopsRetryingUntilReset(t *testing.T) {
+	policy := config.APIResiliencePolicy{MaxRetries: 3, BaseDelay: time.Millisecond, MaxDelay: 50 * time.Millisecond, CircuitOpen: time.Minute}
+	for _, tc := range []struct {
+		name        string
+		retryAfter  time.Duration
+		wantRetries int
+		wantOpen    bool
+	}{
+		{"reset beyond the retries", 2 * time.Hour, 0, false},
+		{"reset within the retries", time.Millisecond, 2, true},
+		{"unknown reset", 0, 2, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			circuits := llm.NewCircuitRegistry()
+			limited := llm.NewProviderHTTPError(429, "The usage limit has been reached", tc.retryAfter)
+			rb := llm.NewResilientBackend(&notificationFailureBackend{err: limited}, "limit.test", policy, circuits)
+			retries := 0
+			_, err := rb.StreamTurn(context.Background(), llm.TurnRequest{Model: "m"}, io.Discard, llm.StreamOpts{
+				OnRetry: func(int, int, error, time.Duration) { retries++ },
+			})
+			if !errors.Is(err, limited) {
+				t.Fatalf("error was not propagated: %v", err)
+			}
+			if retries != tc.wantRetries || circuits.IsOpen("limit.test") != tc.wantOpen {
+				t.Fatalf("retries=%d open=%v", retries, circuits.IsOpen("limit.test"))
+			}
+		})
+	}
+}

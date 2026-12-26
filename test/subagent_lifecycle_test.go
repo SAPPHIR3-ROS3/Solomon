@@ -96,19 +96,15 @@ func TestSubagentBackgroundStopAndResumeLifecycle(t *testing.T) {
 	if err := r.ControlSubagentForTest(res.SubchatID, "resume"); err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(2 * time.Second)
-	for {
-		sess, err = chatstore.FindSubSessionByID(projHex, res.SubchatID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if sess.Status == chatstore.SubStatusDone {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("after resume status=%q", sess.Status)
-		}
-		time.Sleep(10 * time.Millisecond)
+	if err := agentruntime.WaitSubagentForTest(t.Context(), res.SubchatID); err != nil {
+		t.Fatal(err)
+	}
+	sess, err = chatstore.FindSubSessionByID(projHex, res.SubchatID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sess.Status != chatstore.SubStatusDone {
+		t.Fatalf("after resume status=%q", sess.Status)
 	}
 	b.mu.Lock()
 	efforts := append([]string(nil), b.efforts...)

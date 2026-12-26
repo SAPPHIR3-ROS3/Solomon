@@ -173,7 +173,7 @@ class LiveSession implements PoolSession {
         return toolContent(output);
       })];
     });
-    const live = query({ prompt: this.input as AsyncIterable<any>, options: { ...options(this.executable, this.model, system, this.abort, this.effort, this.maxOutputTokens), mcpServers: { solomon: createSdkMcpServer({ name: "solomon", tools: definitions }) }, allowedTools: definitions.map((entry) => "mcp__solomon__" + entry.name) } }) as Query;
+    const live = query({ prompt: this.input as AsyncIterable<any>, options: { ...options(this.executable, this.model, system, this.abort, this.effort, this.maxOutputTokens), mcpServers: { solomon: createSdkMcpServer({ name: "solomon", tools: definitions }) } } }) as Query;
     this.live = live;
     void this.pump(live);
     this.input.push(user(prompt));

@@ -101,7 +101,7 @@ Runtime wraps every `CompletionBackend` from `NewCompletionBackend` in `Resilien
 - **Backoff:** Exponential delay from `base_delay_ms` to `max_delay_ms`, optional jitter, honors `Retry-After` when present.
 - **Circuit breaker:** After all retries fail for a request, the provider host (`base_url` host) is opened for `circuit_open_sec` (default 60s). The next turn still probes the API (half-open); a successful turn clears the open state immediately. Failed probes while open keep the circuit tripped until expiry or success.
 - **Timeouts:** `connect_timeout_sec` on dial and response headers; `read_timeout_sec` optional for non-stream calls (`CompleteText`, `ListModels`). Streams keep body read unlimited.
-- **Not retried:** `ErrStreamAccumulatorRejected`, 401/403/404/422, and other permanent errors.
+- **Not retried:** `ErrStreamAccumulatorRejected`, 401/403/404/422, and other permanent errors. A usage limit whose reset falls beyond the whole retry window (`max_retries` × `max_delay_ms`) also fails at once and leaves the circuit closed.
 
 Tests: [`test/api_resilience_test.go`](../../test/api_resilience_test.go), [`test/resilient_backend_test.go`](../../test/resilient_backend_test.go), [`test/api_resilience_anthropic_test.go`](../../test/api_resilience_anthropic_test.go), [`test/api_resilience_openai_test.go`](../../test/api_resilience_openai_test.go).
 

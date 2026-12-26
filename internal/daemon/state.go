@@ -73,7 +73,12 @@ func LoadState() (State, error) {
 	if err != nil {
 		return State{}, err
 	}
-	data, err := os.ReadFile(path)
+	directory, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return State{}, err
+	}
+	defer directory.Close()
+	data, err := directory.ReadFile(filepath.Base(path))
 	if err != nil {
 		return State{}, err
 	}
@@ -106,7 +111,12 @@ func SaveState(state State) error {
 	if err := errors.Join(writeErr, closeErr); err != nil {
 		return err
 	}
-	return os.Rename(file.Name(), path)
+	directory, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return err
+	}
+	defer directory.Close()
+	return directory.Rename(filepath.Base(file.Name()), filepath.Base(path))
 }
 
 func ClearState() error {

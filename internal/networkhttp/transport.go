@@ -57,6 +57,9 @@ func (t *Transport) RoundTrip(req *http.Request) (response *http.Response, err e
 	}
 	started := time.Now()
 	defer func() {
+		if expectedRefusal(req.Context(), err) {
+			return
+		}
 		if err != nil || (response != nil && response.StatusCode >= 400) || time.Since(started) >= 5*time.Second {
 			params := map[string]any{"method": req.Method, "host": req.URL.Hostname(), "duration_ms": time.Since(started).Milliseconds()}
 			if response != nil {

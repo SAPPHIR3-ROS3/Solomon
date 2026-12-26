@@ -61,7 +61,7 @@ func Open(ctx context.Context, home string, kind Kind) (*sql.DB, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := initialize(ctx, db, kind); err != nil {
+	if err := initialize(ctx, db, home, kind); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("initialize %s database: %w", kind, err)
 	}

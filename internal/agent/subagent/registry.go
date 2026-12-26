@@ -147,6 +147,21 @@ func (reg *Registry) FinishRun(id string) {
 	}
 }
 
+func (reg *Registry) Wait(ctx context.Context, id string) error {
+	reg.mu.Lock()
+	h, ok := reg.runs[id]
+	reg.mu.Unlock()
+	if !ok {
+		return nil
+	}
+	select {
+	case <-h.done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
 func (reg *Registry) CancelAndWait(id string, timeout time.Duration) error {
 	reg.mu.Lock()
 	h, ok := reg.runs[id]

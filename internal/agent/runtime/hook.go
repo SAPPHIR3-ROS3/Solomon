@@ -46,6 +46,10 @@ func (r *Runtime) ControlSubagentForTest(id, action string) error {
 	return r.controlSubagent(id, action)
 }
 
+func WaitSubagentForTest(ctx context.Context, id string) error {
+	return subagentRuns.Wait(ctx, id)
+}
+
 func StopAgentGenerationForTest() {
 	turnloop.StopForTest(errUserStopGeneration)
 }

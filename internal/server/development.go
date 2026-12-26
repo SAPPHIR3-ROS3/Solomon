@@ -252,7 +252,7 @@ func (d *developmentFrontend) change(ctx context.Context, mode, directory string
 			return previous, err
 		}
 		if previous.Mode == "dev" && previous.DevDir == directory {
-			request, err := http.NewRequestWithContext(ctx, http.MethodGet, previous.ViteURL, nil)
+			request, err := http.NewRequestWithContext(networkhttp.Probe(ctx), http.MethodGet, previous.ViteURL, nil)
 			if err == nil {
 				response, probeErr := (&http.Client{Transport: networkhttp.NewDefaultTransport(), Timeout: time.Second}).Do(request)
 				if probeErr == nil {

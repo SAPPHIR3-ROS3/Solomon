@@ -112,7 +112,7 @@ func healthy(ctx context.Context, state State) bool {
 
 // ReadHealth reads live daemon metadata rather than the persisted startup snapshot.
 func ReadHealth(ctx context.Context, state State) (Health, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(state.URL, "/")+"/health", nil)
+	request, err := http.NewRequestWithContext(networkhttp.Probe(ctx), http.MethodGet, strings.TrimRight(state.URL, "/")+"/health", nil)
 	if err != nil {
 		return Health{}, err
 	}

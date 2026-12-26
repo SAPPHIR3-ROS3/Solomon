@@ -194,6 +194,7 @@ func TestValidateSkillsInstallCommand(t *testing.T) {
 func TestPartitionInstalledSkills_localAndProject(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	setSolomonHome(t, filepath.Join(home, ".solomon"))
 	projHex := "00"
 	projRoot := filepath.Join(home, "workspace")
 	prSkills, err := paths.ProjectSkillsDir(projHex)
@@ -325,6 +326,7 @@ func TestRunRemove_global(t *testing.T) {
 		t.Setenv("USERPROFILE", home)
 	}
 	t.Setenv("HOME", home)
+	setSolomonHome(t, filepath.Join(home, ".solomon"))
 	uniq := filepath.Base(home)
 	skillName := "RmSkill_" + uniq
 	skillDir := filepath.Join(home, ".solomon", "skills", "abcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdab")

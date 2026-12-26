@@ -214,6 +214,7 @@ func TestSlashDispatch_forcedSkillVisibleAndAPIContent(t *testing.T) {
 		t.Setenv("USERPROFILE", home)
 	}
 	t.Setenv("HOME", home)
+	setSolomonHome(t, filepath.Join(home, ".solomon"))
 	regPath := filepath.Join(home, ".solomon", "skills.json")
 	if err := os.MkdirAll(filepath.Dir(regPath), 0o700); err != nil {
 		t.Fatal(err)

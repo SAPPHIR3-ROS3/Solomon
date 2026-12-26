@@ -172,6 +172,33 @@ func TestOutboundDiagnosticsOmitsCredentialsAndURL(t *testing.T) {
 	}
 }
 
+func TestOutboundDiagnosticsIgnoresRefusedProbes(t *testing.T) {
+	read := diagnosticLogs(t)
+	remote := httptest.NewServer(http.NotFoundHandler())
+	address := remote.URL
+	remote.Close()
+	transport := networkhttp.New(http.DefaultTransport.(*http.Transport))
+	defer transport.CloseIdleConnections()
+	send := func(ctx context.Context) {
+		t.Helper()
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := transport.RoundTrip(request); err == nil {
+			t.Fatal("closed server answered")
+		}
+	}
+	send(networkhttp.Probe(context.Background()))
+	if text := read(); strings.Contains(text, "outbound HTTP request finished") {
+		t.Fatalf("refused probe was logged: %s", text)
+	}
+	send(context.Background())
+	if text := read(); !strings.Contains(text, "outbound HTTP request finished") {
+		t.Fatalf("refused request was not logged: %s", text)
+	}
+}
+
 func TestRequestDiagnosticsRethrowsPanics(t *testing.T) {
 	read := diagnosticLogs(t)
 	handler := server.RequestDiagnosticsForTest(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(errors.New("private panic payload")) }))

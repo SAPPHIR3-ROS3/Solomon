@@ -50,6 +50,12 @@ func (b *ResilientBackend) maxAttempts() int {
 	return n
 }
 
+func (b *ResilientBackend) limitedPastRetries(err error) bool {
+	now := time.Now()
+	_, reset, limited := RateLimitDetails(err, now)
+	return limited && reset.Sub(now) > time.Duration(b.maxAttempts())*b.Policy.MaxDelay
+}
+
 func (b *ResilientBackend) runWithRetry(ctx context.Context, opts StreamOpts, op func(context.Context) error) error {
 	max := b.maxAttempts()
 	var lastErr error
@@ -70,6 +76,9 @@ func (b *ResilientBackend) runWithRetry(ctx context.Context, opts StreamOpts, op
 		class, status, retryAfter := ClassifyAPIError(lastErr, false)
 		if class == ErrorCircuitOpen {
 			return lastErr
+		}
+		if class == ErrorRetryable && b.limitedPastRetries(lastErr) {
+			class = ErrorPermanent
 		}
 		if class != ErrorRetryable || attempt >= max {
 			if class == ErrorRetryable && attempt >= max {

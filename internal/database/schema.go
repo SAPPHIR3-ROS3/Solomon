@@ -169,7 +169,7 @@ CREATE TABLE IF NOT EXISTS log_event (
 ) STRICT;
 `
 
-func initialize(ctx context.Context, db *sql.DB, kind Kind) error {
+func initialize(ctx context.Context, db *sql.DB, home string, kind Kind) error {
 	schema, id, current := dataSchema, 1397705796, dataSchemaVersion
 	if kind == Logs {
 		schema, id, current = logSchema, 1397705804, 7
@@ -200,6 +200,10 @@ func initialize(ctx context.Context, db *sql.DB, kind Kind) error {
 		}
 	} else if databaseID != id || (version < 1 || version >= current) {
 		return fmt.Errorf("unexpected database identity %d and schema version %d", databaseID, version)
+	} else if kind == Data {
+		if err := allowMigration(home); err != nil {
+			return err
+		}
 	}
 	if _, err := tx.ExecContext(ctx, schema); err != nil {
 		return err

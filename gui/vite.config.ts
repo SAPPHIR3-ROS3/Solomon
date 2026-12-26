@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
 import { bundleBudgetsPlugin, largeVendorGroups } from "./bundleBudgets.ts";
+import { hookRefreshPlugin } from "./hookRefreshPlugin.ts";
 import { syntaxAssetsPlugin } from "./syntaxAssetsPlugin.ts";
 
 const localIconPath = fileURLToPath(new URL("./icon.svg", import.meta.url));
@@ -108,7 +109,7 @@ export default defineConfig({
     resolveId(source, importer) {
       if (source === "./logoURL/served" && importer?.replaceAll("\\", "/").endsWith("/src/home/logos.ts")) return fileURLToPath(new URL("./src/home/logoURL/bundled.ts", import.meta.url));
     },
-  }, react(), rootIconPlugin(), syntaxAssetsPlugin(), bundleBudgetsPlugin()],
+  }, hookRefreshPlugin(), react(), rootIconPlugin(), syntaxAssetsPlugin(), bundleBudgetsPlugin()],
   optimizeDeps: {
     // Avoid scanning/prebundling every lazy syntax grammar on startup.
     // Prebundle the shared UI dependencies (including nested CommonJS), while

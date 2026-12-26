@@ -69,6 +69,9 @@ func TestMain(m *testing.M) {
 		dataHome = filepath.Join(os.TempDir(), "solomon-test-data-unavailable")
 	}
 	_ = os.Setenv("XDG_DATA_HOME", dataHome)
+	if os.Getenv("SOLOMON_HOME") == "" {
+		_ = os.Setenv("SOLOMON_HOME", filepath.Join(dataHome, "solomon"))
+	}
 	logging.LogInit(logging.INFO_LOG_LEVEL)
 	ctx, cancel := context.WithCancel(context.Background())
 	if wfptest.Available() {

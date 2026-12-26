@@ -199,7 +199,12 @@ func awaitVite(ctx context.Context, viteURL string, cmd *exec.Cmd) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		response, err := client.Get(viteURL)
+		request, err := http.NewRequestWithContext(networkhttp.Probe(ctx), http.MethodGet, viteURL, nil)
+		if err != nil {
+			stopManagedProcess(cmd)
+			return err
+		}
+		response, err := client.Do(request)
 		if err == nil {
 			ready := response.StatusCode >= http.StatusOK && response.StatusCode < http.StatusMultipleChoices
 			_ = response.Body.Close()

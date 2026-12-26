@@ -13,6 +13,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon/console"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/database"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memoryprofile"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
@@ -57,7 +58,7 @@ func Run(ctx context.Context, options Options) error {
 	if err := os.MkdirAll(filepath.Join(home, "run", "server"), 0o700); err != nil {
 		return err
 	}
-	lock := flock.New(filepath.Join(home, "run", "server", "daemon.lock"))
+	lock := flock.New(database.DaemonLockPath(home))
 	locked, err := lock.TryLock()
 	if err != nil {
 		return err
@@ -66,6 +67,12 @@ func Run(ctx context.Context, options Options) error {
 		return fmt.Errorf("a Solomon daemon already owns %s", home)
 	}
 	defer lock.Close()
+	defer database.ServeAsDaemon(home)()
+	if data, err := database.BorrowData(ctx, home); err != nil {
+		logging.Log(logging.ERROR_LOG_LEVEL, "daemon database is unavailable", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
+	} else {
+		_ = data.Close()
+	}
 	EnableVaultSecrets(ctx)
 	profileCtx, stopProfile := context.WithCancel(ctx)
 	defer stopProfile()
