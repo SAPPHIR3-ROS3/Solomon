@@ -12,7 +12,6 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/btw"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/toolbatch"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/checkpoint"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
@@ -332,7 +331,7 @@ func Run(ctx context.Context, h Host) error {
 			}
 			if delivered, err := deliverSubagentCompletions(runCtx, h, true); err != nil {
 				return err
-			} else if delivered {
+			} else if delivered && !turnEnding(h) {
 				continue
 			}
 			h.CutHistory(cursorOverhead)
@@ -384,18 +383,7 @@ func Run(ctx context.Context, h Host) error {
 			execInvs[i] = prepared[i].inv
 		}
 		toolStartedAt := time.Now()
-		results := make([]toolbatch.Result, len(execInvs))
-		if len(execInvs) > 1 && len(turn.ToolCalls) > 1 && toolbatch.CanRunConcurrently(execInvs) {
-			// Multiple calls returned in one assistant turn are independent
-			// native requests from the model. Start them together, then process
-			// their results in model order so transcript/API ordering stays
-			// stable. Legacy XML calls retain their historical sequential order.
-			results = toolbatch.Execute(runCtx, execInvs, h.ExecTool)
-		} else {
-			for i := range execInvs {
-				results[i].Value, results[i].Err = h.ExecTool(runCtx, execInvs[i])
-			}
-		}
+		results := executeTools(runCtx, h, execInvs, len(turn.ToolCalls) > 1)
 		toolWallSecs := time.Since(toolStartedAt).Seconds()
 		saveMainMessageChange(h, "toolWallTime", func(s *chatstore.Session) int {
 			for i := len(s.Messages) - 1; i >= 0; i-- {
@@ -478,6 +466,11 @@ func Run(ctx context.Context, h Host) error {
 				s.LastMessageAt = time.Now()
 				return len(s.Messages) - 1
 			})
+		}
+		if turnEnding(h) {
+			flushUsageStats()
+			h.CutHistory(cursorOverhead)
+			return nil
 		}
 		if stopAfterToolBatch {
 			flushUsageStats()

@@ -40,6 +40,10 @@ A text message written while a background script runs reaches the open turn at i
 
 Messages with attachments, slash commands, `!` commands and messages with other permissions than those of the turn stay in the queue until the turn ends.
 
+### Sending a queued message now
+
+The arrow beside the `×` of a queued message moves it to the front and sends it without waiting for the model to finish. While a background script or a subagent runs, a text message reaches the open turn as above and the work continues. Otherwise the GUI calls `PUT …/posted-messages/{requestId}`: the turn ends well as soon as the current tool call returns, and the message starts the next turn. Calls that the model started together all finish; those that wait in a sequence are not executed. Ending the turn also ends its background scripts, for example when the message has attachments. Removing the message takes the request back.
+
 ### File locks
 
 Each script has its own identity for [file locks](native-tools.md#file-locks-between-agents). When a script that blocked its call ends well, its locks pass to the agent. The locks of a background, failed or stopped script are released. `sdk.UnlockFiles` in a script also frees the locks of the agent that started it.

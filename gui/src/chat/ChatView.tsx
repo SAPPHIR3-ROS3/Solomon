@@ -65,6 +65,7 @@ type ChatViewProps = {
   openSubagentRequest?: OpenSubagentRequest | null;
   loadSubchat?: (subchatID: string) => Promise<LiveChat>;
   onRemoveQueuedMessage: (chatID: string, messageID: string) => void;
+  onSendQueuedMessageNow: (chatID: string, messageID: string) => void;
   queuedMessages?: readonly ChatMessage[];
   branch?: string;
   worktree?: string;
@@ -72,7 +73,7 @@ type ChatViewProps = {
   workspacePath?: string;
 };
 
-export function ChatView({ bottomInset = 0, branch, chat, isStreaming = false, loadSubchat, onDeleteMessage, onOpenedSubagentRequest, onRemoveQueuedMessage, onResumeRateLimit, onSend, onStopTool, onStopStreaming, openSubagentRequest, queuedMessages = [], worktree, workspaceName, workspacePath }: ChatViewProps) {
+export function ChatView({ bottomInset = 0, branch, chat, isStreaming = false, loadSubchat, onDeleteMessage, onOpenedSubagentRequest, onRemoveQueuedMessage, onResumeRateLimit, onSend, onSendQueuedMessageNow, onStopTool, onStopStreaming, openSubagentRequest, queuedMessages = [], worktree, workspaceName, workspacePath }: ChatViewProps) {
   const { chat: chatPreferences } = useGUIChatPreferencesState();
   const { selectedModel, setDefaultModel, selectModel, changeModelMode } = useChatModel(chat);
   const rateLimitNotice = rateLimitNoticeForModel(chat, selectedModel);
@@ -338,7 +339,7 @@ export function ChatView({ bottomInset = 0, branch, chat, isStreaming = false, l
           />
         ) : null}
         {isModeSwitchPending ? <ModeSwitchNotice progress={modeSwitchProgress} onCancel={cancelModeSwitch} /> : null}
-        <MessageQueue messages={queuedMessages} onRemove={(messageID) => onRemoveQueuedMessage(chat.id, messageID)} />
+        <MessageQueue messages={queuedMessages} onRemove={(messageID) => onRemoveQueuedMessage(chat.id, messageID)} onSendNow={(messageID) => onSendQueuedMessageNow(chat.id, messageID)} />
         {rateLimitNotice && !isChatWorking && onResumeRateLimit ? (
           <RateLimitResumeCard isResuming={isResumingRateLimit} onToggle={(armed) => void handleResumeRateLimit(armed)} resetAt={chat.rateLimitResetAt} scheduledAt={chat.rateLimitScheduledAt} raw={rateLimitNotice} target={chat.rateLimitResume} />
         ) : null}

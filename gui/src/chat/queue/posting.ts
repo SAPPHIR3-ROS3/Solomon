@@ -24,7 +24,17 @@ export function nextPostedMessage(chat: Chat, queue: readonly ChatMessage[], att
   return undefined;
 }
 
-function isPostable(message: ChatMessage): boolean {
+export function isPostable(message: ChatMessage): boolean {
   const content = message.content.trim();
   return Boolean(content) && !isSlashCommand(content) && !content.startsWith("!") && !message.images?.length && !message.clips?.length;
+}
+
+export function moveToFront(queue: readonly ChatMessage[], messageID: string): ChatMessage[] {
+  const target = queue.find((message) => message.id === messageID);
+  if (!target) return [...queue];
+  return [{ ...target, sendNow: true }, ...withoutSendNow(queue.filter((message) => message !== target))];
+}
+
+export function withoutSendNow(queue: readonly ChatMessage[]): ChatMessage[] {
+  return queue.map((message) => message.sendNow ? { ...message, sendNow: undefined } : message);
 }

@@ -18,7 +18,7 @@ window.fetch=(url,options)=>{const match=/chats\\/([ab])$/.exec(new URL(url,loca
 window.compact=()=>{window.server.a=[card];updateChat('a',chat=>applyLiveStreamEvent(chat,{type:'chat_snapshot',chat:{id:'a',messages:[card]}}))};
 function Fixture(){
  const runtime=useChatRuntime();window.openChat=id=>runtime.openProjectChat(project,id);
- return runtime.selectedChat?React.createElement(ChatView,{key:runtime.selectedChat.id,chat:runtime.selectedChat,onSend(){},onDeleteMessage(){},onRemoveQueuedMessage(){},onStopTool(){},onStopStreaming(){}}):null;
+ return runtime.selectedChat?React.createElement(ChatView,{key:runtime.selectedChat.id,chat:runtime.selectedChat,onSend(){},onDeleteMessage(){},onRemoveQueuedMessage(){},onSendQueuedMessageNow(){},onStopTool(){},onStopStreaming(){}}):null;
 }
 createRoot(document.getElementById('root')).render(React.createElement(Fixture));
 `;

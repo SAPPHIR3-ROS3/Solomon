@@ -41,6 +41,35 @@ func (r *chatRun) attachRuntime(rt *agentruntime.Runtime) {
 	defer r.stateMu.Unlock()
 	r.runtime = rt
 	r.access = turnAccess{file: rt.FileAccess, web: rt.WebAccess, usage: rt.Usage}
+	if r.endFor != "" {
+		rt.EndTurnFor(r.endFor)
+	}
+}
+
+func (r *chatRun) endTurnFor(requestID string) bool {
+	r.stateMu.Lock()
+	defer r.stateMu.Unlock()
+	if r.finished || r.ctx.Err() != nil {
+		return false
+	}
+	r.endFor = requestID
+	if r.runtime != nil {
+		r.runtime.EndTurnFor(requestID)
+	}
+	return true
+}
+
+func (r *chatRun) withdraw(requestID string) bool {
+	r.stateMu.Lock()
+	defer r.stateMu.Unlock()
+	ending := requestID != "" && r.endFor == requestID
+	if ending {
+		r.endFor = ""
+	}
+	if r.runtime == nil {
+		return ending
+	}
+	return r.runtime.WithdrawUserMessage(requestID) || ending
 }
 
 func (r *chatRun) attachedRuntime() (*agentruntime.Runtime, turnAccess) {
@@ -92,9 +121,16 @@ func (a *chatAPI) handlePostMessage(w http.ResponseWriter, r *http.Request, proj
 func (a *chatAPI) handleWithdrawMessage(w http.ResponseWriter, projectID, chatID, requestID string) {
 	withdrawn := false
 	if run := a.getRun(projectID + "\x00" + chatID); run != nil {
-		if rt, _ := run.attachedRuntime(); rt != nil {
-			withdrawn = rt.WithdrawUserMessage(requestID)
-		}
+		withdrawn = run.withdraw(requestID)
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"withdrawn": withdrawn})
+}
+
+func (a *chatAPI) handleEndTurnForMessage(w http.ResponseWriter, projectID, chatID, requestID string) {
+	if chatRequestKey(chatID, requestID) == "" {
+		writeAPIError(w, http.StatusBadRequest, errors.New("a request id is needed"))
+		return
+	}
+	run := a.getRun(projectID + "\x00" + chatID)
+	writeJSON(w, http.StatusOK, map[string]bool{"accepted": run != nil && run.endTurnFor(requestID)})
 }

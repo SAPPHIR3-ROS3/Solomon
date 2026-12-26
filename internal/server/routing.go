@@ -195,6 +195,10 @@ func (a *chatAPI) handleProjectRoute(w http.ResponseWriter, r *http.Request) {
 			a.handlePostMessage(w, r, projectID, chatID)
 			return
 		}
+		if len(parts) == 5 && r.Method == http.MethodPut {
+			a.handleEndTurnForMessage(w, projectID, chatID, parts[4])
+			return
+		}
 		if len(parts) == 5 && r.Method == http.MethodDelete {
 			a.handleWithdrawMessage(w, projectID, chatID, parts[4])
 			return

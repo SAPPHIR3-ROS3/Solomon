@@ -35,6 +35,14 @@ func (r *Runtime) WithdrawUserMessage(requestID string) bool {
 	return r.subagentCompletions.Withdraw(requestID)
 }
 
+func (r *Runtime) EndTurnFor(requestID string) {
+	r.subagentCompletions.EndTurn(requestID)
+}
+
+func (r *Runtime) TurnEnding() bool {
+	return r.subagentCompletions.Ending()
+}
+
 func (r *Runtime) deliverPostedMessages(ctx context.Context, posted []runs.Message) error {
 	var turn int
 	r.mutateSession(func(s *chatstore.Session) {

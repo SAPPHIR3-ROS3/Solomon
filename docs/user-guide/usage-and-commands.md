@@ -30,6 +30,8 @@ Install first: [Installation and PATH](installation.md). Provider and engine kno
 
 In the web and desktop GUI, type `/` at the start of a message for command and installed-skill suggestions, or `@` for files in the selected project. Use the arrow keys to select, Tab or Enter to complete, and Escape to close the menu. Send the completed command to run it through the same dispatcher as the TUI; command output appears in the chat. `/agent` and `/chat` use the composer's mode control. Commands that manage the terminal session or require terminal setup, such as `/terminal`, `/resume`, and `/onboard`, remain available in the TUI.
 
+A message sent in the GUI while the model works waits above the composer. Its arrow sends it as soon as the current tool call ends, without waiting for the model to finish; its `×` removes it.
+
 ## Features
 
 - Interactive readline REPL plus one-shot runs: [`exec`](../../cmd/solomon/main.go), [`temp exec`](../../cmd/solomon/main.go)

@@ -83,7 +83,6 @@ export function App() {
     isLoading: isChatLoading,
     error: chatError,
     streamingChatIDs,
-    queuedMessages,
   } = chatRuntime;
   useEffect(() => {
     void detectClient().then(setClient);
@@ -479,12 +478,13 @@ export function App() {
         onRemoveQueuedMessage={chatRuntime.removeQueuedMessage}
         onResumeRateLimit={chatRuntime.resumeRateLimit}
         onSend={chatRuntime.sendMessage}
+        onSendQueuedMessageNow={chatRuntime.sendQueuedMessageNow}
         onStopStreaming={chatRuntime.stopChat}
         onStopTool={chatRuntime.stopTool}
         openSubagentRequest={openSubagentRequest}
         prepared={prepared}
         project={selectedWorkspace}
-        queuedMessages={selectedChat ? queuedMessages.get(selectedChat.id) : undefined}
+        queuedMessages={selectedChat ? chatRuntime.queuedMessages.get(selectedChat.id) : undefined}
         workspaceName={selectedChat?.workspaceName ?? selectedWorkspace?.name}
         workspacePath={selectedChat?.workspacePath ?? selectedWorkspace?.path}
         worktree={selectedChat?.worktree}

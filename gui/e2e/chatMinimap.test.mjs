@@ -13,7 +13,7 @@ function Fixture(){
  const [count,setCount]=React.useState(all.length),[extra,setExtra]=React.useState(0);
  window.setCount=setCount;window.stream=()=>setExtra(n=>n+1);
  const messages=extra?[...all.slice(0,count),{id:'live',role:'assistant',content:'Streaming text '.repeat(extra*60)}]:all.slice(0,count);
- return React.createElement(ChatView,{chat:{id:'a',projectID:'p',title:'a',messages},onSend(){},onDeleteMessage(){},onRemoveQueuedMessage(){},onStopTool(){},onStopStreaming(){}});
+ return React.createElement(ChatView,{chat:{id:'a',projectID:'p',title:'a',messages},onSend(){},onDeleteMessage(){},onRemoveQueuedMessage(){},onSendQueuedMessageNow(){},onStopTool(){},onStopStreaming(){}});
 }
 createRoot(document.getElementById('root')).render(React.createElement(Fixture));
 `;

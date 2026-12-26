@@ -19,6 +19,7 @@ type Inbox struct {
 	pending []Message
 	changed chan struct{}
 	posted  chan struct{}
+	endFor  string
 }
 
 func (q *Inbox) Begin() {
@@ -51,21 +52,46 @@ func (q *Inbox) Post(message Message) bool {
 		return true
 	}
 	q.pending = append(q.pending, message)
-	close(q.changed)
-	q.changed = make(chan struct{})
+	q.interruptWaits()
+	return true
+}
+
+func (q *Inbox) EndTurn(requestID string) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.endFor = requestID
+	q.interruptWaits()
+}
+
+func (q *Inbox) Ending() bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.endFor != ""
+}
+
+func (q *Inbox) interruptWaits() {
+	if q.changed != nil {
+		close(q.changed)
+		q.changed = make(chan struct{})
+	}
 	if q.posted != nil {
 		close(q.posted)
 		q.posted = nil
 	}
-	return true
 }
 
 func (q *Inbox) Withdraw(requestID string) bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	before := len(q.pending)
-	q.pending = slices.DeleteFunc(q.pending, func(message Message) bool { return requestID != "" && message.RequestID == requestID })
-	return len(q.pending) < before
+	if requestID == "" {
+		return false
+	}
+	before, ending := len(q.pending), q.endFor == requestID
+	q.pending = slices.DeleteFunc(q.pending, func(message Message) bool { return message.RequestID == requestID })
+	if ending {
+		q.endFor = ""
+	}
+	return ending || len(q.pending) < before
 }
 
 func (q *Inbox) Posted() <-chan struct{} {
@@ -74,7 +100,7 @@ func (q *Inbox) Posted() <-chan struct{} {
 	}
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	if slices.ContainsFunc(q.pending, func(message Message) bool { return message.RequestID != "" }) {
+	if q.endFor != "" || slices.ContainsFunc(q.pending, func(message Message) bool { return message.RequestID != "" }) {
 		ready := make(chan struct{})
 		close(ready)
 		return ready
@@ -91,7 +117,7 @@ func (q *Inbox) Take(ctx context.Context, wait bool) ([]Message, error) {
 			return nil, err
 		}
 		q.mu.Lock()
-		if len(q.pending) > 0 || !wait || q.active == 0 {
+		if len(q.pending) > 0 || !wait || q.active == 0 || q.endFor != "" {
 			messages := q.pending
 			q.pending = nil
 			q.mu.Unlock()

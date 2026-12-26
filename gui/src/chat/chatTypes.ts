@@ -142,6 +142,7 @@ export type ChatMessage = {
   workStartedAt?: number;
   content: string;
   retainedMessages?: ChatRetainedMessage[];
+  sendNow?: boolean;
   summary?: string;
 };
 

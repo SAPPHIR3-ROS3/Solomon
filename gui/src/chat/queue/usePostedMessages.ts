@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, type MutableRefObject } from "react";
 import { reportGUIError } from "../../diagnostics";
-import { postLiveChatMessage, withdrawLiveChatMessage } from "../chatClient";
+import { endLiveChatTurn, postLiveChatMessage, withdrawLiveChatMessage } from "../chatClient";
 import { getChat } from "../chatStore";
 import type { Chat, ChatMessage } from "../chatTypes";
-import { dropDeliveredMessages, nextPostedMessage, runningScripts } from "./posting";
+import { dropDeliveredMessages, isPostable, nextPostedMessage, runningScripts } from "./posting";
 
 type Options = {
   chats: readonly Chat[];
@@ -35,10 +35,19 @@ export function usePostedMessages({ chats, queues, queuedMessages, publish }: Op
     if (changed) publish();
   }, [chats, queuedMessages, queues, publish]);
 
-  return useCallback((chatID: string, messageID: string) => {
+  const withdraw = useCallback((chatID: string, messageID: string) => {
     const projectID = getChat(chatID)?.projectID;
     if (!attempts.current.delete(messageID) || !projectID) return;
     void withdrawLiveChatMessage(projectID, chatID, messageID)
       .catch((reason: unknown) => reportGUIError(reason, "background-refresh"));
   }, []);
+
+  const deliverNow = useCallback(async (chat: Chat, message: ChatMessage): Promise<boolean> => {
+    if (!chat.projectID) return false;
+    attempts.current.set(message.id, runningScripts(chat));
+    if (isPostable(message) && await postLiveChatMessage(chat.projectID, chat.id, message)) return true;
+    return attempts.current.has(message.id) && endLiveChatTurn(chat.projectID, chat.id, message.id);
+  }, []);
+
+  return { withdraw, deliverNow };
 }

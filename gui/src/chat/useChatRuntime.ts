@@ -1,8 +1,8 @@
 import type { FileAccessLevel, WebAccessLevel, UsageAccessLevel } from "./permissionDefaults";
 import { useSubagentRefresh } from "./useSubagentRefresh";
-import { deletePersistedMessage, removeQueuedMessage, settleChatStop } from "./messageDeletion";
+import { deletePersistedMessage, settleChatStop } from "./messageDeletion";
 import { useDaemonStream } from "./useDaemonStream";
-import { usePostedMessages } from "./queue/usePostedMessages";
+import { useMessageQueue } from "./queue/useMessageQueue";
 import { isSlashCommand } from "./slashCommands";
 import { recordProjectChatActivity } from "../projects/chatActivity";
 import { beginNavigation, cancelNavigation, failNavigation, markNavigationSelection, measureNavigation, measureNavigationSync, setNavigationCache } from "./navigationPerformance";
@@ -29,6 +29,7 @@ export type ChatRuntime = {
   streamingChatIDs: ReadonlySet<string>;
   unreadCompletedChatIDs: ReadonlySet<string>;
   removeQueuedMessage: (chatID: string, messageID: string) => void;
+  sendQueuedMessageNow: (chatID: string, messageID: string) => void;
   queuedMessages: ReadonlyMap<string, readonly ChatMessage[]>;
   clearSelection: () => void;
   openProjectChat: (project: Project, chatID: string, navigationID?: number) => Promise<void>;
@@ -50,9 +51,7 @@ export function useChatRuntime(): ChatRuntime {
   const [error, setError] = useState("");
   const [streamingChatIDs, setStreamingChatIDs] = useState<Set<string>>(() => new Set());
   const [unreadCompletedChatIDs, setUnreadCompletedChatIDs] = useState<Set<string>>(getUnreadCompletedChatIDs);
-  const [queuedMessages, setQueuedMessages] = useState<Map<string, ChatMessage[]>>(() => new Map());
   const deletingMessages = useRef(new Set<string>());
-  const messageQueues = useRef(new Map<string, ChatMessage[]>());
   const streams = useRef(new Map<string, AbortController>());
   const streamRetryTimers = useRef(new Map<string, number>());
   const streamRetryAttempts = useRef(new Map<string, number>());
@@ -119,10 +118,6 @@ export function useChatRuntime(): ChatRuntime {
     });
   }, []);
 
-  const publishMessageQueues = useCallback(() => {
-    setQueuedMessages(new Map(messageQueues.current));
-  }, []);
-
   const attachDaemonStream = useDaemonStream({ streams, streamRetryTimers, streamRetryAttempts, stopRequested, selectedChatIDRef, markStreaming, setError, setUnreadCompletedChatIDs });
 
   const sendDaemonMessage = useCallback((chat: Chat, message: ChatMessage) => {
@@ -161,41 +156,18 @@ export function useChatRuntime(): ChatRuntime {
     reconnectDaemonStream(selectedChat);
   }, [reconnectDaemonStream, selectedChat]);
 
-  const sendNextQueuedMessage = useCallback((chat: Chat) => {
-    const queue = messageQueues.current.get(chat.id);
-    if (!queue?.length) return;
-    const [message, ...remaining] = queue;
-    if (remaining.length) messageQueues.current.set(chat.id, remaining);
-    else messageQueues.current.delete(chat.id);
-    publishMessageQueues();
-    sendDaemonMessage(chat, message);
-  }, [publishMessageQueues, sendDaemonMessage]);
+  const isSettling = useCallback((chatID: string) => (
+    streams.current.has(chatID) || deletingMessages.current.has(chatID) || stopRequested.current.has(chatID)
+  ), []);
+
+  const { queuedMessages, enqueueOrSend, forget: forgetQueue, publish: publishMessageQueues, remove: removeFromQueue, sendNow: sendQueuedMessageNow } = useMessageQueue({ chats, streamingChatIDs, isSettling, send: sendDaemonMessage, setError });
 
   const sendMessage = useCallback((chatID: string, message: ChatMessage) => {
     const chat = getChat(chatID);
     if (!chat?.projectID) return;
     recordProjectChatActivity(chat.projectID, chatID);
-    const isRunning = streams.current.has(chatID) || deletingMessages.current.has(chatID) || stopRequested.current.has(chatID) || chat.status === "running";
-    if (isRunning || messageQueues.current.has(chatID)) {
-      messageQueues.current.set(chatID, [...(messageQueues.current.get(chatID) ?? []), message]);
-      publishMessageQueues();
-      if (!isRunning) sendNextQueuedMessage(chat);
-      return;
-    }
-    sendDaemonMessage(chat, message);
-  }, [publishMessageQueues, sendDaemonMessage, sendNextQueuedMessage]);
-
-  const withdrawPosted = usePostedMessages({ chats, queues: messageQueues, queuedMessages, publish: publishMessageQueues });
-
-  useEffect(() => {
-    for (const chatID of messageQueues.current.keys()) {
-      const chat = getChat(chatID);
-      // Wait for the stream and its final snapshot before starting the next turn.
-      // A requested stop must finish on the server before the next turn starts.
-      if (!chat?.projectID || streams.current.has(chatID) || deletingMessages.current.has(chatID) || stopRequested.current.has(chatID) || (chat.status !== "success" && chat.status !== undefined)) continue;
-      sendNextQueuedMessage(chat);
-    }
-  }, [chats, streamingChatIDs, queuedMessages, sendNextQueuedMessage]);
+    enqueueOrSend(chat, message);
+  }, [enqueueOrSend]);
 
   const sendNewProjectMessage = useCallback(async (project: Project, content: string, composerImages: ComposerImageAttachment[] = [], composerClips: ComposerTerminalClip[] = [], fileAccess?: FileAccessLevel, webAccess?: WebAccessLevel, usageAccess?: UsageAccessLevel) => {
     if (createController.current) return;
@@ -320,14 +292,6 @@ export function useChatRuntime(): ChatRuntime {
       }
     }
   }, [cancelPendingRequests, reconnectDaemonStream]);
-  const removeFromQueue = useCallback((chatID: string, messageID: string) => {
-    const removed = removeQueuedMessage(messageQueues.current, chatID, messageID);
-    if (removed) {
-      withdrawPosted(chatID, messageID);
-      publishMessageQueues();
-    }
-    return removed;
-  }, [publishMessageQueues, withdrawPosted]);
 
   const deleteMessage = useCallback(async (chatID: string, messageID: string) => {
     if (removeFromQueue(chatID, messageID)) return;
@@ -382,9 +346,8 @@ export function useChatRuntime(): ChatRuntime {
       streamRetryAttempts.current.delete(chatID);
       forgetChatStreamCursor(projectID, chatID);
       setUnreadCompletedChatIDs((current) => markChatCompletionRead(current, chatID));
-      messageQueues.current.delete(chatID);
+      forgetQueue(chatID);
       sendRequestIDs.current.delete(chatID);
-      publishMessageQueues();
       removeChat(chatID);
       if (selectedChatIDRef.current === chatID) {
         cancelPendingRequests();
@@ -400,7 +363,7 @@ export function useChatRuntime(): ChatRuntime {
       setError(message);
       throw reason instanceof Error ? reason : new Error(message);
     }
-  }, [cancelPendingRequests, publishMessageQueues]);
+  }, [cancelPendingRequests, forgetQueue]);
 
   const stopChat = useCallback((chatID: string) => {
     const chat = getChat(chatID);
@@ -479,7 +442,7 @@ export function useChatRuntime(): ChatRuntime {
   return {
     chats, selectedChat, selectedChatID, isLoading, error,
     streamingChatIDs, unreadCompletedChatIDs, queuedMessages,
-    removeQueuedMessage: removeFromQueue,
+    removeQueuedMessage: removeFromQueue, sendQueuedMessageNow,
     clearSelection, openProjectChat, sendNewProjectMessage, sendMessage,
     renameChat, deleteChat, deleteMessage,
     stopChat, stopTool, resumeRateLimit, loadSubchat,

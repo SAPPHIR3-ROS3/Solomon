@@ -8,7 +8,7 @@ const server = await createServer({ root: fileURLToPath(new URL("..", import.met
 after(() => server.close());
 const { ChatView } = await server.ssrLoadModule("/src/chat/ChatView.tsx");
 const first = { id: "user-first", role: "user", content: "First prompt" };
-const props = { chat: { id: "chat-1", title: "Test", messages: [first], status: "running" }, isStreaming: true, onSend() {}, onDeleteMessage() {}, onRemoveQueuedMessage() {}, onStopTool() {}, onStopStreaming() {} };
+const props = { chat: { id: "chat-1", title: "Test", messages: [first], status: "running" }, isStreaming: true, onSend() {}, onDeleteMessage() {}, onRemoveQueuedMessage() {}, onSendQueuedMessageNow() {}, onStopTool() {}, onStopStreaming() {} };
 function sections(html) {
   const dock = html.indexOf('class="welcome-composer-dock chat-composer-dock"');
   assert.ok(dock > 0);
@@ -47,4 +47,5 @@ test("queued prompts render in order above the composer and outside the transcri
   assert.match(composer, /alt="Open preview of legacy\.png" src="data:image\/png;base64,CCCC"/);
   assert.ok(composer.indexOf('alt="Open preview of test.png"') < composer.indexOf("[img-1: test.png]"));
   assert.equal([...composer.matchAll(/aria-label="Remove queued message [123]"/g)].length, 3);
+  assert.equal([...composer.matchAll(/aria-label="Send queued message [123] now" aria-pressed="false"/g)].length, 3);
 });

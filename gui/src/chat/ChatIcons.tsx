@@ -26,6 +26,10 @@ export function CloseIcon() {
   return <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></svg>;
 }
 
+export function SendNowIcon() {
+  return <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" /></svg>;
+}
+
 export function HammerIcon() {
   return (
     <svg aria-hidden="true" className="chat-tool-hammer-icon" viewBox="0 0 80.4375 96.03515625">

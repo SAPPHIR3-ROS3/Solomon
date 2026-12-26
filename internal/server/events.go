@@ -31,6 +31,7 @@ type chatRun struct {
 	nextSubscriber  uint64
 	runtime         *agentruntime.Runtime
 	access          turnAccess
+	endFor          string
 }
 
 type chatRunSubscriber struct {

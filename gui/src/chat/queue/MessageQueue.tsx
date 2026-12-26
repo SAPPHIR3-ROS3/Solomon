@@ -1,4 +1,4 @@
-import { CloseIcon } from "../ChatIcons";
+import { CloseIcon, SendNowIcon } from "../ChatIcons";
 import { ChatImageAttachments } from "../ChatMessageParts";
 import type { ChatMessage } from "../chatTypes";
 import { decorateText } from "../rehypeImageTags";
@@ -14,7 +14,13 @@ function renderPreview(text: string) {
   );
 }
 
-export function MessageQueue({ messages, onRemove }: { messages: readonly ChatMessage[]; onRemove: (messageID: string) => void }) {
+type MessageQueueProps = {
+  messages: readonly ChatMessage[];
+  onRemove: (messageID: string) => void;
+  onSendNow: (messageID: string) => void;
+};
+
+export function MessageQueue({ messages, onRemove, onSendNow }: MessageQueueProps) {
   if (!messages.length) return null;
 
   return (
@@ -33,6 +39,16 @@ export function MessageQueue({ messages, onRemove }: { messages: readonly ChatMe
                 <div className="chat-pending-preview">{renderPreview(firstLine || attachments.join(", ") || "Queued message")}</div>
                 {extraTags.length > 0 ? <div className="chat-pending-preview">{renderPreview(extraTags.join(" "))}</div> : null}
               </div>
+              <button
+                aria-label={`Send queued message ${index + 1} now`}
+                aria-pressed={Boolean(message.sendNow)}
+                className="chat-send-queued-message"
+                onClick={() => onSendNow(message.id)}
+                title={message.sendNow ? "Sending after the current tool call" : "Send after the current tool call"}
+                type="button"
+              >
+                <SendNowIcon />
+              </button>
               <button
                 aria-label={`Remove queued message ${index + 1}`}
                 className="chat-delete-message"

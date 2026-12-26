@@ -20,7 +20,7 @@ const originalFetch = window.fetch;
 window.fetch = (url, options) => {
   if (!String(url).includes('/__solomon/')) return originalFetch(url, options);
   // Deliberately allow late replies after abort to exercise the request guard.
-  return new Promise(resolve => window.pending.push({ path: new URL(url, location.href).pathname, query: new URL(url, location.href).search, resolve }));
+  return new Promise(resolve => window.pending.push({ method: options?.method ?? "GET", path: new URL(url, location.href).pathname, query: new URL(url, location.href).search, resolve }));
 };
 window.reply = (suffix, payload, status = 200, contentType = 'application/json') => {
   const index = window.pending.findIndex(request => request.path.endsWith(suffix));
@@ -57,7 +57,7 @@ function Fixture() {
   window.removeQueuedMessage = runtime.removeQueuedMessage;
   window.runtimeState = {error:runtime.error,queues:Object.fromEntries(runtime.queuedMessages),chats:runtime.chats};
   window.navigationState = { id: runtime.selectedChatID, loading: runtime.isLoading, error: runtime.error, branch: runtime.selectedChat?.branch };
-  return <><section id="transcript">{runtime.selectedChat?.messages.map(message => <p key={message.id}>{message.content}</p>)}</section><MessageQueue messages={runtime.queuedMessages.get("queue") ?? []} onRemove={id => runtime.removeQueuedMessage("queue", id)} />{showPanel ? <NavigationPerformanceSettings query="" /> : null}</>;
+  return <><section id="transcript">{runtime.selectedChat?.messages.map(message => <p key={message.id}>{message.content}</p>)}</section><MessageQueue messages={runtime.queuedMessages.get("queue") ?? []} onRemove={id => runtime.removeQueuedMessage("queue", id)} onSendNow={id => runtime.sendQueuedMessageNow("queue", id)} />{showPanel ? <NavigationPerformanceSettings query="" /> : null}</>;
 }
 createRoot(document.getElementById('root')).render(<Fixture />);
 `;
@@ -304,6 +304,41 @@ test("queued prompts scroll after three rows and can be removed locally during a
 
   await page.evaluate(() => window.removeQueuedMessage('queue','message'));
   assert.equal(await page.evaluate(() => window.pending.length),0);
+  assert.equal(await page.evaluate(() => window.runtimeState.error),'');
+});
+
+test("a queued prompt can end the turn and be sent before the others", async t => {
+  const page = await fixture(t);
+  const queue = page.getByRole("list", { name: "Queued messages" });
+  const order = () => page.evaluate(() => window.runtimeState.queues.queue?.map(message => message.id));
+  await page.evaluate(() => {
+    window.seedRunning('queue');
+    window.openChat('queue');
+    for (const id of ['a', 'b']) window.sendMessage('queue',{id,role:'user',content:id});
+  });
+  await reply(page,'/chats/queue',{...snapshot('queue','Working'),status:'running'});
+  await waitForRequest(page,'/chats/queue/events');
+  await page.evaluate(() => window.openStream('/chats/queue/events'));
+
+  await queue.getByRole("button", { name: "Send queued message 2 now" }).click();
+  const first = queue.getByRole("button", { name: "Send queued message 1 now" });
+  await waitForRequest(page,'/posted-messages');
+  assert.deepEqual(await order(),['b','a']);
+  assert.equal(await first.getAttribute("aria-pressed"),"true");
+  await reply(page,'/posted-messages',{accepted:false});
+  await waitForRequest(page,'/posted-messages/b');
+  assert.equal(await page.evaluate(() => window.pending.find(request => request.path.endsWith('/posted-messages/b')).method),'PUT');
+  await reply(page,'/posted-messages/b',{accepted:false});
+  await page.waitForFunction(() => !window.runtimeState.queues.queue[0].sendNow);
+
+  await first.click();
+  await reply(page,'/posted-messages',{accepted:false});
+  await reply(page,'/posted-messages/b',{accepted:true});
+  assert.equal(await page.evaluate(() => window.pending.some(request => request.path.endsWith('/messages'))),false);
+  await page.evaluate(() => { window.streamEvent({type:'run_end',exit_code:0,seq:1}); window.closeStream(); });
+  await reply(page,'/chats/queue',snapshot('queue','Working'));
+  await waitForRequest(page,'/chats/queue/messages');
+  assert.deepEqual(await order(),['a']);
   assert.equal(await page.evaluate(() => window.runtimeState.error),'');
 });
 

@@ -216,6 +216,11 @@ export async function postLiveChatMessage(projectID: string, chatID: string, mes
   return objectValue(await readResponsePayload(response, "Unable to send message")).accepted === true;
 }
 
+export async function endLiveChatTurn(projectID: string, chatID: string, messageID: string): Promise<boolean> {
+  const endpoint = await serverEndpoint(`${chatPath(projectID, chatID)}/posted-messages/${encodeURIComponent(messageID)}`);
+  return objectValue(await readResponsePayload(await chatRequest("Unable to send message", endpoint, { method: "PUT" }), "Unable to send message")).accepted === true;
+}
+
 export async function withdrawLiveChatMessage(projectID: string, chatID: string, messageID: string): Promise<void> {
   const endpoint = await serverEndpoint(`${chatPath(projectID, chatID)}/posted-messages/${encodeURIComponent(messageID)}`);
   await readResponsePayload(await chatRequest("Unable to remove message", endpoint, { method: "DELETE" }), "Unable to remove message");

@@ -33,7 +33,8 @@ across projects.
 | `DELETE /__solomon/projects/<project>/chats/<chat>/messages/<message>` | Delete a user turn and its following assistant/tool records. |
 | `POST /__solomon/projects/<project>/chats/<chat>/stop` | Interrupt the active chat run. |
 | `POST /__solomon/projects/<project>/chats/<chat>/posted-messages` | Hand a message to the active run while a background script is running, see [Background runs](background-runs.md#messages-while-a-script-runs). |
-| `DELETE /__solomon/projects/<project>/chats/<chat>/posted-messages/<request>` | Take back a message that was not delivered yet. |
+| `PUT /__solomon/projects/<project>/chats/<chat>/posted-messages/<request>` | End the active run after its current tool call, so that this queued message can start the next turn. |
+| `DELETE /__solomon/projects/<project>/chats/<chat>/posted-messages/<request>` | Take back a message that was not delivered yet, or its request to end the run. |
 | `GET /__solomon/projects/<project>/chats/<chat>/images/<seq>` | Serve a validated persisted chat image. |
 | `GET/POST /__solomon/projects/<project>/subchats/<subchat>` | Read or control a persisted subagent chat. |
 | `GET /__solomon/projects/<project>/files?path=...` | List one directory level inside a registered project. |
