@@ -3,7 +3,6 @@ package test
 import (
 	"context"
 	"errors"
-	"math/rand"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -55,12 +54,11 @@ func TestBackoffDelay_CappedAndRetryAfter(t *testing.T) {
 		MaxDelay:  5 * time.Second,
 		Jitter:    false,
 	}
-	rng := rand.New(rand.NewSource(1))
-	wait := llm.BackoffDelay(policy, 2, 0, rng)
+	wait := llm.BackoffDelay(policy, 2, 0)
 	if wait != 2*time.Second {
 		t.Fatalf("attempt 2: got %v want 2s", wait)
 	}
-	wait = llm.BackoffDelay(policy, 1, 10*time.Second, rng)
+	wait = llm.BackoffDelay(policy, 1, 10*time.Second)
 	if wait != 5*time.Second {
 		t.Fatalf("retry-after cap: got %v want 5s", wait)
 	}

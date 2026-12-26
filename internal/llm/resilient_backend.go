@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"math/rand"
 	"strings"
 	"time"
 
@@ -19,7 +18,6 @@ type ResilientBackend struct {
 	SidecarRevive func(context.Context, error)
 	// BeforeRetry prepares network state after backoff, before a new attempt.
 	BeforeRetry func()
-	rng         *rand.Rand
 }
 
 func NewResilientBackend(inner CompletionBackend, hostKey string, policy config.APIResiliencePolicy, circuits *CircuitRegistry) *ResilientBackend {
@@ -31,7 +29,6 @@ func NewResilientBackend(inner CompletionBackend, hostKey string, policy config.
 		HostKey:  hostKey,
 		Policy:   policy,
 		Circuits: circuits,
-		rng:      rand.New(rand.NewSource(time.Now().UnixNano())),
 	}
 }
 
@@ -94,7 +91,7 @@ func (b *ResilientBackend) runWithRetry(ctx context.Context, opts StreamOpts, op
 		if b.SidecarRevive != nil {
 			b.SidecarRevive(ctx, lastErr)
 		}
-		wait := BackoffDelay(b.Policy, attempt, retryAfter, b.rng)
+		wait := BackoffDelay(b.Policy, attempt, retryAfter)
 		if opts.OnRetry != nil {
 			opts.OnRetry(attempt, max, lastErr, wait)
 		}

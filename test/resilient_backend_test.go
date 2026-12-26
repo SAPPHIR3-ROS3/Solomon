@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -265,4 +266,19 @@ func TestResilientBackend_UsageLimitStopsRetryingUntilReset(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestResilientBackend_ConcurrentRetriesWithJitter(t *testing.T) {
+	policy := config.APIResiliencePolicy{MaxRetries: 3, BaseDelay: 100 * time.Microsecond, MaxDelay: time.Millisecond, Jitter: true}
+	failure := llm.NewProviderHTTPError(503, "unavailable", 0)
+	rb := llm.NewResilientBackend(&notificationFailureBackend{err: failure}, "jitter.test", policy, llm.NewCircuitRegistry())
+	var group sync.WaitGroup
+	for range 8 {
+		group.Go(func() {
+			if _, err := rb.StreamTurn(context.Background(), llm.TurnRequest{Model: "m"}, io.Discard, llm.StreamOpts{}); err == nil {
+				t.Error("failing backend answered")
+			}
+		})
+	}
+	group.Wait()
 }

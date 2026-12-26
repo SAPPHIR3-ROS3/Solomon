@@ -135,7 +135,7 @@ func statusCodeFromMessage(msg string) int {
 	return 0
 }
 
-func BackoffDelay(policy config.APIResiliencePolicy, attempt int, retryAfter time.Duration, rng *rand.Rand) time.Duration {
+func BackoffDelay(policy config.APIResiliencePolicy, attempt int, retryAfter time.Duration) time.Duration {
 	if attempt < 1 {
 		attempt = 1
 	}
@@ -157,14 +157,14 @@ func BackoffDelay(policy config.APIResiliencePolicy, attempt int, retryAfter tim
 	if wait > policy.MaxDelay {
 		wait = policy.MaxDelay
 	}
-	if !policy.Jitter || rng == nil {
+	if !policy.Jitter {
 		return wait
 	}
 	j := wait / 2
 	if j <= 0 {
 		return wait
 	}
-	return wait/2 + time.Duration(rng.Int63n(int64(j+1)))
+	return wait/2 + time.Duration(rand.Int63n(int64(j+1)))
 }
 
 type CircuitRegistry struct {
