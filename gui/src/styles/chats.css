@@ -71,19 +71,28 @@
   justify-self: end;
 }
 
-.side-panel-chat-row:is(:hover, :has(> .side-panel-chat:is([aria-current="page"], .has-draft, .is-awaiting-input, :focus-visible)))
-  + .side-panel-chat-row:is(:hover, :has(> .side-panel-chat:is([aria-current="page"], .has-draft, .is-awaiting-input, :focus-visible))) {
-  padding-block-start: 5px;
+@media (prefers-reduced-motion: no-preference) {
+  .side-panel-chat-row > .side-panel-chat {
+    transition: background-color 160ms ease-out;
+  }
+
+  .side-panel-chat-row:hover > .side-panel-chat {
+    transition-duration: 0s;
+  }
 }
 
-.side-panel-chat[aria-current="page"] {
+.side-panel-chat-row + .side-panel-chat-row {
+  margin-block-start: 5px;
+}
+
+.side-panel-chat[aria-current="page"],
+.side-panel-chat-row:hover > .side-panel-chat {
   background: var(--color-surface-raised);
 }
 
 .side-panel-chat:hover,
 .side-panel-chat:focus-visible,
 .side-panel-chat-row:has(:is(.side-panel-chat-pin, .side-panel-chat-complete, .side-panel-chat-reopen):hover) .side-panel-chat {
-  background: var(--color-surface-raised);
   color: var(--color-text);
 }
 

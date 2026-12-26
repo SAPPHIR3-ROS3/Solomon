@@ -1,9 +1,9 @@
 .side-panel-chat-row.has-footer .side-panel-chat {
-  padding-bottom: 35px;
+  padding-bottom: 32px;
 }
 
 .side-panel-chat-row.has-footer .side-panel-chat-pin {
-  bottom: 28px;
+  bottom: 25px;
 }
 
 .side-panel-chat-footer {
@@ -256,11 +256,11 @@
 
 @media (pointer: coarse) {
   .side-panel-chat-row.has-footer .side-panel-chat {
-    padding-bottom: 45px;
+    padding-bottom: 42px;
   }
 
   .side-panel-chat-row.has-footer .side-panel-chat-pin {
-    bottom: 38px;
+    bottom: 35px;
   }
 
   .side-panel-chat-footer,
