@@ -106,6 +106,7 @@ func (a *chatAPI) handleSendSlashCommand(w http.ResponseWriter, r *http.Request,
 		rt.Out = &output
 		rt.EventSink = run
 		rt.Surface = surface
+		run.attachRuntime(rt)
 		before := len(sess.Messages)
 		startedAt := time.Now().UTC()
 		discardAnsweredRateLimit(projectID, sess)

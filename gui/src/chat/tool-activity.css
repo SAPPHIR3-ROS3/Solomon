@@ -30,3 +30,4 @@
 .chat-tool-table .chat-tool-table-scroll td { min-width: 64px; }
 .chat-tool-table .chat-tool-table-scroll .is-number { text-align: right; white-space: nowrap; }
 .chat-tool-table .chat-tool-table-scroll tr:last-child td { border-bottom: 0; }
+.chat-code-mode-label.is-async { border-color: color-mix(in srgb, #fff 68%, var(--color-border)); color: #fff; }

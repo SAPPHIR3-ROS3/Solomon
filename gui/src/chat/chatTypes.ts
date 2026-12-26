@@ -83,6 +83,7 @@ export type ChatToolCall = {
   renameTo?: string;
   status?: "error" | "interrupted" | "running" | "success";
   sync?: boolean;
+  async?: boolean;
   provider?: string;
   fastMode?: boolean;
   model?: string;
@@ -113,6 +114,7 @@ export type ChatFileChange = {
 };
 
 export type ChatMessage = {
+  requestID?: string;
   fileAccess?: FileAccessLevel;
   webAccess?: WebAccessLevel;
   usageAccess?: UsageAccessLevel;

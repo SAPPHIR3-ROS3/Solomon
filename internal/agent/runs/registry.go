@@ -182,6 +182,19 @@ func (reg *Registry) Find(project, chat, id string, agent filelocks.Agent) (*Run
 	return nil, fmt.Errorf("run %q is not one of your runs in this chat; activeRuns with action status lists them", id)
 }
 
+func (reg *Registry) Status(id string) string {
+	reg.mu.Lock()
+	defer reg.mu.Unlock()
+	for _, runs := range reg.chats {
+		for _, run := range runs {
+			if run.ID == id {
+				return run.Outcome().Status
+			}
+		}
+	}
+	return ""
+}
+
 func (reg *Registry) Routes(project, chat string) []portrelay.Route {
 	reg.mu.Lock()
 	defer reg.mu.Unlock()

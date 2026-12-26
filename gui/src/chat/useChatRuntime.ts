@@ -2,6 +2,7 @@ import type { FileAccessLevel, WebAccessLevel, UsageAccessLevel } from "./permis
 import { useSubagentRefresh } from "./useSubagentRefresh";
 import { deletePersistedMessage, removeQueuedMessage, settleChatStop } from "./messageDeletion";
 import { useDaemonStream } from "./useDaemonStream";
+import { usePostedMessages } from "./queue/usePostedMessages";
 import { isSlashCommand } from "./slashCommands";
 import { recordProjectChatActivity } from "../projects/chatActivity";
 import { beginNavigation, cancelNavigation, failNavigation, markNavigationSelection, measureNavigation, measureNavigationSync, setNavigationCache } from "./navigationPerformance";
@@ -181,6 +182,8 @@ export function useChatRuntime(): ChatRuntime {
     sendDaemonMessage(chat, message);
   }, [publishMessageQueues, sendDaemonMessage, sendNextQueuedMessage]);
 
+  const withdrawPosted = usePostedMessages({ chats, queues: messageQueues, queuedMessages, publish: publishMessageQueues });
+
   useEffect(() => {
     for (const chatID of messageQueues.current.keys()) {
       const chat = getChat(chatID);
@@ -316,9 +319,12 @@ export function useChatRuntime(): ChatRuntime {
   }, [cancelPendingRequests, reconnectDaemonStream]);
   const removeFromQueue = useCallback((chatID: string, messageID: string) => {
     const removed = removeQueuedMessage(messageQueues.current, chatID, messageID);
-    if (removed) publishMessageQueues();
+    if (removed) {
+      withdrawPosted(chatID, messageID);
+      publishMessageQueues();
+    }
     return removed;
-  }, [publishMessageQueues]);
+  }, [publishMessageQueues, withdrawPosted]);
 
   const deleteMessage = useCallback(async (chatID: string, messageID: string) => {
     if (removeFromQueue(chatID, messageID)) return;

@@ -162,6 +162,9 @@ func apiToolCallsFromMessage(projectID, parentChatID string, messages []chatstor
 		} else {
 			tool.Status = "running"
 		}
+		if tool.Name == "orchestrate" {
+			showScriptRun(&tool, args, runActive)
+		}
 		if tool.Name == "subagent" && tool.Result != nil {
 			if stringField(tool.Result, "subchatId") == "" {
 				if resumeID := stringField(args, "resume"); resumeID != "" {

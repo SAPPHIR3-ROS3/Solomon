@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
+	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 )
 
@@ -28,6 +29,8 @@ type chatRun struct {
 	events          []cievents.Event
 	subscribers     map[uint64]chatRunSubscriber
 	nextSubscriber  uint64
+	runtime         *agentruntime.Runtime
+	access          turnAccess
 }
 
 type chatRunSubscriber struct {

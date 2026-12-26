@@ -15,6 +15,7 @@ export function messageFromPayload(payload: unknown, index: number, imageOrigin:
     createdAt: dateToMilliseconds(stringValue(record.createdAt)),
     id: stringValue(record.id) || `m-${index}`,
     images: imagesFromPayload(record.images, imageOrigin),
+    ...(stringValue(record.requestId) ? { requestID: stringValue(record.requestId) } : {}),
     role,
   };
   if (role === "assistant" && record.fileChangesRecorded === true) message.fileChanges = [];
@@ -35,7 +36,7 @@ export function messageFromPayload(payload: unknown, index: number, imageOrigin:
   if (typeof record.summary === "string") message.summary = record.summary;
   if (typeof record.thoughtFor === "number") message.thoughtFor = record.thoughtFor;
   if (typeof record.workedFor === "number") message.workedFor = record.workedFor;
-  if (Array.isArray(record.toolCalls)) message.toolCalls = record.toolCalls.map((tool, toolIndex) => toolCallFromPayload(tool, toolIndex, imageOrigin));
+  if (Array.isArray(record.toolCalls)) message.toolCalls = toolCallsFromPayload(record.toolCalls, imageOrigin);
   if (Array.isArray(record.retainedMessages)) {
     message.retainedMessages = record.retainedMessages.flatMap((retained) => {
       const value = objectValue(retained);
@@ -45,6 +46,21 @@ export function messageFromPayload(payload: unknown, index: number, imageOrigin:
     });
   }
   return message;
+}
+
+export function isRunControl(name: unknown): boolean {
+  return name === "activeRuns" || name === "runLogs";
+}
+
+export function toolCallsFromPayload(payload: unknown, imageOrigin = ""): ChatToolCall[] {
+  return arrayValue(payload)
+    .filter((tool) => !isRunControl(objectValue(tool).name))
+    .map((tool, index) => toolCallFromPayload(tool, index, imageOrigin));
+}
+
+export function scriptMovedToBackground(name: string, result: unknown): boolean {
+  const record = objectValue(result);
+  return name === "orchestrate" && record.status === "running" && Boolean(stringValue(record.runId));
 }
 
 export function toolCallFromPayload(payload: unknown, index: number, imageOrigin = ""): ChatToolCall {
@@ -80,6 +96,7 @@ export function toolCallFromPayload(payload: unknown, index: number, imageOrigin
     provider: stringValue(record.provider) || undefined,
     fastMode: typeof record.fastMode === "boolean" ? record.fastMode : undefined,
     sync: subagentSyncFromPayload(name, record, args),
+    ...(name === "orchestrate" && (record.async === true || booleanValue(args.run_in_background)) ? { async: true } : {}),
   };
 }
 
@@ -131,6 +148,7 @@ export function normalizeToolResult(payload: unknown, error = ""): ChatToolResul
   if (typeof sdkCalls === "number" && Number.isFinite(sdkCalls)) result.sdkCalls = sdkCalls;
   else if (Array.isArray(sdkCalls)) result.sdkCalls = sdkCalls.length;
   if (typeof record.output === "string") result.output = record.output;
+  else if (typeof record.output_so_far === "string") result.output = record.output_so_far;
   const table = resultTable(record);
   if (table) result.table = table;
   if (typeof record.summary === "string") result.summary = record.summary;

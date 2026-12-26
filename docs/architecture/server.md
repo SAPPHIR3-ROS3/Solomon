@@ -32,6 +32,8 @@ across projects.
 | `GET /__solomon/projects/<project>/chats/<chat>/events?starting_after=N` | Attach to an active run and replay events after sequence `N`; returns the persisted snapshot when no run is active. |
 | `DELETE /__solomon/projects/<project>/chats/<chat>/messages/<message>` | Delete a user turn and its following assistant/tool records. |
 | `POST /__solomon/projects/<project>/chats/<chat>/stop` | Interrupt the active chat run. |
+| `POST /__solomon/projects/<project>/chats/<chat>/posted-messages` | Hand a message to the active run while a background script is running, see [Background runs](background-runs.md#messages-while-a-script-runs). |
+| `DELETE /__solomon/projects/<project>/chats/<chat>/posted-messages/<request>` | Take back a message that was not delivered yet. |
 | `GET /__solomon/projects/<project>/chats/<chat>/images/<seq>` | Serve a validated persisted chat image. |
 | `GET/POST /__solomon/projects/<project>/subchats/<subchat>` | Read or control a persisted subagent chat. |
 | `GET /__solomon/projects/<project>/files?path=...` | List one directory level inside a registered project. |

@@ -326,6 +326,7 @@ func (a *chatAPI) resumeRateLimitedChat(run *chatRun, projectID, root, surface s
 	rt.Usage = usageAccess
 	rt.ApproveWeb = a.webAccess.Approver(projectID + "\x00" + sess.ID)
 	rt.ApproveUsage = a.webAccess.UsageApprover(projectID + "\x00" + sess.ID)
+	run.attachRuntime(rt)
 	rt.Out, rt.EventSink, rt.Surface = io.Discard, run, surface
 	a.attachBrowser(run.ctx, rt, projectID, sess.ID)
 	rt.InitMCP(run.ctx)

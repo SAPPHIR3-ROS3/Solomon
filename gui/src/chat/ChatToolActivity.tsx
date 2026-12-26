@@ -179,6 +179,7 @@ function OrchestrateToolCard({ tool }: { tool: ChatToolCall }) {
           <i aria-hidden="true" className="chat-tool-status-dot" />
           <HammerIcon />
           {status === "running" && !tool.intent?.trim() ? <span aria-label="Loading tool call" className="chat-tool-loading" role="status" /> : null}
+          {tool.async ? <span className="chat-code-mode-label is-async">ASYNC</span> : null}
           <span className="chat-code-mode-label">CODE</span>
           <span className={toolIntentClassName(tool)} title={displayToolIntent(tool)}>{displayToolIntent(tool)}</span>
           <svg aria-hidden="true" className="chat-tool-chevron" viewBox="0 0 24 24">
@@ -213,13 +214,22 @@ function OrchestrateToolCard({ tool }: { tool: ChatToolCall }) {
               <CodeModeSource source={source} />
             </div>
           ) : null}
-          {result ? <OrchestrateResult images={tool.images} result={result} status={status} /> : (
+          {result && status === "running" ? <ScriptProgress output={result.output} /> : result ? <OrchestrateResult images={tool.images} result={result} status={status} /> : (
             <div className="chat-code-mode-pending">Waiting for the daemon result…</div>
           )}
         </div> : null}
       </details>
     </div>
   );
+}
+
+function ScriptProgress({ output }: { output?: string }) {
+  return output?.trim() ? (
+    <div className="chat-code-mode-result">
+      <div className="chat-code-mode-result-heading"><span className="chat-code-mode-result-label">Output so far</span></div>
+      <pre>{output.trim()}</pre>
+    </div>
+  ) : <div className="chat-code-mode-pending">The script is still running…</div>;
 }
 
 function OrchestrateResult({ images, result, status }: { images?: ChatToolCall["images"]; result: ChatToolResult; status: NonNullable<ChatToolCall["status"]> }) {

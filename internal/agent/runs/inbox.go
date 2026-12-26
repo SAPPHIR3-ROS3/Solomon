@@ -2,6 +2,7 @@ package runs
 
 import (
 	"context"
+	"slices"
 	"sync"
 )
 
@@ -9,6 +10,7 @@ type Message struct {
 	Text       string
 	Result     any
 	ToolCallID string
+	RequestID  string
 }
 
 type Inbox struct {
@@ -16,6 +18,7 @@ type Inbox struct {
 	active  int
 	pending []Message
 	changed chan struct{}
+	posted  chan struct{}
 }
 
 func (q *Inbox) Begin() {
@@ -36,6 +39,50 @@ func (q *Inbox) Finish(message Message) {
 		close(q.changed)
 	}
 	q.changed = make(chan struct{})
+}
+
+func (q *Inbox) Post(message Message) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.active == 0 || message.RequestID == "" {
+		return false
+	}
+	if slices.ContainsFunc(q.pending, func(other Message) bool { return other.RequestID == message.RequestID }) {
+		return true
+	}
+	q.pending = append(q.pending, message)
+	close(q.changed)
+	q.changed = make(chan struct{})
+	if q.posted != nil {
+		close(q.posted)
+		q.posted = nil
+	}
+	return true
+}
+
+func (q *Inbox) Withdraw(requestID string) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	before := len(q.pending)
+	q.pending = slices.DeleteFunc(q.pending, func(message Message) bool { return requestID != "" && message.RequestID == requestID })
+	return len(q.pending) < before
+}
+
+func (q *Inbox) Posted() <-chan struct{} {
+	if q == nil {
+		return nil
+	}
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if slices.ContainsFunc(q.pending, func(message Message) bool { return message.RequestID != "" }) {
+		ready := make(chan struct{})
+		close(ready)
+		return ready
+	}
+	if q.posted == nil {
+		q.posted = make(chan struct{})
+	}
+	return q.posted
 }
 
 func (q *Inbox) Take(ctx context.Context, wait bool) ([]Message, error) {

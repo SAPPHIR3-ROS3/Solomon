@@ -3,7 +3,6 @@ package server
 import (
 	"errors"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/slash"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/atmention"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
@@ -53,22 +52,7 @@ func (a *chatAPI) handleSendChatMessage(w http.ResponseWriter, r *http.Request, 
 		a.handleSendSlashCommand(w, r, projectID, projectRoot, chatID, sess, content, clientSurface(r, req.Surface), req.RequestID)
 		return
 	}
-	policy := agentpermissions.Active()
-	policy.Files, policy.Web = agentpermissions.ChatAccess(policy, sess.FileAccess, sess.WebAccess)
-	webAccess, err := policy.ResolveWebAccess(req.WebAccess)
-	if err != nil {
-		writeAPIError(w, http.StatusBadRequest, err)
-		return
-	}
-	fileAccess, err := policy.ResolveFileAccess(req.FileAccess)
-	if err != nil {
-		writeAPIError(w, http.StatusBadRequest, err)
-		return
-	}
-	if level, err := policy.ResolveUsage(sess.UsageAccess); err == nil {
-		policy.Usage = level
-	}
-	usageAccess, err := policy.ResolveUsage(req.UsageAccess)
+	access, err := resolveTurnAccess(sess, req)
 	if err != nil {
 		writeAPIError(w, http.StatusBadRequest, err)
 		return
@@ -123,7 +107,7 @@ func (a *chatAPI) handleSendChatMessage(w http.ResponseWriter, r *http.Request, 
 	turn := promptTurn{
 		run: run, key: key, projectID: projectID, projectRoot: projectRoot, sess: sess, cfg: cfg, prov: prov,
 		content: content, mode: mode, surface: surface, sink: run,
-		fileAccess: fileAccess, webAccess: webAccess, usageAccess: usageAccess,
+		fileAccess: access.file, webAccess: access.web, usageAccess: access.usage,
 		approveWeb: a.webAccess.Approver(key), approveUsage: a.webAccess.UsageApprover(key),
 		keepRuns: true, resumeRateLimit: true,
 	}

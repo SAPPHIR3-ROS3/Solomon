@@ -175,6 +175,15 @@ func (a *chatAPI) handleProjectRoute(w http.ResponseWriter, r *http.Request) {
 			a.handleDeleteChatMessage(w, r, projectID, chatID, messageID)
 			return
 		}
+	case "posted-messages":
+		if len(parts) == 4 && r.Method == http.MethodPost {
+			a.handlePostMessage(w, r, projectID, chatID)
+			return
+		}
+		if len(parts) == 5 && r.Method == http.MethodDelete {
+			a.handleWithdrawMessage(w, projectID, chatID, parts[4])
+			return
+		}
 	case "events":
 		if len(parts) == 4 && r.Method == http.MethodGet {
 			a.handleChatEvents(w, r, projectID, chatID)

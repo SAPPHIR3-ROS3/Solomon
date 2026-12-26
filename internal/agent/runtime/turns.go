@@ -8,8 +8,6 @@ import (
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/multiline"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/replcomplete"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/atmention"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/checkpoint"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
@@ -68,23 +66,13 @@ func (r *Runtime) onUserMessageWithAPIContent(ctx context.Context, line string, 
 	}
 	var um chatstore.Message
 	var firstUserLine string
-	if strings.TrimSpace(apiContent) == "" && strings.Contains(line, "@") {
-		entries, err := replcomplete.AtIndexEntries(ctx, replcomplete.ReplCompleteEnv{ProjRoot: r.ProjRoot})
-		if err == nil {
-			if exp, err := atmention.ExpandLine(ctx, line, r.ProjRoot, entries); err == nil && strings.TrimSpace(exp) != "" {
-				apiContent = exp
-			}
-		}
+	if strings.TrimSpace(apiContent) == "" {
+		apiContent = r.expandAtMentions(ctx, line)
 	}
 	r.mutateSession(func(s *chatstore.Session) { chatstore.RepairInterruptedToolCalls(s) })
 	r.cutHistory(0)
 	r.mutateSession(func(s *chatstore.Session) {
 		line = images.CanonicalizeUserLineForStorage(line, s.ImageFiles)
-		if strings.TrimSpace(apiContent) != "" {
-			apiContent = images.CanonicalizeUserLineForStorage(apiContent, s.ImageFiles)
-		}
-		apiContent = atmention.ExpandTerminalClips(line, apiContent, s.TerminalClips)
-		apiContent = atmention.ExpandAttachments(line, apiContent, s.FileAttachments)
 		if !r.EphemeralSession {
 			r.markSessionFileCreated()
 			if s.ID == "" && len(s.Messages) == 0 {
@@ -97,14 +85,7 @@ func (r *Runtime) onUserMessageWithAPIContent(ctx context.Context, line string, 
 			s.ID = chatstore.ChatIDHex(tSlug, s.CreatedAt)
 			firstUserLine = strings.TrimSpace(line)
 		}
-		seq := checkpoint.Bump(s)
-		um = chatstore.Message{CreatedAt: time.Now(), Role: "user", Content: line, APIContent: apiContent}
-		checkpoint.StampMsg(&um, s, seq)
-		s.Messages = append(s.Messages, um)
-		s.Capabilities.CaptureUser(um)
-		chatstore.RepairSessionMalformedImages(s)
-		s.LastMessageAt = time.Now()
-		s.LastUserMessageAt = time.Now()
+		um = appendUserMessage(s, line, apiContent, "")
 	})
 	if r.RL != nil {
 		if err := r.ensureReplSessionFileLock(); err != nil {

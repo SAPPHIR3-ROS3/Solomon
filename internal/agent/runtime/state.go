@@ -28,6 +28,7 @@ type Runtime struct {
 	ActiveServerSettings func() map[string]any
 	commandOnly          bool
 	subagentCompletions  runs.Inbox
+	postedMessageSeq     int
 	lostShellsChat       string
 	processWatch         processWatch
 

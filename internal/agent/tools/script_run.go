@@ -98,7 +98,7 @@ func startScript(ctx context.Context, env *Env, wasm []byte, args orchestrateArg
 	}()
 	if s.detached {
 		return map[string]any{"ok": true, "status": runs.StatusRunning, "runId": run.ID, "timeout_minutes": int(args.Timeout.Minutes()),
-			"note": "The script runs in the background. Its result is delivered to you when it ends; use activeRuns and runLogs meanwhile."}, nil
+			"note": "The script runs in the background. Its result is delivered to you when it ends, so do not wait for it: go on with other work, or end your answer and you are called again. When the user writes in the meantime you receive its progress with the message."}, nil
 	}
 	return s.wait(promote)
 }
@@ -133,7 +133,7 @@ func (s *scriptRun) detach() bool {
 
 func (s *scriptRun) progress() map[string]any {
 	out := map[string]any{"ok": true, "status": runs.StatusRunning, "runId": s.run.ID, "running_calls": s.run.RunningCalls(),
-		"note": "The script is still running, so it moved to the background. Do not start it again: its result is delivered to you when it ends. Use activeRuns to wait for it or stop it, and runLogs to read its output."}
+		"note": "The script is still running, so it moved to the background. Do not start it again: its result is delivered to you when it ends, so do not wait for it: go on with other work, or end your answer and you are called again. When the user writes in the meantime you receive its progress with the message."}
 	if lines, err := s.run.Log.Tail("", partialOutputLines, false, ""); err == nil && lines.Text != "" {
 		out["output_so_far"] = lines.Text
 	}
@@ -166,6 +166,9 @@ func (s *scriptRun) settle(value any, err error) {
 	}
 	if err != nil {
 		value = map[string]any{"ok": false, "error": err.Error(), "output": s.partialOutput(), "sdk_tool_calls": s.recordedCalls()}
+	}
+	if out, ok := value.(map[string]any); ok {
+		out["runId"] = s.run.ID
 	}
 	s.run.Finish(outcome)
 	s.env.Inbox.Finish(runs.Message{

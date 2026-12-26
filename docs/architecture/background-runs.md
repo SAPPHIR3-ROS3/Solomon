@@ -14,6 +14,7 @@ An agent can leave an `orchestrate` script or a shell process running while it d
 | [`internal/agent/tools/active_runs.go`](../../internal/agent/tools/active_runs.go) | The native tools `activeRuns` and `runLogs` |
 | [`internal/portrelay/`](../../internal/portrelay/) | Ports of a sandboxed process on `localhost` |
 | [`internal/agent/runtime/completions.go`](../../internal/agent/runtime/completions.go) | Delivery of results to the agent |
+| [`internal/agent/runtime/posted_messages.go`](../../internal/agent/runtime/posted_messages.go) | Messages of the user during a run, with its progress |
 
 ## Scripts
 
@@ -24,6 +25,16 @@ A script started without `run_in_background` moves to the background by itself a
 A chat has at most four scripts and four shell processes in the background. A script that should move while four are already there keeps blocking its tool call until a place is free.
 
 Scripts end with their turn: stopping the chat, an error or the tool limit stops them too, and so do `/goto` and `/rewind`. A subagent waits for its own scripts.
+
+### In the GUI
+
+A script has one card. The card shows the tag `ASYNC` before `CODE` and stays in the running state until the script ends; its result then replaces the output so far. `activeRuns` and `runLogs` have no card.
+
+### Messages while a script runs
+
+A text message written while a background script runs reaches the open turn at its next step: the GUI sends it to `POST …/chats/{id}/posted-messages`, and `DELETE …/posted-messages/{requestId}` takes it back until it is delivered. Before the message the model receives a hidden `[run-progress]` block with the running scripts, the time they have taken, their calls and the end of their output, so it can answer without calling a tool. Waiting in `activeRuns` ends early for such a message.
+
+Messages with attachments, slash commands, `!` commands and messages with other permissions than those of the turn stay in the queue until the turn ends.
 
 ### File locks
 
@@ -67,6 +78,8 @@ Files that a process changes while a turn is running appear among the changes of
 
 - [`test/background_scripts_test.go`](../../test/background_scripts_test.go)
 - [`test/background_shells_test.go`](../../test/background_shells_test.go)
+- [`test/posted_messages_test.go`](../../test/posted_messages_test.go)
+- [`test/server_posted_messages_test.go`](../../test/server_posted_messages_test.go)
 
 ## See also
 

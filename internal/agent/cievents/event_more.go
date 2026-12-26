@@ -3,6 +3,7 @@ package cievents
 import (
 	"encoding/json"
 	"strings"
+	"time"
 )
 
 func ToolResult(turn int, id, name string, result json.RawMessage, errMsg string) Event {
@@ -30,6 +31,15 @@ func SubagentStart(id, subchatID, status string) Event {
 	e["subchatId"] = subchatID
 	if strings.TrimSpace(status) != "" {
 		e["status"] = status
+	}
+	return e
+}
+
+func UserMessage(requestID, content string, createdAt time.Time, checkpointSeq int, checkpointBranch string) Event {
+	e := baseEvent(TypeUserMessage)
+	e["user"] = map[string]any{
+		"role": "user", "id": "stream-user-" + requestID, "requestId": requestID, "content": content,
+		"createdAt": createdAt.Format(time.RFC3339Nano), "checkpointSeq": checkpointSeq, "checkpointBranch": checkpointBranch,
 	}
 	return e
 }

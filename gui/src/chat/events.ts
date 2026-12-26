@@ -4,7 +4,7 @@ import { liveChatFromPayload } from "./chatClient";
 import { isArchivedMessage, retainArchive, separatePresentationKeys } from "./archive";
 import { rateLimitNoticeFromEvent } from "./chatMessageUtils";
 import { getCachedCurrentModel } from "../projects/models";
-import { arrayValue, stringValue, numberValue, messageFromPayload, toolCallFromPayload, normalizeToolResult, subchatStatusFromPayload, eventTimeMilliseconds } from "./payload";
+import { isRunControl, scriptMovedToBackground, stringValue, numberValue, messageFromPayload, toolCallFromPayload, toolCallsFromPayload, normalizeToolResult, subchatStatusFromPayload, eventTimeMilliseconds } from "./payload";
 
 export function applyLiveStreamEvent(chat: LiveChat, event: ChatStreamEvent, imageOrigin = "", replay = false): LiveChat {
   const type = stringValue(event.type);
@@ -105,7 +105,7 @@ export function applyLiveStreamEvent(chat: LiveChat, event: ChatStreamEvent, ima
   }
 
   if (type === "assistant_end") {
-    const toolCalls = arrayValue(event.tool_calls).map((tool, index) => toolCallFromPayload(tool, index));
+    const toolCalls = toolCallsFromPayload(event.tool_calls);
     return updateLastAssistant(chat, (message) => ({
       ...message,
       ...finishReasoning(message, eventTimeMilliseconds(event)),
@@ -116,8 +116,14 @@ export function applyLiveStreamEvent(chat: LiveChat, event: ChatStreamEvent, ima
     }), streamTurn);
   }
 
+  if (type === "user_message") {
+    const user = messageFromPayload(event.user, chat.messages.length, imageOrigin);
+    if (!user || chat.messages.some((message) => message.requestID === user.requestID)) return chat;
+    return { ...chat, messages: [...chat.messages, user], runStartedAt: eventTimeMilliseconds(event) };
+  }
+
   if (type === "tool_start") {
-    if (stringValue(event.parent_tool_call_id ?? event.parentToolCallID)) return chat;
+    if (isRunControl(event.name) || stringValue(event.parent_tool_call_id ?? event.parentToolCallID)) return chat;
     if (chat.messages.at(-1)?.role !== "assistant") {
       chat = { ...chat, messages: [...chat.messages, { id: `stream-tool-${stringValue(event.id) || chat.messages.length}`, role: "assistant", content: "", toolCalls: [] }] };
     }
@@ -158,7 +164,9 @@ export function applyLiveStreamEvent(chat: LiveChat, event: ChatStreamEvent, ima
     if (stringValue(event.parent_tool_call_id ?? event.parentToolCallID)) return chat;
     const id = stringValue(event.id);
     const result = normalizeToolResult(event.result, stringValue(event.error));
-    return updateTool(chat, id, (tool) => mergeSubagentTool(tool, { ...tool, result, status: result.status }));
+    return updateTool(chat, id, (tool) => scriptMovedToBackground(tool.name, event.result)
+      ? { ...tool, async: true, result, status: "running" }
+      : mergeSubagentTool(tool, { ...tool, result, status: result.status }));
   }
 
   if (type === "chat_interrupted") {

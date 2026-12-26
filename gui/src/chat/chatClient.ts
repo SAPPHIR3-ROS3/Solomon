@@ -7,7 +7,7 @@ import type { ComposerImageAttachment } from "./composerTypes";
 export { applyLiveStreamEvent, preserveLiveWorkState } from "./events";
 import { arrayValue, objectValue, stringValue, firstString, messageFromPayload, dateToMilliseconds, chatStatusFromPayload, subchatStatusFromPayload } from "./payload";
 import { setSnapshotVersion } from "./snapshotVersions";
-import type { Chat, ChatImage, ChatPermissions, ChatToolResult } from "./chatTypes";
+import type { Chat, ChatImage, ChatMessage, ChatPermissions, ChatToolResult } from "./chatTypes";
 
 export type ChatImageInput = {
   kind?: "image" | "file";
@@ -191,6 +191,21 @@ export async function streamLiveChatMessage(
     return;
   }
   await consumeChatStream(response, onEvent, false, assetOrigin(endpoint));
+}
+
+export async function postLiveChatMessage(projectID: string, chatID: string, message: ChatMessage): Promise<boolean> {
+  const endpoint = await serverEndpoint(`${chatPath(projectID, chatID)}/posted-messages`);
+  const response = await chatRequest("Unable to send message", endpoint, {
+    body: JSON.stringify({ content: message.content, fileAccess: message.fileAccess, webAccess: message.webAccess, usageAccess: message.usageAccess, request_id: message.id }),
+    headers: { "Content-Type": "application/json" },
+    method: "POST",
+  });
+  return objectValue(await readResponsePayload(response, "Unable to send message")).accepted === true;
+}
+
+export async function withdrawLiveChatMessage(projectID: string, chatID: string, messageID: string): Promise<void> {
+  const endpoint = await serverEndpoint(`${chatPath(projectID, chatID)}/posted-messages/${encodeURIComponent(messageID)}`);
+  await readResponsePayload(await chatRequest("Unable to remove message", endpoint, { method: "DELETE" }), "Unable to remove message");
 }
 
 export async function streamLiveChatEvents(

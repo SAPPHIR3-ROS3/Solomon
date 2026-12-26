@@ -77,7 +77,7 @@ The API schemas and the `## Available tools` section below are authoritative for
 
 - `searchTools`: discover deferred tools, their SDK signatures, and connected MCP schemas.
 - `orchestrate`: run a Go script that calls deferred tools through the sandbox SDK.
-- `activeRuns` and `runLogs`: check, wait for or stop background scripts and shell processes, and read their output.
+- `activeRuns` and `runLogs`: check or stop background scripts and shell processes, and read their output. The result of a background script is delivered to you when it ends, and its progress comes with each message the user writes meanwhile: do not wait for it or poll it.
 - `subagent`: run an isolated nested agent. A new run requires `sysPromptPath` and `task`. With `run_in_background: true` it returns a `subchatId` to `resume` or `interrupt`.
 - `listSubAgents`: inspect the provider/model pool before setting `roleProvider` and `roleModel` for a subagent.
 - `docsRetrieval`: search the embedded documentation. Prefer it for {{if .Anonymize}}documentation{{else}}product-specific{{end}} questions.

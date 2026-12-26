@@ -193,7 +193,7 @@ func apiMessageFromSession(projectID, ownerID string, message chatstore.Message,
 		reasoning, displaySource = chatstore.AssistantDisplayParts(message)
 	}
 	content, imgs := displayContentAndImages(projectID, ownerID, displaySource, imageFiles)
-	value := apiMessage{Content: content, ID: id, Images: imgs, Role: role}
+	value := apiMessage{Content: content, ID: id, Images: imgs, RequestID: message.RequestID, Role: role}
 	if !message.CreatedAt.IsZero() {
 		value.CreatedAt = message.CreatedAt.Local().Format(time.RFC3339Nano)
 	}

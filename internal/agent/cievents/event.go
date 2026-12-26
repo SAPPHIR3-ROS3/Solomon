@@ -18,6 +18,7 @@ const (
 	TypeError            = "error"
 	TypeRunEnd           = "run_end"
 	TypeContextCompacted = "context_compacted"
+	TypeUserMessage      = "user_message"
 )
 
 const (

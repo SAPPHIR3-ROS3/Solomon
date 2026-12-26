@@ -18,7 +18,7 @@ const (
 	defaultLogLines  = 100
 	maxLogLines      = 2000
 	stoppedLogLines  = 20
-	activeRunsText   = "Inspect and control the background work of this chat: orchestrate scripts and shell processes (dev servers, watchers) started with run_in_background or sdk.StartShell, and scripts that moved to the background. status shows one run, or all of yours without runId, with elapsed time, calls in progress and ports. wait blocks until the run ends, or any run without runId, for at most seconds (default 60, max 600); do not wait for a dev server to end. stop ends the run and every process it started. The result of a background script is delivered to you by itself: never start the script again to get it."
+	activeRunsText   = "Inspect and control the background work of this chat: orchestrate scripts and shell processes (dev servers, watchers) started with run_in_background or sdk.StartShell, and scripts that moved to the background. status shows one run, or all of yours without runId, with elapsed time, calls in progress and ports. wait blocks until the run ends, or any run without runId, for at most seconds (default 60, max 600); do not wait for a dev server to end, nor for a background script when you have nothing else to do: end your answer instead. stop ends the run and every process it started. The result of a background script is delivered to you by itself: never start the script again to get it."
 	runLogsText      = "Read the output of a run listed by activeRuns, also after it ended. Returns the last lines (default 100), its status and, once it ended, exit code and reason. onlyNew returns only what was written since your previous read; contains keeps the lines with that text, ignoring case. Logs keep the newest 10 MB."
 	activeRunsAction = "status, wait or stop"
 )
@@ -67,7 +67,7 @@ func execActiveRuns(ctx context.Context, env *Env, raw json.RawMessage) (any, er
 		case "status":
 			return runList(runs.Default.List(project, chat, env.Agent)), nil
 		case "wait":
-			return waitForAnyRun(ctx, runs.Default.List(project, chat, env.Agent), time.Duration(args.Seconds)*time.Second)
+			return waitForAnyRun(ctx, env.Inbox, runs.Default.List(project, chat, env.Agent), time.Duration(args.Seconds)*time.Second)
 		case "stop":
 			return nil, fmt.Errorf("activeRuns: stop needs a runId")
 		}
@@ -80,7 +80,7 @@ func execActiveRuns(ctx context.Context, env *Env, raw json.RawMessage) (any, er
 	switch args.Action {
 	case "status":
 	case "wait":
-		return waitForAnyRun(ctx, []*runs.Run{run}, time.Duration(args.Seconds)*time.Second)
+		return waitForAnyRun(ctx, env.Inbox, []*runs.Run{run}, time.Duration(args.Seconds)*time.Second)
 	case "stop":
 		run.MarkTold()
 		wait, cancel := context.WithTimeout(ctx, runStopWait)
@@ -115,7 +115,7 @@ func withLastLines(run *runs.Run) map[string]any {
 	return out
 }
 
-func waitForAnyRun(ctx context.Context, watched []*runs.Run, limit time.Duration) (any, error) {
+func waitForAnyRun(ctx context.Context, inbox *runs.Inbox, watched []*runs.Run, limit time.Duration) (any, error) {
 	var running []*runs.Run
 	for _, run := range watched {
 		if run.Outcome().Status == runs.StatusRunning {
@@ -140,6 +140,10 @@ func waitForAnyRun(ctx context.Context, watched []*runs.Run, limit time.Duration
 	select {
 	case <-ended:
 		return runList(watched), nil
+	case <-inbox.Posted():
+		out := runList(watched)
+		out["note"] = "The wait ended early because the user wrote a message, which follows."
+		return out, nil
 	case <-ctx.Done():
 	}
 	if context.Cause(ctx) == context.Canceled {

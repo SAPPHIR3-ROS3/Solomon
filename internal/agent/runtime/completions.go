@@ -61,7 +61,12 @@ func (r *Runtime) DeliverSubagentCompletions(ctx context.Context, wait bool) (bo
 	}
 	history, capabilities := r.visibleContext()
 	delivered := make([]completion, 0, len(messages))
+	var posted []runs.Message
 	for _, message := range messages {
+		if message.RequestID != "" {
+			posted = append(posted, message)
+			continue
+		}
 		done := r.completionMessage(message, history, capabilities)
 		if r.machineMode() && done.toolCallID != "" {
 			r.ciEmit(cievents.ToolResult(r.ciTurn, done.toolCallID, "orchestrate", done.payload, ""))
@@ -77,6 +82,9 @@ func (r *Runtime) DeliverSubagentCompletions(ctx context.Context, wait bool) (bo
 			s.Messages = append(s.Messages, done.message)
 		}
 	})
+	if len(posted) > 0 {
+		return true, r.deliverPostedMessages(ctx, posted)
+	}
 	return true, r.persistSession()
 }
 

@@ -88,6 +88,7 @@ type apiMessage struct {
 	Kind                string                        `json:"kind,omitempty"`
 	Reasoning           string                        `json:"reasoning,omitempty"`
 	RetainedMessages    []apiRetainedMessage          `json:"retainedMessages,omitempty"`
+	RequestID           string                        `json:"requestId,omitempty"`
 	Role                string                        `json:"role"`
 	Stats               *apiStats                     `json:"stats,omitempty"`
 	Status              string                        `json:"status,omitempty"`
@@ -152,6 +153,7 @@ type apiToolCall struct {
 	Provider         string             `json:"provider,omitempty"`
 	FastMode         *bool              `json:"fastMode,omitempty"`
 	Sync             bool               `json:"sync,omitempty"`
+	Async            bool               `json:"async,omitempty"`
 }
 
 type apiToolParameter struct {

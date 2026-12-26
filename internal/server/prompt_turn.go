@@ -60,6 +60,7 @@ func (a *chatAPI) runPromptTurn(turn promptTurn) error {
 	rt.Out = io.Discard
 	rt.EventSink = turn.sink
 	rt.Surface = turn.surface
+	run.attachRuntime(rt)
 	a.attachBrowser(run.ctx, rt, turn.projectID, chatID)
 	rt.InitMCP(run.ctx)
 

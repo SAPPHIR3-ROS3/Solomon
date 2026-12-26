@@ -159,6 +159,7 @@ func cleanLineCounts(entry *chatstore.FileChangeLedger) {
 }
 
 func (r *Runtime) saveTurnFileChanges(seq int) error {
+	seq = max(seq, r.postedMessageSeq)
 	r.recordProcessChanges(seq)
 	changed := false
 	r.mutateSession(func(s *chatstore.Session) {

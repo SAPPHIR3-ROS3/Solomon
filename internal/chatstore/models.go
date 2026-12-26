@@ -27,6 +27,7 @@ type Message struct {
 	Model               string              `json:"model,omitempty"`
 	GUIHidden           bool                `json:"gui_hidden,omitempty"`
 	CreatedAt           time.Time           `json:"created_at,omitempty"`
+	RequestID           string              `json:"request_id,omitempty"`
 	Role                string              `json:"role"`
 	Content             string              `json:"content"`
 	APIContent          string              `json:"api_content,omitempty"`
