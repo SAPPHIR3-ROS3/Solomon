@@ -70,6 +70,10 @@ func (rn *Runner) handle(ctx context.Context, req []byte) []byte {
 	return sess.handle(ctx, req)
 }
 
+func moduleConfig() wazero.ModuleConfig {
+	return wazero.NewModuleConfig().WithEnv("GODEBUG", "gcstoptheworld=1")
+}
+
 type sessionKey struct{}
 
 func (rn *Runner) Close(ctx context.Context) {
@@ -125,7 +129,7 @@ func (rn *Runner) Run(ctx context.Context, wasm []byte) (output string, err erro
 	defer sess.budget.Stop()
 	main := &instance{branch: -1, budget: sess.budget, cancel: cancel}
 	instCtx := context.WithValue(context.WithValue(runCtx, sessionKey{}, sess), instanceKey{}, main)
-	cfg := wazero.NewModuleConfig().
+	cfg := moduleConfig().
 		WithStdout(io.MultiWriter(&stdout, live)).
 		WithStderr(&stderr).
 		WithName(sess.name)

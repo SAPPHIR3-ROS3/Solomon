@@ -11,7 +11,6 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/host"
-	"github.com/tetratelabs/wazero"
 )
 
 const (
@@ -87,7 +86,7 @@ func (s *session) runBranch(ctx context.Context, index int, replay []logEntry, h
 	})
 	defer inst.budget.Stop()
 	defer s.shared.releaseAll(inst)
-	cfg := wazero.NewModuleConfig().
+	cfg := moduleConfig().
 		WithStdout(inst.stdout).
 		WithStderr(inst.stderr).
 		WithName(fmt.Sprintf("%s-fork-%d-branch-%d", s.name, s.forks, index))

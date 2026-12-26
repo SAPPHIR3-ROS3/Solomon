@@ -24,6 +24,8 @@ A script started without `run_in_background` moves to the background by itself a
 
 A script that asks for a permission is paused until the user answers, in the background as well as before it moves there, however long the user is away from the chat. Its time limit, the minute before it moves and the elapsed time shown to the agent do not advance. `activeRuns` reports `awaitingApproval`, and its `wait` does not count this time either when every run it watches is paused. With `sdk.Parallel`, the branches that need no permission continue.
 
+A script has 1 GB of memory. The sandbox runs the Go collector with `gcstoptheworld=1`: WebAssembly has one thread and no preemption, so a concurrent collection would not finish in a busy script and its garbage would fill the memory.
+
 A chat has at most four scripts and four shell processes in the background. A script that should move while four are already there keeps blocking its tool call until a place is free.
 
 Scripts end with their turn: stopping the chat, an error or the tool limit stops them too, and so do `/goto` and `/rewind`. A subagent waits for its own scripts.
@@ -80,6 +82,7 @@ Files that a process changes while a turn is running appear among the changes of
 
 - [`test/background_scripts_test.go`](../../test/background_scripts_test.go)
 - [`test/background_approval_test.go`](../../test/background_approval_test.go)
+- [`test/sandbox_memory_test.go`](../../test/sandbox_memory_test.go)
 - [`test/background_shells_test.go`](../../test/background_shells_test.go)
 - [`test/posted_messages_test.go`](../../test/posted_messages_test.go)
 - [`test/server_posted_messages_test.go`](../../test/server_posted_messages_test.go)
