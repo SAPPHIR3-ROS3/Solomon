@@ -49,5 +49,6 @@ func editorHostFromLoop(loop *Loop) editor.Host {
 		PromptPrimary:          loop.PromptPrimary,
 		PromptContinue:         loop.PromptContinue,
 		ClipboardPasteForStdin: loop.ClipboardPasteForStdin,
+		PastedMedia:            loop.PastedMedia,
 	}
 }

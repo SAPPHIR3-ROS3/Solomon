@@ -9,6 +9,12 @@ require (
 	github.com/charmbracelet/x/ansi v0.11.9
 	github.com/chzyer/readline v1.5.1
 	github.com/creack/pty v1.1.24
+	github.com/gen2brain/aac v0.2.1
+	github.com/gen2brain/demux v0.1.2
+	github.com/gen2brain/gav1d v0.4.1
+	github.com/gen2brain/h264 v0.1.3
+	github.com/gen2brain/h265 v0.3.4
+	github.com/gen2brain/vpx v0.4.1
 	github.com/godbus/dbus/v5 v5.2.4
 	github.com/gofrs/flock v0.13.1
 	github.com/gorilla/websocket v1.5.3
@@ -18,6 +24,7 @@ require (
 	github.com/ncruces/go-sqlite3 v0.37.0
 	github.com/openai/openai-go/v2 v2.7.1
 	github.com/pelletier/go-toml/v2 v2.4.3
+	github.com/pion/opus v0.2.0
 	github.com/pkoukk/tiktoken-go v0.1.8
 	github.com/rivo/uniseg v0.4.7
 	github.com/tetratelabs/wazero v1.12.0

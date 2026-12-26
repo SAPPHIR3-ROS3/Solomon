@@ -68,7 +68,7 @@ func DeleteImgTagForward(line []rune, pos int) ([]rune, int, bool) {
 }
 
 func ParseUserContentSegments(content string, imageFiles map[int]string) []UserSegment {
-	return token.ParseUserContentSegments(content, imageFiles)
+	return ParseUserMediaSegments(content, imageFiles, nil)
 }
 
 func RepairStripUserImageLiterals(content string, imageFiles map[int]string) string {

@@ -12,6 +12,8 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	sandboxworker "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/worker"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/speech"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/video"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge/tunnel"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/test/wfptest"
@@ -57,6 +59,16 @@ func TestMain(m *testing.M) {
 		sandboxworker.Main()
 		return
 	}
+	if len(os.Args) >= 2 && os.Args[1] == speech.WorkerCommand {
+		if os.Getenv(speechCrashEnv) != "" {
+			crashSpeechWorker()
+		}
+		if err := video.ServeSpeech(os.Stdin, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	// Servers started by tests, in process or as spawned solomon binaries,
 	// listen on loopback only. A wildcard listener from a freshly built
 	// executable makes Windows Firewall ask for administrator approval on
@@ -71,6 +83,9 @@ func TestMain(m *testing.M) {
 	_ = os.Setenv("XDG_DATA_HOME", dataHome)
 	if os.Getenv("SOLOMON_HOME") == "" {
 		_ = os.Setenv("SOLOMON_HOME", filepath.Join(dataHome, "solomon"))
+	}
+	if _, ok := os.LookupEnv(speech.ModelEnv); !ok {
+		_ = os.Setenv(speech.ModelEnv, filepath.Join(dataHome, "no-speech-model.bin"))
 	}
 	logging.LogInit(logging.INFO_LOG_LEVEL)
 	ctx, cancel := context.WithCancel(context.Background())

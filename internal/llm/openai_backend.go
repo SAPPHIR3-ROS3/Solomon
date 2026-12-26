@@ -14,15 +14,17 @@ import (
 type OpenAIBackend struct {
 	Client                   openai.Client
 	ReplayEncryptedReasoning bool
+	VideoInput               func(ctx context.Context, model string) (VideoInput, bool)
+	VideoKey                 string
 }
 
 func (b *OpenAIBackend) Protocol() Protocol { return ProtocolOpenAI }
 
-func (b *OpenAIBackend) buildParams(req TurnRequest) openai.ChatCompletionNewParams {
+func (b *OpenAIBackend) buildParams(req TurnRequest, videos *VideoInput) openai.ChatCompletionNewParams {
 	tools := openaiToolsFromDefs(req.Tools)
 	p := openai.ChatCompletionNewParams{
 		Model:             shared.ChatModel(req.Model),
-		Messages:          MessageParamsWithEncryptedReasoning(req.System, req.Messages, req.ImageFiles, b.ReplayEncryptedReasoning),
+		Messages:          messageParams(req.System, req.Messages, req.ImageFiles, b.ReplayEncryptedReasoning, videos),
 		Tools:             tools,
 		ParallelToolCalls: param.NewOpt(req.ParallelToolCalls),
 	}
@@ -32,7 +34,17 @@ func (b *OpenAIBackend) buildParams(req TurnRequest) openai.ChatCompletionNewPar
 }
 
 func (b *OpenAIBackend) StreamTurn(ctx context.Context, req TurnRequest, contentOut io.Writer, opts StreamOpts) (AssistantTurnResult, error) {
-	return StreamAssistantTurn(ctx, b.Client, b.buildParams(req), contentOut, opts)
+	videos := b.videoInput(ctx, req)
+	result, err := StreamAssistantTurn(ctx, b.Client, b.buildParams(req, videos), contentOut, opts)
+	if videos == nil || !videos.sent || !videoRefused(err) {
+		return result, err
+	}
+	retried, retryErr := StreamAssistantTurn(ctx, b.Client, b.buildParams(req, nil), contentOut, opts)
+	if retryErr != nil {
+		return result, err
+	}
+	b.rejectVideo(req.Model)
+	return retried, nil
 }
 
 func (b *OpenAIBackend) StreamText(ctx context.Context, req SimpleCompletionRequest, contentOut io.Writer, opts StreamOpts) (string, UsageStats, error) {

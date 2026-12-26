@@ -11,6 +11,7 @@ import (
 	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/prompt"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
@@ -88,6 +89,9 @@ func (r *Runtime) streamNestedAssistant(ctx context.Context, out io.Writer, syst
 	}
 	requestConfig := *r.Cfg
 	requestConfig.FastMode = &fastMode
+	if err := images.AwaitVideoSpeech(ctx, imageFiles, nil); err != nil {
+		return llm.AssistantTurnResult{}, nil, err
+	}
 	turnReq := llm.TurnRequest{
 		Cfg:                   &requestConfig,
 		Model:                 model,

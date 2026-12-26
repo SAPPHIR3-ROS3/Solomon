@@ -4,7 +4,7 @@ import { FileChangesCard } from "./FileChangesCard";
 import { memo, useEffect, useRef, useState } from "react";
 import type { ChatMessage, ChatToolCall } from "./chatTypes";
 import type { CheckpointMetadata, IndexedChatMessage } from "./chatViewTypes";
-import { ChatImageAttachments, CheckpointLabel, CompactionCard, InterruptedGenerationMarker } from "./ChatMessageParts";
+import { ChatAttachments, CheckpointLabel, CompactionCard, InterruptedGenerationMarker } from "./ChatMessageParts";
 import { assistantFooterMessage, groupChatTurns, isEmptyAssistantPlaceholder, parseChatBannerError, toolActivityCollapsed, toolCheckpoint } from "./chatMessageUtils";
 import { BriefThought, LiveThoughtSummary, MessageFooter, ReasoningBlock, WorkedForCounter } from "./ChatMessageFooter";
 import { isArchivedMessage } from "./archive";
@@ -324,7 +324,7 @@ function ChatMessageBody({ checkpoint, isWorking = false, message, onOpenSubagen
   return (
     <article className={"chat-message is-" + message.role}>
       {checkpoint && !(message.role === "assistant" && message.toolCalls?.length) ? <CheckpointLabel label={checkpoint.label} /> : null}
-      {message.images?.length ? <ChatImageAttachments images={message.images} /> : null}
+      {message.images?.length ? <ChatAttachments images={message.images} /> : null}
       {message.role === "assistant" && (!toolActivity?.isCollapsed || message.reasoning?.trim()) ? <ReasoningBlock isLive={isWorking && !message.content.trim() && message.thoughtFor === undefined && message.reasoningStartedAt !== undefined} isCollapsed={isReasoningCollapsed} message={message} onToggle={toggleReasoning} suppressBriefThought={suppressBriefThought} suppressThoughtFor={suppressThoughtFor} /> : null}
       {message.content.trim() || !message.toolCalls?.length ? <div className="chat-response-content" data-message-id={message.id}><MarkdownContent content={message.content} preserveLineBreaks={message.role === "user"} isStreaming={isWorking} /></div> : null}
       {message.toolCalls?.length ? (

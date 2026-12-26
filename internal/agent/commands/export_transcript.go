@@ -19,6 +19,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/video"
 )
 
 type markdownExportMeta struct {
@@ -263,6 +264,9 @@ func exportReadImageDataURI(path string) (string, error) {
 }
 
 func exportDetectImageMIME(b []byte) string {
+	if mime, ok := video.MIME(b); ok {
+		return mime
+	}
 	switch {
 	case len(b) >= 8 && bytes.Equal(b[:8], []byte{0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a}):
 		return "image/png"

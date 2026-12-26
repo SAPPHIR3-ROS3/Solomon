@@ -45,7 +45,7 @@ Built-in OpenAI function tools implemented in Go (plan and build sets), plus rou
 | `createPlan`, `editPlan`, `buildPlan`, todos | agent when `PlanningActive` (or deferred via orchestrate) |
 | `subagent` | agent (native tool_call only; not deferred / orchestrate); optional `roleProvider` + `roleModel` from `[[roles.subagent]]` |
 | `listSubAgents` | agent (lists configured subagent role pool) |
-| `shell`, `readFile`, `editFile`, `find`, `fetchWeb`, `webSearch`, `httpRequest`, `stat`, `copyFile`, `createDir`, `fileLock`, `languageServer`, skills | deferred (orchestrate / legacy XML) |
+| `shell`, `readFile`, `readVideo`, `transcribeVideo`, `editFile`, `find`, `fetchWeb`, `webSearch`, `httpRequest`, `stat`, `copyFile`, `createDir`, `fileLock`, `languageServer`, skills | deferred (orchestrate / legacy XML) |
 | `generateImage`, `listImageModels`, `cropImage` | deferred (orchestrate / legacy XML); one image per call, default model from `image_model` in config |
 | `generateVideo`, `listVideoModels` | deferred (orchestrate / legacy XML); one video per call, waits for the job, default model from `video_model` in config |
 | `createWidget`, `listWidgets` | deferred (orchestrate / legacy XML); the agent shows a widget by writing its ```` ```widget ```` block in the reply |
@@ -61,6 +61,10 @@ Built-in OpenAI function tools implemented in Go (plan and build sets), plus rou
 ### Image reads
 
 `readFile` recognizes PNG, JPEG, and WebP by their binary signatures, including files without an extension. `sdk.ReadFile(path, intent)` automatically attaches the image to the orchestrate result even when the script does not print its return value. The returned string describes the image; `sdk.ReadFileInfo` also exposes `Type`, `MIMEType`, `Width`, `Height`, and `SizeBytes`. Existing text reads and their line ranges retain their behavior. Image reads reject line ranges, malformed image headers, and files larger than 5 MiB.
+
+`sdk.ReadVideo(path, start, end, intent)` attaches JPEG contact sheets of a video, with the time printed on each frame. It reads MP4, MOV, WebM, and MKV files with H.264, HEVC, VP8, VP9, or AV1 video, without external programs. `start` and `end` are seconds; `0, 0` covers the whole video and a short range gives closer frames. `readFile` rejects videos and names this tool.
+
+`sdk.TranscribeVideo(path, start, end, intent)` returns the speech of a video with the time of each sentence. It takes the same range in seconds and covers up to 30 minutes per call; longer videos say where to continue. See [Videos](llm-layer.md#videos).
 
 Attachments bypass textual tool-output truncation and are saved as byte snapshots in the message's `tool_images` field, so replay survives source-file edits or deletion. OpenAI-compatible requests send image content in a user message after the complete batch of tool replies; Anthropic embeds image blocks inside the corresponding `tool_result`. Cursor Sub sends native MCP image content items and replays tool images as visual history messages. The selected model must support vision; Solomon does not infer model capabilities from model names.
 

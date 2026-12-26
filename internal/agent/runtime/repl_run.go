@@ -79,6 +79,7 @@ func (r *Runtime) Run(ctx context.Context) error {
 		OnUserMessage:          func(line string) error { return r.onUserMessage(ctx, line, true) },
 		TakeInputInitial:       r.takeReplInputPrefill,
 		ClipboardPasteForStdin: r.replClipboardPasteTag,
+		PastedMedia:            r.replPastedMediaTags,
 		SaveClipboardImage:     r.saveReplClipboardImageTag,
 	})
 	if errors.Is(err, slash.ErrRestartSolomon) {
@@ -125,6 +126,9 @@ func (r *Runtime) finishReplSessionLoad() {
 }
 
 func (r *Runtime) replClipboardPasteTag() (string, bool) {
+	if tags, ok := r.replClipboardFileTags(); ok {
+		return tags, true
+	}
 	tag, err := r.saveReplClipboardImageTag()
 	if err != nil {
 		if r.RL != nil {

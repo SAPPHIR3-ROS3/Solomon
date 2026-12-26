@@ -72,7 +72,8 @@
   cursor: zoom-in;
 }
 
-.composer-image-preview img {
+.composer-image-preview img,
+.composer-image-preview video {
   display: block;
   height: 100%;
   object-fit: cover;
@@ -97,4 +98,5 @@
 .composer-image-upload svg { display: block; flex: none; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .composer-image-upload:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 
-.composer-image-preview:has(.composer-file-preview) { cursor: default; }
+.composer-image-preview:has(.composer-file-preview),
+.composer-image-preview:has(video) { cursor: default; }

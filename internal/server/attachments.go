@@ -8,6 +8,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/video"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets"
 	"net/http"
 	"net/url"
@@ -18,9 +19,11 @@ import (
 	"time"
 )
 
+const imageExtension = ".png"
+
 var imageTagPattern = regexp.MustCompile(`\[img-(\d+)\]`)
 
-func (a *chatAPI) handleChatImage(w http.ResponseWriter, _ *http.Request, projectID, chatID string, seq int) {
+func (a *chatAPI) handleChatImage(w http.ResponseWriter, r *http.Request, projectID, chatID string, seq int) {
 	var filePath string
 	if sess, err := chatstore.ReadSessionView(projectID, chatID); err == nil {
 		filePath = sess.ImageFiles[seq]
@@ -29,6 +32,10 @@ func (a *chatAPI) handleChatImage(w http.ResponseWriter, _ *http.Request, projec
 	}
 	if filePath == "" || !isSafeProjectImagePath(projectID, filePath) {
 		writeAPIError(w, http.StatusNotFound, os.ErrNotExist)
+		return
+	}
+	if mime, ok := video.FileMIME(filePath); ok {
+		serveVideoFile(w, r, filePath, mime)
 		return
 	}
 	b, err := os.ReadFile(filePath)
@@ -73,7 +80,11 @@ func serveStoredVideo(w http.ResponseWriter, r *http.Request, projectID, chatID 
 		writeAPIError(w, http.StatusNotFound, err)
 		return
 	}
-	file, err := os.Open(filepath.Join(dir, name))
+	serveVideoFile(w, r, filepath.Join(dir, name), item.MIMEType)
+}
+
+func serveVideoFile(w http.ResponseWriter, r *http.Request, path, mime string) {
+	file, err := os.Open(path)
 	if err != nil {
 		writeAPIError(w, http.StatusNotFound, os.ErrNotExist)
 		return
@@ -84,7 +95,7 @@ func serveStoredVideo(w http.ResponseWriter, r *http.Request, projectID, chatID 
 		writeAPIError(w, http.StatusNotFound, os.ErrNotExist)
 		return
 	}
-	w.Header().Set("Content-Type", item.MIMEType)
+	w.Header().Set("Content-Type", mime)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "private, max-age=3600")
 	http.ServeContent(w, r, "", info.ModTime(), file)
@@ -138,7 +149,7 @@ func (a *chatAPI) attachIncomingImages(projectID string, sess *chatstore.Session
 	created := make([]string, 0, len(incoming))
 	cleanup := func() {
 		for _, path := range created {
-			_ = os.Remove(path)
+			_ = chatstore.RemoveImageFile(path)
 		}
 	}
 	nextSeq := sess.ImageSeq
@@ -154,18 +165,25 @@ func (a *chatAPI) attachIncomingImages(projectID string, sess *chatstore.Session
 			cleanup()
 			return content, err
 		}
-		if _, ok := images.MIMEForBinary(data); !ok {
+		extension, err := attachmentExtension(data)
+		if err != nil {
 			cleanup()
-			return content, errors.New("unsupported image attachment")
+			return content, err
 		}
 		seq := nextSeq
 		nextSeq++
-		filePath, err := writeIncomingImage(projectID, sess.ID, seq, data)
+		filePath, err := writeIncomingImage(projectID, sess.ID, seq, data, extension)
 		if err != nil {
 			cleanup()
 			return content, err
 		}
 		created = append(created, filePath)
+		if extension != imageExtension {
+			if _, err := video.Probe(filePath); err != nil {
+				cleanup()
+				return content, fmt.Errorf("video attachment %s: %w", filepath.Base(incomingImage.Name), err)
+			}
+		}
 		addedFiles[seq] = filePath
 		if incomingImage.Tag != "" {
 			if !strings.Contains(nextContent, incomingImage.Tag) {
@@ -190,13 +208,28 @@ func (a *chatAPI) attachIncomingImages(projectID string, sess *chatstore.Session
 	return nextContent, nil
 }
 
-func writeIncomingImage(projectID, chatID string, seq int, data []byte) (string, error) {
+func attachmentExtension(data []byte) (string, error) {
+	if _, ok := images.MIMEForBinary(data); ok {
+		return imageExtension, nil
+	}
+	mime, ok := video.MIME(data)
+	if !ok {
+		return "", errors.New("unsupported image or video attachment")
+	}
+	if len(data) > video.MaxBytes {
+		return "", errors.New("a video attachment must be at most 64 MiB")
+	}
+	return video.Extension(mime), nil
+}
+
+func writeIncomingImage(projectID, chatID string, seq int, data []byte, extension string) (string, error) {
 	stamp := time.Now().UTC()
 	for attempt := 0; attempt < 1000; attempt++ {
 		filePath, err := paths.ImagePath(projectID, chatID, seq, stamp)
 		if err != nil {
 			return "", err
 		}
+		filePath = strings.TrimSuffix(filePath, imageExtension) + extension
 		if err := os.MkdirAll(filepath.Dir(filePath), 0o700); err != nil {
 			return "", err
 		}
@@ -240,7 +273,7 @@ func restoreAttachedImages(sess *chatstore.Session, previous map[int]string, pre
 	}
 	for seq, filePath := range sess.ImageFiles {
 		if previous[seq] != filePath {
-			_ = os.Remove(filePath)
+			_ = chatstore.RemoveImageFile(filePath)
 		}
 	}
 	sess.ImageFiles = cloneImageFiles(previous)

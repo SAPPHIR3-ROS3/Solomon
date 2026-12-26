@@ -239,6 +239,8 @@ When the user sends a message, bare visible labels with a valid ImageFiles entry
 
 You receive image bytes in a user turn only when that attach succeeded. The same visible label appearing in assistant text, tool output, plans, quoted code, or summaries is UI or documentation—not a missing upload. Do not ask the user to re-send an image unless their current turn clearly needs a screenshot and you received no vision content.
 
+A video attached from the composer uses the same labels. Models that accept video receive the file; the others receive contact sheets of its frames, with the time printed on each frame. Every model also receives the path of the video and a transcript of its speech, or a note that there is none.
+
 Planning is session state, not a separate input mode; image paste and attachments remain available while a plan is active. Apply the rules above when reading markers in transcript history.`)
 }
 

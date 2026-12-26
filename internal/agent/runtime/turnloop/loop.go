@@ -71,6 +71,17 @@ func Run(ctx context.Context, h Host) error {
 		printTurnUsage(h, out, usageSys, usageMsgs, usageTurns, usageContextEstimate)
 		usageTurns = nil
 	}
+	interrupted := func(err error) bool {
+		if !interruptedDuringGeneration(ctx, runCtx, err, stopErr) {
+			return false
+		}
+		flushUsageStats()
+		logging.Log(logging.INFO_LOG_LEVEL, h.GenerationStoppedMessage())
+		if !h.MachineMode() {
+			h.ShowGenerationStopped(out)
+		}
+		return true
+	}
 	turnSeparatorPending := !h.MachineMode()
 	consecutiveProxyCorrections := 0
 	compileRetryState := CompileRetryState{}
@@ -105,6 +116,12 @@ func Run(ctx context.Context, h Host) error {
 			}
 			return nil
 		}
+		if err := awaitVideoSpeech(runCtx, h, out); err != nil {
+			if interrupted(err) {
+				return nil
+			}
+			return err
+		}
 		msgs, imageFiles := h.SessionMessagesSnapshot()
 		var contextEstimate int64
 		if cursorSub {
@@ -112,12 +129,7 @@ func Run(ctx context.Context, h Host) error {
 		}
 		compacted, err := compactBeforeRequest(runCtx, h, msgs, contextEstimate)
 		if err != nil {
-			if interruptedDuringGeneration(ctx, runCtx, err, stopErr) {
-				flushUsageStats()
-				logging.Log(logging.INFO_LOG_LEVEL, h.GenerationStoppedMessage())
-				if !h.MachineMode() {
-					h.ShowGenerationStopped(out)
-				}
+			if interrupted(err) {
 				return nil
 			}
 			flushUsageStats()
@@ -226,12 +238,7 @@ func Run(ctx context.Context, h Host) error {
 			err = fmt.Errorf("provider %s, model %s returned an empty response (finish reason %q): no assistant text or tool calls were received", provider, turnReq.Model, turn.FinishReason)
 		}
 		if err != nil || runCtx.Err() != nil {
-			if interruptedDuringGeneration(ctx, runCtx, err, stopErr) {
-				flushUsageStats()
-				logging.Log(logging.INFO_LOG_LEVEL, h.GenerationStoppedMessage())
-				if !h.MachineMode() {
-					h.ShowGenerationStopped(out)
-				}
+			if interrupted(err) {
 				return nil
 			}
 			if h.IsMalformedLegacyToolErr(err) {

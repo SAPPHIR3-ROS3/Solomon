@@ -29,13 +29,13 @@ export function MessageQueue({ messages, onRemove, onSendNow }: MessageQueueProp
       <ul aria-label="Queued messages" aria-live="polite" className="chat-pending-messages">
         {messages.map((message, index) => {
           const firstLine = message.content.trimStart().split(/[\r\n]/, 1)[0].trimEnd();
-          const images = (message.images ?? []).filter((image) => image.kind !== "file" && image.kind !== "video");
+          const images = (message.images ?? []).filter((image) => image.kind !== "file");
           const attachments = [...(message.images ?? []).map((image) => image.tag || image.name), ...(message.clips ?? []).map(() => "Terminal output")];
           const extraTags = firstLine ? images.flatMap(({ tag }) => tag && !firstLine.includes(tag) ? [tag] : []) : [];
           return (
             <li className="chat-pending-row" key={message.id}>
               <div className="chat-pending-content">
-                {images.length > 0 ? <ChatImageAttachments fit images={images} /> : null}
+                {images.length > 0 ? <ChatImageAttachments fit images={images} includeVideos /> : null}
                 <div className="chat-pending-preview">{renderPreview(firstLine || attachments.join(", ") || "Queued message")}</div>
                 {extraTags.length > 0 ? <div className="chat-pending-preview">{renderPreview(extraTags.join(" "))}</div> : null}
               </div>

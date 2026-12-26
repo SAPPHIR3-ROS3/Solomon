@@ -27,8 +27,12 @@ export function InterruptedGenerationMarker() {
   );
 }
 
-export function ChatImageAttachments({ fit = false, images: attachments }: { fit?: boolean; images: ChatImage[] }) {
- const images = attachments.filter(image => image.kind !== "file" && image.kind !== "video");
+export function ChatAttachments({ images }: { images: ChatImage[] }) {
+  return images.some(image => image.kind !== "file") ? <ChatImageAttachments images={images} includeVideos /> : null;
+}
+
+export function ChatImageAttachments({ fit = false, images: attachments, includeVideos = false }: { fit?: boolean; images: ChatImage[]; includeVideos?: boolean }) {
+  const images = attachments.filter(image => image.kind !== "file" && (includeVideos || image.kind !== "video"));
   const [selectedImageIndex, setSelectedImageIndex] = useState<number | null>(null);
   const selectedImage = selectedImageIndex === null ? undefined : images[selectedImageIndex];
   const stripRef = useRef<HTMLDivElement>(null);
@@ -55,6 +59,7 @@ export function ChatImageAttachments({ fit = false, images: attachments }: { fit
         });
         return;
       }
+      if (event.target instanceof HTMLVideoElement) return;
       event.preventDefault();
       event.stopPropagation();
     };
@@ -81,7 +86,7 @@ export function ChatImageAttachments({ fit = false, images: attachments }: { fit
       <div aria-label="Attached images" className={`composer-image-previews chat-message-images${fit ? " is-fit" : ""}`} ref={stripRef}>
         {images.slice(0, shownCount).map((image, index) => (
           <figure
-            className="composer-image-preview"
+            className={`composer-image-preview${image.kind === "video" ? " is-video" : ""}`}
             key={`${image.name}-${index}`}
             onClick={() => setSelectedImageIndex(index)}
             onKeyDown={(event) => {
@@ -93,7 +98,7 @@ export function ChatImageAttachments({ fit = false, images: attachments }: { fit
             role="button"
             tabIndex={0}
           >
-            <img alt={`Open preview of ${image.name}`} src={image.url} />
+            {image.kind === "video" ? <video aria-label={`Open preview of ${image.name}`} muted playsInline preload="metadata" src={image.url} tabIndex={-1} /> : <img alt={`Open preview of ${image.name}`} src={image.url} />}
           </figure>
         ))}
         {hiddenCount > 0 ? (
@@ -118,7 +123,9 @@ export function ChatImageAttachments({ fit = false, images: attachments }: { fit
             </button>
           ) : null}
           <div className="composer-image-lightbox-stage">
-            <img onClick={keepImagePreviewOpen} alt={selectedImage.name} className="composer-image-lightbox-image" src={selectedImage.url} />
+            {selectedImage.kind === "video"
+              ? <video aria-label={selectedImage.name} autoPlay className="composer-image-lightbox-image" controls key={selectedImage.url} onClick={(event) => event.stopPropagation()} playsInline src={selectedImage.url} />
+              : <img onClick={keepImagePreviewOpen} alt={selectedImage.name} className="composer-image-lightbox-image" src={selectedImage.url} />}
           </div>
           {images.length > 1 ? (
             <button aria-label="Next image" className="composer-image-lightbox-nav is-next" onClick={(event) => { event.stopPropagation(); moveSelectedImage(1); }} type="button">
@@ -205,7 +212,7 @@ export const CompactionCard = memo(function CompactionCard({ message }: { messag
                 {retainedMessages.map((retainedMessage, index) => (
                   <div className={`chat-retained-message is-${retainedMessage.role}`} key={`${retainedMessage.role}-${index}`}>
                     <div className="chat-retained-content">
-                      {retainedMessage.images?.length ? <ChatImageAttachments images={retainedMessage.images} /> : null}
+                      {retainedMessage.images?.length ? <ChatAttachments images={retainedMessage.images} /> : null}
                       <MarkdownContent content={retainedMessage.content} preserveLineBreaks={retainedMessage.role === "user"} />
                     </div>
                   </div>

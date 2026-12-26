@@ -195,7 +195,10 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/integrations/claude/` | Official Claude SDK sidecar process and CLI login | [LLM layer](llm-layer.md) |
 | `internal/integrations/cursor/` | Sidecar install paths, process manager, embed | [Cursor integration](cursor-integration.md) |
 | `internal/integrations/cursor/agent/` | Cursor Agent SDK runtime wrapper (Go) | [Cursor integration](cursor-integration.md) |
+| `internal/speech/` | Speech model download, transcription queue and `speech-worker` process | [LLM layer](llm-layer.md#videos) |
 | `internal/updater/` | GitHub release check, install, restart | [Supporting packages](supporting-packages.md) |
+| `internal/video/` | Video reading: frames, sound peaks, contact sheets and transcripts | [LLM layer](llm-layer.md#videos) |
+| `internal/whisper/` | Whisper speech recognition in Go, with AVX2 and NEON assembly | [LLM layer](llm-layer.md#videos) |
 | `integrations/claude/` | Node.js sidecar for the official Claude Agent SDK (not Go) | [LLM layer](llm-layer.md) |
 | `integrations/cursor/` | Node.js OpenAI-compatible proxy (not Go) | [Cursor integration](cursor-integration.md) |
 | `test/` | Integration and unit tests (package `test`) | [Testing](../development/testing.md) |
@@ -334,6 +337,7 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/sandbox/worker/` | Feature |
 | `internal/skills/` | Feature |
 | `internal/sourcebuild/` | Support |
+| `internal/speech/` | Feature |
 | `internal/systemlanguage/` | Support |
 | `internal/termcolor/` | Support |
 | `internal/title/` | Support |
@@ -348,6 +352,8 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/tooling/` | Feature |
 | `internal/tooloutput/` | Feature |
 | `internal/updater/` | Integration |
+| `internal/video/` | Feature |
+| `internal/whisper/` | Feature |
 | `integrations/claude/` | Integration |
 | `integrations/cursor/` | Integration |
 | `test/` | Integration |

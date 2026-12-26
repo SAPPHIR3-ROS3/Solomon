@@ -103,6 +103,7 @@ func (h turnHost) ReadBtwInput(out io.Writer, userPrefix, initial string) (strin
 		PromptPrimary:          func() string { return userPrefix + termcolor.WrapUserReadline("You: ") },
 		PromptContinue:         func() string { return userPrefix + termcolor.WrapUserReadline(".... ") },
 		ClipboardPasteForStdin: h.Runtime.replClipboardPasteTag,
+		PastedMedia:            h.Runtime.replPastedMediaTags,
 	}, editor.NewHistory(), initial)
 }
 func (h turnHost) NoteTurnUsage(usage llm.UsageStats) { h.Runtime.noteUsage(usage, true) }

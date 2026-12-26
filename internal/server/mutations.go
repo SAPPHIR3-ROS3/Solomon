@@ -189,7 +189,7 @@ func (a *chatAPI) handleDeleteChat(w http.ResponseWriter, _ *http.Request, proje
 	}
 	for _, filePath := range sess.ImageFiles {
 		if isSafeProjectImagePath(projectID, filePath) {
-			_ = os.Remove(filePath)
+			_ = chatstore.RemoveImageFile(filePath)
 		}
 	}
 	if err := widgets.RemoveChat(projectID, chatID); err != nil {

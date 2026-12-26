@@ -7,7 +7,7 @@ import (
 )
 
 func CountTurnPrompt(req TurnRequest) int64 {
-	msgs := MessageParams(req.System, req.Messages, req.ImageFiles)
+	msgs := messageParams(req.System, req.Messages, req.ImageFiles, true, &VideoInput{countOnly: true})
 	tools := openaiToolsFromDefs(req.Tools)
 	model := strings.TrimSpace(req.Model)
 	if model == "" {

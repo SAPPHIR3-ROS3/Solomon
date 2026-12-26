@@ -16,6 +16,12 @@ func (e *multilineEditor) insertPaste(s string) {
 		}
 		return
 	}
+	if e.host.PastedMedia != nil {
+		if tags, ok := e.host.PastedMedia(s); ok {
+			e.insertString(tags)
+			return
+		}
+	}
 	s = strings.ReplaceAll(s, "\r\n", "\n")
 	s = strings.ReplaceAll(s, "\r", "\n")
 	e.insertString(s)

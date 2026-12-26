@@ -6,6 +6,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/video"
 	"net/url"
 	"path/filepath"
 	"strconv"
@@ -274,7 +275,9 @@ func displayContentAndImages(projectID, ownerID, content string, imageFiles map[
 			if name == "." || name == string(filepath.Separator) {
 				name = fmt.Sprintf("image-%d", seq)
 			}
+			mime, _ := video.FileMIME(filePath)
 			imageValues = append(imageValues, apiImage{
+				MIME: mime,
 				Name: name,
 				URL:  fmt.Sprintf("%s/%s/chats/%s/images/%d", chatAPIPath, url.PathEscape(projectID), url.PathEscape(ownerID), seq),
 			})

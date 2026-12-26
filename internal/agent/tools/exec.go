@@ -95,7 +95,7 @@ func isInternalToolName(name string) bool {
 	switch name {
 	case "docsRetrieval", "readChat", "searchCompaction", "listChats", "searchChats", "queryChats", "chatStats",
 		"createPlan", "editPlan", "buildPlan", "addTodo", "todoList", "checkTodo", "removeTodo", "checkPlan", "deletePlan",
-		"shell", "readFile", "readBigMedia", "generateImage", "listImageModels", "generateVideo", "listVideoModels", "cropImage", "createWidget", "listWidgets", "exportMedia", "analyzePDFFast", "analyzePDFFull", "readPDFPage", "readPDFPages", "searchInPDF", "extractPDFImages", "annotatePDF", "editPDFPages", "mergePDFs", "deletePDFPages", "editFile", "find", "listDir", "tree", "subagent", "fetchWeb", "webSearch",
+		"shell", "readFile", "readBigMedia", "readVideo", "transcribeVideo", "generateImage", "listImageModels", "generateVideo", "listVideoModels", "cropImage", "createWidget", "listWidgets", "exportMedia", "analyzePDFFast", "analyzePDFFull", "readPDFPage", "readPDFPages", "searchInPDF", "extractPDFImages", "annotatePDF", "editPDFPages", "mergePDFs", "deletePDFPages", "editFile", "find", "listDir", "tree", "subagent", "fetchWeb", "webSearch",
 		"deepResearch", "researchStatus", "cloakBrowser", "httpRequest", "stat", "copyFile", "createDir", "languageServer", "fileLock",
 		"searchTools", "orchestrate", "settings", "customizeUI", "switchMode", "listSubAgents", "activeRuns", "runLogs":
 		return true
@@ -212,6 +212,10 @@ func dispatchInternal(ctx context.Context, env *Env, mode string, inv tooling.In
 		return execExtractPDFImages(ctx, env, inv.Args)
 	case "searchInPDF":
 		return execSearchInPDF(ctx, env, inv.Args)
+	case "readVideo":
+		return execReadVideo(ctx, env, inv.Args)
+	case "transcribeVideo":
+		return execTranscribeVideo(ctx, env, inv.Args)
 	case "readBigMedia":
 		return execReadBigMedia(ctx, env, inv.Args)
 	case "generateImage":

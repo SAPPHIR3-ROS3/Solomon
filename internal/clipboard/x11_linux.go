@@ -310,7 +310,7 @@ func (x *xClipboard) readIncremental(valueType uint32, valueFormat byte, propert
 	}
 }
 
-func readXImage(ctx context.Context, probe bool) ([]byte, error) {
+func readX11(ctx context.Context, mimes []string, probe bool) ([]byte, error) {
 	client, err := connectXClipboard(ctx)
 	if err != nil {
 		return nil, err
@@ -348,7 +348,7 @@ func readXImage(ctx context.Context, probe bool) ([]byte, error) {
 			return nil, err
 		}
 	}
-	for _, mime := range clipboardImageMIMEs {
+	for _, mime := range mimes {
 		target, err := client.atom(mime, true)
 		if err != nil {
 			return nil, err

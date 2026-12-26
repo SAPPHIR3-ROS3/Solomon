@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -74,20 +73,11 @@ func Start(ctx context.Context) (*Client, error) {
 	return c, nil
 }
 
-// workerExecutablePath prefers the launch path over os.Executable. On Linux,
-// os.Executable can point into an updater's temporary backup after an in-place
-// replacement; that path disappears when the updater cleans up its transaction.
 func workerExecutablePath() (string, error) {
 	if raceEnabled() {
 		return uninstrumentedWorkerPath()
 	}
-	if argv0 := strings.TrimSpace(os.Args[0]); argv0 != "" {
-		if path, err := exec.LookPath(argv0); err == nil {
-			path, err = filepath.Abs(path)
-			return childproc.Readable(path), err
-		}
-	}
-	return childproc.Executable()
+	return childproc.Self()
 }
 
 func (c *Client) pingIfIdle(ctx context.Context) (bool, error) {

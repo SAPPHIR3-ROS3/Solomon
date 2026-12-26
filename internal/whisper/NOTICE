@@ -1,0 +1,3 @@
+The speech engine in this directory follows whisper.cpp (https://github.com/ggml-org/whisper.cpp),
+rewritten in Go: model format, spectrogram, transformer and decoding rules.
+The model it reads is OpenAI Whisper (https://github.com/openai/whisper), MIT License, Copyright (c) 2022 OpenAI.

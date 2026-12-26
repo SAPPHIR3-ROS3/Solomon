@@ -231,6 +231,10 @@ func MessageParams(system string, msgs []chatstore.Message, imageFiles map[int]s
 }
 
 func MessageParamsWithEncryptedReasoning(system string, msgs []chatstore.Message, imageFiles map[int]string, includeEncryptedReasoning bool) []openai.ChatCompletionMessageParamUnion {
+	return messageParams(system, msgs, imageFiles, includeEncryptedReasoning, nil)
+}
+
+func messageParams(system string, msgs []chatstore.Message, imageFiles map[int]string, includeEncryptedReasoning bool, videos *VideoInput) []openai.ChatCompletionMessageParamUnion {
 	msgs = MessagesForAPI(msgs)
 	out := []openai.ChatCompletionMessageParamUnion{openai.SystemMessage(system)}
 	var pendingImages []openai.ChatCompletionContentPartUnionParam
@@ -288,7 +292,7 @@ func MessageParamsWithEncryptedReasoning(system string, msgs []chatstore.Message
 				content = m.APIContent
 			}
 			content = chatstore.StripUnresolvedImgPlaceholders(content, imageFiles)
-			parts := BuildUserContentParts(content, imageFiles)
+			parts := userContentParts(content, imageFiles, videos)
 			parts = append(parts, toolImageContentParts(m.ToolImages)...)
 			if len(parts) == 0 {
 				out = append(out, openai.UserMessage(""))
@@ -326,8 +330,12 @@ func toolImageContentParts(attachments []images.Attachment) []openai.ChatComplet
 }
 
 func BuildUserContentParts(content string, imageFiles map[int]string) []openai.ChatCompletionContentPartUnionParam {
+	return userContentParts(content, imageFiles, nil)
+}
+
+func userContentParts(content string, imageFiles map[int]string, videos *VideoInput) []openai.ChatCompletionContentPartUnionParam {
 	content = chatstore.StripUnresolvedImgPlaceholders(content, imageFiles)
-	segs := images.ParseUserContentSegments(content, imageFiles)
+	segs := images.ParseUserMediaSegments(content, imageFiles, videos.accepts)
 	if len(segs) == 0 {
 		return []openai.ChatCompletionContentPartUnionParam{openai.TextContentPart("")}
 	}
@@ -338,6 +346,11 @@ func BuildUserContentParts(content string, imageFiles map[int]string) []openai.C
 		}
 		if seg.ImagePath != "" {
 			if part := imageContentPartFromFile(seg.ImagePath); part != nil {
+				parts = append(parts, *part)
+			}
+		}
+		if seg.VideoPath != "" {
+			if part := videos.part(seg.VideoPath); part != nil {
 				parts = append(parts, *part)
 			}
 		}

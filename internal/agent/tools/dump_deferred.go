@@ -30,6 +30,8 @@ func BuildDeferredToolDump() (string, error) {
 	b.addBlock("extractPDFImages", extractPDFImagesDescription, "ExtractPDFImages(path, outputDir string, firstPage, lastPage int, intent string) (PDFImageResult, error)")
 	b.addBlock("searchInPDF", searchInPDFDescription, "SearchInPDF(path, query string, limit int, fuzzy bool, intent string) (json.RawMessage, error)")
 	b.addBlock("readBigMedia", readBigMediaDescription, "ReadBigMedia(path, intent string) (ReadResult, error)")
+	b.addBlock("readVideo", readVideoDescription, "ReadVideo(path string, start, end float64, intent string) (ReadResult, error)")
+	b.addBlock("transcribeVideo", transcribeVideoDescription, "TranscribeVideo(path string, start, end float64, intent string) (string, error)")
 	b.addBlock("generateImage", generateImageDescription, "GenerateImage(req ImageRequest, intent string) (ImageResult, error)")
 	b.addBlock("cropImage", cropImageDescription, "CropImage(req CropRequest, intent string) (CropResult, error)")
 	b.addBlock("createWidget", createWidgetDescription, "CreateWidget(req WidgetRequest, intent string) (Widget, error)")

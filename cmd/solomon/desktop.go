@@ -13,6 +13,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/speech"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 )
 
@@ -109,7 +110,7 @@ func desktopSetupRequired(args []string) bool {
 		return true
 	}
 	switch args[1] {
-	case "version", "server", "sandbox-worker", "desktop", "nightly":
+	case "version", "server", "sandbox-worker", speech.WorkerCommand, "desktop", "nightly":
 		return false
 	default:
 		return true

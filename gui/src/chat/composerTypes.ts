@@ -1,7 +1,7 @@
 import type { ImageEditState } from "../home/imageEdit";
 
 export type ComposerImageAttachment = {
-  kind?: "image" | "file";
+  kind?: "image" | "video" | "file";
   blob?: Blob;
   hidePreview?: boolean;
   editState?: ImageEditState;

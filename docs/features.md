@@ -128,9 +128,13 @@ Install skills with `/add` (skills.sh URL, `npx skills add …`, or local `SKILL
 
 `/reasoning` sets main-chat effort (`none|low|med|medium|high|xhigh|max`; `xhigh` is shown as **Extra high**); `/thinking` toggles streamed reasoning preview (dim) and tool echo styling. Use `/reasoning subagent` to show the subagent default, `/reasoning subagent high` to save a level, and `/reasoning subagent reset` to restore the built-in default (`none`). An explicit `reasoningEffort` on a tool call takes precedence. Extended thinking blocks on Anthropic are **(in the future)** in [TODO.md](../TODO.md). Codex and Claude Code expose comparable effort controls.
 
+### Video attachments
+
+The web and desktop composers accept MP4, MOV, WebM and MKV videos (H.264, HEVC, VP8, VP9 or AV1) up to 64 MiB, in the same way as images. Models with video input receive the file. The others receive contact sheets of frames chosen at regular intervals, at sudden sounds and at scene changes, each labelled with its time. The agent can also open project videos with `sdk.ReadVideo`. Decoding is built into Solomon and needs no external program. Every model also receives the speech as text. It is transcribed on your computer before the first reply, in any language Whisper knows, after a one-time 60 MB model download; expect some wrong words. See [LLM layer](architecture/llm-layer.md#videos).
+
 ### Clipboard images in the REPL
 
-Ctrl+V in the raw-mode REPL editor pastes a clipboard image into the session as `[img-n]` plus an on-disk PNG under the chat images directory, sent to vision-capable models. `/cleansessioncache` drops broken pasted PNG paths and strips orphaned `[img-*]` tokens from the transcript. Codex and Claude Code accept image inputs; macOS `Cmd+V` for images only is **(in the future)**. REPL: [Runtime — REPL flow](architecture/runtime-repl.md#repl-flow).
+Files copied in the file manager are attached with Ctrl+V, and images or videos dropped on the terminal become attachments. Ctrl+V in the raw-mode REPL editor also pastes a clipboard image into the session as `[img-n]` plus an on-disk PNG under the chat images directory, sent to vision-capable models. `/cleansessioncache` drops broken pasted PNG paths and strips orphaned `[img-*]` tokens from the transcript. Codex and Claude Code accept image inputs; macOS `Cmd+V` for images only is **(in the future)**. REPL: [Runtime — REPL flow](architecture/runtime-repl.md#repl-flow).
 
 ### @ file and folder mentions in the REPL
 

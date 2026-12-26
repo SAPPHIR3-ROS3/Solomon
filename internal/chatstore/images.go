@@ -10,13 +10,23 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/video"
 )
 
 var imgLiteralBracketRegexp = regexp.MustCompile(`\[img-[^\]]*\]?`)
 
+var videoExtensions = map[string]bool{".mp4": true, ".mov": true, ".webm": true, ".mkv": true}
+
 var quotedImgLiteralRegexp = regexp.MustCompile("`\\[img-[^\\]`]*\\]`")
 
 var summaryImgWorkflowLineRegexp = regexp.MustCompile(`(?i)(tag immagine|\[img-|imageplaceholder|jumpleftoverimgtag|paste.*immag|placeholder.*immag)`)
+
+func RemoveImageFile(path string) error {
+	if err := video.RemoveSheets(path); err != nil {
+		return err
+	}
+	return os.Remove(path)
+}
 
 func StripUnresolvedImgPlaceholders(content string, imageFiles map[int]string) string {
 	return images.RepairStripUserImageLiterals(content, imageFiles)
@@ -34,7 +44,7 @@ func RemoveBrokenSessionImageFiles(s *Session) int {
 		delete(s.ImageFiles, seq)
 		p := strings.TrimSpace(path)
 		if p != "" {
-			if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
+			if err := RemoveImageFile(p); err != nil && !os.IsNotExist(err) {
 				logging.Log(logging.WARNING_LOG_LEVEL, "remove broken session image file failed", logging.LogOptions{Params: map[string]any{"path": p, "err": err.Error()}})
 			}
 		}
@@ -246,18 +256,19 @@ func MigrateImagePathsAfterChatRename(projectHex string, s *Session, oldChatID, 
 	if err != nil {
 		return err
 	}
-	expectedOldBase := func(seq int) string {
-		return fmt.Sprintf("%s.%d.png", oldChatID, seq)
-	}
-	newPathFor := func(seq int) string {
-		return filepath.Join(imgDir, fmt.Sprintf("%s.%d.png", newChatID, seq))
+	pathFor := func(chatID string, seq int, stored string) string {
+		extension := ".png"
+		if videoExtensions[filepath.Ext(stored)] {
+			extension = filepath.Ext(stored)
+		}
+		return filepath.Join(imgDir, fmt.Sprintf("%s.%d%s", chatID, seq, extension))
 	}
 	for seq, stored := range s.ImageFiles {
 		stored = strings.TrimSpace(stored)
 		if stored == "" {
 			continue
 		}
-		oldCanon := filepath.Join(imgDir, expectedOldBase(seq))
+		oldCanon := pathFor(oldChatID, seq, stored)
 		source := stored
 		if _, err := os.Stat(source); err != nil {
 			if _, err2 := os.Stat(oldCanon); err2 != nil {
@@ -265,9 +276,9 @@ func MigrateImagePathsAfterChatRename(projectHex string, s *Session, oldChatID, 
 			}
 			source = oldCanon
 		}
-		dest := newPathFor(seq)
+		dest := pathFor(newChatID, seq, stored)
 		if source != dest {
-			if err := os.Rename(source, dest); err != nil {
+			if err := video.Move(source, dest); err != nil {
 				err = fmt.Errorf("rename pasted image seq %d: %w", seq, err)
 				logging.Log(logging.WARNING_LOG_LEVEL, "migrate session image rename failed", logging.LogOptions{Params: map[string]any{"seq": seq, "source": source, "dest": dest, "err": err.Error()}})
 				return err
@@ -305,7 +316,7 @@ func PruneUnreferencedSessionImages(s *Session) {
 		}
 		delete(s.ImageFiles, seq)
 		if path != "" {
-			if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			if err := RemoveImageFile(path); err != nil && !os.IsNotExist(err) {
 				logging.Log(logging.WARNING_LOG_LEVEL, "prune unreferenced session image failed", logging.LogOptions{Params: map[string]any{"path": path, "seq": seq, "err": err.Error()}})
 			}
 		}

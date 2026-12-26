@@ -1,6 +1,6 @@
 import { ChatAttachment } from "../chat/references";
 import { NewProjectDialog } from "../projects/NewProjectDialog";
-import { attachmentKind, normalizeAttachment, readNativeAttachments } from "./attachments";
+import { attachmentKind, attachmentLimitError, normalizeAttachment, readNativeAttachments } from "./attachments";
 import { reportGUIError } from "../diagnostics";
 import { useTextHistory } from "./useTextHistory";
 import { overlayTags, insertImageTags, removeImageTag, jumpAcrossImageTag, imageAtCursor, snapSelectionOutsideImageTag, positionImageTags, pickerPositionFor, resizeInput, type ImageTagPosition } from "./atMention/helpers";
@@ -38,6 +38,8 @@ type InputSuggestion = ProjectAtMentionSuggestion & { description?: string };
 const emptySuggestions: InputSuggestion[] = [];
 const nativeFieldSizing = typeof CSS !== "undefined" && CSS.supports("field-sizing", "content");
 
+const opensPreview = (image: ComposerImageAttachment) => image.kind !== "file" && image.kind !== "video";
+
 export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips = [], images = [], onChange, onClipsChange, onImagesChange, onKeyDown, placeholder, projectID, value }: AtMentionInputProps) {
   const pickerID = useId();
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -62,7 +64,7 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
   const contextRef = useRef<SuggestionContext | null>(null);
   const selectedImage = images.find((image) => image.id === selectedImageID);
   const previewAttachments = images.filter(image => !image.hidePreview);
-  const previewImages = previewAttachments.filter(image => image.kind !== "file");
+  const previewImages = previewAttachments.filter(opensPreview);
   const selectedImageIndex = previewImages.findIndex((image) => image.id === selectedImageID);
   const hasTags = images.length > 0 || clips.length > 0;
   const reposition = useEffectEvent(() => {
@@ -241,12 +243,13 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
   function attachImages(files: File[], clipboard = false) {
     files = files.map(normalizeAttachment);
     if (!files.length || !onImagesChange) return;
-    if (files.some(file => file.size > 5 * 1024 * 1024) || [...images.map(image => image.blob?.size ?? 0), ...files.map(file => file.size)].reduce((sum, size) => sum + size, 0) > 20 * 1024 * 1024) { notifyError("Attachments must be at most 5 MiB each and 20 MiB in total"); return; }
+    const limitError = attachmentLimitError([...images.map(image => ({ kind: image.kind ?? "image", size: image.blob?.size ?? 0 })), ...files.map(file => ({ kind: attachmentKind(file), size: file.size }))]);
+    if (limitError) { notifyError(limitError); return; }
     const pasted = files.map((file) => {
       const id = nextImageIDRef.current++;
       const kind = attachmentKind(file);
       const isChat = file instanceof ChatAttachment;
-      return { blob: file, hidePreview: isChat, kind, id, name: file.name || `image-${id}.png`, tag: clipboard && kind === "image" ? `[img-${id}]` : `[${kind === "image" ? "img" : isChat ? "chat" : "file"}-${id}: ${(file.name || `image-${id}.png`).replace(/[\[\]\r\n]/g, "_")}]`, url: URL.createObjectURL(file) };
+      return { blob: file, hidePreview: isChat, kind, id, name: file.name || `image-${id}.png`, tag: clipboard && kind === "image" ? `[img-${id}]` : `[${kind !== "file" ? "img" : isChat ? "chat" : "file"}-${id}: ${(file.name || `image-${id}.png`).replace(/[\[\]\r\n]/g, "_")}]`, url: URL.createObjectURL(file) };
     });
     if (!pasted.length) return;
     const input = inputRef.current;
@@ -303,17 +306,17 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
             <figure
               className="composer-image-preview"
               key={image.id}
-              onClick={() => { if (image.kind !== "file") setSelectedImageID(image.id); }}
+              onClick={() => { if (opensPreview(image)) setSelectedImageID(image.id); }}
               onKeyDown={(event) => {
-                if (image.kind !== "file" && (event.key === "Enter" || event.key === " ")) {
+                if (opensPreview(image) && (event.key === "Enter" || event.key === " ")) {
                   event.preventDefault();
                   setSelectedImageID(image.id);
                 }
               }}
-              role={image.kind === "file" ? "group" : "button"}
-              tabIndex={image.kind === "file" ? undefined : 0}
+              role={opensPreview(image) ? "button" : "group"}
+              tabIndex={opensPreview(image) ? 0 : undefined}
             >
-              {image.kind === "file" ? <span className="composer-file-preview" title={image.name}>{image.name}</span> : <img alt={`Open preview of ${image.name}`} onError={() => refreshImageSource(image)} src={image.url} />}
+              {image.kind === "file" ? <span className="composer-file-preview" title={image.name}>{image.name}</span> : image.kind === "video" ? <video aria-label={`Video ${image.name}`} muted playsInline preload="metadata" src={image.url} title={image.name} /> : <img alt={`Open preview of ${image.name}`} onError={() => refreshImageSource(image)} src={image.url} />}
               <button
                 aria-label={`Remove ${image.name}`}
                 className="composer-image-remove"

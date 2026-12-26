@@ -7,6 +7,7 @@ import (
 type UserSegment struct {
 	Text      string
 	ImagePath string
+	VideoPath string
 }
 
 func ParseUserContentSegments(content string, imageFiles map[int]string) []UserSegment {

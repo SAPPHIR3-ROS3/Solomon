@@ -33,6 +33,7 @@ type Loop struct {
 	OnUserMessage          func(line string) error
 	TakeInputInitial       func() string
 	ClipboardPasteForStdin func() (tag string, ok bool)
+	PastedMedia            func(text string) (tags string, ok bool)
 	SaveClipboardImage     func() (tag string, err error)
 }
 

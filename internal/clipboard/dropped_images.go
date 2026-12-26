@@ -61,7 +61,7 @@ func readDroppedImage(path string, maxBytes int64) ([]byte, error) {
 		return nil, err
 	}
 	if int64(len(data)) > maxBytes {
-		return nil, fmt.Errorf("image exceeds the 5 MiB limit")
+		return nil, fmt.Errorf("file exceeds the %d MiB limit", maxBytes>>20)
 	}
 	return data, nil
 }

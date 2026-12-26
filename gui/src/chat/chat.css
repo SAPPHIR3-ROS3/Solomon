@@ -93,6 +93,7 @@
 .chat-interrupted-label::before, .chat-interrupted-label::after { background: currentColor; content: ""; height: 13px; transform: skew(-16deg); width: 1px; }
 .chat-message-images { margin-bottom: 12px; }
 .chat-message-images .composer-image-preview { cursor: zoom-in; }
+.chat-message-images .composer-image-preview.is-video::after { background: rgb(6 20 34 / 72%); border-radius: 50%; clip-path: circle(50%); color: #fff; content: "\25B6"; display: grid; font-size: 12px; height: 30px; inset: 0; margin: auto; padding-left: 2px; box-sizing: border-box; place-items: center; pointer-events: none; position: absolute; width: 30px; }
 .composer-image-lightbox.chat-message-lightbox { --composer-image-tools-space: 0px; padding: 16px; }
 .chat-message-lightbox .composer-image-lightbox-stage { height: calc(100dvh - 32px); width: calc(100vw - 32px); max-height: none; max-width: none; }
 .chat-message-lightbox .composer-image-lightbox-image { height: 100%; max-height: none; max-width: none; width: 100%; object-fit: contain; }

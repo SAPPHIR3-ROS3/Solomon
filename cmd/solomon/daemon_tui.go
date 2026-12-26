@@ -17,6 +17,7 @@ import (
 
 	servercli "github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomon/server"
 	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/speech"
 	"github.com/gorilla/websocket"
 	terminal "golang.org/x/term"
 )
@@ -53,7 +54,7 @@ func daemonTUIRequested(args []string) bool {
 	// starting Solomon in that workspace, so it must use the same daemon-backed
 	// TUI as the no-argument form.
 	switch args[1] {
-	case "help", "-h", "--help", "add", "remove", "exec", "temp", "server", "version", "upgrade", "nightly", "init", "sandbox-worker", "web-request", "web-browser-child", "templates":
+	case "help", "-h", "--help", "add", "remove", "exec", "temp", "server", "version", "upgrade", "nightly", "init", "sandbox-worker", speech.WorkerCommand, "web-request", "web-browser-child", "templates":
 		return false
 	default:
 		return true

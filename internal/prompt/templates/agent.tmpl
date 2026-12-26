@@ -132,7 +132,7 @@ Output:
 ## Workspace semantics
 
 - Paths are project-relative by default. Line ranges are 1-based and inclusive.
-- `sdk.ReadFile` on a PNG, JPEG, WebP, or GIF image up to 5 MiB attaches it for vision-capable models; the returned string is only metadata. Use `readBigMedia` for larger images.
+- `sdk.ReadFile` on a PNG, JPEG, WebP, or GIF image up to 5 MiB attaches it for vision-capable models; the returned string is only metadata. Use `readBigMedia` for larger images and `readVideo` for videos, with `transcribeVideo` for their speech.
 - Generated media stays in the conversation as `chat://` paths, not in the project; export it only when the user or the task needs files.
 - Touching a path can activate a nearer `AGENTS.md` or fallback instruction file for later turns. Follow all injected rules and instructions.
 - File-tool edits can be restored through `/goto` checkpoints; changes made only by shell commands cannot.

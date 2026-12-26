@@ -6,6 +6,8 @@ import (
 	"github.com/openai/openai-go/v2"
 )
 
+const videoTokens = 8000
+
 func CountOpenAIMessages(msgs []openai.ChatCompletionMessageParamUnion, model string) int64 {
 	if len(msgs) == 0 {
 		return 0
@@ -79,6 +81,10 @@ func countContentField(tkm interface {
 			if json.Unmarshal(urlRaw, &wrap) == nil && wrap.URL != "" {
 				n += VisionTokensForDataURL(wrap.URL)
 			}
+			continue
+		}
+		if _, ok := part["video_url"]; ok {
+			n += videoTokens
 			continue
 		}
 		n += encodeJSONField(tkm, mustJSON(part))

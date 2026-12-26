@@ -15,4 +15,5 @@ type Host struct {
 	PromptPrimary          func() string
 	PromptContinue         func() string
 	ClipboardPasteForStdin func() (tag string, ok bool)
+	PastedMedia            func(text string) (tags string, ok bool)
 }

@@ -14,6 +14,7 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mediaartifact"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/video"
 
 	_ "golang.org/x/image/webp"
 )
@@ -56,10 +57,13 @@ func execReadFile(env *Env, raw json.RawMessage) (any, error) {
 		return nil, err
 	}
 	defer f.Close()
-	var header [12]byte
+	var header [64]byte
 	n, err := f.ReadAt(header[:], 0)
 	if err != nil && err != io.EOF {
 		return nil, err
+	}
+	if _, ok := video.MIME(header[:n]); ok {
+		return nil, fmt.Errorf("readFile: %s is a video; use readVideo to see its frames", p)
 	}
 	mime, recognized := images.MIMEForBinary(header[:n])
 	isImage := recognized && (mime == "image/png" || mime == "image/jpeg" || mime == "image/webp" || mime == "image/gif")

@@ -34,7 +34,7 @@ type waylandEvent struct {
 	data   []byte
 }
 
-func readWaylandImage(ctx context.Context, probe bool) ([]byte, error) {
+func readWayland(ctx context.Context, mimes []string, probe bool) ([]byte, error) {
 	path := os.Getenv("WAYLAND_DISPLAY")
 	if path == "" {
 		runtimeDir := os.Getenv("XDG_RUNTIME_DIR")
@@ -60,7 +60,7 @@ func readWaylandImage(ctx context.Context, probe bool) ([]byte, error) {
 	if err := client.openSelection(); err != nil {
 		return nil, err
 	}
-	for _, mime := range clipboardImageMIMEs {
+	for _, mime := range mimes {
 		for _, offered := range client.offers[client.selected] {
 			if offered == mime {
 				if probe {

@@ -106,7 +106,7 @@ Every message and tool step has a checkpoint such as `[#012]`. `/goto 12` return
 
 ### Its answers can be things you use
 
-In the web and desktop apps, a reply can contain an interactive chart, a form, a calculator, a step-by-step explainer, UI mockups to choose from or a before/after slider. With a suitable model, Solomon also generates images and video. It can read, search, merge and annotate PDFs too.
+In the web and desktop apps, a reply can contain an interactive chart, a form, a calculator, a step-by-step explainer, UI mockups to choose from or a before/after slider. With a suitable model, Solomon also generates images and video. You can attach videos as well as images: every model receives a transcript of the speech, and models without video input receive timed frames in place of the file. It can read, search, merge and annotate PDFs too.
 
 ### Its research shows its evidence
 

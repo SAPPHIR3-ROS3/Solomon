@@ -8,6 +8,8 @@ import (
 	"os"
 	"regexp"
 	"strconv"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/video"
 )
 
 const PayloadSep = '\u200b'
@@ -154,12 +156,15 @@ func FileHasImagePayload(path string) bool {
 		return false
 	}
 	defer f.Close()
-	hdr := make([]byte, 12)
+	hdr := make([]byte, 64)
 	n, err := f.Read(hdr)
 	if err != nil || n < 3 {
 		return false
 	}
-	_, ok := MIMEForBinary(hdr[:n])
+	if _, ok := MIMEForBinary(hdr[:n]); ok {
+		return true
+	}
+	_, ok := video.MIME(hdr[:n])
 	return ok
 }
 

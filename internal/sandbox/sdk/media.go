@@ -14,6 +14,30 @@ func ReadBigMedia(path, intent string) (ReadResult, error) {
 	return parseReadResult(result), nil
 }
 
+func ReadVideo(path string, start, end float64, intent string) (ReadResult, error) {
+	raw, err := callTool("readVideo", map[string]any{"path": path, "start": start, "end": end, "intent": intent})
+	if err != nil {
+		return ReadResult{}, err
+	}
+	result, err := unmarshalToolMap(raw)
+	if err != nil {
+		return ReadResult{}, err
+	}
+	return parseReadResult(result), nil
+}
+
+func TranscribeVideo(path string, start, end float64, intent string) (string, error) {
+	raw, err := callTool("transcribeVideo", map[string]any{"path": path, "start": start, "end": end, "intent": intent})
+	if err != nil {
+		return "", err
+	}
+	result, err := unmarshalToolMap(raw)
+	if err != nil {
+		return "", err
+	}
+	return parseReadResult(result).Content, nil
+}
+
 type ImageRequest struct {
 	Prompt      string   `json:"prompt"`
 	Provider    string   `json:"provider,omitempty"`

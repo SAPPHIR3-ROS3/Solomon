@@ -16,7 +16,7 @@ import (
 
 const (
 	chatAPIPath         = "/__solomon/projects"
-	maxChatRequestBytes = 32 << 20
+	maxChatRequestBytes = 120 << 20
 	maxChatTitleLength  = 200
 	chatTitleTimeout    = 30 * time.Second
 )

@@ -29,22 +29,27 @@ func checkLinuxImageBackend() error {
 }
 
 func readLinuxImage(ctx context.Context) ([]byte, error) {
-	return linuxClipboardImage(ctx, false)
+	return linuxClipboard(ctx, clipboardImageMIMEs, false)
 }
 
-func linuxClipboardImage(ctx context.Context, probe bool) ([]byte, error) {
+func readLinuxFiles(ctx context.Context) ([]string, error) {
+	data, err := linuxClipboard(ctx, []string{"text/uri-list"}, false)
+	return parseURIList(string(data)), err
+}
+
+func linuxClipboard(ctx context.Context, mimes []string, probe bool) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, clipboardTimeout)
 	defer cancel()
 	if err := checkLinuxImageBackend(); err != nil {
 		return nil, err
 	}
-	data, waylandErr := readWaylandImage(ctx, probe)
+	data, waylandErr := readWayland(ctx, mimes, probe)
 	if waylandErr == nil || errors.Is(waylandErr, ErrImageTooLarge) {
 		return data, waylandErr
 	}
 	var xErr error
 	if os.Getenv("DISPLAY") != "" && ctx.Err() == nil {
-		data, xErr = readXImage(ctx, probe)
+		data, xErr = readX11(ctx, mimes, probe)
 		if xErr == nil || errors.Is(xErr, ErrImageTooLarge) {
 			return data, xErr
 		}
@@ -66,7 +71,7 @@ func linuxClipboardImage(ctx context.Context, probe bool) ([]byte, error) {
 }
 
 func linuxImageStatus() error {
-	_, err := linuxClipboardImage(context.Background(), true)
+	_, err := linuxClipboard(context.Background(), clipboardImageMIMEs, true)
 	return err
 }
 

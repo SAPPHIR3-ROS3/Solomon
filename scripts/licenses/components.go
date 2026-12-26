@@ -18,6 +18,7 @@ var bundled = []component{
 	{"Headroom", "Apache-2.0", "https://github.com/headroomlabs-ai/headroom", []string{"internal/compression/NOTICE", "internal/compression/LICENSE"}},
 	{"Cursor Agent protocol", "MIT", "https://github.com/can1357/oh-my-pi", []string{"internal/auth/cursor/agentproto/NOTICE", "internal/auth/cursor/agentproto/LICENSE"}},
 	{"go-gitignore", "MIT", "https://github.com/monochromegane/go-gitignore", []string{"internal/gitignore/LICENSE"}},
+	{"whisper.cpp", "MIT", "https://github.com/ggml-org/whisper.cpp", []string{"internal/whisper/NOTICE", "internal/whisper/LICENSE"}},
 	{"VSCode Icons", "MIT", "https://github.com/vscode-icons/vscode-icons", []string{"gui/public/vscode-icons/LICENSE.txt"}},
 	{"VS Code grammars", "MIT", "https://github.com/microsoft/vscode", []string{textDirectory + "vscode.txt"}},
 	{"models.dev logos", "MIT", "https://github.com/anomalyco/models.dev", []string{textDirectory + "models-dev.txt"}},

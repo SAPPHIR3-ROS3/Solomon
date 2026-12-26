@@ -59,6 +59,7 @@ Solomon Desktop uses the same helper from **Settings → Access → Permissions*
 | `user_name` | Shown / used in-session |
 | `subagent_timeout_minutes` | Subagent slices (wizard default 20) |
 | `[api_resilience]` | LLM HTTP retry, backoff, circuit breaker, timeouts (optional; defaults in code) |
+| `SOLOMON_SPEECH_MODEL` (environment) | Path of another multilingual Whisper model in ggml `q5_1` format, such as `ggml-small-q5_1.bin`: more accurate and about three times slower than the default |
 | `reasoning_effort` | Main chat reasoning profile (`none`, `low`, `medium`, `high`, `xhigh`/Extra high, or `max`) |
 | `subagent_reasoning_effort` | Default reasoning profile for nested runs; tool calls may override it |
 | `log_level`, `max_response_tokens` | Verbosity and cap |
