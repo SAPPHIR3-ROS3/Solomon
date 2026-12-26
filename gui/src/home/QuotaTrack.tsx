@@ -17,7 +17,7 @@ export function QuotaTrack({ bar, now, reset }: { bar: QuotaBar; now: number; re
         <span className="quota-track-fill"><QuotaSegments pace={pace} /></span>
         {pin !== null && reset?.kind === "announced" && reset.wasted ? <span aria-hidden="true" className="quota-reset-wasted" style={{ left: `${pin}%` }} /> : null}
         {pace.even === null ? null : <span className="quota-track-even" style={{ left: `clamp(1.5px, ${pace.even}%, calc(100% - 1.5px))` }} title={`Even pace: ${Math.round(pace.even)}%`} />}
-        {pin === null ? null : <span aria-hidden="true" className="quota-reset-pin" style={{ left: `clamp(1.5px, ${pin}%, calc(100% - 1.5px))` }} title={reset?.label} />}
+        {pin === null ? null : <span aria-hidden="true" className="quota-reset-pin" style={{ left: `clamp(1.5px, ${pin}%, calc(100% - 1.5px))` }} title={`Expected used quota at reset: ${Math.round(pin)}%`} />}
         {gap && pace.even !== null ? <>
           <span className="quota-track-gap" style={{ left: `${start}%`, width: `${gap.width}%` }} />
           <span aria-hidden="true" className="quota-track-tip" style={{ left: `${middle}%`, transform: `translateX(-${middle}%)` }}>{percent}% used, {Math.round(pace.even)}% expected by now</span>

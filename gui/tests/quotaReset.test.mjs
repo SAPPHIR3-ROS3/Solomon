@@ -90,6 +90,7 @@ test("an announced reset disappears once it passes or the quota already restarte
 test("pin, stripes and credits follow the announced reset", () => {
   const under = markup({ bars: [halfway(20)], announcedReset: announced(13) });
   assert.match(under, /quota-reset-pin/);
+  assert.match(under, /title="Expected used quota at reset: 58%"/);
   assert.match(under, /quota-reset-wasted/);
   assert.match(under, /is-spare/);
   assert.match(under, /href="https:\/\/gpt-resets.com\/"/);
