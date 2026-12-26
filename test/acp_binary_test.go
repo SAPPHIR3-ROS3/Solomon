@@ -378,7 +378,7 @@ func startACPProcess(t *testing.T, cmd *exec.Cmd, cancel context.CancelFunc) *ac
 	}
 	pin, pw := io.Pipe()
 	pr, pout := io.Pipe()
-	c := &acpClient{input: pw, output: pr, messages: make(chan map[string]any, 100), done: make(chan error, 1), receiveTimeout: 20 * time.Second}
+	c := &acpClient{input: pw, output: pr, messages: make(chan map[string]any, 100), done: make(chan error, 1), ownProcess: true}
 	go func() { io.Copy(in, pin); in.Close() }()
 	go func() {
 		defer close(c.messages)
