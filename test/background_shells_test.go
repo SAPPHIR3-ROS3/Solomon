@@ -234,8 +234,21 @@ func TestBackgroundShellServesItsPort(t *testing.T) {
 
 func TestBackgroundShellReportsFailures(t *testing.T) {
 	rt := newTurnLoopRuntime(t, &turnScriptBackend{}, nil, nil)
-	if _, err := shellCall(t.Context(), t, rt, map[string]any{"command": "echo broken; exit 3", "run_in_background": true}); err == nil || !strings.Contains(err.Error(), "exit code 3") || !strings.Contains(err.Error(), "broken") {
-		t.Fatalf("early failure: %v", err)
+	started, err := shellCall(t.Context(), t, rt, map[string]any{"command": "echo broken; exit 3", "run_in_background": true})
+	failure := fmt.Sprint(err)
+	if err == nil {
+		id := started["runId"]
+		if _, err := callRuntimeTool(t, rt, "activeRuns", map[string]any{"action": "wait", "runId": id}); err != nil {
+			t.Fatal(err)
+		}
+		logs, err := callRuntimeTool(t, rt, "runLogs", map[string]any{"runId": id})
+		if err != nil || logs["status"] != "failed" {
+			t.Fatalf("failure after the start: %v err=%v", logs, err)
+		}
+		failure = fmt.Sprint(logs["reason"], logs["output"])
+	}
+	if !strings.Contains(failure, "exit code 3") || !strings.Contains(failure, "broken") {
+		t.Fatalf("failure of the command: %s", failure)
 	}
 	if _, err := shellCall(t.Context(), t, rt, map[string]any{"command": "echo x", "ports": []int{4000}}); err == nil || !strings.Contains(err.Error(), "StartShell") {
 		t.Fatalf("ports without background: %v", err)
