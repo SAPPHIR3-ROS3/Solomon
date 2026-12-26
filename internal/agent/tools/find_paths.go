@@ -28,7 +28,8 @@ func execFindPaths(ctx context.Context, env *Env, root string, a *findArgs) (any
 	}
 	candidates, err := parallelFileWalk(cctx, fileWalkOpts{
 		Root:             root,
-		RespectGitignore: false,
+		RespectGitignore: true,
+		IgnoreRoot:       env.ProjRoot,
 		SkipBinary:       false,
 	})
 	if err != nil {

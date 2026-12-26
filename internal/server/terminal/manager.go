@@ -88,13 +88,13 @@ func (m *Manager) Create(requestedCwd string, cols, rows int) (*terminalSession,
 	if err != nil {
 		return nil, err
 	}
-	return m.create(cwd, cols, rows, shell, args)
+	return m.create(cwd, cols, rows, shell, args, false)
 }
 
 // CreateTUI starts the normal Solomon REPL as a daemon-owned child process.
 // The local CLI only transports keyboard/output bytes, so a dropped client
 // connection does not terminate the REPL or its runtime.
-func (m *Manager) CreateTUI(requestedCwd string, cols, rows int, resumeID ...string) (*terminalSession, error) {
+func (m *Manager) CreateTUI(requestedCwd string, cols, rows int, noColor bool, resumeID ...string) (*terminalSession, error) {
 	cwd, err := terminalWorkingDirectory(requestedCwd)
 	if err != nil {
 		return nil, err
@@ -104,15 +104,15 @@ func (m *Manager) CreateTUI(requestedCwd string, cols, rows int, resumeID ...str
 	if err != nil {
 		return nil, err
 	}
-	return m.create(cwd, cols, rows, executable, []string{"--daemon-tui", cwd}, resumeID...)
+	return m.create(cwd, cols, rows, executable, []string{"--daemon-tui", cwd}, noColor, resumeID...)
 }
 
-func (m *Manager) create(cwd string, cols, rows int, shell string, args []string, resumeID ...string) (*terminalSession, error) {
+func (m *Manager) create(cwd string, cols, rows int, shell string, args []string, noColor bool, resumeID ...string) (*terminalSession, error) {
 	id := newTerminalID()
 	if len(resumeID) > 0 && chatstore.ValidTerminalID(resumeID[0]) {
 		id = resumeID[0]
 	}
-	env := terminalEnvironment()
+	env := terminalEnvironment(noColor)
 	for i := len(env) - 1; i >= 0; i-- {
 		if strings.HasPrefix(env[i], "SOLOMON_TERMINAL_ID=") {
 			env = append(env[:i], env[i+1:]...)
@@ -360,12 +360,12 @@ func terminalShell() (string, []string, error) {
 	return shell, []string{"-i"}, nil
 }
 
-func terminalEnvironment() []string {
+func terminalEnvironment(noColor bool) []string {
 	env := append([]string(nil), os.Environ()...)
 	setTerminalEnvironment := func(key, value string) {
 		prefix := key + "="
 		for index, item := range env {
-			if strings.HasPrefix(item, prefix) {
+			if strings.EqualFold(strings.SplitN(item, "=", 2)[0], key) {
 				env[index] = prefix + value
 				return
 			}
@@ -374,6 +374,9 @@ func terminalEnvironment() []string {
 	}
 	setTerminalEnvironment("TERM", "xterm-256color")
 	setTerminalEnvironment("COLORTERM", "truecolor")
+	if noColor {
+		setTerminalEnvironment("NO_COLOR", "1")
+	}
 	return env
 }
 

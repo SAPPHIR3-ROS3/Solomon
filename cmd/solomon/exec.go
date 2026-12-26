@@ -65,7 +65,7 @@ func runExecCLI(kind execKind, argRest []string) {
 		fmt.Fprintln(os.Stderr, "interactive exec requires a terminal")
 		os.Exit(cievents.ExitGeneric)
 	}
-	request := console.Exec{Prompt: opts.Prompt, Ephemeral: kind == execTemp, FailOnToolError: opts.FailOnToolError, Interactive: !machine}
+	request := console.Exec{Prompt: opts.Prompt, Ephemeral: kind == execTemp, FailOnToolError: opts.FailOnToolError, Interactive: !machine, NoColor: os.Getenv("NO_COLOR") != ""}
 	terminal := console.Terminal{In: os.Stdin, Out: os.Stdout}
 	if machine {
 		if request.Provider, err = config.ReadExecProvider(opts.EnvFile); err != nil {
@@ -83,6 +83,7 @@ func runExecCLI(kind execKind, argRest []string) {
 	} else {
 		view := &promptView{out: os.Stdout}
 		terminal.Event, terminal.Summary = view.event, view.summary
+		terminal.BeforeMedia = view.closeLine
 	}
 	reported := false
 	if report := terminal.Report; report != nil {

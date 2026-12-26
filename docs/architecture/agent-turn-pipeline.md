@@ -134,7 +134,7 @@ When `[tools].legacy` is enabled in config (or toggled with `/legacytools`), the
 | `[tools].legacy = true` | native schemas | native preferred; XML parsed if no native calls |
 | `[tools].legacy_force = true` | empty | native rejected; XML required |
 
-Malformed XML, invalid JSON in `<args>`, or unknown tool names interrupt the stream, show a system error, and inject a correction user message for retry. Tool names are validated against the active native + MCP set for the current mode.
+Malformed XML, invalid JSON in `<args>`, or unknown tool names interrupt the stream, show a system error, and inject a correction user message for retry. XML tool names are validated against native names for the current mode plus XML-compatible deferred names in agent mode. Shell and MCP calls go through `orchestrate`. Cursor API ignores XML fallback unless legacy force is enabled.
 
 See [Configuration — `[tools]`](../user-guide/configuration.md#tools-legacy-xml-tool-calling) and [Native tools](native-tools.md).
 

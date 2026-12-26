@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"sync"
+	"unicode/utf16"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -104,13 +106,14 @@ func startTerminalProcess(options terminalProcessOptions) (_ terminalProcess, er
 	// Explicit null standard handles prevent Windows from copying the daemon's
 	// redirected log handles into the child. ConPTY supplies console handles
 	// for these null slots when the child attaches to its pseudoconsole.
+	environment := utf16.Encode([]rune(strings.Join(options.Env, "\x00") + "\x00\x00"))
 	var processInfo windows.ProcessInformation
 	if err := childproc.CreateProcess(
 		nil,
 		commandLine,
 		false,
 		windows.CREATE_UNICODE_ENVIRONMENT|windows.EXTENDED_STARTUPINFO_PRESENT|windows.CREATE_SUSPENDED,
-		nil,
+		&environment[0],
 		currentDirectory,
 		&startup.StartupInfo,
 		&processInfo,

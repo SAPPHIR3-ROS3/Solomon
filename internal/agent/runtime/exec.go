@@ -87,7 +87,7 @@ func (r *Runtime) toolEnv(inv tooling.Invocation) *agenttools.Env {
 			r.checkpointRecordEditAt(currentCheckpoint, kind, path, renameTo, content)
 		},
 		CheckpointCpSeq:     func() int { return checkpointSeq },
-		AllowDeferredTools:  false,
+		AllowDeferredTools:  inv.LegacyDeferred,
 		SwitchModeCountdown: r.switchModeCountdown,
 		ActivateInstructionsFromAbsPath: func(absPath string) {
 			r.activateInstructionsFromAbsPath(absPath)

@@ -22,7 +22,11 @@ func (r *Runtime) usageContext(ctx context.Context) context.Context {
 	if approve == nil && r.RL != nil {
 		approve = r.terminalUsageApproval
 	}
-	return usage.WithPolicy(ctx, usage.Policy{Level: level, Backend: policy.Backend, Root: r.ProjRoot, Files: r.FileAccess, Allowed: sessionAllowedPaths(r.Session), Approve: approve})
+	var environment map[string]string
+	if r.NoColor {
+		environment = map[string]string{"NO_COLOR": "1"}
+	}
+	return usage.WithPolicy(ctx, usage.Policy{Environment: environment, Level: level, Backend: policy.Backend, Root: r.ProjRoot, Files: r.FileAccess, Allowed: sessionAllowedPaths(r.Session), Approve: approve})
 }
 
 var allChats webaccess.Broker

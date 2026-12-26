@@ -39,10 +39,11 @@ var ErrUnknownLegacyTool = errors.New("unknown legacy tool name")
 var ErrLegacyToolBlockComplete = errors.New("legacy tool_calls block complete")
 
 type Invocation struct {
-	Name          string
-	Args          json.RawMessage
-	ToolCallID    string
-	CheckpointSeq int
+	Name           string
+	Args           json.RawMessage
+	ToolCallID     string
+	CheckpointSeq  int
+	LegacyDeferred bool
 }
 
 func ValidateInvocationNames(invs []Invocation, allowed map[string]struct{}) error {

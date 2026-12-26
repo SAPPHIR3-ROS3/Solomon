@@ -10,6 +10,8 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mediaartifact"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/terminalmedia"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/openai/openai-go/v2"
@@ -19,6 +21,7 @@ type Host interface {
 	WaitProviderReady(ctx context.Context) error
 	EnsureCursorSidecar(ctx context.Context) error
 	MachineMode() bool
+	PresentMedia([]images.Attachment, []mediaartifact.Descriptor)
 	WidgetScope() terminalmedia.WidgetScope
 	Out() io.Writer
 	Config() *config.Root

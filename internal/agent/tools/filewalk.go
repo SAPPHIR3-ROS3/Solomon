@@ -21,6 +21,8 @@ type fileCandidate struct {
 type fileWalkOpts struct {
 	Root             string
 	RespectGitignore bool
+	IgnoreRoot       string
+	SkipHidden       bool
 	MaxFileBytes     int64
 	SkipBinary       bool
 }
@@ -36,7 +38,21 @@ func parallelFileWalk(ctx context.Context, opts fileWalkOpts) (<-chan fileCandid
 		defer close(out)
 		var stack *gitignore.Stack
 		if opts.RespectGitignore {
-			stack = gitignore.NewStack(root)
+			base := opts.IgnoreRoot
+			if base == "" || !pathInside(root, base) {
+				base = root
+			}
+			stack = gitignore.NewStack(base)
+			rel, _ := filepath.Rel(base, root)
+			if rel != "." {
+				for _, part := range strings.Split(rel, string(filepath.Separator)) {
+					base = filepath.Join(base, part)
+					if stack.Ignored(base, true) {
+						return
+					}
+					stack.PushDir(base)
+				}
+			}
 		}
 		var dirStack []string
 		if stack != nil {
@@ -66,12 +82,12 @@ func parallelFileWalk(ctx context.Context, opts fileWalkOpts) (<-chan fileCandid
 					if shouldSkipDir(path, d.Name()) {
 						return filepath.SkipDir
 					}
+					if stack != nil && stack.Ignored(path, true) {
+						return filepath.SkipDir
+					}
 					if stack != nil {
 						stack.PushDir(path)
 						dirStack = append(dirStack, path)
-					}
-					if stack != nil && stack.Ignored(path, true) {
-						return filepath.SkipDir
 					}
 				}
 				return nil
@@ -84,7 +100,7 @@ func parallelFileWalk(ctx context.Context, opts fileWalkOpts) (<-chan fileCandid
 			if stack != nil && stack.Ignored(path, false) {
 				return nil
 			}
-			if stack != nil && strings.HasPrefix(d.Name(), ".") {
+			if opts.SkipHidden && strings.HasPrefix(d.Name(), ".") {
 				return nil
 			}
 			if d.Type()&os.ModeSymlink != 0 {

@@ -41,6 +41,7 @@ type Runtime struct {
 
 	ProjHex      string
 	ProjRoot     string
+	NoColor      bool
 	FileAccess   string
 	WebAccess    string
 	ApproveWeb   webaccess.Approver

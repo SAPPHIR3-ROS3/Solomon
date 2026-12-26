@@ -90,7 +90,7 @@ func (a *API) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 	var session *terminalSession
 	if sessionID == "" {
 		if mode == "tui" {
-			session, err = a.manager.CreateTUI(query.Get("path"), cols, rows)
+			session, err = a.manager.CreateTUI(query.Get("path"), cols, rows, query.Get("no_color") == "1")
 		} else {
 			session, err = a.manager.Create(query.Get("path"), cols, rows)
 		}
@@ -101,7 +101,7 @@ func (a *API) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 		// getting stuck retrying a permanent 404.
 		if errors.Is(err, errTerminalSessionNotFound) {
 			if mode == "tui" {
-				session, err = a.manager.CreateTUI(query.Get("path"), cols, rows, sessionID)
+				session, err = a.manager.CreateTUI(query.Get("path"), cols, rows, query.Get("no_color") == "1", sessionID)
 			} else {
 				session, err = a.manager.Create(query.Get("path"), cols, rows)
 			}

@@ -23,6 +23,14 @@ func NewFromFile(gitignore string, base ...string) (Matcher, error) {
 }
 
 func NewGitIgnore(gitignore string, base ...string) (Matcher, error) {
+	matcher, err := loadMatcher(gitignore, base...)
+	if err != nil {
+		return nil, err
+	}
+	return matcher, nil
+}
+
+func loadMatcher(gitignore string, base ...string) (*gitIgnore, error) {
 	var path string
 	if len(base) > 0 {
 		path = base[0]
@@ -34,11 +42,15 @@ func NewGitIgnore(gitignore string, base ...string) (Matcher, error) {
 		return nil, err
 	}
 	defer file.Close()
-	return NewGitIgnoreFromReader(path, file), nil
+	return readMatcher(path, file), nil
 }
 
 func NewGitIgnoreFromReader(path string, r io.Reader) Matcher {
-	g := gitIgnore{
+	return readMatcher(path, r)
+}
+
+func readMatcher(path string, r io.Reader) *gitIgnore {
+	g := &gitIgnore{
 		ignorePatterns: newIndexScanPatterns(),
 		acceptPatterns: newIndexScanPatterns(),
 		path:           path,
@@ -62,16 +74,22 @@ func NewGitIgnoreFromReader(path string, r io.Reader) Matcher {
 }
 
 func (g gitIgnore) Match(path string, isDir bool) bool {
+	ignored, _ := g.decision(path, isDir)
+	return ignored
+}
+
+func (g gitIgnore) decision(path string, isDir bool) (ignored, matched bool) {
 	relativePath, err := filepath.Rel(g.path, path)
 	if err != nil {
-		return false
+		return false, false
 	}
 	relativePath = filepath.ToSlash(relativePath)
 	if relativePath == "." || relativePath == "" {
-		return false
+		return false, false
 	}
 	if g.acceptPatterns.match(relativePath, isDir) {
-		return false
+		return false, true
 	}
-	return g.ignorePatterns.match(relativePath, isDir)
+	ignored = g.ignorePatterns.match(relativePath, isDir)
+	return ignored, ignored
 }

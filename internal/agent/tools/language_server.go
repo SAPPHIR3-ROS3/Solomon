@@ -284,7 +284,7 @@ func (q *languageQuery) available(ctx context.Context, ids []string) (map[string
 func (q *languageQuery) sources(ctx context.Context, root string, visit func(path, language string) bool) error {
 	walk, cancel := context.WithCancel(ctx)
 	defer cancel()
-	files, err := parallelFileWalk(walk, fileWalkOpts{Root: root, RespectGitignore: true})
+	files, err := parallelFileWalk(walk, fileWalkOpts{Root: root, RespectGitignore: true, SkipHidden: true})
 	if err != nil {
 		return err
 	}

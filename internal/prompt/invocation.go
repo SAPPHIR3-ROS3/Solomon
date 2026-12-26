@@ -180,14 +180,6 @@ Examples (DEFERRED TOOLS):
 
 Examples (DEFERRED TOOLS):
 <tool_calls>
-<tool name="shell">
-<intent>Run full test suite</intent>
-<args>{"command": "go test ./..."}</args>
-</tool>
-</tool_calls>
-
-Examples (DEFERRED TOOLS):
-<tool_calls>
 <tool name="editFile">
 <intent>Fix variable name</intent>
 <args>{"path": "cmd/app/main.go", "oldString": "foo", "newString": "bar"}</args>
@@ -220,9 +212,9 @@ Examples (DEFERRED TOOLS):
 
 Examples (DEFERRED TOOLS, multiple tools):
 <tool_calls>
-<tool name="shell">
-<intent>Run unit tests</intent>
-<args>{"command": "go test ./internal/..."}</args>
+<tool name="stat">
+<intent>Inspect config metadata</intent>
+<args>{"path": "config.toml"}</args>
 </tool>
 <tool name="readFile">
 <intent>Inspect config</intent>

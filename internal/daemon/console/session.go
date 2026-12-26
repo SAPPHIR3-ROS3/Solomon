@@ -7,6 +7,8 @@ import (
 	"sync"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mediaartifact"
 	"github.com/gorilla/websocket"
 )
 
@@ -126,6 +128,14 @@ func (s *Session) Read(data []byte) (int, error) {
 func (s *Session) Emit(event cievents.Event) {
 	if s.send(message{Type: typeEvent, Event: event}) != nil {
 		s.cancel()
+	}
+}
+
+func (s *Session) PresentMedia(attachments []images.Attachment, descriptors []mediaartifact.Descriptor) {
+	if len(attachments)+len(descriptors) > 0 {
+		if err := s.send(message{Type: typeMedia, Media: &media{Attachments: attachments, Descriptors: descriptors}}); err != nil {
+			s.cancel()
+		}
 	}
 }
 

@@ -82,17 +82,40 @@ func TestResolveTurnInvocations_legacyXML(t *testing.T) {
 		Mode: "agent",
 		Cfg:  &config.Root{Tools: config.Tools{Legacy: true, LegacyForce: true}},
 	}
-	block := `<tool_calls><tool name="shell"><intent>run tests</intent><args>{"command":"go test"}</args></tool></tool_calls>`
+	block := `<tool_calls><tool name="stat"><intent>inspect module</intent><args>{"path":"go.mod"}</args></tool></tool_calls>`
 	turn := llm.AssistantTurnResult{Content: block}
 	invs, ids, reject, malformed := r.ResolveTurnInvocations(turn, nil)
 	if reject || malformed != nil {
 		t.Fatalf("reject=%v malformed=%v", reject, malformed)
 	}
-	if len(invs) != 1 || invs[0].Name != "shell" || ids[0] != "" {
+	if len(invs) != 1 || invs[0].Name != "stat" || ids[0] != "" {
 		t.Fatalf("invs=%+v ids=%v", invs, ids)
 	}
-	if string(invs[0].Args) != `{"command":"go test","intent":"run tests"}` {
+	if string(invs[0].Args) != `{"intent":"inspect module","path":"go.mod"}` {
 		t.Fatalf("args=%s", invs[0].Args)
+	}
+}
+
+func TestLegacyXMLDeferredAvailability(t *testing.T) {
+	r := &agentruntime.Runtime{Mode: "agent", Cfg: &config.Root{Tools: config.Tools{Legacy: true}}}
+	for _, name := range []string{"createDir", "httpRequest", "stat", "copyFile", "fileLock", "shell", "parallel", "shared", "buildPlan"} {
+		turn := llm.AssistantTurnResult{Content: `<tool_calls><tool name="` + name + `"><intent>test availability</intent><args>{}</args></tool></tool_calls>`}
+		invs, _, _, err := r.ResolveTurnInvocations(turn, nil)
+		switch name {
+		case "shell", "parallel", "shared", "buildPlan":
+			if !errors.Is(err, tooling.ErrUnknownLegacyTool) {
+				t.Errorf("agent %s: %v", name, err)
+			}
+		default:
+			if err != nil || len(invs) != 1 || !invs[0].LegacyDeferred {
+				t.Errorf("agent %s: %v, %v", name, invs, err)
+			}
+		}
+		r.Mode = "chat"
+		if _, _, _, err := r.ResolveTurnInvocations(turn, nil); !errors.Is(err, tooling.ErrUnknownLegacyTool) {
+			t.Errorf("chat %s: %v", name, err)
+		}
+		r.Mode = "agent"
 	}
 }
 
@@ -249,7 +272,7 @@ func TestAugmentNestedCustomSystem_legacyForce(t *testing.T) {
 	if !strings.Contains(got, "Custom subagent.") || !strings.Contains(got, "force is ON") || !strings.Contains(got, "## Available tools") {
 		t.Fatalf("got=%q", got)
 	}
-	if !strings.Contains(got, "name: shell") {
+	if !strings.Contains(got, "name: stat") {
 		t.Fatalf("want deferred tool dump: %q", got)
 	}
 }

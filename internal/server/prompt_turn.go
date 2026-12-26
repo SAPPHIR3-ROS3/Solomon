@@ -36,6 +36,7 @@ type promptTurn struct {
 	approveUsage    usage.Approver
 	keepRuns        bool
 	ephemeral       bool
+	noColor         bool
 	failOnToolError bool
 	resumeRateLimit bool
 }
@@ -48,6 +49,7 @@ func (a *chatAPI) runPromptTurn(turn promptTurn) error {
 	rt.ActiveServerSettings = a.ActiveServerSettings
 	rt.KeepRuns = turn.keepRuns
 	rt.EphemeralSession = turn.ephemeral
+	rt.NoColor = turn.noColor
 	rt.FailOnToolError = turn.failOnToolError
 	if turn.mode != "" {
 		rt.Mode = turn.mode

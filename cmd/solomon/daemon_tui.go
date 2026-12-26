@@ -229,6 +229,9 @@ func dialDaemonTerminal(baseURL, workingDirectory, sessionID string, after uint6
 	parsed.Path = "/__solomon/terminal"
 	query := parsed.Query()
 	query.Set("mode", "tui")
+	if os.Getenv("NO_COLOR") != "" {
+		query.Set("no_color", "1")
+	}
 	query.Set("path", workingDirectory)
 	if sessionID != "" {
 		query.Set("session_id", sessionID)

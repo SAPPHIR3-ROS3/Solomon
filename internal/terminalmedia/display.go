@@ -122,7 +122,11 @@ func WriteResult(ctx context.Context, w io.Writer, result any, root string, seen
 	if seen == nil {
 		seen = map[string]bool{}
 	}
-	for _, d := range mediaartifact.Find(result, root) {
+	WriteDescriptors(ctx, w, mediaartifact.Find(result, root), seen)
+}
+
+func WriteDescriptors(ctx context.Context, w io.Writer, descriptors []mediaartifact.Descriptor, seen map[string]bool) {
+	for _, d := range descriptors {
 		if ctx.Err() != nil {
 			return
 		}

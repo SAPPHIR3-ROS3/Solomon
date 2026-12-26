@@ -82,3 +82,42 @@ func TestFind_respectsGitignore(t *testing.T) {
 		t.Fatalf("expected keep.go in output: %q", s)
 	}
 }
+
+func TestFindFilesRespectsScopedGitignore(t *testing.T) {
+	root := t.TempDir()
+	for path, content := range map[string]string{
+		".gitignore":                 "/src/root.log\n*.tmp\n",
+		"src/nested/.gitignore":      "*.log\n!keep.tmp\n",
+		"src/nested/deeper/skip.log": "",
+		"src/nested/deeper/keep.txt": "",
+		"src/nested/keep.tmp":        "",
+		"src/nested/skip.log":        "",
+		"src/root.log":               "",
+		"src/sibling/keep.log":       "",
+		"src/.hidden":                "",
+	} {
+		full := filepath.Join(root, path)
+		if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out, err := execDeferredToolForTest(&agenttools.Env{ProjRoot: root}, tooling.Invocation{
+		Name: "find", Args: json.RawMessage(`{"pattern":"**/*","path":"src","files":true,"intent":"list files"}`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	matches := out.(map[string]any)["matches"].([]string)
+	got := strings.Join(matches, " ")
+	for _, path := range []string{"nested/deeper/keep.txt", "nested/keep.tmp", "sibling/keep.log", ".hidden"} {
+		if !strings.Contains(got, path) {
+			t.Errorf("missing %s in %v", path, matches)
+		}
+	}
+	if strings.Contains(got, "skip.log") || strings.Contains(got, "root.log") {
+		t.Fatalf("ignored file in %v", matches)
+	}
+}

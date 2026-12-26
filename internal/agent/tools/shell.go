@@ -25,12 +25,6 @@ import (
 
 const shellAuthDiagnostics = "For gh auth status, keep the complete output and exit status. Check the underlying API error before concluding that credentials are invalid or expired, since DNS, proxy and Web policy failures can produce the same summary."
 
-const shellDescription = "Run a shell command in the harness working directory. Use sdk.HTTPRequest for HTTP(S) APIs, including localhost. It applies the Web policy and reports HTTP status and body independently of the shell's network support. " + shellAuthDiagnostics
-
-func signatureShell(command string, trueshell ...bool) {}
-
-var shellDump = toolDump{"shell", shellDescription + " Requires intent (brief purpose). On Windows AppContainer, use filePaths for existing paths needed outside the workspace.", signatureShell}
-
 func execShell(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
 	var rawMap map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &rawMap); err != nil {

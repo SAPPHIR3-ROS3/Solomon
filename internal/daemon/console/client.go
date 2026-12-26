@@ -9,6 +9,7 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/terminalmedia"
 )
 
 const cancelTimeout = 5 * time.Second
@@ -16,11 +17,12 @@ const cancelTimeout = 5 * time.Second
 var ErrInterrupted = errors.New("interrupted")
 
 type Terminal struct {
-	In      io.Reader
-	Out     io.Writer
-	Event   func(cievents.Event)
-	Report  func(Report) error
-	Summary func(Summary)
+	In          io.Reader
+	Out         io.Writer
+	Event       func(cievents.Event)
+	Report      func(Report) error
+	Summary     func(Summary)
+	BeforeMedia func()
 }
 
 type line struct {
@@ -100,6 +102,12 @@ func Run(ctx context.Context, request Request, terminal Terminal) error {
 			case typeReport:
 				if terminal.Report != nil && received.Report != nil {
 					reportErr = terminal.Report(*received.Report)
+				}
+			case typeMedia:
+				if terminal.BeforeMedia != nil && received.Media != nil && terminalmedia.PreviewsEnabled(terminal.Out) {
+					terminal.BeforeMedia()
+					seen := terminalmedia.WriteAttachments(ctx, terminal.Out, received.Media.Attachments)
+					terminalmedia.WriteDescriptors(ctx, terminal.Out, received.Media.Descriptors, seen)
 				}
 			case typeSummary:
 				if terminal.Summary != nil && received.Summary != nil {

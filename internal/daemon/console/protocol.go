@@ -3,6 +3,9 @@ package console
 import (
 	"fmt"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mediaartifact"
+
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
@@ -25,6 +28,7 @@ const (
 	typeEvent   = "event"
 	typeReport  = "report"
 	typeSummary = "summary"
+	typeMedia   = "media"
 	typeExit    = "exit"
 )
 
@@ -39,6 +43,7 @@ type Exec struct {
 	Prompt          string               `json:"prompt"`
 	Ephemeral       bool                 `json:"ephemeral,omitempty"`
 	FailOnToolError bool                 `json:"fail_on_tool_error,omitempty"`
+	NoColor         bool                 `json:"no_color,omitempty"`
 	Interactive     bool                 `json:"interactive,omitempty"`
 	Provider        *config.ExecProvider `json:"provider,omitempty"`
 	ProviderError   string               `json:"provider_error,omitempty"`
@@ -72,7 +77,13 @@ type Summary struct {
 	Changes []filechanges.Change `json:"changes,omitempty"`
 }
 
+type media struct {
+	Attachments []images.Attachment        `json:"attachments,omitempty"`
+	Descriptors []mediaartifact.Descriptor `json:"descriptors,omitempty"`
+}
+
 type message struct {
+	Media   *media         `json:"media,omitempty"`
 	Type    string         `json:"type"`
 	Request *Request       `json:"request,omitempty"`
 	ID      int            `json:"id,omitempty"`

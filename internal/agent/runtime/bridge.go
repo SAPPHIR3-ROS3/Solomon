@@ -3,6 +3,9 @@ package agentruntime
 import (
 	"context"
 	"encoding/json"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mediaartifact"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/prompt"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/terminalmedia"
 	"io"
 
@@ -37,7 +40,18 @@ func (h turnHost) EnsureCursorSidecar(ctx context.Context) error {
 	h.Runtime.ensureCursorSidecar(ctx)
 	return nil
 }
-func (h turnHost) MachineMode() bool                         { return h.Runtime.machineMode() }
+func (h turnHost) MachineMode() bool { return h.Runtime.machineMode() }
+func (h turnHost) PresentMedia(attachments []images.Attachment, descriptors []mediaartifact.Descriptor) {
+	if h.Runtime.promptSurface() != prompt.SurfaceTerminal {
+		return
+	}
+	if sink, ok := h.Runtime.EventSink.(interface {
+		PresentMedia([]images.Attachment, []mediaartifact.Descriptor)
+	}); ok {
+		sink.PresentMedia(attachments, descriptors)
+	}
+}
+
 func (h turnHost) WidgetScope() terminalmedia.WidgetScope    { return h.Runtime.widgetScope() }
 func (h turnHost) Out() io.Writer                            { return h.Runtime.Out }
 func (h turnHost) Config() *config.Root                      { return h.Runtime.Cfg }

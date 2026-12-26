@@ -216,7 +216,7 @@ func (r *Runtime) systemPrompt(disableThinking bool) (string, error) {
 				dump = strings.TrimSpace(dump + "\n---\n" + planDump)
 			}
 		}
-		if err == nil && legacyForced {
+		if err == nil && r.legacyToolsEnabled() {
 			defDump, dErr := agenttools.BuildDeferredToolDump()
 			if dErr != nil {
 				err = dErr

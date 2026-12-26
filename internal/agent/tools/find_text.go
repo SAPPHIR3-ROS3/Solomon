@@ -43,6 +43,7 @@ func execFindText(ctx context.Context, env *Env, root string, a *findArgs) (any,
 	candidates, err := parallelFileWalk(cctx, fileWalkOpts{
 		Root:             root,
 		RespectGitignore: true,
+		SkipHidden:       true,
 		SkipBinary:       true,
 	})
 	if err != nil {

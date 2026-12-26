@@ -85,14 +85,6 @@ func visualToolByName(name string) (visualTool, bool) {
 	return visualTool{}, false
 }
 
-func visualToolNames() []string {
-	names := make([]string, 0, len(visualTools))
-	for _, tool := range visualTools {
-		names = append(names, tool.name)
-	}
-	return names
-}
-
 func visualDeferredTools() []deferredTool {
 	catalog := make([]deferredTool, 0, len(visualTools))
 	for _, tool := range visualTools {

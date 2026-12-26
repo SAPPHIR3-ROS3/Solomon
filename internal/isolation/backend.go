@@ -153,6 +153,9 @@ func Prepare(ctx context.Context, cmd *exec.Cmd, host bool, environment ...map[s
 		if err := CheckShellHostAccess(ctx); err != nil {
 			return nil, err
 		}
+		if value := policy.Environment["NO_COLOR"]; value != "" {
+			cmd.Env = append(cmd.Environ(), "NO_COLOR="+value)
+		}
 		applyGitIdentityToCommand(cmd)
 		return webbridge.Isolate(ctx, cmd)
 	}

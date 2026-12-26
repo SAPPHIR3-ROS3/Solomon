@@ -49,7 +49,7 @@ func (a *chatAPI) runOneShot(session *console.Session, projectID, root string) e
 	turn := promptTurn{
 		run: run, key: key, projectID: projectID, projectRoot: root, sess: sess, cfg: cfg, prov: prov,
 		content: request.Prompt, surface: prompt.SurfaceMachine, sink: oneShotSink{session, run},
-		ephemeral: request.Ephemeral, failOnToolError: request.FailOnToolError,
+		noColor: request.NoColor, ephemeral: request.Ephemeral, failOnToolError: request.FailOnToolError,
 	}
 	if request.Interactive {
 		policy := agentpermissions.Active()

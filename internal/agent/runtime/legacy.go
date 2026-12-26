@@ -2,6 +2,7 @@ package agentruntime
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 
 	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
@@ -62,12 +63,12 @@ func (r *Runtime) allowedToolNames() (map[string]struct{}, error) {
 	if err != nil {
 		return nil, err
 	}
-	if r.legacyToolsEnabled() {
+	if r.legacyToolsEnabled() && agenttools.NormalizeMode(r.Mode) == "agent" {
 		for _, n := range agenttools.AgentDeferredToolNames() {
 			names[n] = struct{}{}
 		}
 	}
-	if r.Session != nil && r.Session.PlanningActive {
+	if agenttools.NormalizeMode(r.Mode) == "agent" && r.Session != nil && r.Session.PlanningActive {
 		names["buildPlan"] = struct{}{}
 	}
 	return names, nil
@@ -140,7 +141,9 @@ func (r *Runtime) legacyInvocationsFromTurn(turn llm.AssistantTurnResult, legacy
 	if err := tooling.ValidateInvocationIntents(invs); err != nil {
 		return nil, nil, false, err
 	}
-	for range invs {
+	deferred := agenttools.AgentDeferredToolNames()
+	for i := range invs {
+		invs[i].LegacyDeferred = agenttools.NormalizeMode(r.Mode) == "agent" && slices.Contains(deferred, invs[i].Name)
 		toolIDs = append(toolIDs, "")
 	}
 	return invs, toolIDs, false, nil

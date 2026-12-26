@@ -14,11 +14,9 @@ func BuildDeferredToolDump() (string, error) {
 			b.addBlock(tool.Name, tool.Description, "copyFile(path, destination, intent string)")
 		case "fileLock":
 			b.addBlock(tool.Name, tool.Description, "fileLock(action string, paths []string, waitSeconds int, intent string)")
-		case "parallel", "shared":
-			b.addBlock(tool.Name, tool.Description, tool.SDKCall)
 		}
 	}
-	if err := b.add(deepResearchDump, researchStatusDump, createPlanDump, editPlanDump, buildPlanDump, addTodoDump, todoListDump, checkTodoDump, removeTodoDump, checkPlanDump, deletePlanDump, shellDump); err != nil {
+	if err := b.add(deepResearchDump, researchStatusDump, createPlanDump, editPlanDump, addTodoDump, todoListDump, checkTodoDump, removeTodoDump, checkPlanDump, deletePlanDump); err != nil {
 		return "", err
 	}
 	b.addBlock("analyzePDFFast", analyzePDFFastDescription, "AnalyzePDFFast(path, intent string) (json.RawMessage, error)")
@@ -53,6 +51,7 @@ func BuildDeferredToolDump() (string, error) {
 	if err := b.add(fetchWebDump, webSearchDump); err != nil {
 		return "", err
 	}
+	appendSavedChatsDump(b)
 	return b.String(), nil
 }
 

@@ -272,14 +272,7 @@ func Run(ctx context.Context, h Host) error {
 			}
 		}
 		ast := chatstore.Message{Provider: provider, Model: turnReq.Model, ReasoningEffort: reasoningEffort, FastMode: &fastMode, CreatedAt: time.Now(), Role: "assistant", Content: turnContent, ReasoningText: tooling.StripLegacyToolBlocks(strings.TrimSpace(turn.ReasoningText)), ReasoningEncrypted: strings.TrimSpace(turn.ReasoningEncrypted), ReasoningItem: strings.TrimSpace(turn.ReasoningItem)}
-		ast.MediaPreviews = mediaartifact.CaptureReferences(tooling.LegacyProseOutsideToolCalls(turnContent), mediaRoot)
-		if len(mediaartifact.References(tooling.LegacyProseOutsideToolCalls(turnContent), mediaRoot)) > 0 {
-			ast.MediaRoot = mediaRoot
-		}
-		if !h.MachineMode() {
-			seen := terminalmedia.WriteAttachments(runCtx, out, ast.MediaPreviews)
-			terminalmedia.WriteReferences(runCtx, out, tooling.LegacyProseOutsideToolCalls(turnContent), mediaRoot, seen)
-		}
+		showAssistantMedia(runCtx, h, out, &ast, mediaRoot)
 		ast.AnthropicThinking = turn.AnthropicThinking
 		for _, tc := range turn.ToolCalls {
 			ast.ToolCalls = append(ast.ToolCalls, chatstore.ToolCall{ID: tc.ID, Name: tc.Name, Arguments: tc.Arguments})
@@ -459,6 +452,8 @@ func Run(ctx context.Context, h Host) error {
 			if !h.MachineMode() {
 				seen := terminalmedia.WriteAttachments(runCtx, out, toolImages)
 				terminalmedia.WriteResult(runCtx, out, res, mediaRoot, seen)
+			} else {
+				h.PresentMedia(toolImages, mediaartifact.Find(res, mediaRoot))
 			}
 			res, apiContent := h.ApplyToolOutput(res, inv)
 			payload := toolingResultJSON(res)

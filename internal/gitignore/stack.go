@@ -1,14 +1,13 @@
 package gitignore
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 )
 
 type layer struct {
 	base string
-	m    Matcher
+	m    *gitIgnore
 }
 
 type Stack struct {
@@ -25,13 +24,7 @@ func NewStack(root string) *Stack {
 func (s *Stack) PushDir(absDir string) {
 	absDir = filepath.Clean(absDir)
 	gi := filepath.Join(absDir, ".gitignore")
-	if _, err := os.Stat(gi); err != nil {
-		return
-	}
-	m, err := NewFromFile(gi, absDir)
-	if err != nil {
-		return
-	}
+	m, _ := loadMatcher(gi, absDir)
 	s.layers = append(s.layers, layer{base: absDir, m: m})
 }
 
@@ -44,12 +37,13 @@ func (s *Stack) PopDir() {
 
 func (s *Stack) Ignored(absPath string, isDir bool) bool {
 	absPath = filepath.Clean(absPath)
-	for _, l := range s.layers {
-		if !underBase(absPath, l.base) {
+	for i := len(s.layers) - 1; i >= 0; i-- {
+		l := s.layers[i]
+		if l.m == nil || !underBase(absPath, l.base) {
 			continue
 		}
-		if l.m.Match(absPath, isDir) {
-			return true
+		if ignored, matched := l.m.decision(absPath, isDir); matched {
+			return ignored
 		}
 	}
 	return false
@@ -59,6 +53,6 @@ func underBase(path, base string) bool {
 	if path == base {
 		return true
 	}
-	prefix := base + string(os.PathSeparator)
+	prefix := strings.TrimSuffix(base, string(filepath.Separator)) + string(filepath.Separator)
 	return strings.HasPrefix(path, prefix)
 }

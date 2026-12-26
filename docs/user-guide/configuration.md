@@ -282,9 +282,9 @@ Wire format (assistant text):
 
 ```xml
 <tool_calls>
-<tool name="shell">
-<intent>Run unit tests</intent>
-<args>{"command":"go test ./..."}</args>
+<tool name="stat">
+<intent>Inspect module metadata</intent>
+<args>{"path":"go.mod"}</args>
 </tool>
 </tool_calls>
 ```
