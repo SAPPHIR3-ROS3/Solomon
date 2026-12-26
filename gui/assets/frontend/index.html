@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en" spellcheck="false">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/180.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Solomon</title>
+    <style>html{--lightningcss-light: ;--lightningcss-dark:initial;color-scheme:dark;background:#061c3b}#startup-recovery:not([hidden]){color:#e8e5df;text-align:center;background:#061c3b;flex-direction:column;justify-content:center;align-items:center;gap:16px;padding:24px;font:15px/1.5 Geist,ui-sans-serif,system-ui,sans-serif;display:flex;position:fixed;inset:0}#startup-recovery p{margin:0}#startup-recovery button{color:inherit;cursor:pointer;font:inherit;background:#0d3566;border:1px solid #174875;border-radius:8px;min-height:44px;padding:0 18px;font-size:14px}#startup-recovery button:hover{background:#082a54}#startup-recovery button:focus-visible{outline-offset:2px;outline:2px solid #86c9f2}</style>
+    <script type="module" crossorigin src="/assets/index-CIhAlCV0.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-sJBDdmOt.js">
+    <link rel="modulepreload" crossorigin href="/assets/jsx-runtime-JK0cCKqD.js">
+    <link rel="modulepreload" crossorigin href="/assets/models-COO--It_.js">
+    <link rel="modulepreload" crossorigin href="/assets/styles-JguKcIwX.js">
+    <link rel="modulepreload" crossorigin href="/assets/menus-Dkj1Zzqk.js">
+    <link rel="modulepreload" crossorigin href="/assets/vendor~index-C3kh1bqI.js">
+    <link rel="modulepreload" crossorigin href="/assets/projects-C5r5sqBX.js">
+    <link rel="modulepreload" crossorigin href="/assets/randomID-qzunpGEQ.js">
+    <link rel="modulepreload" crossorigin href="/assets/store-CDX1cn5X.js">
+    <link rel="modulepreload" crossorigin href="/assets/NewProjectDialog-Bx3FInSf.js">
+    <link rel="modulepreload" crossorigin href="/assets/QuotaTrack-CoWVu3pl.js">
+    <link rel="modulepreload" crossorigin href="/assets/WorkspaceFiles-dvNU0pUk.js">
+    <link rel="modulepreload" crossorigin href="/assets/navigationPerformance-DLVk3r2y.js">
+    <link rel="modulepreload" crossorigin href="/assets/app~index~SidePanel~EditorPage~ChatView-IiaviFzj.js">
+    <link rel="modulepreload" crossorigin href="/assets/store-CvLHp8-c.js">
+    <link rel="modulepreload" crossorigin href="/assets/colors-p55UQSdn.js">
+    <link rel="modulepreload" crossorigin href="/assets/fileReferences-CCAuaYzH.js">
+    <link rel="modulepreload" crossorigin href="/assets/clips-C39vPXpt.js">
+    <link rel="modulepreload" crossorigin href="/assets/preload-helper-Bvpu0wBm.js">
+    <link rel="modulepreload" crossorigin href="/assets/app~index~SidePanel~EditorPage~ChatView~ModelsPage-B_k6L9TZ.js">
+    <link rel="modulepreload" crossorigin href="/assets/ModelControl-CSZRuTCU.js">
+    <link rel="modulepreload" crossorigin href="/assets/app~index~EditorPage~ChatView-BSq_nZ-g.js">
+    <link rel="modulepreload" crossorigin href="/assets/ContextMenu-Bh_5-ucX.js">
+    <link rel="modulepreload" crossorigin href="/assets/chatActivity-DFM3GJxK.js">
+    <link rel="modulepreload" crossorigin href="/assets/SidePanelToggle-CsW43eUH.js">
+    <link rel="modulepreload" crossorigin href="/assets/TerminalPanelToggle-G3-m4t6f.js">
+    <link rel="modulepreload" crossorigin href="/assets/chatPreferences-DOklcO1_.js">
+    <link rel="modulepreload" crossorigin href="/assets/rules-DG7SjreO.js">
+    <link rel="modulepreload" crossorigin href="/assets/app~index-DahylCvk.js">
+    <link rel="stylesheet" crossorigin href="/assets/styles-CaJT1AXo.css">
+  </head>
+  <body>
+    <div id="root"></div>
+    <section id="startup-recovery" hidden role="status">
+      <p>Solomon could not finish loading.</p>
+      <button type="button">Reload Solomon</button>
+    </section>
+    <script>
+      (() => {
+        const root = document.getElementById("root");
+        const recovery = document.getElementById("startup-recovery");
+        const key = "solomon.startup-retry";
+        let timer;
+        let left = false;
+        const reload = () => location.reload();
+        const check = () => {
+          clearTimeout(timer);
+          if (document.hidden || root.firstElementChild) return;
+          timer = setTimeout(() => {
+            if (document.hidden || root.firstElementChild || left) {
+              if (!document.hidden && !root.firstElementChild) recovery.hidden = false;
+              return;
+            }
+            try {
+              if (navigator.onLine && !sessionStorage.getItem(key)) {
+                sessionStorage.setItem(key, "1");
+                reload();
+                return;
+              }
+            } catch {}
+            recovery.hidden = false;
+          }, 10000);
+        };
+        const onVisibility = () => {
+          if (document.hidden) { left = true; clearTimeout(timer); return; }
+          check();
+        };
+        const observer = new MutationObserver(() => {
+          if (!root.firstElementChild) return;
+          observer.disconnect();
+          clearTimeout(timer);
+          document.removeEventListener("visibilitychange", onVisibility);
+          recovery.remove();
+          try { sessionStorage.removeItem(key); } catch {}
+        });
+        observer.observe(root, { childList: true });
+        recovery.querySelector("button").addEventListener("click", reload);
+        document.addEventListener("visibilitychange", onVisibility);
+        check();
+      })();
+    </script>
+  </body>
+</html>

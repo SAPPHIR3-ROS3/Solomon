@@ -1,0 +1,1 @@
+import"./jsx-runtime-JK0cCKqD.js";import{n as e,t}from"./app~RightSidePanel~DocsViewer~EditorPage-D4mh84WR.js";e();export{t as RightSidePanel};
