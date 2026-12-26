@@ -71,6 +71,15 @@
   justify-self: end;
 }
 
+.side-panel-chat-row:is(:hover, :has(> .side-panel-chat:is([aria-current="page"], .has-draft, .is-awaiting-input, :focus-visible)))
+  + .side-panel-chat-row:is(:hover, :has(> .side-panel-chat:is([aria-current="page"], .has-draft, .is-awaiting-input, :focus-visible))) {
+  padding-block-start: 5px;
+}
+
+.side-panel-chat[aria-current="page"] {
+  background: var(--color-surface-raised);
+}
+
 .side-panel-chat:hover,
 .side-panel-chat:focus-visible,
 .side-panel-chat-row:has(:is(.side-panel-chat-pin, .side-panel-chat-complete, .side-panel-chat-reopen):hover) .side-panel-chat {

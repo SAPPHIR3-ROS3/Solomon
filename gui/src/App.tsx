@@ -287,6 +287,7 @@ export function App() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [panelOverlayOpen]);
+  const visibleChat = !isSettingsOpen && !isCustomizationOpen && !isActiveAgentsOpen && activeView === "agent" ? selectedChat : null;
   return (
     <main
       className="app-shell"
@@ -382,7 +383,7 @@ export function App() {
           onWidthChange={resizeLeftPanel}
           runningTerminalProjectIds={runningTerminalProjectIds}
           streamingChatIDs={streamingChatIDs}
-          unreadCompletedChatIDs={chatRuntime.unreadCompletedChatIDs} focusedChatID={isActiveAgentsOpen || isCustomizationOpen ? null : chatRuntime.selectedChatID}
+          unreadCompletedChatIDs={chatRuntime.unreadCompletedChatIDs} focusedChatID={visibleChat?.id ?? null}
           temporaryWorkspace={temporaryWorkspace}
           width={renderedLeftPanelWidth}
         />
@@ -468,7 +469,7 @@ export function App() {
       <OpenChats
         bottomInset={isTerminalPanelOpen ? terminalPanelHeight : 0}
         branch={selectedChat?.branch}
-        chat={!isSettingsOpen && !isCustomizationOpen && !isActiveAgentsOpen && activeView === "agent" ? selectedChat : null}
+        chat={visibleChat}
         chats={chatRuntime.chats}
         isStreaming={Boolean(selectedChat && streamingChatIDs.has(selectedChat.id))}
         loadSubchat={chatRuntime.loadSubchat}

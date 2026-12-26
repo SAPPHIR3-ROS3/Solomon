@@ -109,7 +109,7 @@ export function ChatListButton({ chatID, dateTime, detail, isFocused = false, is
   }
 
   return (
-    <button aria-busy={isWorking || undefined} aria-label={statusLabel} className={`side-panel-chat${isWorking ? " is-working" : showUnreadCompleted ? " is-unread-completed" : ""}${isAwaitingInput ? " is-awaiting-input" : ""}${showDraft ? " has-draft" : ""}`} key={chatID}
+    <button aria-busy={isWorking || undefined} aria-current={isFocused ? "page" : undefined} aria-label={statusLabel} className={`side-panel-chat${isWorking ? " is-working" : showUnreadCompleted ? " is-unread-completed" : ""}${isAwaitingInput ? " is-awaiting-input" : ""}${showDraft ? " has-draft" : ""}`} key={chatID}
       draggable={Boolean(projectID)}
       onDragStart={(event) => {
         if (!projectID) return;
