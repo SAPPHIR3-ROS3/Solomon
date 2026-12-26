@@ -36,6 +36,10 @@ The `find` tool lists paths by glob (`files=true`, sorted by mtime) or searches 
 
 The `shell` tool executes real commands in the project working directory, with optional timeouts and `intent` metadata for display. Terminal agents universally rely on shell access for builds, tests, and git. Solomon also supports `!command` and shell-first REPL lines via `/terminal`. See [Usage and commands](user-guide/usage-and-commands.md) and [Runtime — REPL](architecture/runtime-repl.md).
 
+### Containers and virtual machines
+
+The agent can list, create, start, stop, inspect and remove Docker and Podman containers, and virtual machines through libvirt, QEMU, VirtualBox or VMware, including snapshots. VMs run without a window. Any other command of these engines, such as `docker compose`, is available too. Every change needs approval of the exact command unless usage is `full`. See [Native tools](architecture/native-tools.md#containers-and-virtual-machines).
+
 ### AGENTS.md and repository instructions
 
 Solomon loads `AGENTS.md` (and `CLAUDE.md` / `GEMINI.md` fallbacks) from the global home dir and from the repository, including subdirectory files after tools touch paths under them. `/instructions` prints the global instruction block currently merged into the system prompt. Codex, Cursor, Claude Code, and OpenCode follow the same cross-tool convention for persistent project context. Custom slash rules are separate; see [Project instructions](user-guide/project-instructions.md).

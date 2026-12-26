@@ -93,6 +93,14 @@ func formatToolResultBody(toolName string, m map[string]json.RawMessage) string 
 			body += " • incomplete"
 		}
 		return body
+	case "virtualization":
+		if n, ok := jsonDisplayInt(m["count"]); ok {
+			return fmt.Sprintf("→ %d results", n)
+		}
+		if n, ok := jsonDisplayInt(m["exit"]); ok && n != 0 {
+			return fmt.Sprintf("→ exit %d", n)
+		}
+		return "→ done"
 	case "listDir":
 		if n, ok := jsonDisplayInt(m["count"]); ok {
 			return fmt.Sprintf("→ %d entries", n)

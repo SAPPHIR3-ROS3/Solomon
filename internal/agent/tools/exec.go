@@ -96,7 +96,7 @@ func isInternalToolName(name string) bool {
 	case "docsRetrieval", "readChat", "searchCompaction", "listChats", "searchChats", "queryChats", "chatStats",
 		"createPlan", "editPlan", "buildPlan", "addTodo", "todoList", "checkTodo", "removeTodo", "checkPlan", "deletePlan",
 		"shell", "readFile", "readBigMedia", "readVideo", "transcribeVideo", "generateImage", "listImageModels", "generateVideo", "listVideoModels", "cropImage", "createWidget", "listWidgets", "exportMedia", "analyzePDFFast", "analyzePDFFull", "readPDFPage", "readPDFPages", "searchInPDF", "extractPDFImages", "annotatePDF", "editPDFPages", "mergePDFs", "deletePDFPages", "editFile", "find", "listDir", "tree", "subagent", "fetchWeb", "webSearch",
-		"deepResearch", "researchStatus", "cloakBrowser", "httpRequest", "stat", "copyFile", "createDir", "languageServer", "fileLock",
+		"deepResearch", "researchStatus", "cloakBrowser", "httpRequest", "stat", "copyFile", "createDir", "languageServer", "fileLock", "virtualization",
 		"searchTools", "orchestrate", "settings", "customizeUI", "switchMode", "listSubAgents", "activeRuns", "runLogs":
 		return true
 	default:
@@ -240,6 +240,8 @@ func dispatchInternal(ctx context.Context, env *Env, mode string, inv tooling.In
 		return execFind(ctx, env, inv.Args)
 	case "languageServer":
 		return execLanguageServer(ctx, env, inv.Args)
+	case "virtualization":
+		return execVirtualization(ctx, env, inv)
 	case "fileLock":
 		return execFileLock(ctx, env, inv.Args)
 	case "listDir":

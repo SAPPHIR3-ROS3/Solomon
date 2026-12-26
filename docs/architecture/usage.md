@@ -15,6 +15,10 @@ Unknown external tools are treated as potentially mutating. Read-only inspection
 
 Reading the chats of the current project never needs an approval. `listChats`, `searchChats`, `chatStats` and `queryChats` ask for one when called with `allProjects=true`, because text from another project would reach the model in use. Unlike host execution, this is only a read, so Read only and Ask first ask too instead of refusing. Full access does not ask. The approval offers "Allow once", "Allow for this chat" and "Always allow": the last two cover all four tools, whatever the query. "Always allow" can be revoked in the approved destinations of Settings or with `/approved revoke chats of all projects`. Without a surface that can show the request, such as an unattended run, the call fails. `readChat` with an exact chat ID works across projects without approval.
 
+## Containers and virtual machines
+
+The `virtualization` tool runs container and VM engines on the host, so its actions are host execution: Read only and Ask first refuse them, and Ask for execution shows the exact command. Listing engines, containers and VMs needs no approval. Actions that can give a guest network access also need a Web approval, because that traffic does not pass through the daemon's proxy. See [Native tools](native-tools.md#containers-and-virtual-machines).
+
 ## Shell and orchestration
 
 The shell JSON schema accepts an optional boolean `trueshell`, defaulting to false. The SDK exposes it as an optional final argument, for example `sdk.Shell(command, intent, true)`. The timeout and structured-result variants accept the same argument.

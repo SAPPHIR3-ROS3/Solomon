@@ -112,6 +112,7 @@ export const DEFERRED_SOLOMON_TOOL_NAMES = new Set([
   "editFile",
   "find",
   "languageServer",
+  "virtualization",
   "listDir",
   "fetchWeb",
   "webSearch",

@@ -51,7 +51,7 @@ var cursorRedirectExtra = map[string]struct{}{
 var deferredSolomonToolNames = map[string]struct{}{
 	"readFile": {}, "shell": {}, "editFile": {}, "find": {}, "listDir": {},
 	"httpRequest": {}, "stat": {}, "copyFile": {},
-	"createDir": {}, "languageServer": {}, "fileLock": {},
+	"createDir": {}, "languageServer": {}, "fileLock": {}, "virtualization": {},
 	"listChats": {}, "searchChats": {}, "queryChats": {}, "chatStats": {},
 	"fetchWeb": {}, "webSearch": {}, "createPlan": {}, "editPlan": {}, "buildPlan": {},
 }

@@ -12,6 +12,8 @@ func BuildDeferredToolDump() (string, error) {
 			b.addBlock(tool.Name, tool.Description, "stat(path, intent string)")
 		case "copyFile":
 			b.addBlock(tool.Name, tool.Description, "copyFile(path, destination, intent string)")
+		case "virtualization":
+			b.addBlock(tool.Name, tool.Description, "virtualization(action, engine, resource, name, image string, command, args []string, env map[string]string, mounts []{source, target string, readOnly bool}, ports []string, network string, memoryMB, cpus, diskGB int, iso, snapshot string, tail int, force, volumes bool, timeoutSeconds int, intent string)")
 		case "fileLock":
 			b.addBlock(tool.Name, tool.Description, "fileLock(action string, paths []string, waitSeconds int, intent string)")
 		}

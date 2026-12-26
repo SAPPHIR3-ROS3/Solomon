@@ -21,6 +21,7 @@ Built-in OpenAI function tools implemented in Go (plan and build sets), plus rou
 | `generate_video.go`, `list_video_models.go` | Video generation (`generateVideo`) and video model listing with limits and prices (`listVideoModels`) |
 | `visuals.go` | Ready-made HTML widgets (`createChart`, `createForm`, `createMockup`, `createCalculator`, `createExplainer`, `createComparison`) built by [`internal/widgets/pages/`](../../internal/widgets/pages/) |
 | `create_widget.go` | Chat widgets (`createWidget`, `listWidgets`) backed by [`internal/widgets/`](../../internal/widgets/) |
+| `virtualization.go` | Containers and virtual machines (`virtualization`) through the engines of [`internal/virtualization/`](../../internal/virtualization/) |
 | `chat_media.go`, `export_media.go` | `chat://` paths of conversation media and saving copies as files (`exportMedia`) |
 | `exec.go` | `Exec`, `resolveToolInvocation`, dispatch |
 | `env.go` | Type alias to [`internal/agent/toolenv/Env`](../../internal/agent/toolenv/env.go) |
@@ -46,6 +47,7 @@ Built-in OpenAI function tools implemented in Go (plan and build sets), plus rou
 | `subagent` | agent (native tool_call only; not deferred / orchestrate); optional `roleProvider` + `roleModel` from `[[roles.subagent]]` |
 | `listSubAgents` | agent (lists configured subagent role pool) |
 | `shell`, `readFile`, `readVideo`, `transcribeVideo`, `editFile`, `find`, `fetchWeb`, `webSearch`, `httpRequest`, `stat`, `copyFile`, `createDir`, `fileLock`, `languageServer`, skills | deferred (orchestrate / legacy XML) |
+| `virtualization` | deferred (orchestrate / legacy XML); see [Containers and virtual machines](#containers-and-virtual-machines) |
 | `generateImage`, `listImageModels`, `cropImage` | deferred (orchestrate / legacy XML); one image per call, default model from `image_model` in config |
 | `generateVideo`, `listVideoModels` | deferred (orchestrate / legacy XML); one video per call, waits for the job, default model from `video_model` in config |
 | `createWidget`, `listWidgets` | deferred (orchestrate / legacy XML); the agent shows a widget by writing its ```` ```widget ```` block in the reply |
@@ -183,6 +185,41 @@ When no server can be used, the tool searches the source text instead. The searc
 Suggested commands never install or download anything. The error names none when Usage is read only or when the user refused to start the server. A running server that does not support diagnostics or formatting gives the same suggestions. For a directory in which only some languages have a server, they are in the note of the result.
 
 The list of commands is in `internal/programming/commands.go`.
+
+## Containers and virtual machines
+
+`virtualization` manages Docker, Podman, libvirt, QEMU, VirtualBox and VMware on the host. VMs always run without a window. Sandboxed shell commands cannot reach these engines, so the tool runs their commands itself after approval. Scripts call `sdk.Virtualization(sdk.VirtualizationRequest{Action: "list", Engine: "docker"}, intent)`.
+
+| Engine | Kind | Runs | Requires |
+|--------|------|------|----------|
+| `docker`, `podman` | container | The command line client of the engine | The client and access to its service |
+| `libvirt` | VM | `virsh`, and `virt-install` for `create` | A libvirt service. `LIBVIRT_DEFAULT_URI` selects the connection, otherwise `virsh` chooses it |
+| `qemu` | VM | `qemu-system-x86_64` and `qemu-img`, controlled through the QMP socket of each VM | An x86-64 Linux host. Without access to `/dev/kvm` guests run in slow software emulation |
+| `virtualbox` | VM | `VBoxManage`, with `--type headless` | VirtualBox |
+| `vmware` | VM | `vmrun`, with `nogui`, and `vmware-vdiskmanager` for new disks | Workstation Pro or Fusion |
+
+| Actions | Approval | Behavior |
+|---------|----------|----------|
+| `status`, `list`, `stats` | None | Available engines; containers, images, volumes, networks and VMs; resource use (containers and `libvirt`) |
+| `inspect`, `logs` | Host | Can contain secrets. `logs` returns the last `Tail` lines, 200 by default; for `qemu` it is the serial console, for `virtualbox` and `vmware` the log of the hypervisor, and libvirt has none |
+| `create` | Host and Web | Creates and starts |
+| `start`, `restart`, `resume` | Host and Web | |
+| `stop`, `pause`, `kill`, `remove` | Host | `stop` is graceful. With `qemu` it waits for the guest to power off and fails if the guest is paused or ignores the power button, as macOS does at the login window. With `libvirt` and `virtualbox` it only sends the request, and `vmware` may need VMware Tools in the guest |
+| `exec`, `pull` | Host and Web | Containers only |
+| `snapshots`, `snapshot`, `restore`, `deleteSnapshot` | Host, and Web for `restore` | VMs only |
+| `cli` | Host and Web | Everything else: `Args` go unchanged to `docker`, `podman`, `virsh`, `VBoxManage` or `vmrun`, for example `compose up -d`. For `qemu` they are one monitor command for the VM in `Name` |
+
+- **Host approval** follows Usage: Read only and Ask first refuse these actions, Ask for execution shows the exact command, Full does not ask.
+- **Web approval** is requested as `direct://<engine>/<name or image>`, because the traffic of a guest does not pass through Solomon's proxy. It is skipped when the guest is created with `Network: "none"` and without `Args`, for `qemu` VMs created that way, and to restore a `virtualbox` or `vmware` snapshot, which does not start the VM. After the approval Solomon does not filter what the guest does on the network: it can also reach services on the loopback of the host, but [not the Solomon daemon](server.md#connections-from-virtual-machines-and-containers).
+- **Paths** in `Mounts`, `ISO` and the `Image` of a VM follow the Files level. `Args` and `Command` are only checked for Solomon's protected configuration, so the approval of the command is what limits them.
+- **Ports** listen on `127.0.0.1` unless an address is given.
+- **Output** keeps the last 1 MiB. `exec` and `cli` return the exit code in `Exit`; the other actions return an error. Commands have no terminal and no input. The limit is 2 minutes, or 10 for `create`, `pull`, `cli`, `snapshot` and `restore`; `TimeoutSeconds` changes it, up to one hour.
+- **QEMU machines** live in `vms/<name>/` in the Solomon home and keep running when Solomon stops. `Image` becomes the read-only base of a new disk, so it must stay in place. The disk and network card are emulated SATA and Intel models, which guests support without extra drivers. `remove` deletes the disk.
+- **VirtualBox machines** are created in its default machine folder. `Image` is copied to a new VDI disk, `Ports` become NAT rules and `Args` are extra `modifyvm` options. `remove` keeps the files unless `Volumes` is set.
+- **VMware machines** are found in the VMware library, its default folder and among the running ones. When two have the same name, use the `.vmx` path that `list` gives as `ID`. `create` copies a `.vmdk` disk or a whole `.vmx` machine, or makes a new disk, in the default folder; new machines need an x86-64 host. `Args` are `.vmx` settings, such as `firmware=efi`. Ports are not forwarded. `remove` always deletes the disks, so it requires `Volumes`. VMware Player is not supported.
+- **Failed creations** with `qemu`, `virtualbox` and `vmware` remove what they had created.
+
+To add an engine, implement `Engine` in [`engine.go`](../../internal/virtualization/engine.go) and add it to `Engines`. `Plan` returns the command shown for approval, the network target if there is one, and the function to run; approvals, paths and time limits are handled by the tool.
 
 ## Subagent roles
 

@@ -10,6 +10,7 @@ flowchart LR
   mcpConfig["mcp.json<br/><small>optional MCP servers</small>"]
   cloakDir["cloakbrowser/<br/><small>official npm wrapper + browser cache</small>"]
   speechDir["speech/<br/><small>downloaded speech model</small>"]
+  vmsDir["vms/<br/><small>QEMU virtual machines and their disks</small>"]
   webUsage["websearch-usage.json<br/><small>monthly Exa/Parallel balance</small>"]
   projectMap["projectsId.json<br/><small>canonical root -> 64-char id</small>"]
   logs["logs/<br/><small>file logs, 7-day retention</small>"]
@@ -51,6 +52,7 @@ flowchart LR
   home --> mcpConfig
   home --> cloakDir
   home --> speechDir
+  home --> vmsDir
   home --> webUsage
   home --> projectMap
   home --> logs
@@ -85,7 +87,7 @@ flowchart LR
 
   classDef folder fill:#eef6ff,stroke:#5b8def,color:#102a43
   classDef file fill:#fff7e6,stroke:#d9822b,color:#3d2b1f
-  class home,logs,exported,cloakDir,speechDir,globalSkillsDir,globalRules,promptTemplates,subagents,projects,projectNode,chats,research,subchats,plans,temp,projectSkills,projectRules,workspaceRoot,workspaceSkills folder
+  class home,logs,exported,cloakDir,speechDir,vmsDir,globalSkillsDir,globalRules,promptTemplates,subagents,projects,projectNode,chats,research,subchats,plans,temp,projectSkills,projectRules,workspaceRoot,workspaceSkills folder
   class config,mcpConfig,webUsage,projectMap,skillsRegistry,chatFile,researchJob,researchReport,subchatFile,scheduledSubagent,activeSubagents,planFile,exportFile,localMirror,localFiles,globalAgents,repoAgents,repoSubAgents file
 ```
 

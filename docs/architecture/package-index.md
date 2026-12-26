@@ -119,6 +119,8 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/isolation/` | Native and OCI process isolation backends | [Usage permissions](usage.md) |
 | `internal/gitrun/` | Git commands of the daemon, without repository programs outside the sandbox | [Usage permissions](usage.md) |
 | `internal/usage/` | Usage levels and exact-action approvals | [Usage permissions](usage.md) |
+| `internal/virtualization/` | Docker, Podman, libvirt, QEMU, VirtualBox and VMware engines: command plans, listings and limits | [Native tools](native-tools.md#containers-and-virtual-machines) |
+| `internal/virtualization/qemu/` | QEMU machines kept by Solomon: disks, start commands and QMP monitor | [Native tools](native-tools.md#containers-and-virtual-machines) |
 | `internal/approvalwait/` | Context hook that reports when a tool call is waiting for a user approval | [Usage permissions](usage.md) |
 | `internal/mcp/` | MCP client manager and OpenAI adapter | [MCP integration](mcp-integration.md) |
 | `internal/cloak/` | Go-owned native CloakBrowser client and minimal official Playwright shim | [MCP integration](mcp-integration.md#native-cloakbrowser-fallback) |
@@ -355,6 +357,8 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/widgets/pages/` | Feature |
 | `internal/tooling/` | Feature |
 | `internal/tooloutput/` | Feature |
+| `internal/virtualization/` | Feature |
+| `internal/virtualization/qemu/` | Feature |
 | `internal/updater/` | Integration |
 | `internal/video/` | Feature |
 | `internal/whisper/` | Feature |
