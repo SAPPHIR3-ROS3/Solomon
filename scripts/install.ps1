@@ -29,6 +29,7 @@ $NodeRequired = '22.0.0'
 $DefaultServerPort = 64000
 $GoRoot = Join-Path $env:USERPROFILE '.local\go'
 $script:InstalledLocalGo = $false
+$script:ReleaseDownload = $null
 $GithubReleasesLatest = 'https://api.github.com/repos/SAPPHIR3-ROS3/Solomon/releases/latest'
 $Marker = '# solomon-installer'
 $MarkerEnd = '# /solomon-installer'
@@ -126,6 +127,101 @@ function Get-GoWindowsArchive {
     }
 }
 
+function Expand-GoArchive {
+    param(
+        [string]$Archive,
+        [string]$Destination,
+        [int]$Workers = [Math]::Max(2, [Math]::Min(8, [Environment]::ProcessorCount))
+    )
+    $root = [IO.Path]::GetFullPath($Destination).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+    $extract = {
+        param([string]$Archive, [string]$Root, [int]$Index, [int]$Workers)
+        $ErrorActionPreference = 'Stop'
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $created = New-Object 'System.Collections.Generic.HashSet[string]'
+        $zip = [IO.Compression.ZipFile]::OpenRead($Archive)
+        try {
+            $entries = $zip.Entries
+            for ($position = $Index; $position -lt $entries.Count; $position += $Workers) {
+                $entry = $entries[$position]
+                $name = $entry.FullName
+                if ($name.EndsWith('/') -or $name -match '^go/(test|api|doc)/|/testdata/|_test\.go$') { continue }
+                $target = [IO.Path]::GetFullPath([IO.Path]::Combine($Root, $name))
+                if (-not $target.StartsWith($Root, [StringComparison]::OrdinalIgnoreCase)) { throw "Unsafe path in Go archive: $name" }
+                $directory = [IO.Path]::GetDirectoryName($target)
+                if ($created.Add($directory)) { [IO.Directory]::CreateDirectory($directory) | Out-Null }
+                [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $target)
+            }
+        }
+        finally { $zip.Dispose() }
+    }
+    $jobs = New-Object 'System.Collections.Generic.List[object]'
+    try {
+        for ($index = 0; $index -lt $Workers; $index++) {
+            $shell = [powershell]::Create()
+            [void]$shell.AddScript($extract.ToString()).AddArgument($Archive).AddArgument($root).AddArgument($index).AddArgument($Workers)
+            $jobs.Add([pscustomobject]@{ Shell = $shell; Handle = $shell.BeginInvoke() })
+        }
+        foreach ($job in $jobs) {
+            while (-not $job.Handle.AsyncWaitHandle.WaitOne(500)) { }
+            [void]$job.Shell.EndInvoke($job.Handle)
+        }
+    }
+    finally {
+        foreach ($job in $jobs) {
+            $job.Shell.Stop()
+            $job.Shell.Dispose()
+        }
+    }
+}
+
+function Start-BackgroundDownload {
+    param([string]$Url)
+    $path = Join-Path (Get-SolomonTempDir) ('solomon-background-' + [guid]::NewGuid().ToString('n'))
+    $shell = [powershell]::Create()
+    [void]$shell.AddScript({
+        param([string]$Url, [string]$Path)
+        $ErrorActionPreference = 'Stop'
+        $ProgressPreference = 'SilentlyContinue'
+        Invoke-WebRequest -Uri $Url -OutFile $Path -UseBasicParsing
+    }.ToString()).AddArgument($Url).AddArgument($path)
+    return [pscustomobject]@{ Url = $Url; Path = $path; Shell = $shell; Handle = $shell.BeginInvoke() }
+}
+
+function Stop-BackgroundDownload {
+    param($Download)
+    if (-not $Download) { return }
+    $Download.Shell.Stop()
+    $Download.Shell.Dispose()
+    Remove-Item -LiteralPath $Download.Path -Force -ErrorAction SilentlyContinue
+}
+
+function Receive-BackgroundDownload {
+    param($Download, [string]$Url, [string]$Destination)
+    if ($Download.Url -ne $Url) { return $false }
+    try {
+        if (-not $Download.Handle.IsCompleted) { Write-Host 'Waiting for the background download to finish...' }
+        while (-not $Download.Handle.AsyncWaitHandle.WaitOne(500)) { }
+        [void]$Download.Shell.EndInvoke($Download.Handle)
+        Move-Item -LiteralPath $Download.Path -Destination $Destination
+        return $true
+    }
+    catch {
+        Write-Host "Background download failed: $($_.Exception.GetBaseException().Message). Downloading again..."
+        return $false
+    }
+}
+
+function Start-ReleaseDownload {
+    try {
+        Resolve-InstallVersion
+        $asset = "solomon-$Version-windows-$(Get-GoArch).exe"
+        $script:ReleaseDownload = Start-BackgroundDownload "https://github.com/SAPPHIR3-ROS3/Solomon/releases/download/$Version/$asset"
+        Write-Host "Downloading $asset in the background..."
+    }
+    catch { Write-Host "Background download unavailable: $($_.Exception.Message). Solomon will be downloaded later." }
+}
+
 function Install-GoWindows {
     $arch = Get-GoArch
     $zip = "go$GoRequired.windows-$arch.zip"
@@ -137,8 +233,8 @@ function Install-GoWindows {
         $zipPath = Join-Path $tmp $zip
         Get-GoWindowsArchive -Arch $arch -Destination $zipPath
         $script:InstallOperation = "Extract Go archive $zipPath into $tmp"
-        Add-Type -AssemblyName System.IO.Compression.FileSystem
-        [IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $tmp)
+        Write-Host "Extracting Go $GoRequired..."
+        Expand-GoArchive -Archive $zipPath -Destination $tmp
         $ver = Get-GoSemVer (Join-Path $tmp 'go\bin\go.exe')
         if ($ver -ne $GoRequired) { throw "Expected Go $GoRequired, extracted Go $ver" }
         $script:InstallOperation = "Replace Go toolchain at $GoRoot (backup and rollback enabled)"
@@ -187,10 +283,12 @@ function Install-ReleaseAsset {
     New-Item -ItemType Directory -Force -Path $binDir | Out-Null
     Write-Host "Downloading Solomon release asset $asset..."
     $script:InstallOperation = "Download Solomon asset $url to $target"
+    $ProgressPreference = 'SilentlyContinue'
     $maxAttempts = 15
     $tmp = Join-Path $binDir ('.solomon-download-' + [guid]::NewGuid().ToString('n'))
     try {
-    for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+    $ready = $script:ReleaseDownload -and (Receive-BackgroundDownload -Download $script:ReleaseDownload -Url $url -Destination $tmp)
+    for ($attempt = 1; -not $ready -and $attempt -le $maxAttempts; $attempt++) {
         try {
             Invoke-WebRequest -Uri $url -OutFile $tmp -UseBasicParsing
             break
@@ -902,10 +1000,14 @@ if ($CloakBrowserOnly) {
     return
 }
 
-Invoke-InstallerStep 'Go toolchain setup' 'Check the reported download URL, Go version, permissions and available disk space.' { Ensure-Go }
-Invoke-InstallerStep 'GNU Make setup' 'Check the winget error, App Installer availability and the refreshed PATH.' { Ensure-Make }
-Invoke-InstallerStep 'Shell PATH and profile setup' 'Check user PATH registry access and PowerShell profile permissions.' { Setup-Shell }
-Invoke-InstallerStep 'CloakBrowser setup' 'Check Node/npm, the reported server error, connection, proxy and cache directory permissions.' { Install-CloakBrowser }
-Invoke-InstallerStep 'Runtime configuration' 'Correct the reported port or JSON error; check configuration directory permissions.' { Configure-RuntimeDefaults }
-Invoke-InstallerStep 'Solomon CLI and desktop setup' 'Check the reported release URL, checksum, running-process or desktop setup error. Use solomon upgrade if Solomon is running.' { Install-Solomon }
+try {
+    Start-ReleaseDownload
+    Invoke-InstallerStep 'Go toolchain setup' 'Check the reported download URL, Go version, permissions and available disk space.' { Ensure-Go }
+    Invoke-InstallerStep 'GNU Make setup' 'Check the winget error, App Installer availability and the refreshed PATH.' { Ensure-Make }
+    Invoke-InstallerStep 'Shell PATH and profile setup' 'Check user PATH registry access and PowerShell profile permissions.' { Setup-Shell }
+    Invoke-InstallerStep 'CloakBrowser setup' 'Check Node/npm, the reported server error, connection, proxy and cache directory permissions.' { Install-CloakBrowser }
+    Invoke-InstallerStep 'Runtime configuration' 'Correct the reported port or JSON error; check configuration directory permissions.' { Configure-RuntimeDefaults }
+    Invoke-InstallerStep 'Solomon CLI and desktop setup' 'Check the reported release URL, checksum, running-process or desktop setup error. Use solomon upgrade if Solomon is running.' { Install-Solomon }
+}
+finally { Stop-BackgroundDownload $script:ReleaseDownload }
 Write-Host 'Done.'

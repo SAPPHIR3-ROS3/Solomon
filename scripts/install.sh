@@ -337,6 +337,7 @@ install_go() (
     fi
   fi
   INSTALL_OPERATION="Extract Go archive $archive"
+  echo "Extracting Go ${GO_REQUIRED}..."
   tar -C "$tmp" -xzf "$archive"
   INSTALL_OPERATION="Validate extracted Go toolchain ${tmp}/go/bin/go"
   GOTOOLCHAIN=local "${tmp}/go/bin/go" version >/dev/null
