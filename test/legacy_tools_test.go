@@ -34,7 +34,6 @@ func allowedDeferredLegacyTools() map[string]struct{} {
 		out[n] = struct{}{}
 	}
 	out["buildPlan"] = struct{}{}
-	out["shell"] = struct{}{}
 	return out
 }
 

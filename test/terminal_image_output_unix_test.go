@@ -128,7 +128,10 @@ func TestExecConsoleDisplaysMedia(t *testing.T) {
 	}
 	daemon.SetForTest(state.URL)
 	t.Cleanup(func() { daemon.SetForTest("") })
-	directory := t.TempDir()
+	directory, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	path := filepath.Join(directory, "result.png")
 	if err := os.WriteFile(path, readImageFixtures(t)["png"], 0o600); err != nil {
 		t.Fatal(err)

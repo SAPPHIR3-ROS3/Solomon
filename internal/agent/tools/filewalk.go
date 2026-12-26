@@ -38,9 +38,11 @@ func parallelFileWalk(ctx context.Context, opts fileWalkOpts) (<-chan fileCandid
 		defer close(out)
 		var stack *gitignore.Stack
 		if opts.RespectGitignore {
-			base := opts.IgnoreRoot
-			if base == "" || !pathInside(root, base) {
-				base = root
+			base := root
+			if opts.IgnoreRoot != "" {
+				if canonical, err := existingRealPath(opts.IgnoreRoot); err == nil && pathInside(root, canonical) {
+					base = canonical
+				}
 			}
 			stack = gitignore.NewStack(base)
 			rel, _ := filepath.Rel(base, root)

@@ -104,7 +104,12 @@ func TestFindFilesRespectsScopedGitignore(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	out, err := execDeferredToolForTest(&agenttools.Env{ProjRoot: root}, tooling.Invocation{
+	projectRoot := root
+	alias := filepath.Join(t.TempDir(), "project")
+	if err := os.Symlink(root, alias); err == nil {
+		projectRoot = alias
+	}
+	out, err := execDeferredToolForTest(&agenttools.Env{ProjRoot: projectRoot}, tooling.Invocation{
 		Name: "find", Args: json.RawMessage(`{"pattern":"**/*","path":"src","files":true,"intent":"list files"}`),
 	})
 	if err != nil {

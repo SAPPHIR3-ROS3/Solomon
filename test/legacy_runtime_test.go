@@ -98,11 +98,11 @@ func TestResolveTurnInvocations_legacyXML(t *testing.T) {
 
 func TestLegacyXMLDeferredAvailability(t *testing.T) {
 	r := &agentruntime.Runtime{Mode: "agent", Cfg: &config.Root{Tools: config.Tools{Legacy: true}}}
-	for _, name := range []string{"createDir", "httpRequest", "stat", "copyFile", "fileLock", "shell", "parallel", "shared", "buildPlan"} {
+	for _, name := range []string{"createDir", "httpRequest", "stat", "copyFile", "fileLock", "shell", "cloakBrowser", "parallel", "shared", "buildPlan"} {
 		turn := llm.AssistantTurnResult{Content: `<tool_calls><tool name="` + name + `"><intent>test availability</intent><args>{}</args></tool></tool_calls>`}
 		invs, _, _, err := r.ResolveTurnInvocations(turn, nil)
 		switch name {
-		case "shell", "parallel", "shared", "buildPlan":
+		case "shell", "cloakBrowser", "parallel", "shared", "buildPlan":
 			if !errors.Is(err, tooling.ErrUnknownLegacyTool) {
 				t.Errorf("agent %s: %v", name, err)
 			}

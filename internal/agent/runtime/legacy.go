@@ -65,7 +65,9 @@ func (r *Runtime) allowedToolNames() (map[string]struct{}, error) {
 	}
 	if r.legacyToolsEnabled() && agenttools.NormalizeMode(r.Mode) == "agent" {
 		for _, n := range agenttools.AgentDeferredToolNames() {
-			names[n] = struct{}{}
+			if n != "shell" && n != "cloakBrowser" {
+				names[n] = struct{}{}
+			}
 		}
 	}
 	if agenttools.NormalizeMode(r.Mode) == "agent" && r.Session != nil && r.Session.PlanningActive {
