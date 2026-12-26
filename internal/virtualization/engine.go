@@ -73,8 +73,8 @@ func Find(name, dir string) (Engine, error) {
 	return nil, fmt.Errorf("unknown engine %q; use one of %s", name, strings.Join(names, ", "))
 }
 
-func Status(ctx context.Context, dir string) []Item {
-	engines := Engines(dir)
+func Status(ctx context.Context) []Item {
+	engines := Engines("")
 	items := make([]Item, len(engines))
 	var group sync.WaitGroup
 	for i, engine := range engines {

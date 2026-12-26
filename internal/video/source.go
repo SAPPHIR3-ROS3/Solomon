@@ -57,7 +57,7 @@ func Probe(path string) (info Info, err error) {
 }
 
 func open(path string) (*source, error) {
-	file, err := os.Open(path)
+	file, err := openShared(path)
 	if err != nil {
 		return nil, err
 	}

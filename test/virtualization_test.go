@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
@@ -174,6 +175,7 @@ func TestVirtualizationRejectsInvalidRequests(t *testing.T) {
 func TestVirtualizationPermissions(t *testing.T) {
 	log := fakeEngines(t)
 	root := canonicalTempDir(t)
+	policy := agentpermissions.Active()
 	env := &tools.Env{ProjRoot: root, AllowDeferredTools: true, ParentToolName: "orchestrate", ParentToolCallID: "parent"}
 	start := map[string]any{"action": "start", "engine": "docker", "name": "web"}
 	stop := map[string]any{"action": "stop", "engine": "docker", "name": "web"}
@@ -198,6 +200,9 @@ func TestVirtualizationPermissions(t *testing.T) {
 		{usage: "full", web: "none", args: start},
 	} {
 		t.Run(fmt.Sprintf("%s/%s/%s/%v", test.usage, test.web, test.args["action"], test.deny), func(t *testing.T) {
+			if test.usage == "full" && policy.MaxUsage != "full" {
+				t.Skip("this computer does not authorize full usage")
+			}
 			var approvals []string
 			ctx := webaccess.WithPolicy(context.Background(), test.web, func(_ context.Context, req webaccess.Request, _ string) error {
 				approvals = append(approvals, req.URL)

@@ -2,7 +2,6 @@ package video
 
 import (
 	"bytes"
-	"os"
 	"slices"
 	"strings"
 )
@@ -47,7 +46,7 @@ func MIME(data []byte) (string, bool) {
 }
 
 func FileMIME(path string) (string, bool) {
-	file, err := os.Open(strings.TrimSpace(path))
+	file, err := openShared(strings.TrimSpace(path))
 	if err != nil {
 		return "", false
 	}

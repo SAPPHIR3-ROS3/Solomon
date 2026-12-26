@@ -37,7 +37,7 @@ func execVirtualization(ctx context.Context, env *Env, inv tooling.Invocation) (
 	}
 	result := map[string]any{"engine": request.Engine, "action": request.Action}
 	if request.Action == "status" {
-		items := virtualization.Status(ctx, env.ProjRoot)
+		items := virtualization.Status(ctx)
 		result["items"], result["count"] = items, len(items)
 		return result, nil
 	}
