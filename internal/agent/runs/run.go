@@ -68,6 +68,11 @@ type Run struct {
 
 	mu         sync.Mutex
 	background bool
+	waits      int
+	waitStart  time.Time
+	waited     time.Duration
+	waitHooks  map[int]func(waiting bool)
+	nextHook   int
 	calls      []activeCall
 	outcome    Outcome
 	ended      time.Time
@@ -76,7 +81,7 @@ type Run struct {
 
 type activeCall struct {
 	id, name, intent string
-	started          time.Time
+	started          time.Duration
 }
 
 type Info struct {
@@ -94,6 +99,7 @@ type Info struct {
 	Reason      string   `json:"reason,omitempty"`
 	StartedAt   string   `json:"startedAt,omitempty"`
 	TimeoutMins int      `json:"timeoutMinutes,omitempty"`
+	Awaiting    bool     `json:"awaitingApproval,omitempty"`
 }
 
 func (r *Run) Background() bool {
@@ -118,7 +124,7 @@ func (r *Run) StopAndWait(ctx context.Context, cause error) error {
 
 func (r *Run) BeginCall(id, name, intent string) {
 	r.mu.Lock()
-	r.calls = append(r.calls, activeCall{id: id, name: name, intent: intent, started: time.Now()})
+	r.calls = append(r.calls, activeCall{id: id, name: name, intent: intent, started: r.elapsedLocked(time.Now())})
 	r.mu.Unlock()
 }
 
@@ -132,8 +138,9 @@ func (r *Run) RunningCalls() []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	calls := make([]string, 0, len(r.calls))
+	elapsed := r.elapsedLocked(time.Now())
 	for _, call := range r.calls {
-		calls = append(calls, call.name+": "+call.intent+" ("+time.Since(call.started).Round(time.Second).String()+")")
+		calls = append(calls, call.name+": "+call.intent+" ("+(elapsed-call.started).Round(time.Second).String()+")")
 	}
 	return calls
 }
@@ -160,8 +167,9 @@ func (r *Run) Info() Info {
 	}
 	info := Info{
 		RunID: r.ID, Kind: r.Kind, Status: r.outcome.Status, Background: r.background, Intent: r.Intent, Command: r.Command, Ports: r.Ports,
-		StartedBy: r.Owner.Name, Seconds: int(end.Sub(r.Started).Seconds()), Running: calls, ExitCode: r.outcome.Exit, Reason: r.outcome.Reason,
+		StartedBy: r.Owner.Name, Seconds: int(r.elapsedLocked(end).Seconds()), Running: calls, ExitCode: r.outcome.Exit, Reason: r.outcome.Reason,
 		StartedAt: r.Started.UTC().Format(time.RFC3339), TimeoutMins: int(r.Timeout.Minutes()),
+		Awaiting: r.waits > 0 && r.ended.IsZero(),
 	}
 	return info
 }

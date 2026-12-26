@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runs"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
 	"github.com/openai/openai-go/v2"
 )
 
@@ -18,7 +20,7 @@ const (
 	defaultLogLines  = 100
 	maxLogLines      = 2000
 	stoppedLogLines  = 20
-	activeRunsText   = "Inspect and control the background work of this chat: orchestrate scripts and shell processes (dev servers, watchers) started with run_in_background or sdk.StartShell, and scripts that moved to the background. status shows one run, or all of yours without runId, with elapsed time, calls in progress and ports. wait blocks until the run ends, or any run without runId, for at most seconds (default 60, max 600); do not wait for a dev server to end, nor for a background script when you have nothing else to do: end your answer instead. stop ends the run and every process it started. The result of a background script is delivered to you by itself: never start the script again to get it."
+	activeRunsText   = "Inspect and control the background work of this chat: orchestrate scripts and shell processes (dev servers, watchers) started with run_in_background or sdk.StartShell, and scripts that moved to the background. status shows one run, or all of yours without runId, with elapsed time, calls in progress and ports. awaitingApproval means the run is paused until the user answers a permission request: its time does not pass, so do not stop it or start it again. wait blocks until the run ends, or any run without runId, for at most seconds (default 60, max 600); do not wait for a dev server to end, nor for a background script when you have nothing else to do: end your answer instead. stop ends the run and every process it started. The result of a background script is delivered to you by itself: never start the script again to get it."
 	runLogsText      = "Read the output of a run listed by activeRuns, also after it ended. Returns the last lines (default 100), its status and, once it ended, exit code and reason. onlyNew returns only what was written since your previous read; contains keeps the lines with that text, ignoring case. Logs keep the newest 10 MB."
 	activeRunsAction = "status, wait or stop"
 )
@@ -125,8 +127,10 @@ func waitForAnyRun(ctx context.Context, inbox *runs.Inbox, watched []*runs.Run, 
 	if len(running) == 0 {
 		return runList(watched), nil
 	}
-	ctx, cancel := context.WithTimeout(ctx, limit)
+	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	expired := make(chan struct{})
+	defer pauseWhileAllWait(running, limit, func() { close(expired) })()
 	ended := make(chan struct{}, len(running))
 	for _, run := range running {
 		go func() {
@@ -145,13 +149,42 @@ func waitForAnyRun(ctx context.Context, inbox *runs.Inbox, watched []*runs.Run, 
 		out["note"] = "The wait ended early because the user wrote a message, which follows."
 		return out, nil
 	case <-ctx.Done():
-	}
-	if context.Cause(ctx) == context.Canceled {
 		return nil, ctx.Err()
+	case <-expired:
 	}
 	out := runList(watched)
 	out["timed_out"] = true
 	return out, nil
+}
+
+func pauseWhileAllWait(running []*runs.Run, limit time.Duration, expire func()) func() {
+	budget := approvalwait.NewBudget(limit, expire)
+	var mu sync.Mutex
+	waiting := 0
+	var release []func()
+	for _, run := range running {
+		release = append(release, run.OnWaiting(func(started bool) {
+			mu.Lock()
+			defer mu.Unlock()
+			if started {
+				if waiting++; waiting == len(running) {
+					budget.Pause()
+				}
+				return
+			}
+			if waiting == len(running) {
+				budget.Resume()
+			}
+			waiting--
+		}))
+	}
+	budget.Start()
+	return func() {
+		budget.Stop()
+		for _, stop := range release {
+			stop()
+		}
+	}
 }
 
 func execRunLogs(env *Env, raw json.RawMessage) (any, error) {

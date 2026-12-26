@@ -75,6 +75,7 @@ func startScript(ctx context.Context, env *Env, wasm []byte, args orchestrateArg
 	promote := make(chan struct{})
 	promotion := newScriptPromotion(func() { close(promote) })
 	ctx = approvalwait.With(webaccess.WithBackground(ctx, run.Background), func(waiting bool) {
+		run.SetWaiting(waiting)
 		for _, budget := range []*approvalwait.Budget{watchdog, promotion} {
 			if waiting {
 				budget.Pause()

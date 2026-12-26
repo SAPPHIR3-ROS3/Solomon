@@ -22,6 +22,8 @@ An agent can leave an `orchestrate` script or a shell process running while it d
 
 A script started without `run_in_background` moves to the background by itself after one minute, not counting the time spent waiting for approvals. The model receives the `runId`, the output so far and the calls in progress. If the script does not stop 30 seconds after its limit, its worker is closed.
 
+A script that asks for a permission is paused until the user answers, in the background as well as before it moves there, however long the user is away from the chat. Its time limit, the minute before it moves and the elapsed time shown to the agent do not advance. `activeRuns` reports `awaitingApproval`, and its `wait` does not count this time either when every run it watches is paused. With `sdk.Parallel`, the branches that need no permission continue.
+
 A chat has at most four scripts and four shell processes in the background. A script that should move while four are already there keeps blocking its tool call until a place is free.
 
 Scripts end with their turn: stopping the chat, an error or the tool limit stops them too, and so do `/goto` and `/rewind`. A subagent waits for its own scripts.
@@ -77,6 +79,7 @@ Files that a process changes while a turn is running appear among the changes of
 ## Related tests
 
 - [`test/background_scripts_test.go`](../../test/background_scripts_test.go)
+- [`test/background_approval_test.go`](../../test/background_approval_test.go)
 - [`test/background_shells_test.go`](../../test/background_shells_test.go)
 - [`test/posted_messages_test.go`](../../test/posted_messages_test.go)
 - [`test/server_posted_messages_test.go`](../../test/server_posted_messages_test.go)

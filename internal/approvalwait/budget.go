@@ -12,6 +12,7 @@ type Budget struct {
 	started time.Time
 	running bool
 	stopped bool
+	fired   bool
 	paused  int
 	timer   *time.Timer
 	fire    func()
@@ -67,9 +68,21 @@ func (b *Budget) Stop() {
 }
 
 func (b *Budget) resumeLocked() {
-	if b.stopped {
+	if b.stopped || b.fired {
 		return
 	}
 	b.started = time.Now()
-	b.timer = time.AfterFunc(max(b.limit-b.used, 0), b.fire)
+	b.timer = time.AfterFunc(max(b.limit-b.used, 0), b.expire)
+}
+
+func (b *Budget) expire() {
+	b.mu.Lock()
+	if b.stopped || b.fired || b.paused > 0 {
+		b.mu.Unlock()
+		return
+	}
+	b.fired = true
+	b.timer = nil
+	b.mu.Unlock()
+	b.fire()
 }
