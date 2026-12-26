@@ -28,6 +28,15 @@ export function SymbolPanel({ state, onName, onPreview, onApply, onOpen, onClose
   const renaming = target.action === "rename" && !result?.applied;
   const ready = renaming && !busy && Boolean(result?.count) && previewed === name && !result?.approximate;
   useEffect(() => { if (target.action === "rename") { input.current?.focus(); input.current?.select(); } }, [target]);
+  useEffect(() => {
+    const close = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || !(event.target instanceof Element) || !event.target.closest(".editor-code")) return;
+      event.preventDefault();
+      onClose();
+    };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [onClose]);
   const title = target.action === "definition" ? "Definitions of" : target.action === "references" ? "References to" : "Rename";
   const groups = new Map<string, SymbolItem[]>();
   for (const item of result?.items ?? []) groups.set(item.path, [...groups.get(item.path) ?? [], item]);

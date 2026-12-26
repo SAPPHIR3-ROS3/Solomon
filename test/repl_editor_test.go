@@ -76,6 +76,14 @@ func TestMultilineEditorCompletionUsesReplCompleter(t *testing.T) {
 	}
 }
 
+func TestMultilineEditorCompletionCanBeDisabled(t *testing.T) {
+	t.Setenv("SOLOMON_NO_COMPLETE", "1")
+	e := repl.NewMultilineEditorForTest(&repl.Loop{}, nil, []string{"/mo"}, 0, len("/mo"), 80)
+	if e.Complete() || e.Line(0) != "/mo" {
+		t.Fatalf("completion ran: %q", e.Line(0))
+	}
+}
+
 func TestMultilineEditorCompletionCyclesOnTab(t *testing.T) {
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "foo1.txt"), nil, 0o644); err != nil {

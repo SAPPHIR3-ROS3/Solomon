@@ -188,6 +188,9 @@ func (e *multilineEditor) loadHistoryNext() {
 }
 
 func (e *multilineEditor) complete() bool {
+	if replcomplete.ReplCompletionDisabled() {
+		return false
+	}
 	line := e.lines[e.row]
 	candidates, off := replcomplete.ReplCompleteDo(e.host.CompleteEnv, line, e.col)
 	wordStart := e.col - off

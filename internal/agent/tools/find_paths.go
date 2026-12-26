@@ -37,13 +37,9 @@ func execFindPaths(ctx context.Context, env *Env, root string, a *findArgs) (any
 	}
 	var mu sync.Mutex
 	hits := make([]pathHit, 0, 64)
-	lim := newHeadLimiter(head)
 	forEachCandidate(cctx, candidates, func(c fileCandidate) bool {
 		if okMatch, err := pathglob.Match(c.RelPath, pattern); err != nil || !okMatch {
 			return true
-		}
-		if !lim.allow() {
-			return false
 		}
 		if st, err := os.Stat(c.AbsPath); err == nil {
 			mu.Lock()
@@ -56,6 +52,9 @@ func execFindPaths(ctx context.Context, env *Env, root string, a *findArgs) (any
 		return nil, cctx.Err()
 	}
 	sort.Slice(hits, func(i, j int) bool { return hits[i].mtime > hits[j].mtime })
+	if len(hits) > head {
+		hits = hits[:head]
+	}
 	matches := make([]string, len(hits))
 	for i, h := range hits {
 		matches[i] = h.rel

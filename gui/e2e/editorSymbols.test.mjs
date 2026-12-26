@@ -152,6 +152,10 @@ test("without a server results are marked and a rename cannot be applied", async
   await page.keyboard.press("Shift+F12");
   await page.getByText("2 references in 1 file").waitFor();
   await page.getByText("Text search", { exact: true }).waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator(".symbol-panel").waitFor({ state: "detached" });
+  await page.keyboard.press("Shift+F12");
+  await page.getByText("2 references in 1 file").waitFor();
   await page.keyboard.press("F2");
   const input = page.getByRole("textbox", { name: "New name" });
   await input.fill("Trade");

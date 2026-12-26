@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"net"
 	"os"
 	"strings"
 	"time"
@@ -15,6 +16,9 @@ func viteAllowedHosts() string {
 	if name, err := os.Hostname(); err == nil {
 		hosts = appendHostname(hosts, name)
 	}
+	if !hasTailscaleAddress() {
+		return strings.Join(hosts, ",")
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	cmd := childproc.CommandContext(ctx, "tailscale", "status", "--json")
@@ -23,6 +27,19 @@ func viteAllowedHosts() string {
 		hosts = appendHostname(hosts, tailscaleDNSName(data))
 	}
 	return strings.Join(hosts, ",")
+}
+
+func hasTailscaleAddress() bool {
+	addresses, err := net.InterfaceAddrs()
+	if err != nil {
+		return false
+	}
+	for _, address := range addresses {
+		if network, ok := address.(*net.IPNet); ok && isTailscaleIPv4(network.IP) {
+			return true
+		}
+	}
+	return false
 }
 
 func tailscaleDNSName(data []byte) string {

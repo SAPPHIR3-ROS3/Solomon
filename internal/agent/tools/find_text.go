@@ -1,14 +1,11 @@
 package tools
 
 import (
-	"bufio"
 	"context"
 	"fmt"
-	"os"
 	"regexp"
 	"sort"
 	"strings"
-	"sync"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/pathglob"
 )
@@ -29,7 +26,7 @@ func execFindText(ctx context.Context, env *Env, root string, a *findArgs) (any,
 		return nil, fmt.Errorf("find: invalid pattern: %w", err)
 	}
 	mode := strings.TrimSpace(a.OutputMode)
-	if mode == "" {
+	if mode != "files_with_matches" && mode != "count" {
 		mode = "content"
 	}
 	var filterGlob string
@@ -49,11 +46,6 @@ func execFindText(ctx context.Context, env *Env, root string, a *findArgs) (any,
 	if err != nil {
 		return nil, err
 	}
-	var mu sync.Mutex
-	var lines []string
-	fileCounts := map[string]int{}
-	fileSet := map[string]struct{}{}
-	lim := newHeadLimiter(head)
 	ctxBefore, ctxAfter := 0, 0
 	if a.Context != nil && *a.Context > 0 {
 		ctxBefore, ctxAfter = *a.Context, *a.Context
@@ -64,6 +56,7 @@ func execFindText(ctx context.Context, env *Env, root string, a *findArgs) (any,
 	if a.ContextAfter != nil {
 		ctxAfter = *a.ContextAfter
 	}
+	scan := &textScan{re: re, mode: mode, multiline: a.Multiline, before: ctxBefore, after: ctxAfter, limit: newHeadLimiter(head), counts: map[string]int{}, files: map[string]struct{}{}}
 	forEachCandidate(cctx, candidates, func(c fileCandidate) bool {
 		if filterGlob != "" {
 			if okG, err := pathglob.Match(c.RelPath, filterGlob); err != nil || !okG {
@@ -73,16 +66,16 @@ func execFindText(ctx context.Context, env *Env, root string, a *findArgs) (any,
 		if env.ActivateInstructionsFromAbsPath != nil {
 			env.ActivateInstructionsFromAbsPath(c.AbsPath)
 		}
-		scanFile(cctx, c, re, mode, ctxBefore, ctxAfter, lim, &mu, &lines, fileCounts, fileSet)
+		scan.file(cctx, c)
 		return true
 	})
-	if cctx.Err() != nil && len(lines) == 0 && len(fileCounts) == 0 {
+	if cctx.Err() != nil && len(scan.lines) == 0 && len(scan.counts) == 0 {
 		return nil, cctx.Err()
 	}
 	switch mode {
 	case "files_with_matches":
-		matches := make([]string, 0, len(fileSet))
-		for p := range fileSet {
+		matches := make([]string, 0, len(scan.files))
+		for p := range scan.files {
 			matches = append(matches, p)
 		}
 		sort.Strings(matches)
@@ -96,13 +89,13 @@ func execFindText(ctx context.Context, env *Env, root string, a *findArgs) (any,
 		}, nil
 	case "count":
 		var b strings.Builder
-		keys := make([]string, 0, len(fileCounts))
-		for p := range fileCounts {
+		keys := make([]string, 0, len(scan.counts))
+		for p := range scan.counts {
 			keys = append(keys, p)
 		}
 		sort.Strings(keys)
 		for _, p := range keys {
-			fmt.Fprintf(&b, "%s:%d\n", p, fileCounts[p])
+			fmt.Fprintf(&b, "%s:%d\n", p, scan.counts[p])
 		}
 		return map[string]any{
 			"files":      false,
@@ -113,73 +106,13 @@ func execFindText(ctx context.Context, env *Env, root string, a *findArgs) (any,
 			"exit":       0,
 		}, nil
 	default:
-		sort.Strings(lines)
 		return map[string]any{
 			"files":      false,
 			"outputMode": "content",
 			"pattern":    a.Pattern,
 			"path":       relPathOrDot(env.ProjRoot, root),
-			"output":     strings.Join(lines, "\n"),
+			"output":     scan.output(),
 			"exit":       0,
 		}, nil
-	}
-}
-
-func scanFile(ctx context.Context, c fileCandidate, re *regexp.Regexp, mode string, ctxBefore, ctxAfter int, lim *headLimiter, mu *sync.Mutex, lines *[]string, fileCounts map[string]int, fileSet map[string]struct{}) {
-	f, err := os.Open(c.AbsPath)
-	if err != nil {
-		return
-	}
-	defer f.Close()
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 64*1024), 1024*1024)
-	var ring []string
-	fileMatched := false
-	lineNo := 0
-	for sc.Scan() {
-		select {
-		case <-ctx.Done():
-			return
-		default:
-		}
-		lineNo++
-		line := sc.Text()
-		ring = append(ring, line)
-		if len(ring) > ctxBefore+1 {
-			ring = ring[len(ring)-ctxBefore-1:]
-		}
-		if !re.MatchString(line) {
-			continue
-		}
-		if !lim.allow() {
-			return
-		}
-		fileMatched = true
-		if mode == "files_with_matches" {
-			mu.Lock()
-			fileSet[c.RelPath] = struct{}{}
-			mu.Unlock()
-			return
-		}
-		if mode == "count" {
-			mu.Lock()
-			fileCounts[c.RelPath]++
-			mu.Unlock()
-			continue
-		}
-		mu.Lock()
-		*lines = append(*lines, fmt.Sprintf("%s:%d:%s", c.RelPath, lineNo, line))
-		for i := 0; i < ctxAfter; i++ {
-			if !sc.Scan() {
-				break
-			}
-			lineNo++
-			*lines = append(*lines, fmt.Sprintf("%s:%d:%s", c.RelPath, lineNo, sc.Text()))
-		}
-		ring = ring[:0]
-		mu.Unlock()
-	}
-	if mode == "count" && fileMatched {
-		_ = fileMatched
 	}
 }
