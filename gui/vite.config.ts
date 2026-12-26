@@ -65,8 +65,10 @@ function localAllowedHosts(): string[] {
   return [...new Set([...detected, ...listed].map((host) => host.replace(/#.*/, "").trim().toLowerCase().replace(/\.$/, "")).filter(Boolean))];
 }
 
-// A standalone dev server forwards every API call to the running daemon.
+// A standalone dev server forwards every API call to the running daemon. The dev
+// server of the daemon must not: it would hide who makes the call.
 function daemonURL(): string {
+  if (process.env.SOLOMON_VITE_MANAGED) return "";
   try {
     const home = process.env.SOLOMON_HOME?.trim() || join(homedir(), ".solomon");
     const url = JSON.parse(readFileSync(join(home, "run", "server", "state.json"), "utf8")).url;

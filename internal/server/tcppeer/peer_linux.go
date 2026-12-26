@@ -1,4 +1,4 @@
-package server
+package tcppeer
 
 import (
 	"encoding/binary"
@@ -10,34 +10,43 @@ import (
 	"strings"
 )
 
-// tcpOwner returns the user of the socket connected from local to remote.
-func tcpOwner(local, remote netip.AddrPort) (uint32, error) {
+// Connections lists the established TCP connections of this computer.
+func Connections() ([]Connection, error) {
+	var connections []Connection
 	for _, path := range []string{"/proc/self/net/tcp", "/proc/self/net/tcp6"} {
 		data, err := os.ReadFile(path)
 		if err != nil {
 			if os.IsNotExist(err) {
 				continue
 			}
-			return 0, err
+			return nil, err
 		}
 		for line := range strings.Lines(string(data)) {
 			fields := strings.Fields(line)
 			// A closed socket has no owner any more and shows user 0.
-			if len(fields) < 8 || fields[3] != "01" {
+			if len(fields) < 10 || fields[3] != "01" {
 				continue
 			}
-			from, err := parseTCPAddress(fields[1])
-			if err != nil || from != local {
-				continue
+			local, err := parseTCPAddress(fields[1])
+			if err != nil {
+				return nil, err
 			}
-			if to, err := parseTCPAddress(fields[2]); err != nil || to != remote {
-				continue
+			remote, err := parseTCPAddress(fields[2])
+			if err != nil {
+				return nil, err
 			}
 			owner, err := strconv.ParseUint(fields[7], 10, 32)
-			return uint32(owner), err
+			if err != nil {
+				return nil, err
+			}
+			inode, err := strconv.ParseUint(fields[9], 10, 64)
+			if err != nil {
+				return nil, err
+			}
+			connections = append(connections, Connection{local, remote, Socket{UID: uint32(owner), Inode: inode}})
 		}
 	}
-	return 0, fmt.Errorf("no connection from %s", local)
+	return connections, nil
 }
 
 // parseTCPAddress reads ADDRESS:PORT of /proc/net/tcp: 32-bit words in the byte

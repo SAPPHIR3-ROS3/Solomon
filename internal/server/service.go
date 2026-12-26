@@ -21,6 +21,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming/broker"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/clone"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/customization"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/guest"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/quota"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/terminal"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooloutput"
@@ -161,7 +162,7 @@ func Run(ctx context.Context, options Options) error {
 	terminalManager := terminal.NewManager(serviceCtx.Done())
 	defer terminalManager.CloseAll()
 	terminalAPI := terminal.NewAPI(terminalManager)
-	httpServer := &http.Server{BaseContext: func(net.Listener) context.Context { return serviceCtx }}
+	httpServer := &http.Server{ConnContext: guest.ConnContext, BaseContext: func(net.Listener) context.Context { return serviceCtx }}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/__solomon/development", frontend.handle)
 	background := newBackgroundAPI()

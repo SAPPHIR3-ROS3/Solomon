@@ -49,7 +49,7 @@ func viteCommand(directory string, port int) *exec.Cmd {
 	}
 	// Rolldown otherwise creates a native worker per logical CPU. Limit the
 	// development server's retained allocator memory without limiting Go or builds.
-	cmd.Env = append(os.Environ(), "SOLOMON_VITE_ALLOWED_HOSTS="+viteAllowedHosts())
+	cmd.Env = append(os.Environ(), "SOLOMON_VITE_MANAGED=1", "SOLOMON_VITE_ALLOWED_HOSTS="+viteAllowedHosts())
 	if os.Getenv("SOLOMON_GUI_STRICT_MODE") == "" {
 		cmd.Env = append(cmd.Env, "SOLOMON_GUI_STRICT_MODE=off")
 	}

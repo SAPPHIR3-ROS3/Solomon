@@ -39,10 +39,12 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/server/` | Local HTTP host: health, Vite reverse proxy, process lifecycle | [Local server](server.md) |
 | `internal/server/editor/` | ACP server hosted by the daemon: sessions, prompts, permissions | [ACP integration](../user-guide/acp.md) |
 | `internal/server/customization/` | Customization HTTP APIs for rules, skills, models, and agents | [Local server](server.md) |
+| `internal/server/guest/` | Refuses connections that virtual machines and containers make through the host loopback | [Local server](server.md#connections-from-virtual-machines-and-containers) |
 | `internal/server/httpx/` | Shared HTTP request decoding and response helpers | [Local server](server.md) |
 | `internal/server/quota/` | Provider quota parsing and reset APIs | [Local server](server.md) |
 | `internal/server/quota/announced/` | Announced ChatGPT reset tracking and source agreement | [Local server](server.md) |
 | `internal/server/sleepinhibitor/` | Platform sleep inhibition during active runs | [Local server](server.md) |
+| `internal/server/tcppeer/` | Finds the process on the client end of a local TCP connection | [Local server](server.md#connections-from-virtual-machines-and-containers) |
 | `internal/server/terminal/` | Terminal sessions, process adapters, and HTTP endpoints | [Local server](server.md) |
 | `internal/server/clone/` | Git repository cloning and discovery of GitHub, Git credential helper, and SSH identities | [Local server](server.md) |
 | `internal/guicustom/` | Local daemon client for chat-driven GUI customization without restarting sessions | [Local server](server.md#development-frontend) |
@@ -323,6 +325,8 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/search/` | Feature |
 | `internal/server/` | Core |
 | `internal/server/editor/` | Integration |
+| `internal/server/guest/` | Core |
+| `internal/server/tcppeer/` | Core |
 | `internal/acp/bridge/` | Integration |
 | `internal/catalog/` | Core |
 | `internal/daemon/` | Core |

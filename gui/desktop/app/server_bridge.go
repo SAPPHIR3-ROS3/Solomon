@@ -9,6 +9,7 @@ import (
 	"time"
 
 	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/guest"
 )
 
 // ServerBridge exposes the loopback API gateway to the native WebView.
@@ -25,7 +26,7 @@ func startDesktopProxy() (*ServerBridge, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	server := &http.Server{Handler: serverruntime.DesktopProxy(), ReadHeaderTimeout: 5 * time.Second}
+	server := &http.Server{ConnContext: guest.ConnContext, Handler: serverruntime.DesktopProxy(), ReadHeaderTimeout: 5 * time.Second}
 	go func() {
 		if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logging.Diagnostic("desktop bridge stopped unexpectedly", map[string]any{"error": err.Error()})

@@ -3,6 +3,7 @@ package server
 import (
 	"errors"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkpolicy"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/guest"
 	"net"
 	"net/http"
 )
@@ -72,6 +73,10 @@ func AllowNetworkRequest(w http.ResponseWriter, r *http.Request) bool {
 }
 
 func allowNetworkRequest(w http.ResponseWriter, r *http.Request) bool {
+	if err := guest.Check(r); err != nil {
+		http.Error(w, err.Error(), http.StatusForbidden)
+		return false
+	}
 	if local, ok := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr); ok && !networkpolicy.AllowedLocal(local.IP) {
 		http.Error(w, "Solomon access is disabled on this network interface", http.StatusForbidden)
 		return false

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/prompt"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/guest"
 )
 
 // DesktopProxy connects the native WebView to the shared daemon. It adapts the
@@ -44,6 +45,10 @@ func clientSurface(r *http.Request, requested string) string {
 
 func desktopProxy(frontend bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := guest.Check(r); err != nil {
+			http.Error(w, err.Error(), http.StatusForbidden)
+			return
+		}
 		isAPI := strings.HasPrefix(r.URL.Path, "/__solomon/") || r.URL.Path == "/health"
 		if !isAPI && (!frontend || r.Method != http.MethodGet || strings.HasPrefix(r.URL.Path, "/_solomon")) {
 			http.NotFound(w, r)
