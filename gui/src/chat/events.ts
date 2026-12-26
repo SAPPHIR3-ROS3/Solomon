@@ -1,4 +1,4 @@
-import type { Chat, ChatMessage, ChatToolCall, RateLimitResumeSubagent, RateLimitResumeTarget } from "./chatTypes";
+import type { Chat, ChatMessage, ChatModel, ChatToolCall, RateLimitResumeSubagent, RateLimitResumeTarget } from "./chatTypes";
 import type { LiveChat, ChatStreamEvent } from "./chatClient";
 import { liveChatFromPayload } from "./chatClient";
 import { isArchivedMessage, retainArchive, separatePresentationKeys } from "./archive";
@@ -25,7 +25,7 @@ export function applyLiveStreamEvent(chat: LiveChat, event: ChatStreamEvent, ima
     const snapshot = event.chat;
     if (snapshot) {
       const next = liveChatFromPayload(snapshot, chat.projectID, imageOrigin);
-      return preserveLiveWorkState(chat, { ...next, fileAccess: chat.fileAccess, webAccess: chat.webAccess });
+      return preserveLiveWorkState(chat, { ...next, fileAccess: chat.fileAccess, webAccess: chat.webAccess, model: liveChatModel(chat.model, next.model) });
     }
     return chat;
   }
@@ -45,6 +45,7 @@ export function applyLiveStreamEvent(chat: LiveChat, event: ChatStreamEvent, ima
       ...base,
       fileAccess: chat.fileAccess,
       webAccess: chat.webAccess,
+      model: liveChatModel(chat.model, base.model),
       messages: user ? [...base.messages, user] : base.messages,
       runStartedAt,
       status: "running",
@@ -225,6 +226,7 @@ export function preserveLiveWorkState(previous: Chat, next: LiveChat): LiveChat 
     : previous.rateLimitResume;
   return {
     ...next,
+    model: next.model ?? previous.model,
     status: next.status ?? (previous.status && previous.status !== "running" ? previous.status : undefined),
     messages: separatePresentationKeys(messages).map((message) => {
       if (isArchivedMessage(message) || message.role !== "assistant" || message.workStartedAt !== undefined || message.checkpointSeq === undefined) return message;
@@ -234,6 +236,11 @@ export function preserveLiveWorkState(previous: Chat, next: LiveChat): LiveChat 
     rateLimitResume: next.rateLimitNotice ? rateLimitResume : undefined,
     runStartedAt: next.runStartedAt ?? previous.runStartedAt,
   };
+}
+
+function liveChatModel(current: ChatModel | undefined, incoming: ChatModel | undefined): ChatModel | undefined {
+  if (!current || (incoming?.provider === current.provider && incoming.model === current.model)) return incoming ?? current;
+  return current;
 }
 
 function captureRateLimitResumeTarget(chat: LiveChat): RateLimitResumeTarget {
@@ -260,8 +267,8 @@ function captureRateLimitResumeTarget(chat: LiveChat): RateLimitResumeTarget {
     }
   }
   return {
-    provider: existing?.provider || lastStats?.provider || cached?.provider || undefined,
-    model: existing?.model || lastStats?.model || cached?.model || undefined,
+    provider: existing?.provider || chat.model?.provider || lastStats?.provider || cached?.provider || undefined,
+    model: existing?.model || chat.model?.model || lastStats?.model || cached?.model || undefined,
     reasoningEffort: existing?.reasoningEffort || lastStats?.reasoningEffort || undefined,
     fastMode: existing?.fastMode,
     subagents: subagents.length ? subagents : existing?.subagents,

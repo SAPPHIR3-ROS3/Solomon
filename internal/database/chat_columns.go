@@ -5,8 +5,8 @@ import (
 	"database/sql"
 )
 
-func migrateChatPermissions(ctx context.Context, tx *sql.Tx) error {
-	for _, column := range []string{"file_access", "web_access", "usage_access"} {
+func migrateChatColumns(ctx context.Context, tx *sql.Tx) error {
+	for _, column := range []string{"file_access", "web_access", "usage_access", "model_provider", "model_id"} {
 		var exists bool
 		if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM pragma_table_info('chat_session') WHERE name = ?)", column).Scan(&exists); err != nil {
 			return err

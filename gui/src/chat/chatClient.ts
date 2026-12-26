@@ -7,7 +7,7 @@ import type { ComposerImageAttachment } from "./composerTypes";
 export { applyLiveStreamEvent, preserveLiveWorkState } from "./events";
 import { arrayValue, objectValue, stringValue, firstString, messageFromPayload, dateToMilliseconds, chatStatusFromPayload, subchatStatusFromPayload } from "./payload";
 import { setSnapshotVersion } from "./snapshotVersions";
-import type { Chat, ChatImage, ChatMessage, ChatPermissions, ChatToolResult } from "./chatTypes";
+import type { Chat, ChatImage, ChatMessage, ChatModel, ChatPermissions, ChatToolResult } from "./chatTypes";
 
 export type ChatImageInput = {
   kind?: "image" | "file";
@@ -63,10 +63,10 @@ export async function fetchChangedLiveChat(projectID: string, chatID: string, kn
   ));
 }
 
-export async function createLiveChat(projectID: string, title = "", signal?: AbortSignal, permissions?: ChatPermissions): Promise<LiveChat> {
+export async function createLiveChat(projectID: string, title = "", signal?: AbortSignal, permissions?: ChatPermissions, model?: ChatModel): Promise<LiveChat> {
   const endpoint = await serverEndpoint(`${projectChatsPath(projectID)}`);
   const response = await chatRequest("Unable to create chat", endpoint, {
-    body: JSON.stringify({ title: title.trim() || undefined, ...permissions }),
+    body: JSON.stringify({ title: title.trim() || undefined, ...permissions, provider: model?.provider, model: model?.model }),
     headers: { "Content-Type": "application/json" },
     method: "POST",
     signal,
@@ -107,6 +107,18 @@ export async function updateLiveChatPermissions(projectID: string, chatID: strin
     ...(typeof saved.usageAccess === "string" && { usageAccess: usageAccessLevels.find((level) => level === saved.usageAccess) }),
     ...(typeof saved.webAccess === "string" && { webAccess: webAccessLevels.find((level) => level === saved.webAccess) }),
   };
+}
+
+export async function updateLiveChatModel(projectID: string, chatID: string, choice: ChatModel): Promise<ChatModel> {
+  const operation = "Unable to save chat model";
+  const response = await chatRequest(operation, await serverEndpoint(`${chatPath(projectID, chatID)}/model`), {
+    body: JSON.stringify({ provider: choice.provider, model: choice.model }),
+    headers: { "Content-Type": "application/json" },
+    method: "PUT",
+  });
+  const saved = chatModelFromPayload(await readResponsePayload(response, operation));
+  if (!saved) throw new Error(`${operation}: invalid response`);
+  return saved;
 }
 
 export async function renameLiveChat(projectID: string, chatID: string, title: string): Promise<LiveChat> {
@@ -178,10 +190,11 @@ export async function streamLiveChatMessage(
   signal: AbortSignal,
   onEvent: ChatStreamEventHandler,
   usageAccess?: UsageAccessLevel,
+  model?: ChatModel,
 ): Promise<void> {
   const endpoint = await serverEndpoint(`${chatPath(projectID, chatID)}/messages`);
   const response = await chatRequest("Unable to send message", endpoint, {
-    body: JSON.stringify({ content, images: images.filter(image => image.kind !== "file"), files: images.filter(image => image.kind === "file"), clips, fileAccess, webAccess, usageAccess, request_id: requestID, surface: initialClient().surface }),
+    body: JSON.stringify({ content, images: images.filter(image => image.kind !== "file"), files: images.filter(image => image.kind === "file"), clips, fileAccess, webAccess, usageAccess, provider: model?.provider, model: model?.model, request_id: requestID, surface: initialClient().surface }),
     headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
     method: "POST",
     signal,
@@ -282,6 +295,7 @@ export function liveChatFromPayload(payload: unknown, projectID: string, imageOr
     usageAccess: usageAccessLevels.find((level) => level === record.usageAccess),
     webAccess: webAccessLevels.find((level) => level === record.webAccess),
     messages,
+    model: chatModelFromPayload(record.model),
     modeSwitchTarget: record.mode === "agent" ? undefined : "agent",
     projectID,
     rateLimitNotice: stringValue(record.rateLimitNotice) || undefined,
@@ -302,6 +316,17 @@ export function liveChatFromPayload(payload: unknown, projectID: string, imageOr
     worktree: stringValue(record.worktree) || undefined,
     workspaceName: stringValue(record.workspaceName) || undefined,
     workspacePath: stringValue(record.workspacePath) || undefined,
+  };
+}
+
+function chatModelFromPayload(payload: unknown): ChatModel | undefined {
+  const { provider, model, reasoningEffort, fastMode } = objectValue(payload);
+  if (typeof provider !== "string" || typeof model !== "string" || !provider || !model) return undefined;
+  return {
+    provider,
+    model,
+    reasoningEffort: typeof reasoningEffort === "string" ? reasoningEffort : undefined,
+    fastMode: typeof fastMode === "boolean" ? fastMode : undefined,
   };
 }
 

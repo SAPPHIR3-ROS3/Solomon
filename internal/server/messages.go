@@ -44,6 +44,7 @@ func apiChatFromSession(projectID string, sess *chatstore.Session, run *chatRun)
 		FileAccess:       sess.FileAccess,
 		WebAccess:        sess.WebAccess,
 		UsageAccess:      sess.UsageAccess,
+		Model:            apiChatModelFromSession(sess),
 		RateLimitResume:  resume,
 		RateLimitResetAt: resetAt,
 		CreatedAt:        sess.CreatedAt.UTC().Format(time.RFC3339Nano),

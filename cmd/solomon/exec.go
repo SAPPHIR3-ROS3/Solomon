@@ -53,7 +53,7 @@ func runExecCLI(kind execKind, argRest []string) {
 		if kind == execTemp {
 			command = "temp exec"
 		}
-		fmt.Fprintf(os.Stderr, "usage: solomon %s [--json|--jsonl] [--env-file path] [--no-color] [--fail-on-tool-error] <prompt>\n", command)
+		fmt.Fprintf(os.Stderr, "usage: solomon %s [--json|--jsonl] [--model provider/model] [--env-file path] [--no-color] [--fail-on-tool-error] <prompt>\n", command)
 		os.Exit(cievents.ExitUsage)
 	}
 	machine := opts.JSON || opts.JSONL
@@ -65,7 +65,7 @@ func runExecCLI(kind execKind, argRest []string) {
 		fmt.Fprintln(os.Stderr, "interactive exec requires a terminal")
 		os.Exit(cievents.ExitGeneric)
 	}
-	request := console.Exec{Prompt: opts.Prompt, Ephemeral: kind == execTemp, FailOnToolError: opts.FailOnToolError, Interactive: !machine, NoColor: os.Getenv("NO_COLOR") != ""}
+	request := console.Exec{Prompt: opts.Prompt, Model: opts.Model, Ephemeral: kind == execTemp, FailOnToolError: opts.FailOnToolError, Interactive: !machine, NoColor: os.Getenv("NO_COLOR") != ""}
 	terminal := console.Terminal{In: os.Stdin, Out: os.Stdout}
 	if machine {
 		if request.Provider, err = config.ReadExecProvider(opts.EnvFile); err != nil {

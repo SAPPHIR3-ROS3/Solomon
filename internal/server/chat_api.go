@@ -121,6 +121,10 @@ func loadChatRuntimeConfig() (*config.Root, *config.Provider, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	return runtimeProvider(cfg)
+}
+
+func runtimeProvider(cfg *config.Root) (*config.Root, *config.Provider, error) {
 	if err := config.SetupError(cfg); err != nil {
 		return nil, nil, err
 	}

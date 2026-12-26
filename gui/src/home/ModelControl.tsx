@@ -27,6 +27,8 @@ const recentProvider = "__recent__";
 const emptyCatalog: ModelCatalog = { current: { provider: "", model: "" }, providers: [], recent: [] };
 
 type ModelControlProps = {
+  choice?: ModelChoice;
+  onSelect?: (choice: ModelChoice) => Promise<void>;
  onReasoningCapabilityChange?: (capability: ReasoningCapability | undefined) => void;
   onFastModeAvailableChange?: (available: boolean) => void;
   onReasoningModeChange?: (mode: ReasoningMode) => void;
@@ -64,7 +66,7 @@ function modelMatchesQuery(provider: string, model: string, needle: string, name
   return compactNeedle.length > 0 && compactHaystack.includes(compactNeedle);
 }
 
-export function ModelControl({ onReasoningCapabilityChange, onFastModeAvailableChange, onReasoningModeChange, onModelChange, open, onOpenChange }: ModelControlProps) {
+export function ModelControl({ choice: chosen, onSelect, onReasoningCapabilityChange, onFastModeAvailableChange, onReasoningModeChange, onModelChange, open, onOpenChange }: ModelControlProps) {
   const [internalOpen, setInternalOpen] = useState(false);
   const isOpen = open ?? internalOpen;
   const setOpen = (next: boolean) => {
@@ -73,7 +75,10 @@ export function ModelControl({ onReasoningCapabilityChange, onFastModeAvailableC
   };
   const controlRef = useRef<HTMLDivElement>(null);
   const [catalog, setCatalog] = useState<ModelCatalog>(() => getCachedModelCatalog() ?? emptyCatalog);
-  const [selected, setSelected] = useState<ModelChoice>(() => getCachedCurrentModel() ?? getCachedModelCatalog()?.current ?? { provider: "", model: "" });
+  const [defaultModel, setSelected] = useState<ModelChoice>(() => getCachedCurrentModel() ?? getCachedModelCatalog()?.current ?? { provider: "", model: "" });
+  const selected = chosen ?? defaultModel;
+  const chosenRef = useRef(chosen);
+  chosenRef.current = chosen;
   const [activeProvider, setActiveProvider] = useState(recentProvider);
   const [activeType, setActiveType] = useState<ModelType>("text");
   const [query, setQuery] = useState("");
@@ -83,7 +88,8 @@ export function ModelControl({ onReasoningCapabilityChange, onFastModeAvailableC
   const [isAddingProvider, setIsAddingProvider] = useState(false);
   const [addProviderError, setAddProviderError] = useState("");
 
-  function notifyModelChange(choice: ModelChoice, sourceCatalog = catalog) {
+  function notifyModelChange(current: ModelChoice, sourceCatalog = catalog) {
+    const choice = chosenRef.current ?? current;
     const normalizedProvider = choice.provider.trim().toLowerCase();
     const provider = sourceCatalog.providers.find((group) => group.provider.trim().toLowerCase() === normalizedProvider);
     onFastModeAvailableChange?.(modelSupportsFast(provider, choice.model));
@@ -99,13 +105,17 @@ export function ModelControl({ onReasoningCapabilityChange, onFastModeAvailableC
       setCatalog(data);
       setLoadError(false);
       setCatalogLoaded(true);
-      const choice = !isSelectionSaving() && data.current.model ? data.current : selected;
+      const choice = !isSelectionSaving() && data.current.model ? data.current : defaultModel;
       setSelected(choice);
       notifyModelChange(choice, data);
     };
     window.addEventListener(MODEL_CATALOG_CHANGED_EVENT, applyCatalog);
     return () => window.removeEventListener(MODEL_CATALOG_CHANGED_EVENT, applyCatalog);
-  }, [selected.provider, selected.model]);
+  }, [defaultModel.provider, defaultModel.model]);
+
+  useEffect(() => {
+    if (selected.provider && catalog.providers.length) notifyModelChange(defaultModel);
+  }, [chosen?.provider, chosen?.model]);
 
   useEffect(() => onSelectionChange(({ current }) => {
     if (!current) return;
@@ -231,9 +241,13 @@ export function ModelControl({ onReasoningCapabilityChange, onFastModeAvailableC
       await selectMediaModel(shownType, choice);
       return;
     }
+    setOpen(false);
+    if (onSelect) {
+      await onSelect(choice);
+      return;
+    }
     const previous = selected;
     setSelected(choice);
-    setOpen(false);
     try {
       await saveCurrentModel(choice.provider, choice.model);
     } catch {

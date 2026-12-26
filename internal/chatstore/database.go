@@ -104,8 +104,8 @@ func storeChatWithDB(ctx context.Context, db chatTransactionStarter, home, proje
 		return err
 	}
 	_, err = tx.Exec(`
-INSERT INTO chat_session(sha256, project_id, chat_id, epoch_ns, format_version, title, last_activity, last_user_activity, metadata, sidebar_activity_ns, file_access, web_access, usage_access)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO chat_session(sha256, project_id, chat_id, epoch_ns, format_version, title, last_activity, last_user_activity, metadata, sidebar_activity_ns, file_access, web_access, usage_access, model_provider, model_id)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(sha256) DO UPDATE SET title = excluded.title, last_activity = excluded.last_activity,
 last_user_activity = excluded.last_user_activity, metadata = excluded.metadata,
 sidebar_activity_ns = excluded.sidebar_activity_ns
@@ -113,7 +113,7 @@ WHERE chat_session.title IS NOT excluded.title OR chat_session.last_activity IS 
 OR chat_session.last_user_activity IS NOT excluded.last_user_activity OR chat_session.metadata IS NOT excluded.metadata`,
 		key, project, session.ID, session.CreatedAt.UnixNano(), chatFormatVersion, session.Title,
 		SessionActivityTime(session).UTC().Format(time.RFC3339Nano),
-		summaryLastUserActivity(session).UTC().Format(time.RFC3339Nano), string(raw), sidebarActivity(session).UnixNano(), session.FileAccess, session.WebAccess, session.UsageAccess)
+		summaryLastUserActivity(session).UTC().Format(time.RFC3339Nano), string(raw), sidebarActivity(session).UnixNano(), session.FileAccess, session.WebAccess, session.UsageAccess, session.ModelProvider, session.ModelID)
 	if err != nil {
 		return err
 	}

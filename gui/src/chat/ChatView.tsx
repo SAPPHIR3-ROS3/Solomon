@@ -7,7 +7,7 @@ import { DiagramUnitContext, useDiagramUnit } from "./diagramSizing";
 import { WidgetScopeContext, type WidgetScope } from "./widgets/scope";
 import { mergeReply } from "./widgets/reply";
 import "./subagents/style.css";
-import { getCachedCurrentModel } from "../projects/models";
+import { useChatModel } from "./useChatModel";
 import { ProviderQuotaControl } from "../home/ProviderQuotaControl";
 import { usePacedChatMessages } from "./usePacedChatMessages";
 import { chatPresentationKey } from "./chatPresentationKey";
@@ -74,7 +74,7 @@ type ChatViewProps = {
 
 export function ChatView({ bottomInset = 0, branch, chat, isStreaming = false, loadSubchat, onDeleteMessage, onOpenedSubagentRequest, onRemoveQueuedMessage, onResumeRateLimit, onSend, onStopTool, onStopStreaming, openSubagentRequest, queuedMessages = [], worktree, workspaceName, workspacePath }: ChatViewProps) {
   const { chat: chatPreferences } = useGUIChatPreferencesState();
-  const [selectedModel, setSelectedModel] = useState(getCachedCurrentModel);
+  const { selectedModel, setDefaultModel, selectModel, changeModelMode } = useChatModel(chat);
   const rateLimitNotice = rateLimitNoticeForModel(chat, selectedModel);
   const [isResumingRateLimit, setIsResumingRateLimit] = useState(false);
   const [composerMenu, setComposerMenu] = useState<ChatComposerMenu>(null);
@@ -346,7 +346,10 @@ export function ChatView({ bottomInset = 0, branch, chat, isStreaming = false, l
         <div aria-hidden="true" className="chat-composer-background" />
         <div className="chat-composer">
           <ChatComposer
-            onProviderChange={(provider, model) => setSelectedModel({ provider, model })}
+            chatModel={chat.model}
+            onModelSelect={chat.projectID ? selectModel : undefined}
+            onModelModeChange={chat.model ? changeModelMode : undefined}
+            onProviderChange={(provider, model) => setDefaultModel({ provider, model })}
             aria-label="Message"
             formRef={composerRef}
             openMenu={composerMenu === "notifications" ? null : composerMenu}

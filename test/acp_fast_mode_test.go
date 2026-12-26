@@ -215,7 +215,14 @@ func TestACPBinaryFastModePersists(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if saved.EffectiveFastMode() {
+	if !saved.EffectiveFastMode() {
+		t.Fatal("ACP changed the default fast mode")
+	}
+	surface, err := config.ReadSurface(config.SurfaceACP)
+	if err != nil || surface == nil {
+		t.Fatalf("ACP selection was not saved: %v", err)
+	}
+	if fast := surface.ModelModes["Cursor Sub"]["test-model"].FastMode; fast == nil || *fast {
 		t.Fatal("fast mode preference was not saved")
 	}
 }

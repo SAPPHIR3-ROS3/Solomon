@@ -1,4 +1,4 @@
-import type { ChatPermissions } from "./chatTypes";
+import type { ChatModel, ChatPermissions } from "./chatTypes";
 import type { FileAccessLevel, WebAccessLevel, UsageAccessLevel } from "./permissionDefaults";
 import { installWorkspaceDrop } from "./workspaceDrop";
 import { fetchProjectAtMentionSuggestions } from "../projects/projects";
@@ -11,7 +11,7 @@ import { showLicenses } from "../settings/location";
 import { sendProjectCommand } from "./chatClient";
 import { notifyError } from "../notifications/store";
 import { useEffect, useRef, useState, type ComponentProps, type Ref } from "react";
-import { fetchProjectSidebarData, PROJECTS_CHANGED_EVENT, saveFastMode, saveReasoningEffort, type ReasoningEffort } from "../projects/projects";
+import { fetchProjectSidebarData, PROJECTS_CHANGED_EVENT, saveFastMode, saveReasoningEffort, normalizeReasoningEffort, type ReasoningEffort } from "../projects/projects";
 import { AtMentionInput } from "../home/AtMentionInput";
 import { onTerminalClip } from "../terminal-panel/clips";
 import type { ComposerImageAttachment, ComposerTerminalClip } from "./composerTypes";
@@ -21,6 +21,7 @@ import { isSelectionSaving, onSelectionChange } from "../projects/selection";
 
 export type ChatComposerProps = {
   "aria-label": string;
+  chatModel?: ChatModel;
   className?: string;
   formRef?: Ref<HTMLFormElement>;
   initialMode?: "agent" | "chat";
@@ -33,6 +34,8 @@ export type ChatComposerProps = {
   openMenu?: ChatComposerMenu;
   onProviderChange?: (provider: string, model: string) => void;
   onModeChange?: (mode: "agent" | "chat") => void;
+  onModelSelect?: (choice: ChatModel) => Promise<void>;
+  onModelModeChange?: (change: Pick<ChatModel, "reasoningEffort" | "fastMode">) => Promise<void>;
   onOpenMenuChange?: (menu: ChatComposerMenu) => void;
   permissions?: ChatPermissions;
   onPermissionsChange?: (permissions: ChatPermissions) => Promise<void>;
@@ -65,6 +68,7 @@ function ComposerDraftInput({ draftKey, ...props }: Pick<ComponentProps<typeof A
 
 export function ChatComposer({
   "aria-label": ariaLabel,
+  chatModel,
   className = "welcome-composer",
   formRef,
   initialFastMode = false,
@@ -77,6 +81,8 @@ export function ChatComposer({
   openMenu: controlledOpenMenu,
   onFastModeChange,
   onModeChange,
+  onModelSelect,
+  onModelModeChange,
   onProviderChange,
   onOpenMenuChange,
   onReasoningChange,
@@ -99,8 +105,10 @@ export function ChatComposer({
   const [savingPermissions, setSavingPermissions] = useState(false);
   const permissionsRequest = useRef(false);
   const [capability, setCapability] = useState<ReasoningCapability>();
-  const [reasoning, setReasoning] = useState<ReasoningEffort>(initialReasoning);
-  const [fastOn, setFastOn] = useState(initialFastMode);
+  const [defaultReasoning, setReasoning] = useState<ReasoningEffort>(initialReasoning);
+  const [defaultFastOn, setFastOn] = useState(initialFastMode);
+  const reasoning = chatModel?.reasoningEffort === undefined ? defaultReasoning : normalizeReasoningEffort(chatModel.reasoningEffort);
+  const fastOn = chatModel?.fastMode ?? defaultFastOn;
   const [fastModeAvailable, setFastModeAvailable] = useState(false);
   const fastModeRequestRef = useRef(0);
  const reasoningRequestRef = useRef(0);
@@ -203,6 +211,10 @@ export function ChatComposer({
   }
 
   function updateFastMode(nextFastOn: boolean) {
+    if (onModelModeChange) {
+      void onModelModeChange({ fastMode: nextFastOn });
+      return;
+    }
     const previous = fastOn;
     const requestID = fastModeRequestRef.current + 1;
     fastModeRequestRef.current = requestID;
@@ -217,6 +229,10 @@ export function ChatComposer({
   }
 
   function updateReasoning(nextReasoning: ReasoningEffort) {
+    if (onModelModeChange) {
+      void onModelModeChange({ reasoningEffort: nextReasoning });
+      return;
+    }
     const previous = reasoning;
  const requestID = ++reasoningRequestRef.current;
     setReasoning(nextReasoning);
@@ -307,6 +323,8 @@ export function ChatComposer({
       <div className="welcome-toolbar">
         <div className="welcome-toolbar-left">
           <ModelControl
+            choice={chatModel}
+            onSelect={onModelSelect}
             onReasoningCapabilityChange={setCapability}
             onFastModeAvailableChange={(available) => {
               setFastModeAvailable(available);

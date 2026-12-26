@@ -22,6 +22,7 @@ func rootFromDecoded(decoded Root, legacyTools, legacyToolsForce bool) *Root {
 	r.Providers = nil
 	r.programmingLanguagesSnapshot = programmingLanguagesFingerprint(r.ProgrammingLanguages)
 	r.agentPermissionsSnapshot = r.AgentPermissions
+	r.currentSnapshot = r.Current
 	r.guiSnapshot = guiFingerprint(r.GUI)
 	r.Tools.Legacy = r.Tools.Legacy || legacyTools
 	r.Tools.LegacyForce = r.Tools.LegacyForce || legacyToolsForce

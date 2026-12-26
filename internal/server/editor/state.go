@@ -98,14 +98,8 @@ func (r *runner) Configure(ctx context.Context, key, value string) error {
 		if capability.Known && capability.Resolve(effort) != effort {
 			return fmt.Errorf("reasoning level %q is not supported by this model", effort)
 		}
-		saved, err := config.LoadOptional()
-		if err != nil {
+		if err := r.saveModelMode(func(mode *config.ModelMode) { mode.ReasoningEffort = effort }); err != nil {
 			return err
-		}
-		if config.ProviderByName(saved, r.runtime.Prov.Name) != nil {
-			if _, err = config.UpdateModelReasoning(r.runtime.Prov.Name, r.runtime.Model, effort); err != nil {
-				return err
-			}
 		}
 		r.runtime.Cfg.ReasoningEffort = effort
 		config.RememberCurrentModelMode(r.runtime.Cfg)
@@ -118,14 +112,8 @@ func (r *runner) Configure(ctx context.Context, key, value string) error {
 			return fmt.Errorf("fast mode is not supported by this model")
 		}
 		enabled := value == "on"
-		saved, err := config.LoadOptional()
-		if err != nil {
+		if err := r.saveModelMode(func(mode *config.ModelMode) { mode.FastMode = &enabled }); err != nil {
 			return err
-		}
-		if config.ProviderByName(saved, r.runtime.Prov.Name) != nil {
-			if _, err = config.UpdateModelFastMode(r.runtime.Prov.Name, r.runtime.Model, enabled); err != nil {
-				return err
-			}
 		}
 		r.runtime.Cfg.FastMode = &enabled
 		config.RememberCurrentModelMode(r.runtime.Cfg)
@@ -142,7 +130,7 @@ func (r *runner) Configure(ctx context.Context, key, value string) error {
 		}
 		cfgCopy := *r.runtime.Cfg
 		cfgCopy.ModelModes = cloneModelModes(r.runtime.Cfg.ModelModes)
-		saved, err := config.LoadOptional()
+		saved, err := config.ReadSurface(config.SurfaceACP)
 		if err != nil {
 			return err
 		}
@@ -156,7 +144,7 @@ func (r *runner) Configure(ctx context.Context, key, value string) error {
 				}
 			}
 		}
-		if err := config.AssignCurrentModel(&cfgCopy, provider, model); err != nil {
+		if err := config.AssignSessionModel(&cfgCopy, provider, model); err != nil {
 			return err
 		}
 		backend, err := llm.NewCompletionBackend(ctx, &cfgCopy, p)
@@ -229,6 +217,12 @@ func cloneModelModes(source map[string]map[string]config.ModelMode) map[string]m
 		}
 	}
 	return result
+}
+
+func (r *runner) saveModelMode(change func(*config.ModelMode)) error {
+	fast := r.runtime.Cfg.EffectiveFastMode()
+	current := config.ModelMode{ReasoningEffort: r.runtime.Cfg.ReasoningEffort, FastMode: &fast}
+	return config.UpdateSurfaceMode(config.SurfaceACP, r.runtime.Prov.Name, r.runtime.Model, current, change)
 }
 
 func (r *runner) reasoningCapability() modelreasoning.Capability {

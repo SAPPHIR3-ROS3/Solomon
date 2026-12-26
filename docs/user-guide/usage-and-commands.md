@@ -139,9 +139,12 @@ Other flags (any order **before** the prompt; the prompt must be the trailing po
 | ---- | ------ |
 | `--no-color` | Plain human output (no ANSI styling on stdout) |
 | `--fail-on-tool-error` | Exit code `5` if any tool result JSON contains an `"error"` field |
+| `--model <provider/model>` | Model for this run only |
 | `--env-file <path>` | Dotenv file with `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `MODEL_ID` |
 
 **Colors without the flag:** Solomon also disables colors when stdout is piped or redirected, when `NO_COLOR` is set, or when `CLICOLOR=0`. See [Terminal setup](terminal-setup.md).
+
+**Model:** `exec` and `temp exec` use the model in `~/.solomon/surfaces/exec.toml`, created from the global selection on first use. Later model changes in the GUI, the terminal, or ACP do not affect it; edit `provider` and `model` there to change it. If its provider is removed, `exec` fails unless `--model` or an environment provider is given.
 
 **Configuration precedence** (only with `--json` or `--jsonl`): valid `~/.solomon/config.toml` (provider + model + API key) → environment variables → `--env-file`. No interactive wizard in this mode.
 

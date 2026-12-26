@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -131,6 +132,7 @@ func dropAnsweredSubagents(projectID string, agents []*chatstore.SubSession, pro
 func saveRateLimitState(projectID string, sess *chatstore.Session, target chatstore.RateLimitResume, promptErr error) {
 	notice, reset, limited := llm.RateLimitDetails(promptErr, time.Now())
 	target.ResumeParent = limited
+	notice = rateLimitNoticeFor(target.Provider, notice)
 	agents, err := rateLimitedSubagents(projectID, sess)
 	if err != nil {
 		logging.Diagnostic("unable to inspect rate-limited subagents", map[string]any{"error": err.Error()})
@@ -140,7 +142,7 @@ func saveRateLimitState(projectID string, sess *chatstore.Session, target chatst
 	}
 	for _, agent := range agents {
 		if notice == "" {
-			notice = agent.RateLimitNotice
+			notice = rateLimitNoticeFor(cmp.Or(agent.RoleProvider, agent.Provider), agent.RateLimitNotice)
 		}
 		if agent.RateLimitResetAt.After(reset) {
 			reset = agent.RateLimitResetAt
@@ -317,6 +319,7 @@ func (a *chatAPI) resumeRateLimitedChat(run *chatRun, projectID, root, surface s
 		return err
 	}
 	cfg.Current.Provider, cfg.Current.Model = target.Provider, target.Model
+	config.KeepDefaultModel(cfg)
 	cfg.ReasoningEffort, cfg.FastMode = target.ReasoningEffort, target.FastMode
 	rt := agentruntime.NewRuntime(nil, cfg, prov, projectID, root, sess)
 	rt.ActiveServerSettings = a.ActiveServerSettings
@@ -345,7 +348,7 @@ func (a *chatAPI) resumeRateLimitedChat(run *chatRun, projectID, root, surface s
 				target.ResetAt = current.RateLimitResetAt
 			}
 		}
-		latest.RateLimitNotice, latest.RateLimitResume = notice, &target
+		latest.RateLimitNotice, latest.RateLimitResume = rateLimitNoticeFor(target.Provider, notice), &target
 		if err := chatstore.WriteSession(projectID, latest); err != nil {
 			return err
 		}

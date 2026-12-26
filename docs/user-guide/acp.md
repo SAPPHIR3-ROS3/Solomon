@@ -46,7 +46,7 @@ The classic Solomon crown is supplied without a background in `initialize.result
 
 `solomon acp --icon` exports the transparent SVG to stdout. The same vector asset is available at `site/assets/mark.svg`. The existing application icons retain their backgrounds. T3 Code currently ignores branding supplied by local ACP agents, so these Solomon-side changes alone do not replace its generic ACP icon.
 
-ACP reasoning changes update Solomon's saved preference for the selected provider/model, preserving other models and fast-mode settings. Switching models restores that model's saved preference and updates the client selector. The globally selected model is not changed by an ACP model switch. Environment-only providers retain preferences in the ACP session snapshot. ACP exposes per-model reasoning levels when known, otherwise the classic fallback; an unset effort resolves to an allowed level.
+ACP keeps its default model and the reasoning and fast-mode preference of each model in `$SOLOMON_HOME/surfaces/acp.toml`, separate from the GUI, the terminal, and `exec`. The file is created from the global selection the first time ACP is used; after that, changes on either side do not affect the other. Edit `provider` and `model` there to change the model of new sessions. If its provider is removed, the file is created again from the global selection. Reasoning changes update the ACP preference of the selected provider/model. Switching models restores that model's ACP preference and updates the client selector. Environment-only providers retain preferences in the ACP session snapshot. ACP exposes per-model reasoning levels when known, otherwise the classic fallback; an unset effort resolves to an allowed level.
 
 Reasoning capabilities are discovered automatically from model catalogue responses without a per-provider opt-in. The shared decoder accepts Codex supported_reasoning_levels, Anthropic capabilities.effort, OpenRouter reasoning.supported_efforts, and Cursor parameter definitions. Claude subscription discovery preserves the official SDK supportedEffortLevels; Cursor subscription discovery also reads declared level variants. Missing or unusable metadata remains unknown rather than implying support for every effort.
 
@@ -56,7 +56,7 @@ ACP and the GUI expose only declared levels for known models, including minimal 
 
 The `fast` option uses ACP's `speed` category and appears only when the active provider and model support fast mode: ChatGPT, Claude, and Cursor subscriptions, plus Cursor API. Clients that advertise `session.configOptions.boolean` receive a boolean option; other clients receive a select with `off` and `on`. Fast mode defaults to on, as in the other Solomon interfaces.
 
-Changes apply to the conversation and update the saved preference for the selected provider/model without changing its reasoning effort. Switching models restores that model's preference and updates the option list. Environment-only providers keep the preference in the session snapshot.
+Changes apply to the conversation and update the ACP preference for the selected provider/model without changing its reasoning effort. Switching models restores that model's preference and updates the option list. Environment-only providers keep the preference in the session snapshot.
 
 ## Permissions
 

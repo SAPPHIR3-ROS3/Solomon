@@ -30,11 +30,11 @@ func TestParseExecCLIArgsFlagAfterPromptRejected(t *testing.T) {
 
 func TestParseExecCLIArgsEnvFile(t *testing.T) {
 	t.Parallel()
-	o, err := cievents.ParseExecCLIArgs([]string{"--env-file", "/tmp/x.env", "--json", "task"})
+	o, err := cievents.ParseExecCLIArgs([]string{"--env-file", "/tmp/x.env", "--model", "one/alpha", "--json", "task"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if o.EnvFile != "/tmp/x.env" || !o.JSON || o.Prompt != "task" {
+	if o.EnvFile != "/tmp/x.env" || o.Model != "one/alpha" || !o.JSON || o.Prompt != "task" {
 		t.Fatalf("%+v", o)
 	}
 }

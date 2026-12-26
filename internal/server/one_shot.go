@@ -40,6 +40,9 @@ func (a *chatAPI) runOneShot(session *console.Session, projectID, root string) e
 	}
 	now := time.Now()
 	sess := &chatstore.Session{ID: chatstore.NewPlaceholderChatID(now), CreatedAt: now, LastMessageAt: now, CheckpointLast: -1, CheckpointCP0: true}
+	if !config.IsEnvironmentProvider(prov.Name) {
+		sess.ModelProvider, sess.ModelID = prov.Name, cfg.Current.Model
+	}
 	key := projectID + "\x00" + sess.ID
 	run, ok := a.beginRun(session.Context(), key, "")
 	if !ok {
@@ -75,12 +78,29 @@ func (a *chatAPI) runOneShot(session *console.Session, projectID, root string) e
 }
 
 func oneShotConfig(request *console.Exec) (*config.Root, *config.Provider, error) {
-	if request.Interactive {
-		return loadChatRuntimeConfig()
-	}
 	saved, err := config.LoadOptional()
 	if err != nil {
 		return nil, nil, err
+	}
+	err = config.UseSurface(saved, config.SurfaceExec)
+	if errors.Is(err, config.ErrSurfaceProvider) {
+		switch {
+		case request.Model != "":
+			err = nil
+		case !request.Interactive && request.Provider != nil:
+			saved, err = nil, nil
+		default:
+			err = fmt.Errorf("%w; pass --model or update surfaces/exec.toml", err)
+		}
+	}
+	if err == nil && request.Model != "" {
+		err = config.SelectSessionModel(saved, request.Model)
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	if request.Interactive {
+		return runtimeProvider(saved)
 	}
 	return config.ExecConfig(saved, func() (*config.ExecProvider, error) {
 		if request.Provider == nil {

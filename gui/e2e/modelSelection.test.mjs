@@ -106,3 +106,34 @@ test("reasoning changed outside the composer is reloaded", async () => {
   await expectShown("#active-composer", ["A", "Max"]);
   await expectShown("#inactive-composer", ["A", "Max"]);
 });
+
+test("a model picked in a chat stays in that chat", async () => {
+  const saved = [];
+  levels.A = "high";
+  config = { model: "A" };
+  await page.route("**/chats/*/model", async (route) => {
+    const choice = route.request().postDataJSON();
+    saved.push([new URL(route.request().url()).pathname.split("/").at(-2), choice.model]);
+    return route.fulfill({ json: { ...choice, reasoningEffort: levels[choice.model], fastMode: false } });
+  });
+  await load();
+  await page.evaluate(() => window.showStoredChat("chat-one", { provider: "X", model: "A", reasoningEffort: "max", fastMode: false }));
+  await expectShown("#chat-composer-fixture", ["A", "Max"]);
+  await page.click("#chat-composer-fixture .welcome-model-trigger");
+  await page.locator("#chat-composer-fixture .welcome-model-list button", { has: page.locator('strong[title="B"]') }).click();
+  await expectShown("#chat-composer-fixture", ["B", "Low"]);
+  assert.deepEqual(saved, [["chat-one", "B"]]);
+  assert.equal(config.model, "A");
+
+  await page.evaluate(() => window.showStoredChat("chat-two"));
+  await expectShown("#chat-composer-fixture", ["A", "High"]);
+  await page.evaluate(() => window.showStoredChat("chat-three", { provider: "X", model: "B", reasoningEffort: "medium", fastMode: false }));
+  await expectShown("#chat-composer-fixture", ["B", "Medium"]);
+});
+
+test("a rejected chat model returns to the previous one", async () => {
+  await page.route("**/chats/*/model", (route) => route.fulfill({ status: 500, json: { error: "failed" } }));
+  await page.click("#chat-composer-fixture .welcome-model-trigger");
+  await page.locator("#chat-composer-fixture .welcome-model-list button", { has: page.locator('strong[title="A"]') }).click();
+  await expectShown("#chat-composer-fixture", ["B", "Medium"]);
+});

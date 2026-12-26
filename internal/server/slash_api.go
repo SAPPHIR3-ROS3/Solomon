@@ -66,9 +66,10 @@ func (a *chatAPI) handleSendSlashCommand(w http.ResponseWriter, r *http.Request,
 				return
 			}
 			cfg.Current.Provider, cfg.Current.Model = provider, model
+			config.KeepDefaultModel(cfg)
 		}
 	} else {
-		cfg, prov, err = loadChatRuntimeConfig()
+		cfg, prov, err = loadChatConfig(sess)
 	}
 	if err != nil && !regenerateCommand {
 		// Informational commands also work before a model is configured.
@@ -77,6 +78,13 @@ func (a *chatAPI) handleSendSlashCommand(w http.ResponseWriter, r *http.Request,
 	if err != nil {
 		writeAPIError(w, http.StatusServiceUnavailable, err)
 		return
+	}
+	var saveSettings func(*config.Root) error
+	if prov != nil && (regenerateCommand || sess.ModelProvider != "") {
+		if saveSettings, err = chatSettingsSaver(cfg); err != nil {
+			writeAPIError(w, http.StatusServiceUnavailable, err)
+			return
+		}
 	}
 	key := projectID + "\x00" + chatID
 	run, ok := a.beginRun(r.Context(), key, requestID)
@@ -107,6 +115,7 @@ func (a *chatAPI) handleSendSlashCommand(w http.ResponseWriter, r *http.Request,
 		rt.EventSink = run
 		rt.Surface = surface
 		run.attachRuntime(rt)
+		rt.SaveSettings = saveSettings
 		before := len(sess.Messages)
 		startedAt := time.Now().UTC()
 		discardAnsweredRateLimit(projectID, sess)

@@ -73,7 +73,17 @@ func (a *chatAPI) handleFastMode(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, http.StatusBadRequest, err)
 		return
 	}
-	if _, err := config.UpdateFastMode(*req.FastMode); err != nil {
+	if err := req.chatModelRequest.normalize(); err != nil {
+		writeAPIError(w, http.StatusBadRequest, err)
+		return
+	}
+	update := func() (*config.Root, error) { return config.UpdateFastMode(*req.FastMode) }
+	if req.Provider != "" {
+		update = func() (*config.Root, error) {
+			return config.UpdateModelFastMode(req.Provider, req.Model, *req.FastMode)
+		}
+	}
+	if _, err := update(); err != nil {
 		writeAPIError(w, http.StatusInternalServerError, err)
 		return
 	}
@@ -149,6 +159,11 @@ func (a *chatAPI) handleProjectRoute(w http.ResponseWriter, r *http.Request) {
 	case "permissions":
 		if len(parts) == 4 && r.Method == http.MethodPatch {
 			a.handleChatPermissions(w, r, projectID, chatID)
+			return
+		}
+	case "model":
+		if len(parts) == 4 && r.Method == http.MethodPut {
+			a.handleChatModel(w, r, projectID, chatID)
 			return
 		}
 	case "rate-limit-resume":

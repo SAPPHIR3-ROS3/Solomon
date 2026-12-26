@@ -98,6 +98,8 @@ type Session struct {
 	FileAccess        string                      `json:"-"`
 	WebAccess         string                      `json:"-"`
 	UsageAccess       string                      `json:"-"`
+	ModelProvider     string                      `json:"-"`
+	ModelID           string                      `json:"-"`
 	FileChanges       map[string]FileChangeLedger `json:"file_changes,omitempty"`
 	FileChangesTurn   int                         `json:"file_changes_turn,omitempty"`
 	ID                string                      `json:"id"`

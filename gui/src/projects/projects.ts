@@ -27,6 +27,7 @@ export {
   connectProvider,
   MODEL_CATALOG_CHANGED_EVENT,
 } from "./models";
+import type { ModelChoice } from "./models";
 export type { ConnectProviderRequest, ModelCatalog, ModelChoice, ModelInfo, ModelVisibility, ProviderCatalog, ProviderQuota, QuotaBar } from "./models";
 export { fetchProviderQuotas } from "./models";
 
@@ -437,24 +438,24 @@ async function removeProject(projectID: string, removeData: boolean): Promise<vo
   invalidateProjectSidebarDataCache();
 }
 
-export function saveReasoningEffort(effort: string): Promise<ReasoningEffort> {
-  return saveSelection(() => persistReasoningEffort(effort), (reasoningEffort) => ({ reasoningEffort }));
+export function saveReasoningEffort(effort: string, choice?: ModelChoice): Promise<ReasoningEffort> {
+  return choice ? persistReasoningEffort(effort, choice) : saveSelection(() => persistReasoningEffort(effort), (reasoningEffort) => ({ reasoningEffort }));
 }
 
-async function persistReasoningEffort(effort: string): Promise<ReasoningEffort> {
-  const payload = await postJSON("/__solomon/reasoning-effort", { reasoningEffort: effort }, "Unable to save reasoning effort", { method: "PUT", signal: AbortSignal.timeout(15_000) });
+async function persistReasoningEffort(effort: string, choice?: ModelChoice): Promise<ReasoningEffort> {
+  const payload = await postJSON("/__solomon/reasoning-effort", { reasoningEffort: effort, provider: choice?.provider, model: choice?.model }, "Unable to save reasoning effort", { method: "PUT", signal: AbortSignal.timeout(15_000) });
   if (!payload || typeof payload !== "object" || !("reasoningEffort" in payload) || typeof payload.reasoningEffort !== "string") {
     throw new Error("Unable to save reasoning effort: invalid response");
   }
   return normalizeReasoningEffort(payload.reasoningEffort);
 }
 
-export function saveFastMode(enabled: boolean): Promise<boolean> {
-  return saveSelection(() => persistFastMode(enabled), (fastMode) => ({ fastMode }));
+export function saveFastMode(enabled: boolean, choice?: ModelChoice): Promise<boolean> {
+  return choice ? persistFastMode(enabled, choice) : saveSelection(() => persistFastMode(enabled), (fastMode) => ({ fastMode }));
 }
 
-async function persistFastMode(enabled: boolean): Promise<boolean> {
-  const payload = await postJSON("/__solomon/fast-mode", { fastMode: enabled }, "Unable to save fast mode", { method: "PUT", signal: AbortSignal.timeout(15_000) });
+async function persistFastMode(enabled: boolean, choice?: ModelChoice): Promise<boolean> {
+  const payload = await postJSON("/__solomon/fast-mode", { fastMode: enabled, provider: choice?.provider, model: choice?.model }, "Unable to save fast mode", { method: "PUT", signal: AbortSignal.timeout(15_000) });
   if (!payload || typeof payload !== "object" || !("fastMode" in payload) || typeof payload.fastMode !== "boolean") {
     throw new Error("Unable to save fast mode: invalid response");
   }

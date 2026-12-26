@@ -200,11 +200,11 @@ export function rateLimitNoticeFromEvent(event: Record<string, unknown>): string
 }
 
 export function parseChatBannerError(raw: string): ChatBannerError {
-  let text = raw.trim();
-  let source: string | undefined;
+  let source = raw.match(/^provider:[ \t]*(.+)$/m)?.[1].trim();
+  let text = raw.replace(/^provider:.*$/m, "").trim();
   for (const prefix of ["ChatGPT Sub", "Claude Sub"]) {
     if (text.startsWith(`${prefix}:`) || text.startsWith(`${prefix} `)) {
-      source = prefix;
+      source ??= prefix;
       const colon = text.indexOf(":");
       text = colon >= 0 ? text.slice(colon + 1).trim() : text.slice(prefix.length).trim();
       break;

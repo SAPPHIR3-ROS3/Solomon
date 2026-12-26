@@ -391,7 +391,7 @@ function ToolActivityCollapseControl({ entries, isCollapsed, onToggleCollapsed, 
 
 export function RateLimitNotice({ raw }: { raw: string }) {
   const banner = parseChatBannerError(raw);
-  const label = banner.resetLabel ? `${banner.title} · ${banner.resetLabel}` : banner.title;
+  const label = [banner.source, banner.title, banner.resetLabel].filter(Boolean).join(" · ");
   return <p className="chat-rate-limit" role="status">{label}</p>;
 }
 

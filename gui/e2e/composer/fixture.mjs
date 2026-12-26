@@ -15,6 +15,7 @@ import {createRoot} from 'react-dom/client';
 import {ChatView} from '/src/chat/ChatView.tsx';
 import {ChatComposer} from '/src/chat/ChatComposer.tsx';
 import {applyLiveStreamEvent} from '/src/chat/chatClient.ts';
+import {saveChat,useChatStore} from '/src/chat/chatStore.ts';
 import {watchImageDrops} from '/src/home/imageDrops.ts';
 import '/src/styles.css';
 import '/src/home/welcome.css';
@@ -52,6 +53,11 @@ window.showKeptAliveComposers=()=>root.render(<>
  <div id="inactive-composer" style={{visibility:'hidden'}} aria-hidden="true"><ChatComposer aria-label="Inactive" draftKey={"inactive-drop-test-"+performance.timeOrigin} /></div>
  <div id="active-composer"><ChatComposer aria-label="Active" draftKey={"active-drop-test-"+performance.timeOrigin} /></div>
 </>);
+function StoredChat({id}){
+ const chat=useChatStore().find(item=>item.id===id);
+ return <div id="chat-composer-fixture"><ChatView chat={chat} onSend={()=>{}} onDeleteMessage={()=>{}} onStopTool={()=>{}} onStopStreaming={()=>{}}/></div>;
+}
+window.showStoredChat=(id,model)=>{saveChat({...initial,id,model});root.render(<StoredChat id={id}/>);};
 root.render(<Fixture/>);
 `;
 const desktopUI=process.env.SOLOMON_TEST_DESKTOP_UI==='1';

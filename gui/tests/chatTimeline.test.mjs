@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 const server = await createServer({ root: fileURLToPath(new URL("..", import.meta.url)), configFile: false, server: { middlewareMode: true, hmr: false }, esbuild: { jsx: "automatic" } });
 const { ChatMessageGroups } = await server.ssrLoadModule("/src/chat/ChatMessageGroups.tsx");
-const { liveWorkedForSeconds, indexChatMessages, groupChatTurns, rateLimitNoticeForModel, toolActivityCollapsed } = await server.ssrLoadModule("/src/chat/chatMessageUtils.ts");
+const { liveWorkedForSeconds, indexChatMessages, groupChatTurns, parseChatBannerError, rateLimitNoticeForModel, toolActivityCollapsed } = await server.ssrLoadModule("/src/chat/chatMessageUtils.ts");
 const { reconcileHistoryWindow, tailHistoryStart } = await server.ssrLoadModule("/src/chat/useChatHistoryWindow.ts");
 const { chatPresentationKey } = await server.ssrLoadModule("/src/chat/chatPresentationKey.ts");
 const { applyLiveStreamEvent, liveChatFromPayload, preserveLiveWorkState } = await server.ssrLoadModule("/src/chat/chatClient.ts");
@@ -28,6 +28,27 @@ test("the saved rate limit notice follows the interrupted model when selection c
   const continued = preserveLiveWorkState(chat, liveChatFromPayload({ id: "chat", title: "Chat", messages: [] }, "project"));
   assert.equal(continued.rateLimitNotice, undefined);
   assert.equal(continued.rateLimitResume, undefined);
+});
+
+test("the rate limit notice names the provider that failed", () => {
+  const notice = "provider: Claude Sub\nsummary: usage limit reached\nmessage: Too many requests";
+  const banner = parseChatBannerError(notice);
+  assert.equal(banner.source, "Claude Sub");
+  assert.equal(banner.title, "Usage limit reached");
+  assert.equal(banner.message, "Too many requests");
+  const messages = indexChatMessages([{ id: "u1", role: "user", content: "hello" }]);
+  assert.match(renderToStaticMarkup(createElement(ChatMessageGroups, { messages, rateLimitNotice: notice, onRequestDelete() {} })), /Claude Sub · Usage limit reached/);
+  assert.equal(parseChatBannerError("ChatGPT Sub: usage limit reached").source, "ChatGPT Sub");
+});
+
+test("a chat keeps the model picked during a run", () => {
+  const running = { id: "chat", projectID: "project", messages: [], source: "daemon", model: { provider: "Claude Sub", model: "opus", reasoningEffort: "high" } };
+  const snapshot = (model) => applyLiveStreamEvent(running, { type: "chat_snapshot", chat: { id: "chat", messages: [], model } }).model;
+  assert.equal(snapshot({ provider: "ChatGPT Sub", model: "gpt" }).provider, "Claude Sub");
+  assert.equal(snapshot({ provider: "Claude Sub", model: "opus", reasoningEffort: "low" }).reasoningEffort, "low");
+  assert.equal(snapshot(undefined).model, "opus");
+  const limited = applyLiveStreamEvent({ ...running, messages: [{ id: "a", role: "assistant", content: "", stats: { provider: "ChatGPT Sub", model: "gpt" } }] }, { type: "error", error: "usage limit reached" });
+  assert.equal(limited.rateLimitResume.provider, "Claude Sub");
 });
 
 test("resend appears only on the latest user turn between delete and copy", () => {

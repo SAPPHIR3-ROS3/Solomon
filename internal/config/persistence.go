@@ -170,6 +170,10 @@ func saveUnlocked(r *Root) error {
 
 	stored := storeSecrets(r)
 	file := rootToFile(r)
+	previous, known := storedModelDefaults(cfgPath)
+	if known {
+		keepStoredModelDefaults(r, file, previous)
+	}
 	removeFileSecrets(file, stored)
 	buf, err := to.Marshal(file)
 	if err != nil {
@@ -188,10 +192,15 @@ func saveUnlocked(r *Root) error {
 		return err
 	}
 
+	if known && r != nil {
+		logCurrentChange(previous.Current, file.Current)
+	}
+
 	if !stored && r != nil {
 		// config.toml now lists what the vault lacks; the next load moves it.
 		r.secretSnapshot, r.secretsInFile = nil, snapshotSecrets(r)
 	}
+	r.currentSnapshot = r.Current
 	r.agentPermissionsSnapshot = r.AgentPermissions
 	r.guiSnapshot = guiFingerprint(r.GUI)
 	r.programmingLanguagesSnapshot = programmingLanguagesFingerprint(r.ProgrammingLanguages)

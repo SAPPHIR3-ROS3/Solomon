@@ -68,12 +68,12 @@ ORDER BY membership.stream, membership.position`, key, latest)
 }
 
 func readStoredSession(tx *sql.Tx, project, id string) (key string, session *Session, known bool, err error) {
-	var metadata, currentID, fileAccess, webAccess, usageAccess string
+	var metadata, currentID, fileAccess, webAccess, usageAccess, modelProvider, modelID string
 	var version int
 	err = tx.QueryRow(`
-SELECT c.sha256, c.metadata, c.chat_id, c.format_version, c.file_access, c.web_access, c.usage_access
+SELECT c.sha256, c.metadata, c.chat_id, c.format_version, c.file_access, c.web_access, c.usage_access, c.model_provider, c.model_id
 FROM chat_session c JOIN chat_legacy_alias a ON a.session_id = c.sha256
-WHERE a.project_id = ? AND a.chat_id = ?`, project, id).Scan(&key, &metadata, &currentID, &version, &fileAccess, &webAccess, &usageAccess)
+WHERE a.project_id = ? AND a.chat_id = ?`, project, id).Scan(&key, &metadata, &currentID, &version, &fileAccess, &webAccess, &usageAccess, &modelProvider, &modelID)
 	if errors.Is(err, sql.ErrNoRows) {
 		err := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM chat_legacy_alias WHERE project_id = ? AND chat_id = ?)", project, id).Scan(&known)
 		return "", nil, known, err
@@ -90,5 +90,6 @@ WHERE a.project_id = ? AND a.chat_id = ?`, project, id).Scan(&key, &metadata, &c
 	}
 	session.ID = currentID
 	session.FileAccess, session.WebAccess, session.UsageAccess = fileAccess, webAccess, usageAccess
+	session.ModelProvider, session.ModelID = modelProvider, modelID
 	return key, session, true, nil
 }

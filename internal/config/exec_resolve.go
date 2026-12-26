@@ -23,8 +23,8 @@ func tomlExecReady(cfg *Root) (*Provider, bool) {
 	if cfg == nil || strings.TrimSpace(cfg.Current.Model) == "" {
 		return nil, false
 	}
-	p, err := ResolveProvider(cfg)
-	if err != nil {
+	p := ProviderByName(cfg, cfg.Current.Provider)
+	if p == nil {
 		return nil, false
 	}
 	if strings.TrimSpace(p.BaseURL) == "" || !ProviderCredentialsReady(p) {

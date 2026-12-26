@@ -54,6 +54,9 @@ func editorConfig(hello bridge.Hello) (*config.Root, *config.Provider, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	if err := config.UseSurface(saved, config.SurfaceACP); err != nil {
+		return nil, nil, &acp.Error{Code: -32000, Message: err.Error()}
+	}
 	cfg, provider, err := config.ExecConfig(saved, func() (*config.ExecProvider, error) {
 		if hello.Provider == nil {
 			return nil, errors.New(hello.ProviderError)

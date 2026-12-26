@@ -306,7 +306,7 @@ export function RateLimitResumeCard({ isResuming, onToggle, raw, resetAt, schedu
     target?.model,
     ...(target?.subagents ?? []).map((sub) => sub.model),
   ].filter((value): value is string => Boolean(value))));
-  const modelsLabel = models.join(", ");
+  const modelsLabel = [banner.source ?? target?.provider, models.join(", ")].filter(Boolean).join(" · ");
 
   const buttonLabel = isResuming ? "Resuming..." : armed ? "Cancel auto-resume" : waitingForReset ? "Resume at reset" : "Resume now";
 

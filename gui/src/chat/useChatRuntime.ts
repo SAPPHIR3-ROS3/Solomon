@@ -15,6 +15,8 @@ import type { Chat, ChatMessage } from "./chatTypes";
 import { markChatCompletionRead } from "./unreadCompletion";
 import type { ComposerImageAttachment, ComposerTerminalClip } from "./composerTypes";
 import { PROJECTS_CHANGED_EVENT, type Project } from "../projects/projects";
+import { getCachedCurrentModel } from "../projects/models";
+import { selectionSaved } from "../projects/selection";
 import { fetchProjectContext } from "./projectContext";
 import { setSnapshotVersion, snapshotVersion } from "./snapshotVersions";
 
@@ -142,6 +144,7 @@ export function useChatRuntime(): ChatRuntime {
       signal,
       onEvent,
       message.usageAccess,
+      chat.model ?? getCachedCurrentModel() ?? undefined,
     ), (signal, onEvent) => streamLiveChatEvents(chat.projectID!, chat.id, getChatStreamCursor(chat.projectID!, chat.id), signal, onEvent));
   }, [attachDaemonStream]);
 
@@ -210,10 +213,10 @@ export function useChatRuntime(): ChatRuntime {
           return;
         }
       }
-      const images = await snapshotComposerImages(composerImages);
+      const [images] = await Promise.all([snapshotComposerImages(composerImages), selectionSaved()]);
       if (controller.signal.aborted || requestID !== createRequest.current) return;
       const [chat, projectContext] = await Promise.all([
-        createLiveChat(project.id, "", controller.signal, { fileAccess, webAccess, usageAccess }),
+        createLiveChat(project.id, "", controller.signal, { fileAccess, webAccess, usageAccess }, getCachedCurrentModel() ?? undefined),
         fetchProjectContext(project.id, controller.signal),
       ]);
       if (controller.signal.aborted || requestID !== createRequest.current) return;

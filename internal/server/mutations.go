@@ -32,6 +32,10 @@ func (a *chatAPI) handleChatCollection(w http.ResponseWriter, r *http.Request, p
 		writeAPIError(w, http.StatusBadRequest, err)
 		return
 	}
+	if err := req.chatModelRequest.normalize(); err != nil {
+		writeAPIError(w, http.StatusBadRequest, err)
+		return
+	}
 	now := time.Now().UTC()
 	title := strings.TrimSpace(req.Title)
 	if title == "" {
@@ -45,6 +49,8 @@ func (a *chatAPI) handleChatCollection(w http.ResponseWriter, r *http.Request, p
 		LastMessageAt:  now,
 		CheckpointLast: -1,
 		CheckpointCP0:  true,
+		ModelProvider:  req.Provider,
+		ModelID:        req.Model,
 	}
 	if req.FileAccess != nil {
 		sess.FileAccess = *req.FileAccess
@@ -282,26 +288,27 @@ func (a *chatAPI) handleSubchat(w http.ResponseWriter, r *http.Request, projectI
 			writeAPIError(w, http.StatusNotFound, rootErr)
 			return
 		}
-		cfg, prov, cfgErr := loadChatRuntimeConfig()
+		var parent *chatstore.Session
+		if sub, err := chatstore.FindSubSessionByID(projectID, subchatID); err == nil && sub.ParentChatID != "" {
+			if parent, err = chatstore.ReadSession(projectID, sub.ParentChatID); err != nil {
+				writeAPIError(w, http.StatusInternalServerError, err)
+				return
+			}
+		}
+		cfg, prov, cfgErr := loadChatConfig(parent)
 		if cfgErr != nil {
-			writeAPIError(w, http.StatusServiceUnavailable, cfgErr)
+			writeAPIError(w, chatModelErrorStatus(cfgErr), cfgErr)
 			return
 		}
 		rt := agentruntime.NewRuntime(nil, cfg, prov, projectID, root, &chatstore.Session{ID: "subchat-control"})
 		rt.ActiveServerSettings = a.ActiveServerSettings
 		rt.KeepRuns = true
 		rt.WebAccess = agentpermissions.Active().Web
-		if sub, err := chatstore.FindSubSessionByID(projectID, subchatID); err == nil && sub.ParentChatID != "" {
-			rt.RunsChat = sub.ParentChatID
-			parent, err := chatstore.ReadSession(projectID, sub.ParentChatID)
-			if err != nil {
-				_ = rt.Close()
-				writeAPIError(w, http.StatusInternalServerError, err)
-				return
-			}
+		if parent != nil {
+			rt.RunsChat = parent.ID
 			rt.FileAccess, rt.WebAccess = agentpermissions.ChatAccess(agentpermissions.Active(), parent.FileAccess, parent.WebAccess)
-			rt.ApproveWeb = a.webAccess.Approver(projectID + "\x00" + sub.ParentChatID)
-			rt.ApproveUsage = a.webAccess.UsageApprover(projectID + "\x00" + sub.ParentChatID)
+			rt.ApproveWeb = a.webAccess.Approver(projectID + "\x00" + parent.ID)
+			rt.ApproveUsage = a.webAccess.UsageApprover(projectID + "\x00" + parent.ID)
 			if level, err := agentpermissions.Active().ResolveUsage(parent.UsageAccess); err == nil {
 				rt.Usage = level
 			}

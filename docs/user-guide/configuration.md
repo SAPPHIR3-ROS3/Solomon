@@ -52,7 +52,7 @@ Solomon Desktop uses the same helper from **Settings → Access → Permissions*
 
 | Field | Role |
 | ----- | ---- |
-| `current.provider`, `current.model` | Active backend |
+| `current.provider`, `current.model` | Default model for new GUI and terminal chats; ACP and `exec` keep theirs in `surfaces/acp.toml` and `surfaces/exec.toml` |
 | `providers.<name>` | Named provider blocks (`base_url`, `api_key`, `api_protocol`, …) |
 | `recent_models.<name>` | Recent model ids per provider |
 | `[gui.chat]`, `[gui.models]`, `[gui.docs]` | GUI preferences grouped like the Settings page |

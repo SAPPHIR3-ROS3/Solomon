@@ -33,3 +33,18 @@ func SaveChanges(before, after *Root) error {
 	})
 	return err
 }
+
+func SaveChatChanges(before, after *Root) error {
+	provider, model := after.Current.Provider, after.Current.Model
+	if before.ReasoningEffort != after.ReasoningEffort {
+		if _, err := UpdateModelReasoning(provider, model, after.ReasoningEffort); err != nil {
+			return err
+		}
+	}
+	if before.EffectiveFastMode() != after.EffectiveFastMode() {
+		if _, err := UpdateModelFastMode(provider, model, after.EffectiveFastMode()); err != nil {
+			return err
+		}
+	}
+	return SaveChanges(before, after)
+}

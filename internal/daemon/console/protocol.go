@@ -44,6 +44,7 @@ type Exec struct {
 	Ephemeral       bool                 `json:"ephemeral,omitempty"`
 	FailOnToolError bool                 `json:"fail_on_tool_error,omitempty"`
 	NoColor         bool                 `json:"no_color,omitempty"`
+	Model           string               `json:"model,omitempty"`
 	Interactive     bool                 `json:"interactive,omitempty"`
 	Provider        *config.ExecProvider `json:"provider,omitempty"`
 	ProviderError   string               `json:"provider_error,omitempty"`

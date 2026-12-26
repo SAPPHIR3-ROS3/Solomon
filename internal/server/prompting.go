@@ -43,6 +43,14 @@ func (a *chatAPI) handleSendChatMessage(w http.ResponseWriter, r *http.Request, 
 		writeAPIError(w, status, err)
 		return
 	}
+	if err := req.chatModelRequest.normalize(); err != nil {
+		writeAPIError(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := setChatModel(projectID, sess, req.chatModelRequest); err != nil {
+		writeAPIError(w, http.StatusInternalServerError, err)
+		return
+	}
 	generateTitle := needsChatTitleGeneration(sess)
 	if slash.IsCommand(content) {
 		if len(req.Images) != 0 || len(req.Files) != 0 || len(req.Clips) != 0 {
@@ -64,11 +72,12 @@ func (a *chatAPI) handleSendChatMessage(w http.ResponseWriter, r *http.Request, 
 	}
 	titleInput := chatTitleInput(req.Content, len(req.Images) > 0)
 	surface := clientSurface(r, req.Surface)
-	cfg, prov, err := loadChatRuntimeConfig()
+	cfg, prov, err := loadChatConfig(sess)
 	if err != nil {
-		writeAPIError(w, http.StatusServiceUnavailable, err)
+		writeAPIError(w, chatModelErrorStatus(err), err)
 		return
 	}
+	logChatModel(chatID, sess, cfg)
 
 	key := projectID + "\x00" + chatID
 	run, ok := a.beginRun(r.Context(), key, req.RequestID)

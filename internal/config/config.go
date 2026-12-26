@@ -105,9 +105,10 @@ type Root struct {
 	programmingLanguagesSnapshot string
 	GUI                          GUISettings `toml:"gui"`
 	guiSnapshot                  string
-	UserName                     string                          `toml:"user_name"`
-	Providers                    map[string]*Provider            `toml:"-"`
-	Current                      Current                         `toml:"current"`
+	UserName                     string               `toml:"user_name"`
+	Providers                    map[string]*Provider `toml:"-"`
+	Current                      Current              `toml:"current"`
+	currentSnapshot              Current
 	ImageModel                   Current                         `toml:"image_model,omitempty"`
 	VideoModel                   Current                         `toml:"video_model,omitempty"`
 	RecentModels                 map[string][]string             `toml:"recent_models,omitempty"`

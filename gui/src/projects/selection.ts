@@ -31,6 +31,10 @@ export function isSelectionSaving(): boolean {
   return pendingWrites > 0;
 }
 
+export function selectionSaved(): Promise<void> {
+  return writeQueue;
+}
+
 export function saveSelection<T>(write: () => Promise<T>, selectionOf: (saved: T) => Selection): Promise<T> {
   if (!pendingWrites) batchStartedAt = revision;
   pendingWrites += 1;

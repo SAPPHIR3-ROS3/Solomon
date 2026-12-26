@@ -167,7 +167,15 @@ export type ChatPermissions = {
   usageAccess?: UsageAccessLevel;
 };
 
+export type ChatModel = {
+  provider: string;
+  model: string;
+  reasoningEffort?: string;
+  fastMode?: boolean;
+};
+
 export type Chat = ChatPermissions & {
+  model?: ChatModel;
   /** Transport metadata kept on cached API responses. */
   source?: ChatSource;
   createdAt?: number;

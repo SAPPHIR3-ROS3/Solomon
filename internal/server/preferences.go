@@ -43,6 +43,7 @@ func (a *projectAPI) handleReasoningEffort(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	var request struct {
+		chatModelRequest
 		ReasoningEffort string `json:"reasoningEffort"`
 	}
 	if err := decodeJSONBody(w, r, &request, 4096); err != nil {
@@ -54,7 +55,17 @@ func (a *projectAPI) handleReasoningEffort(w http.ResponseWriter, r *http.Reques
 		writeAPIError(w, http.StatusBadRequest, err)
 		return
 	}
-	if _, err := config.UpdateReasoningEffort(effort); err != nil {
+	if err := request.chatModelRequest.normalize(); err != nil {
+		writeAPIError(w, http.StatusBadRequest, err)
+		return
+	}
+	update := func() (*config.Root, error) { return config.UpdateReasoningEffort(effort) }
+	if request.Provider != "" {
+		update = func() (*config.Root, error) {
+			return config.UpdateModelReasoning(request.Provider, request.Model, effort)
+		}
+	}
+	if _, err := update(); err != nil {
 		writeAPIError(w, http.StatusInternalServerError, err)
 		return
 	}

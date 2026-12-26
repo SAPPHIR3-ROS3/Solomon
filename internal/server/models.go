@@ -47,6 +47,7 @@ type apiProjectSidebar struct {
 }
 
 type fastModeRequest struct {
+	chatModelRequest
 	FastMode *bool `json:"fastMode"`
 }
 
@@ -57,7 +58,15 @@ type apiRateLimitTarget struct {
 	FastMode        *bool  `json:"fastMode,omitempty"`
 }
 
+type apiChatModel struct {
+	Provider        string `json:"provider"`
+	Model           string `json:"model"`
+	ReasoningEffort string `json:"reasoningEffort"`
+	FastMode        bool   `json:"fastMode"`
+}
+
 type apiChat struct {
+	Model                *apiChatModel       `json:"model,omitempty"`
 	FileAccess           string              `json:"fileAccess,omitempty"`
 	WebAccess            string              `json:"webAccess,omitempty"`
 	UsageAccess          string              `json:"usageAccess,omitempty"`
@@ -173,6 +182,7 @@ type chatPermissionRequest struct {
 
 type createChatRequest struct {
 	chatPermissionRequest
+	chatModelRequest
 	Title string `json:"title,omitempty"`
 }
 
@@ -181,6 +191,7 @@ type renameChatRequest struct {
 }
 
 type sendChatRequest struct {
+	chatModelRequest
 	RequestID   string          `json:"request_id"`
 	WebAccess   string          `json:"webAccess,omitempty"`
 	UsageAccess string          `json:"usageAccess,omitempty"`

@@ -43,6 +43,7 @@ func AssignCurrentModel(root *Root, providerName, modelID string) error {
 	}
 	root.Current.Provider = providerName
 	root.Current.Model = modelID
+	root.currentSnapshot = Current{}
 	if changed {
 		NoteRecentModelUse(root, providerName, modelID)
 		applyModelMode(root, providerName, modelID)

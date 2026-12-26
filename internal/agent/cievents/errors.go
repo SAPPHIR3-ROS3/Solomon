@@ -83,6 +83,7 @@ type ExecCLIOpts struct {
 	NoColor         bool
 	FailOnToolError bool
 	EnvFile         string
+	Model           string
 	Prompt          string
 }
 
@@ -106,6 +107,12 @@ func ParseExecCLIArgs(args []string) (ExecCLIOpts, error) {
 			}
 			i++
 			o.EnvFile = args[i]
+		case "--model":
+			if i+1 >= len(args) {
+				return o, UsageError("missing value for --model")
+			}
+			i++
+			o.Model = args[i]
 		default:
 			if strings.HasPrefix(a, "-") {
 				return o, UsageError("unknown flag: " + a)
