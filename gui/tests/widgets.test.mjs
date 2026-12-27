@@ -54,7 +54,7 @@ test("widget pages are wrapped with the policy, theme and bridge before their ow
   assert.match(html, /^<!doctype html>/);
   assert.match(html, /default-src 'none'/);
   assert.match(html, /--color-accent:#123456/);
-  assert.match(html, /:is\(html,body\)::-webkit-scrollbar-track[^}]*\{background:var\(--color-canvas/);
+  assert.match(html, /:root,:root body\{scrollbar-width:none!important\}/);
   assert.ok(html.indexOf("Content-Security-Policy") < html.indexOf("solomonWidget"));
   assert.ok(html.indexOf("solomonWidget") < html.indexOf("<title>Mine"));
 });

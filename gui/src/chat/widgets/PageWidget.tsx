@@ -9,6 +9,8 @@ import { WidgetScopeContext } from "./scope";
 const DEFAULT_HEIGHT = 320;
 const HEADER_HEIGHT = 32;
 const heights = new Map<string, number>();
+// Pages sized from their viewport have no height of their own: they fill the visible chat.
+const fluidPages = new Set<string>();
 
 export function PageWidget({ widget }: { widget: Widget }) {
   const scope = useContext(WidgetScopeContext);
@@ -21,7 +23,10 @@ export function PageWidget({ widget }: { widget: Widget }) {
   const [source, setSource] = useState<string>();
   const [failed, setFailed] = useState<string>();
   const [height, setHeight] = useState(() => heights.get(url) ?? DEFAULT_HEIGHT);
+  const [isFluid, setIsFluid] = useState(() => fluidPages.has(url));
+  const [isOverflowing, setIsOverflowing] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
+  const wasExpandedRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -46,6 +51,15 @@ export function PageWidget({ widget }: { widget: Widget }) {
         setHeight(message.value);
         return;
       }
+      if (message.type === "overflow") {
+        setIsOverflowing(message.value);
+        return;
+      }
+      if (message.type === "fluid") {
+        fluidPages.add(url);
+        setIsFluid(true);
+        return;
+      }
       if (message.type === "escape") {
         setIsExpanded(false);
         return;
@@ -63,6 +77,12 @@ export function PageWidget({ widget }: { widget: Widget }) {
     window.addEventListener("message", receive);
     return () => window.removeEventListener("message", receive);
   }, [scope, url]);
+
+  useEffect(() => {
+    if (isExpanded === wasExpandedRef.current) return;
+    wasExpandedRef.current = isExpanded;
+    frameRef.current?.contentWindow?.postMessage({ solomonExpanded: isExpanded }, "*");
+  }, [isExpanded]);
 
   useLayoutEffect(() => {
     if (!isExpanded) return;
@@ -83,6 +103,7 @@ export function PageWidget({ widget }: { widget: Widget }) {
   }
 
   if (failed) return <WidgetNotice text={failed} />;
+  const isPartlyHidden = isExpanded || isFluid ? isOverflowing : height > visibleHeight;
   const label = isExpanded ? "Collapse widget" : "Expand widget";
   return (
     <section aria-label={widget.title ?? `Widget ${widget.id}`} className={`chat-widget is-html${isExpanded ? " is-expanded" : ""}`} popover={isExpanded ? "manual" : undefined} ref={sectionRef}>
@@ -90,11 +111,12 @@ export function PageWidget({ widget }: { widget: Widget }) {
         <svg aria-hidden="true" viewBox="0 0 24 24"><rect height="18" rx="2" width="20" x="2" y="3" /><path d="M2 8h20M6 5.5h.01M9 5.5h.01" /></svg>
         <b>{widget.title ?? "Interactive page"}</b>
         {widget.createdAt ? <span className="chat-widget-detail">{formatCreated(widget.createdAt)}</span> : null}
+        {isPartlyHidden ? <small className="chat-widget-partial" role="note">Taller than the screen: scroll to see the rest</small> : null}
         <button aria-label={label} aria-pressed={isExpanded} className="chat-widget-expand" onClick={() => setIsExpanded(current => !current)} title={label} type="button">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d={isExpanded ? "M4 14h6v6M20 10h-6V4M14 10l7-7M10 14l-7 7" : "M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"} /></svg>
         </button>
       </header>
-      <div className="chat-widget-page" style={isExpanded ? undefined : { height: Math.min(height, visibleHeight) }}>
+      <div className="chat-widget-page" style={isExpanded ? undefined : { height: isFluid ? visibleHeight : height }}>
         {source === undefined ? null : <iframe onLoad={handleLoad} ref={frameRef} sandbox="allow-scripts allow-forms" srcDoc={source} title={widget.title ?? `Widget ${widget.id}`} />}
       </div>
     </section>

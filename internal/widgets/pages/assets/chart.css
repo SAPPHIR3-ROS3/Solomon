@@ -23,7 +23,7 @@
 .pie .item strong{margin-left:auto;padding-left:18px;font-variant-numeric:tabular-nums}
 details{margin-top:10px;font-size:12.5px}
 summary{width:fit-content;color:var(--color-text-muted);cursor:pointer}
-.table{max-height:280px;margin-top:8px;overflow:auto}
+.table{margin-top:8px;overflow-x:auto;scrollbar-width:none}
 table{border-collapse:collapse;font-variant-numeric:tabular-nums}
 th,td{padding:4px 14px 4px 0;border-bottom:1px solid var(--color-border);text-align:right}
 th:first-child,td:first-child{text-align:left}

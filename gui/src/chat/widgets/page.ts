@@ -2,6 +2,8 @@ export type PageMessage =
   | { type: "height"; value: number }
   | { type: "reply"; value: string }
   | { type: "open"; value: string }
+  | { type: "overflow"; value: boolean }
+  | { type: "fluid" }
   | { type: "escape" };
 
 const MIN_PAGE_HEIGHT = 40;
@@ -23,10 +25,11 @@ const TOKENS = ["canvas", "surface", "surface-raised", "border", "text", "text-m
 const SCROLLBARS = [
   "::-webkit-scrollbar{width:10px;height:10px}",
   "::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}",
-  ":is(html,body)::-webkit-scrollbar-track,:is(html,body)::-webkit-scrollbar-corner{background:var(--color-canvas,#061c3b)}",
   "::-webkit-scrollbar-thumb{background-color:var(--color-border,#174875);background-clip:padding-box;border:3px solid transparent;border-radius:999px}",
   "::-webkit-scrollbar-thumb:hover{background-color:var(--color-surface-raised,#0d3566)}",
   "@supports not selector(::-webkit-scrollbar){*{scrollbar-color:var(--color-border,#174875) transparent;scrollbar-width:thin}}",
+  ":root,:root body{scrollbar-width:none!important}",
+  ":root::-webkit-scrollbar,:root body::-webkit-scrollbar{display:none!important}",
 ].join("");
 
 const BRIDGE = `(() => {
@@ -34,16 +37,52 @@ const BRIDGE = `(() => {
   const root = document.documentElement;
   let floor = 0;
   let last = 0;
+  let viewport = innerHeight;
+  let gap = 0;
+  let growths = 0;
+  let paused = false;
+  let overflows = false;
+  // Without a scrollbar the app has to say that part of the page is out of view.
+  const reportOverflow = () => {
+    const next = root.scrollHeight > root.clientHeight + 1;
+    if (next !== overflows) post("overflow", overflows = next);
+  };
+  // A page sized from its viewport (100vh plus padding) grows with every resize of the frame.
+  const isFluid = height => {
+    if (innerHeight === viewport) return false;
+    const next = height - innerHeight;
+    growths = next > 0 && next >= gap ? growths + 1 : 0;
+    gap = next;
+    viewport = innerHeight;
+    return growths >= 5;
+  };
   const measure = () => {
+    reportOverflow();
+    if (paused) return;
     const flow = Math.ceil(root.getBoundingClientRect().height);
     if (root.scrollHeight > root.clientHeight && root.scrollHeight > flow + 1) floor = root.scrollHeight;
     const content = Math.max(flow, floor);
     if (!content) return;
     const height = content + innerHeight - root.clientHeight;
+    if (isFluid(height)) {
+      paused = true;
+      post("fluid");
+      return;
+    }
     if (height !== last) post("height", last = height);
   };
   new ResizeObserver(measure).observe(root);
   addEventListener("load", measure);
+  addEventListener("resize", measure);
+  let fluid = false;
+  addEventListener("message", event => {
+    if (event.source !== parent || typeof event.data?.solomonExpanded !== "boolean") return;
+    const expanded = event.data.solomonExpanded;
+    if (expanded) fluid = paused;
+    paused = true;
+    root.toggleAttribute("data-expanded", expanded);
+    if (!expanded && !fluid) setTimeout(() => { paused = root.hasAttribute("data-expanded"); viewport = innerHeight; last = 0; measure(); }, 100);
+  });
   addEventListener("click", event => {
     const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
     if (!anchor || event.defaultPrevented) return;
@@ -66,7 +105,8 @@ export function widgetDocument(page: string, token: (name: string) => string): s
 export function pageMessage(data: unknown): PageMessage | null {
   if (!data || typeof data !== "object") return null;
   const { solomonWidget: type, value } = data as Record<string, unknown>;
-  if (type === "escape") return { type };
+  if (type === "escape" || type === "fluid") return { type };
+  if (type === "overflow" && typeof value === "boolean") return { type, value };
   if (type === "height" && typeof value === "number" && Number.isFinite(value)) {
     return { type, value: Math.max(MIN_PAGE_HEIGHT, Math.ceil(value)) };
   }
