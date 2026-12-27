@@ -168,7 +168,7 @@ When the calendar year advances, create a new major module path (e.g. `.../Solom
 1. `candidate_smoke` installs the real assets on Linux, Windows and macOS, by tag: the install command, the desktop, `go install`, and the signed helper (see [Helper revisions](#helper-revisions)).
 2. `promote` makes it the latest release only when every platform passed.
 3. `post_release_smoke` upgrades earlier versions, which can only reach the latest release.
-4. `rollback` withdraws the release and restores the previous one when any of these steps fails.
+4. `rollback` withdraws the release and restores the previous one when any of these steps fails. It records the number in `refs/withdrawn/<tag>`, and the next release takes the following one: Go keeps the contents of a version forever, so a reused number would install the withdrawn code. `candidate_smoke` also checks that the assets report the version of the release and that its source is the one Go recorded.
 
 Prebuilt binaries are attached per platform; the install scripts download those assets by default.
 

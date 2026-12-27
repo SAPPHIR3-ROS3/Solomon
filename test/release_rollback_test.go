@@ -11,7 +11,7 @@ import (
 )
 
 func TestReleaseRollback(t *testing.T) {
-	for _, mode := range []string{"present", "missing", "denied", "withdrawn"} {
+	for _, mode := range []string{"present", "missing", "denied", "withdrawn", "unrecorded"} {
 		t.Run(mode, func(t *testing.T) {
 			log := filepath.Join(t.TempDir(), "calls")
 			fixture := `
@@ -22,6 +22,10 @@ gh() {
    if [[ "$MODE" == missing ]]; then printf 'HTTP/2.0 404 Not Found\n'; return 1; fi
    if [[ "$MODE" == denied ]]; then printf 'HTTP/2.0 403 Forbidden\n'; return 1; fi
    printf 'HTTP/2.0 200 OK\r\nContent-Type: application/json\r\n\r\n{"id":42}\n' ;;;
+  *'--method POST'*)
+   if [[ "$MODE" == unrecorded ]]; then printf 'HTTP/2.0 403 Forbidden\n'; return 1; fi
+   if [[ "$MODE" == withdrawn ]]; then printf 'HTTP/2.0 422 Unprocessable Entity\n{"message":"Reference already exists"}\n'; return 1; fi
+   printf 'HTTP/2.0 201 Created\n' ;;;
   *'--method DELETE'*)
    if [[ "$MODE" == withdrawn ]]; then printf 'HTTP/2.0 422 Unprocessable Entity\n{"message":"Reference does not exist"}\n'; return 1; fi
    printf 'HTTP/2.0 404 Not Found\n'; return 1 ;;;
@@ -39,7 +43,7 @@ source "$1"
 `
 			fixture = strings.ReplaceAll(fixture, ";;;", ";;")
 			cmd := exec.Command(installerBash(t), "-c", fixture, "rollback-test", filepath.ToSlash(filepath.Join(repoRoot(t), "scripts/release/rollback.sh")))
-			cmd.Env = append(os.Environ(), "RELEASE_TAG=v2026.1024.2", "PREVIOUS_TAG=v2026.1024.1", "GITHUB_REPOSITORY=owner/repo", "CALL_LOG="+filepath.ToSlash(log), "MODE="+mode)
+			cmd.Env = append(os.Environ(), "RELEASE_TAG=v2026.1024.2", "PREVIOUS_TAG=v2026.1024.1", "GITHUB_REPOSITORY=owner/repo", "GITHUB_SHA=abc", "CALL_LOG="+filepath.ToSlash(log), "MODE="+mode)
 			output, err := cmd.CombinedOutput()
 			calls, readErr := os.ReadFile(log)
 			if readErr != nil {
@@ -51,10 +55,16 @@ source "$1"
 				}
 				return
 			}
+			if mode == "unrecorded" {
+				if err == nil || strings.Contains(string(calls), "git/refs/tags/") {
+					t.Fatalf("the number can be used again: %v %s", err, calls)
+				}
+				return
+			}
 			if err != nil {
 				t.Fatalf("rollback: %v %s", err, output)
 			}
-			for _, want := range []string{"release edit v2026.1024.1 --repo owner/repo --latest", "--method DELETE repos/owner/repo/git/refs/tags/v2026.1024.2"} {
+			for _, want := range []string{"release edit v2026.1024.1 --repo owner/repo --latest", "--method POST repos/owner/repo/git/refs -f ref=refs/withdrawn/v2026.1024.2 -f sha=abc", "--method DELETE repos/owner/repo/git/refs/tags/v2026.1024.2"} {
 				if !strings.Contains(string(calls), want) {
 					t.Fatalf("missing %q in %s", want, calls)
 				}

@@ -18,6 +18,7 @@ func TestReleaseWorkflowAcceptsOnlyNewCalendarTags(t *testing.T) {
 		{"", "v2026.1024.4"}, {"v2026.1024.5", "v2026.1024.5"},
 		{"v2026.1024.3", ""}, {"v2026.1023.5", ""}, {"v2026.1024.04", ""},
 		{"v2026.1024.5; echo injected", ""}, {"v2026.1024.5-dev", ""},
+		{"withdrawn", "v2026.1024.6"}, {"withdrawn v2026.1024.5", ""}, {"withdrawn v2026.1024.6", "v2026.1024.6"},
 	} {
 		t.Run("requested="+tc.tag, func(t *testing.T) {
 			output, environment := filepath.Join(t.TempDir(), "output"), filepath.Join(t.TempDir(), "env")
@@ -26,6 +27,7 @@ git() {
  case "$*" in
   'fetch --tags origin') return 0 ;;
   'tag -l '*) printf '%s\n' v2026.1024.0 v2026.1024.3 v2026.1024.not-a-revision ;;
+  'ls-remote origin refs/withdrawn/v2026.1024.*') printf '%b' "$WITHDRAWN" ;;
   *) return 97 ;;
  esac
 }
@@ -33,8 +35,13 @@ date() {
  case "$*" in '-u +%Y') echo 2026 ;; '-u +%m') echo 10 ;; '-u +%d') echo 24 ;; *) return 98 ;; esac
 }
 ` + script
+			requested, withdrawn := strings.CutPrefix(tc.tag, "withdrawn")
+			refs := ""
+			if withdrawn {
+				refs = `abc\trefs/withdrawn/v2026.1024.5\n`
+			}
 			command := exec.Command(installerBash(t), "-c", fixture)
-			command.Env = append(os.Environ(), "REQUESTED_RELEASE_TAG="+tc.tag, "NIGHTLY_TAG=", "GITHUB_OUTPUT="+filepath.ToSlash(output), "GITHUB_ENV="+filepath.ToSlash(environment))
+			command.Env = append(os.Environ(), "REQUESTED_RELEASE_TAG="+strings.TrimSpace(requested), "WITHDRAWN="+refs, "NIGHTLY_TAG=", "GITHUB_OUTPUT="+filepath.ToSlash(output), "GITHUB_ENV="+filepath.ToSlash(environment))
 			logs, err := command.CombinedOutput()
 			if tc.want == "" {
 				if err == nil {

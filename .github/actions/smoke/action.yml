@@ -44,6 +44,8 @@ runs:
     - name: Smoke test installed binary (macOS / Linux)
       if: runner.os != 'Windows'
       shell: bash
+      env:
+        RELEASE_TAG: ${{ env.RELEASE_TAG }}
       run: |
         set -euo pipefail
         gopath_bin="$(go env GOPATH)/bin"
@@ -97,6 +99,7 @@ runs:
           exit 1
         fi
         "$exe" version
+        "$exe" version --binary | grep -Fx "$RELEASE_TAG"
         case "$(uname -s)" in
           Darwin)
             desktop="$HOME/Applications/Solomon.app/Contents/MacOS/solomon-desktop"
@@ -113,6 +116,8 @@ runs:
     - name: Smoke test installed binary (Windows)
       if: runner.os == 'Windows'
       shell: pwsh
+      env:
+        RELEASE_TAG: ${{ env.RELEASE_TAG }}
       run: |
         $gobin = (go env GOBIN).Trim()
         if ($gobin) {
@@ -148,6 +153,7 @@ runs:
           throw "Installed binary not found at $exe"
         }
         & $exe version
+        if (@(& $exe version --binary) -cnotcontains $env:RELEASE_TAG) { throw "The installer did not install $env:RELEASE_TAG" }
 
         $desktop = Join-Path $expectedBin 'solomon-desktop.exe'
         if (-not (Test-Path -LiteralPath $desktop)) { throw 'Desktop executable missing' }
@@ -171,6 +177,8 @@ runs:
           if [[ "$attempt" == 15 ]]; then exit 1; fi
           sleep 2
         done
+        # The source on GitHub must be the one Go recorded for this version.
+        GOPROXY=direct GOMODCACHE="$RUNNER_TEMP/go-direct" go mod download "github.com/SAPPHIR3-ROS3/Solomon/v2026@${RELEASE_TAG}"
         "$GOBIN/solomon" init
         "$GOBIN/solomon" version
         if [[ "$(uname -s)" == Darwin ]]; then
@@ -254,6 +262,7 @@ runs:
           exit 1
         fi
         "$exe" version
+        "$exe" version --binary | grep -Fx "$RELEASE_TAG"
 
     - id: asset_meta_windows
       name: Resolve release asset name (Windows)
@@ -287,6 +296,7 @@ runs:
           throw "Downloaded asset not found at $exe"
         }
         & $exe version
+        if (@(& $exe version --binary) -cnotcontains $env:RELEASE_TAG) { throw "$env:ASSET_NAME is not $env:RELEASE_TAG" }
 
     - name: Try the signed solomonh helper and the vault
       shell: bash

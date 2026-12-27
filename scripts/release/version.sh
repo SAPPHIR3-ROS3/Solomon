@@ -13,8 +13,12 @@ D=$((10#$(date -u +%d)))
 MD=$((M * 100 + D))
 PREFIX="v${Y}.${MD}"
 
+# A withdrawn release has no tag anymore, but Go keeps its contents forever:
+# the same number would install the old code.
+withdrawn=$(git ls-remote origin "refs/withdrawn/${PREFIX}.*" | sed 's|.*refs/withdrawn/||')
+
 MAX_REV=-1
-for t in $(git tag -l "${PREFIX}.*"); do
+for t in $(git tag -l "${PREFIX}.*") $withdrawn; do
   SUF=${t#"$PREFIX."}
   if [[ "$SUF" =~ ^[0-9]+$ ]] && ((10#$SUF > MAX_REV)); then
     MAX_REV=$((10#$SUF))
@@ -30,7 +34,7 @@ if [[ -n "$REQUESTED_RELEASE_TAG" ]]; then
     exit 1
   fi
   if ((10#$REQUESTED_REV <= MAX_REV)); then
-    echo "release_tag must be newer than every existing tag for today" >&2
+    echo "release_tag must be newer than every published or withdrawn tag for today" >&2
     exit 1
   fi
   VER="$REQUESTED_RELEASE_TAG"
