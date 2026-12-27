@@ -12,6 +12,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"golang.org/x/sys/windows"
 )
 
 func TestWindowsSandboxGitOnPath(t *testing.T) {
@@ -41,6 +42,48 @@ func TestWindowsSandboxGitOnPath(t *testing.T) {
 	out, err := isolation.CombinedOutput(cmd)
 	if err != nil || !strings.Contains(string(out), "git version ") {
 		t.Fatalf("Git from sandbox PATH: %v: %s", err, out)
+	}
+}
+
+// An entry left on the desktop of the user stops the sandbox of Chrome.
+func TestWindowsSandboxLeavesUserDesktopAlone(t *testing.T) {
+	user32 := windows.NewLazySystemDLL("user32.dll")
+	station, _, _ := user32.NewProc("GetProcessWindowStation").Call()
+	desktop, _, _ := user32.NewProc("GetThreadDesktop").Call(uintptr(windows.GetCurrentThreadId()))
+	permissions := func() string {
+		t.Helper()
+		var all string
+		for _, handle := range []uintptr{station, desktop} {
+			descriptor, err := windows.GetSecurityInfo(windows.Handle(handle), windows.SE_WINDOW_OBJECT, windows.DACL_SECURITY_INFORMATION)
+			if err != nil {
+				t.Skipf("requires a readable desktop: %v", err)
+			}
+			all += descriptor.String() + "\n"
+		}
+		return all
+	}
+	before := permissions()
+	if strings.Count(before, ";;;AC)") < 2 {
+		t.Skip("requires the desktop of a signed-in user")
+	}
+	root := t.TempDir()
+	t.Setenv("SOLOMON_HOME", t.TempDir())
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	ctx = usage.WithPolicy(ctx, usage.Policy{Level: "ask-execution", Backend: "internal", Root: root, Files: "workspace"})
+	shell := filepath.Join(os.Getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+	cmd := exec.CommandContext(ctx, shell, "-NoProfile", "-NonInteractive", "-Command", "'desktop-ready'")
+	cmd.Dir = root
+	close, err := isolation.Prepare(ctx, cmd, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer close()
+	if during := permissions(); during != before {
+		t.Fatalf("the sandbox changed the desktop:\n%s\nbefore:\n%s", during, before)
+	}
+	if out, err := isolation.CombinedOutput(cmd); err != nil || !strings.Contains(string(out), "desktop-ready") {
+		t.Fatalf("PowerShell without its own desktop entry: %v: %s", err, out)
 	}
 }
 
