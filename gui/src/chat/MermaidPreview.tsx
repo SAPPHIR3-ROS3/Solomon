@@ -153,7 +153,7 @@ export function MermaidPreview({ code, source, isStreaming = false }: { code: st
           <button type="button" aria-pressed={view === "graph"} onClick={() => setView("graph")}>Graph</button>
           <button type="button" aria-pressed={view === "source"} onClick={() => setView("source")}>Source</button>
         </div>
-        <button className="chat-copy-code" type="button" aria-label={label} title={copied === value && value ? "Copied" : label} disabled={!value} onClick={() => void copy()}>
+        <button className="chat-copy-code" type="button" aria-label={label} title={copied === value && value ? "Copied" : label} disabled={!value} onClick={() => void copy()} onMouseDown={(event) => event.preventDefault()}>
           {copied === value && value ? <CheckIcon /> : <CopyIcon />}
         </button>
       </div>

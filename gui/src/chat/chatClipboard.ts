@@ -25,9 +25,12 @@ export function copyTextFallback(value: string) {
   textarea.value = value;
   textarea.setAttribute("readonly", "");
   textarea.style.position = "fixed";
+  textarea.style.top = "0";
+  textarea.style.left = "0";
   textarea.style.opacity = "0";
   document.body.appendChild(textarea);
   try {
+    textarea.focus({ preventScroll: true });
     textarea.select();
     if (!document.execCommand("copy")) throw new Error("Copy command failed");
   } finally {

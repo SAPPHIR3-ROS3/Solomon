@@ -158,6 +158,7 @@ function CodeBlock({ children }: { children?: ReactNode }) {
           aria-label={copied ? "Code copied" : "Copy code"}
           className="chat-copy-code"
           onClick={() => void copyCode()}
+          onMouseDown={(event) => event.preventDefault()}
           title={copied ? "Code copied" : "Copy code"}
           type="button"
         >

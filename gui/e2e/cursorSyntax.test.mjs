@@ -15,7 +15,7 @@ import {MarkdownContent} from '/src/chat/MarkdownContent.tsx';
 import {ToolCallCard} from '/src/chat/ChatToolActivity.tsx';
 import '/src/styles.css'; import '/src/chat/chat.css'; import '/src/theme/themes.css';
 window.copied = [];
-Object.defineProperty(navigator, 'clipboard', {value: {writeText: async text => {window.copied.push(text)}}});
+Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: async text => {window.copied.push(text)}}});
 createRoot(document.getElementById('root')).render(React.createElement('article',{className:'chat-message is-assistant'},
 React.createElement(MarkdownContent,{content:${JSON.stringify(markdown)}}),
 React.createElement(ToolCallCard,{tool:{id:'source',name:'orchestrate',intent:'Show source',input:${JSON.stringify(source)},status:'success',defaultOpen:true,result:{status:'success',output:'done'}}})));
@@ -70,4 +70,31 @@ test("markdown and CODE snippets use Cursor tokens and copy the original source"
   await page.getByRole('button',{name:'Show source',exact:true}).click();
   await page.waitForFunction(() => [...document.querySelectorAll('.chat-code-mode-source .cm-cursor-token')].some(node => node.textContent==='func' && getComputedStyle(node).color==='rgb(130, 210, 206)'));
   assert.deepEqual(errors,[]);
+});
+
+test('copying a snippet with the fallback preserves chat scroll and focus', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  await page.route('**/__cursor_fixture', route => route.fulfill({contentType:'text/html',body:'<div id="root" class="app-shell"></div><script type="module" src="/__cursor_fixture.jsx"></script>'}));
+  await page.goto(`${server.resolvedUrls.local[0]}__cursor_fixture`);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  const secondCopy = page.getByRole('button', {name:'Copy code', exact:true}).nth(1);
+  await secondCopy.waitFor({state:'visible'});
+  const scrollTop = await page.evaluate(() => {
+    delete navigator.clipboard;
+    const clipboard = navigator.clipboard;
+    Object.defineProperty(navigator, 'clipboard', {value: {readText: clipboard.readText.bind(clipboard)}});
+    const article = document.querySelector('article');
+    article.style.cssText = 'height: 160px; overflow: auto; padding-top: 400px';
+    const input = document.createElement('input');
+    input.id = 'clipboard-focus';
+    article.prepend(input);
+    input.focus();
+    const button = article.querySelectorAll('.chat-copy-code')[1];
+    button.scrollIntoView({block:'center'});
+    return article.scrollTop;
+  });
+  await secondCopy.click();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), pythonSource + '\n');
+  assert.deepEqual(await page.evaluate(() => [document.activeElement.id, document.querySelector('article').scrollTop]), ['clipboard-focus', scrollTop]);
 });
