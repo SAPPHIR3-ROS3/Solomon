@@ -16,3 +16,22 @@ func SecretsUnavailable() error {
 	failure, _ := lastSecretError.Load().(secretFailure)
 	return failure.err
 }
+
+var vaultFailure atomic.Value
+
+// SetVaultProblem records why this process keeps its secrets outside the
+// vault, to explain the credentials that are missing because of it.
+func SetVaultProblem(err error) {
+	vaultFailure.Store(secretFailure{err})
+}
+
+func vaultProblem() string {
+	err := SecretsUnavailable()
+	if failure, _ := vaultFailure.Load().(secretFailure); err == nil {
+		err = failure.err
+	}
+	if err == nil {
+		return ""
+	}
+	return err.Error()
+}

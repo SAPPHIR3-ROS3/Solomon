@@ -83,6 +83,17 @@ func (s *Server) send(v any) {
 		}
 	}
 }
+
+// failRequest replies with an error and logs what the client asked for.
+func (s *Server) failRequest(r request, details map[string]any, message string) {
+	logged := map[string]any{"method": r.Method, "reason": message}
+	for key, value := range details {
+		logged[key] = value
+	}
+	logging.Diagnostic("ACP request details", logged)
+	s.reply(r.ID, nil, -32602, message)
+}
+
 func (s *Server) reply(id json.RawMessage, result any, code int, message string) {
 	if len(id) == 0 {
 		return
@@ -190,6 +201,7 @@ func (s *Server) handle(ctx context.Context, r request) {
 			return
 		}
 		s.initialized = true
+		logging.Diagnostic("ACP client connected", map[string]any{"client": p.ClientInfo.Name, "client_version": p.ClientInfo.Version})
 		s.readCapabilities(p.Capabilities)
 		s.reply(r.ID, map[string]any{"protocolVersion": 1, "agentCapabilities": map[string]any{"loadSession": true, "promptCapabilities": map[string]any{"image": true, "embeddedContext": true}, "mcpCapabilities": map[string]any{"http": true, "sse": true}, "sessionCapabilities": map[string]any{"list": map[string]any{}, "resume": map[string]any{}, "delete": map[string]any{}, "close": map[string]any{}}}, "agentInfo": s.agentInfo(), "authMethods": []any{}}, 0, "")
 		return

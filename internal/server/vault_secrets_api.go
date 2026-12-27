@@ -3,15 +3,18 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	cursorint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/cursor"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
 )
@@ -27,20 +30,32 @@ import (
 // access (not launched by solomonh, other platforms).
 var secretStore *vault.Store
 
+// VaultProblemEnv tells a daemon started without solomonh why solomonh refused it.
+const VaultProblemEnv = "SOLOMON_VAULT_PROBLEM"
+
 // EnableVaultSecrets makes the daemon keep secrets in the vault when solomonh
 // serves it. Call once at daemon start. The vault is one per user: a daemon
 // with another SOLOMON_HOME would mix its providers and MCP servers with those
 // of the standard home, so it keeps its secrets in its own files.
 func EnableVaultSecrets(ctx context.Context) {
+	refused := os.Getenv(VaultProblemEnv)
+	_ = os.Unsetenv(VaultProblemEnv)
 	if !paths.IsDefaultHome() {
+		logging.Diagnostic("vault not used", map[string]any{"reason": "SOLOMON_HOME is not the standard folder"})
 		return
 	}
 	client := vaultClient()
 	if _, err := client.Status(ctx); err != nil {
+		if refused != "" {
+			err = errors.New(refused)
+		}
+		config.SetVaultProblem(err)
+		logging.Diagnostic("vault unavailable; secrets stay in config.toml", map[string]any{"reason": err.Error(), "parent_pid": os.Getppid()})
 		return
 	}
 	secretStore = vault.NewStore(client)
 	config.SetSecretBackend(secretStore)
+	logging.Diagnostic("vault connected", nil)
 	go alignMCPSecrets(context.WithoutCancel(ctx), "")
 }
 

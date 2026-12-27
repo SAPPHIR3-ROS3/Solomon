@@ -6,9 +6,15 @@ import (
 	"strings"
 )
 
+type clientInfo struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+}
+
 type params struct {
 	ProtocolVersion int               `json:"protocolVersion"`
 	Capabilities    json.RawMessage   `json:"clientCapabilities"`
+	ClientInfo      clientInfo        `json:"clientInfo"`
 	CWD             string            `json:"cwd"`
 	SessionID       string            `json:"sessionId"`
 	MCPServers      []json.RawMessage `json:"mcpServers"`

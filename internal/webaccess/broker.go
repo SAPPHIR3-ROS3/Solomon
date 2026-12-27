@@ -72,6 +72,7 @@ func (b *Broker) approve(ctx context.Context, chat string, req Request, mode str
 	}
 	b.pending[chat] = append(b.pending[chat], pending)
 	b.mu.Unlock()
+	settle := recordWait(ctx, req, mode)
 	defer approvalwait.Begin(ctx)()
 	defer func() {
 		b.mu.Lock()
@@ -83,16 +84,20 @@ func (b *Broker) approve(ctx context.Context, chat string, req Request, mode str
 	}()
 	if prompt != nil {
 		if err := b.promptInTurn(ctx, chat, pending, prompt); err != nil {
+			settle(waitEnded)
 			return err
 		}
 	}
 	select {
 	case <-ctx.Done():
-		return ctx.Err()
+		settle(waitEnded)
+		return unanswered(req, ctx.Err())
 	case allowed := <-pending.reply:
 		if !allowed {
-			return ErrDenied
+			settle(waitDenied)
+			return denied(req)
 		}
+		settle(waitAllowed)
 		return ctx.Err()
 	}
 }

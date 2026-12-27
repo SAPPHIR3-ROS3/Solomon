@@ -28,7 +28,7 @@ function NotificationBody({ entry }: { entry: Notification }) {
     } catch { setCopyState("failed"); }
   }
   const copyLabel = copyState === "copied" ? "Notification copied" : copyState === "failed" ? "Unable to copy notification, try again" : "Copy notification text";
-  return <><div className="notification-meta"><strong>{entry.level === "error" ? "Error" : entry.level === "warning" ? "Warning" : "System"}</strong><time dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleString()}</time><button aria-label={copyLabel} className="notification-copy" onClick={() => void copyNotification()} title={copyLabel} type="button">{copyState === "copied" ? <CheckIcon /> : <CopyIcon />}</button></div><p>{message}</p>{details ? <details className="notification-details"><summary>Details</summary><p>{details}</p></details> : null}</>;
+  return <><div className="notification-meta"><strong>{entry.level === "error" ? "Error" : entry.level === "warning" ? "Warning" : "System"}</strong><time dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleString()}</time><button aria-label={copyLabel} className="notification-copy" onClick={() => void copyNotification()} title={copyLabel} type="button">{copyState === "copied" ? <CheckIcon /> : <CopyIcon />}</button></div><p>{message}</p>{details ? <p className="notification-details">{details}</p> : null}</>;
 }
 function RelatedNotifications({ entry }: { entry: NotificationGroup }) {
   if (!entry.children.length) return null;

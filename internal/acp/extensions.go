@@ -357,7 +357,7 @@ func (s *Server) extended(ctx context.Context, r request, p params) bool {
 			v.cancel = nil
 			close(v.done)
 			if err != nil {
-				s.reply(r.ID, nil, -32602, err.Error())
+				s.failRequest(r, map[string]any{"option": key, "value": value}, err.Error())
 				return
 			}
 			if err := s.save(v); err != nil {

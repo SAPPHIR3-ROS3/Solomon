@@ -174,6 +174,9 @@ func (r *runner) Configuration() map[string]any {
 		}
 	}
 	for provider, ids := range r.runtime.Cfg.RecentModels {
+		if saved := config.ProviderByName(r.runtime.Cfg, provider); saved == nil || config.MissingAPIKey(saved) {
+			continue
+		}
 		for _, model := range ids {
 			id := provider + "/" + model
 			if !seen[id] {

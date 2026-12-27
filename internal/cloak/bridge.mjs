@@ -172,7 +172,7 @@ async function navigate(args) {
   const response = await page.goto(navigation.safeURL(String(args?.url ?? "")), {
     waitUntil: "domcontentloaded",
     timeout: timeoutMs,
-  });
+  }).catch(error => { throw web.explain(page, error); });
   // Let client-rendered search/result pages settle without sending a
   // Playwright wait command through the browser protocol.
   await new Promise((resolve) => setTimeout(resolve, 350));
@@ -318,7 +318,7 @@ async function callTool(name, args) {
   }
   catch (error) {
     if (inflight.get(tabID) === operation) inflight.delete(tabID);
-    throw error;
+    throw web.explain(page, error);
   } finally { page.off('dialog', listener); }
 }
 

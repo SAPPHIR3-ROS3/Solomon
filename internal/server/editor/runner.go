@@ -86,7 +86,8 @@ func listModels(ctx context.Context, cfg *config.Root) []string {
 	}
 	ids := []string{}
 	for _, provider := range found {
-		if provider.Error != "" {
+		// Some catalogs are public: without credentials their models cannot be used.
+		if saved := config.ProviderByName(cfg, provider.Provider); provider.Error != "" || saved != nil && config.MissingAPIKey(saved) {
 			continue
 		}
 		for _, model := range provider.Models {

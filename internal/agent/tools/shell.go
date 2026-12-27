@@ -122,6 +122,7 @@ func runShell(ctx context.Context, env *Env, rawMap map[string]json.RawMessage, 
 	}
 	cctx, cancel := approvalwait.WithTimeout(ctx, timeout)
 	defer cancel()
+	cctx, waits := webaccess.TrackWaits(cctx)
 	c := newShellCommand(cctx, wd, command, shellutils.ModelShell())
 	var trueShell bool
 	if value, ok := rawMap["trueshell"]; ok {
@@ -178,6 +179,10 @@ func runShell(ctx context.Context, env *Env, rawMap map[string]json.RawMessage, 
 		}
 	}
 	output := string(out)
+	webNote, webBlocked := waits.Report()
+	if webNote != "" && (webBlocked || err != nil) {
+		output = strings.TrimRight(output, "\n") + "\n\nSolomon: " + webNote + "\n"
+	}
 	webbridge.LogSchannelFailure(cctx, c, output)
 	if policy, managed := usage.FromContext(cctx); managed && !trueShell &&
 		(policy.Level != "full" || runtime.GOOS == "windows" && len(requested) > 0) {
@@ -186,6 +191,9 @@ func runShell(ctx context.Context, env *Env, rawMap map[string]json.RawMessage, 
 		}
 	}
 	m := map[string]any{"exit": exit, "output": output, "intent": intent}
+	if webNote != "" {
+		m["web_note"] = webNote
+	}
 	if backgroundOutput {
 		m["shell_note"] = "The command finished, but a process it started in the background still holds its output; output written after the command ended is not captured."
 	}

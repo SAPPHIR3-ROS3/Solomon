@@ -303,6 +303,22 @@ func ApplyClaudeOAuthTokens(p *Provider, t claude.TokenSet) {
 	})
 }
 
+// MissingAPIKey reports whether p signs in with an API key that is not available.
+func MissingAPIKey(p *Provider) bool {
+	switch p.EffectiveAuthKind() {
+	case AuthKindOAuthChatGPT, AuthKindOAuthClaude, AuthKindOAuthCursor:
+		return false
+	}
+	return strings.TrimSpace(p.APIKey) == ""
+}
+
+func missingAPIKey(p *Provider) error {
+	if reason := vaultProblem(); reason != "" {
+		return fmt.Errorf("%s: missing API key: Solomon cannot read the vault, where the key may be saved (%s)", p.Name, reason)
+	}
+	return fmt.Errorf("%s: missing API key: none is saved for this provider; add it with /connect", p.Name)
+}
+
 func ResolveProviderBearer(ctx context.Context, r *Root, p *Provider) (string, error) {
 	if p == nil {
 		return "", errors.New("nil provider")
@@ -320,7 +336,7 @@ func ResolveProviderBearer(ctx context.Context, r *Root, p *Provider) (string, e
 	default:
 		key := strings.TrimSpace(p.APIKey)
 		if key == "" {
-			return "", errors.New("missing API key")
+			return "", missingAPIKey(p)
 		}
 		if p.IsAnthropic() && IsAnthropicClaudeCodeOAuthToken(key) {
 			return "", fmt.Errorf("%s: %w", p.Name, ErrClaudeCodeOAuthToken)

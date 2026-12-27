@@ -9,6 +9,7 @@ import (
 	cursorauth "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/cursor"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelreasoning"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsdev"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/videogen"
@@ -51,6 +52,7 @@ func discover(cfg *config.Root, provider config.Provider) Provider {
 	}
 	if err != nil {
 		entry.Error = err.Error()
+		logging.Diagnostic("provider models unavailable", map[string]any{"provider": provider.Name, "auth": provider.EffectiveAuthKind(), "reason": err.Error()})
 	}
 	if len(ids) == 0 && provider.Name != config.ProviderNameChatGPTSub {
 		entry.Models = unique(cfg.RecentModels[provider.Name])

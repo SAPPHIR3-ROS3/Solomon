@@ -50,6 +50,5 @@
 .notification-toast:has(.notification-related) { height: auto; min-height: 0; max-height: 240px; overflow-y: auto; }
 .notification-toast > .notification-related { flex-shrink: 0; }
 
-.notification-details { margin-top: 5px; font-size: 11px; flex-shrink: 0; }
-.notification-details summary { cursor: pointer; color: var(--color-text-muted); }
+.notification-entry .notification-details, .notification-toast .notification-details { color: var(--color-text-muted); flex-shrink: 0; font-size: 11px; margin-top: 5px; }
 .notification-toast:has(.notification-details) { max-height: 240px; overflow-y: auto; }

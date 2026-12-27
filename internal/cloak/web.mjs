@@ -61,6 +61,23 @@ export async function verifyInterception(context) {
   }
 }
 
+const documentRequests = new WeakMap();
+
+// The browser reports only that a request was blocked or timed out. Name the
+// request and the reason Solomon gave.
+export function explain(page, error) {
+  const request = documentRequests.get(page);
+  if (!request || !(error instanceof Error)) return error;
+  const target = request.url.split(/[?#]/)[0];
+  if (request.reason && error.message.includes('ERR_BLOCKED_BY_CLIENT')) {
+    return new Error('Solomon did not open ' + target + ': ' + request.reason);
+  }
+  if (request.pending && error.name === 'TimeoutError') {
+    return new Error(target + ' did not open in time: the user may not have answered the Web approval request yet, or the site is slow');
+  }
+  return error;
+}
+
 export async function attach(page) {
   if (!managed) return;
   const session = await page.context().newCDPSession(page);
@@ -81,8 +98,11 @@ export async function attach(page) {
     }
   });
   await session.send('Page.enable');
+  const mainFrame = await session.send('Page.getFrameTree').then(tree => tree.frameTree.frame.id, () => undefined);
   session.on('Fetch.requestPaused', async event => {
     const { requestId, redirectedRequestId, request } = event;
+    const attempt = { url: request.url, pending: true };
+    if (event.resourceType === 'Document' && (!mainFrame || event.frameId === mainFrame)) documentRequests.set(page, attempt);
     try {
       const previous = responses.get(redirectedRequestId);
       responses.delete(redirectedRequestId);
@@ -118,8 +138,11 @@ export async function attach(page) {
       await session.send('Fetch.fulfillRequest', {
         requestId, responseCode: response.status, responseHeaders, body: response.body ?? '',
       });
-    } catch {
+    } catch (error) {
+      attempt.reason = error instanceof Error ? error.message : String(error);
       await session.send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' }).catch(() => undefined);
+    } finally {
+      attempt.pending = false;
     }
   });
   await session.send('Fetch.enable', { patterns: [

@@ -114,7 +114,7 @@ func Check(ctx context.Context, req Request) error {
 		return err
 	}
 	if access.level == "none" {
-		return fmt.Errorf("web access is disabled")
+		return fmt.Errorf("web access is disabled: this chat's Web permission is None, so %s was not sent", describe(req))
 	}
 	normalized, err := canonical(req.URL)
 	if err != nil {
@@ -130,7 +130,7 @@ func Check(ctx context.Context, req Request) error {
 		return nil
 	}
 	if access.approve == nil {
-		return fmt.Errorf("web access requires approval on a supported chat surface")
+		return fmt.Errorf("web access requires approval on a supported chat surface: %s was not sent", describe(req))
 	}
 	return access.approve(ctx, req, access.level)
 }

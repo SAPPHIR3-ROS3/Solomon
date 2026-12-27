@@ -58,14 +58,14 @@ func NewCompletionBackend(ctx context.Context, cfg *config.Root, p *config.Provi
 	case p.EffectiveAPIProtocol() == config.APIProtocolAnthropic:
 		bearer, err := config.ResolveProviderBearer(ctx, cfg, p)
 		if err != nil {
-			logging.Log(logging.ERROR_LOG_LEVEL, "completion backend resolve bearer failed", logging.LogOptions{Params: map[string]any{"provider": p.Name, "err": err.Error()}})
+			logging.Log(logging.ERROR_LOG_LEVEL, "provider cannot be used", logging.LogOptions{Params: map[string]any{"provider": p.Name, "err": err.Error()}})
 			return nil, err
 		}
 		inner = anthropic.NewBackendWithClient(p.BaseURL, anthropic.AuthFromAPIKey(bearer), httpClient)
 	default:
 		client, err := newOpenAIClient(ctx, cfg, p, httpClient)
 		if err != nil {
-			logging.Log(logging.ERROR_LOG_LEVEL, "completion backend openai client failed", logging.LogOptions{Params: map[string]any{"provider": p.Name, "err": err.Error()}})
+			logging.Log(logging.ERROR_LOG_LEVEL, "provider cannot be used", logging.LogOptions{Params: map[string]any{"provider": p.Name, "err": err.Error()}})
 			return nil, err
 		}
 		inner = &OpenAIBackend{Client: client, ReplayEncryptedReasoning: p.IsChatGPTSub(), VideoInput: CatalogVideoInput(p.Name, p.BaseURL), VideoKey: p.BaseURL}
