@@ -2,6 +2,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { useEffect, useRef, useState } from "react";
+import { installTerminalClipboard } from "./clipboard";
 import { installCommandSelection } from "./commandSelection";
 import { addTerminalClip } from "./clips";
 import { selectedTerminalText, selectionLineRange } from "./selection";
@@ -68,6 +69,7 @@ export function IntegratedShell({
     term.open(host);
     termRef.current = term;
     const commandSelection = installCommandSelection(term, host);
+    const clipboard = installTerminalClipboard(term, host);
     const selectionSub = term.onSelectionChange(() => {
       const range = selectionLineRange(term);
       const text = selectedTerminalText(term);
@@ -241,6 +243,7 @@ export function IntegratedShell({
       inputSubscription.dispose();
       selectionSub.dispose();
       commandSelection.dispose();
+      clipboard.dispose();
       observer.disconnect();
       termRef.current = null;
       resizeRef.current = null;
