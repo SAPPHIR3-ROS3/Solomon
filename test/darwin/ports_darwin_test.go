@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"math/rand/v2"
 	"net"
 	"net/netip"
 	"os"
@@ -156,14 +157,30 @@ func networkAddresses(t *testing.T) []string {
 	return result
 }
 
+func freePort(t *testing.T) int {
+	t.Helper()
+	for range 100 {
+		port := 10000 + rand.IntN(22000)
+		if portIsFree("127.0.0.1", port) && portIsFree("::1", port) {
+			return port
+		}
+	}
+	t.Fatal("no free port")
+	return 0
+}
+
+func portIsFree(host string, port int) bool {
+	listener, err := net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(port)))
+	if err != nil {
+		return false
+	}
+	_ = listener.Close()
+	return true
+}
+
 func openPort(t *testing.T) (*portrelay.Server, int) {
 	t.Helper()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	port := listener.Addr().(*net.TCPAddr).Port
-	listener.Close()
+	port := freePort(t)
 	server, err := portrelay.Open([]int{port})
 	if err != nil {
 		t.Fatal(err)
