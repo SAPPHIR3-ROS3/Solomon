@@ -62,15 +62,42 @@ func callRuntimeTool(t *testing.T, r *agentruntime.Runtime, name string, args ma
 	return values, json.Unmarshal(data, &values)
 }
 
+func scriptHeldUntilSecondTurn(t *testing.T, body string) (string, func()) {
+	t.Helper()
+	answer := make(chan struct{})
+	finish := sync.OnceFunc(func() { close(answer) })
+	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-answer }))
+	t.Cleanup(server.Close)
+	t.Cleanup(finish)
+	curl := "curl"
+	if runtime.GOOS == "windows" {
+		curl = "curl.exe"
+	}
+	turns := 0
+	onTurn := func() {
+		if turns++; turns == 2 {
+			finish()
+		}
+	}
+	command := curl + " -sS --noproxy 127.0.0.1 " + server.URL
+	return fmt.Sprintf("if _, err := sdk.ShellWithTimeout(%q, \"wait for the second turn\", 300, true); err != nil { panic(err) }\n", command) + body, onTurn
+}
+
+func allowExecution(ctx context.Context, root string) context.Context {
+	return usage.WithPolicy(ctx, usage.Policy{Level: "ask-execution", Root: root, Files: "workspace",
+		Approve: func(context.Context, usage.Request) error { return nil }})
+}
+
 func TestBackgroundScriptDeliversItsResult(t *testing.T) {
-	backend := &turnScriptBackend{protocol: llm.ProtocolOpenAI, turns: []llm.AssistantTurnResult{
-		{ToolCalls: []llm.AssistantToolCall{scriptCall("bg", `if err := sdk.WriteFile("made.txt", "made", "create the file"); err != nil { panic(err) }
-fmt.Println("script output")`, map[string]any{"run_in_background": true})}},
+	script, onTurn := scriptHeldUntilSecondTurn(t, `if err := sdk.WriteFile("made.txt", "made", "create the file"); err != nil { panic(err) }
+fmt.Println("script output")`)
+	backend := &turnScriptBackend{protocol: llm.ProtocolOpenAI, onTurn: onTurn, turns: []llm.AssistantTurnResult{
+		{ToolCalls: []llm.AssistantToolCall{scriptCall("bg", script, map[string]any{"run_in_background": true})}},
 		{Content: "nothing else to do"},
 		{Content: "finished"},
 	}}
 	rt := newTurnLoopRuntime(t, backend, nil, nil)
-	if err := rt.RunAgentTurnsForTest(t.Context()); err != nil {
+	if err := rt.RunAgentTurnsForTest(allowExecution(t.Context(), rt.ProjRoot)); err != nil {
 		t.Fatal(err)
 	}
 	messages := rt.Session.Messages
@@ -266,13 +293,14 @@ func TestStoppingTheTurnStopsBackgroundScripts(t *testing.T) {
 }
 
 func TestSubagentWaitsForItsBackgroundScript(t *testing.T) {
-	backend := &turnScriptBackend{protocol: llm.ProtocolOpenAI, turns: []llm.AssistantTurnResult{
-		{ToolCalls: []llm.AssistantToolCall{scriptCall("nested", `fmt.Println("nested output")`, map[string]any{"run_in_background": true})}},
+	script, onTurn := scriptHeldUntilSecondTurn(t, `fmt.Println("nested output")`)
+	backend := &turnScriptBackend{protocol: llm.ProtocolOpenAI, onTurn: onTurn, turns: []llm.AssistantTurnResult{
+		{ToolCalls: []llm.AssistantToolCall{scriptCall("nested", script, map[string]any{"run_in_background": true})}},
 		{Content: "waiting"},
 		{Content: "nested finished"},
 	}}
 	rt := newTurnLoopRuntime(t, backend, nil, nil)
-	result, err := rt.RunSubagentToolForTest(t.Context(), agentruntime.NestedRunConfig{Task: "run it", Origin: chatstore.SubOriginParent, ProjectHex: rt.ProjHex, SysPrompt: "test"})
+	result, err := rt.RunSubagentToolForTest(allowExecution(t.Context(), rt.ProjRoot), agentruntime.NestedRunConfig{Task: "run it", Origin: chatstore.SubOriginParent, ProjectHex: rt.ProjHex, SysPrompt: "test"})
 	if err != nil {
 		t.Fatal(err)
 	}
