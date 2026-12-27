@@ -94,7 +94,15 @@ function Install-Release {
     if (-not (Test-PathHasDir $binDir)) {
         $env:Path = "$binDir;" + $env:Path
     }
-    $script = irm "https://raw.githubusercontent.com/$repo/main/scripts/install.ps1"
+    for ($attempt = 1; ; $attempt++) {
+        try {
+            $script = irm "https://raw.githubusercontent.com/$repo/main/scripts/install.ps1"
+            break
+        } catch {
+            if ($attempt -ge 5) { throw }
+            Start-Sleep -Seconds 5
+        }
+    }
     $block = [scriptblock]::Create($script)
     & $block -Version $FromTag
 }

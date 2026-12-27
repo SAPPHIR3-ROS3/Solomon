@@ -230,6 +230,8 @@ jobs:
       - uses: ./.github/actions/smoke
         env:
           RELEASE_TAG: ${{ inputs.smoke_release_tag || needs.release.outputs.ver }}
+          # The API limit without a token is shared with other runners.
+          GH_TOKEN: ${{ github.token }}
 
   promote:
     if: ${{ always() && needs.release.result == 'success' && needs.candidate_smoke.result == 'success' }}

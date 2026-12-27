@@ -91,7 +91,7 @@ default_bin_dir() {
 install_release() {
   local from_tag="$1"
   unset GOBIN
-  curl -fsSL "https://raw.githubusercontent.com/${repo}/main/scripts/install.sh" | bash -s -- "$from_tag"
+  curl -fsSL --retry 5 --retry-all-errors "https://raw.githubusercontent.com/${repo}/main/scripts/install.sh" | bash -s -- "$from_tag"
 }
 
 exe_path() {
@@ -149,7 +149,7 @@ run_cli_upgrade() {
   fi
   if [[ -n "${GH_TOKEN:-}" ]] && grep -q '403 Forbidden' "$log"; then
     echo "solomon upgrade hit GitHub API limits; retrying with install.sh (${RELEASE_TAG})" >&2
-    curl -fsSL "https://raw.githubusercontent.com/${repo}/main/scripts/install.sh" | bash -s -- "$RELEASE_TAG"
+    curl -fsSL --retry 5 --retry-all-errors "https://raw.githubusercontent.com/${repo}/main/scripts/install.sh" | bash -s -- "$RELEASE_TAG"
     wait_for_target_version "$exe" "$log"
     wait "$upgrade_pid" 2>/dev/null || true
     return $?

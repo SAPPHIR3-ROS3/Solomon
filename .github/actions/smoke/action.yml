@@ -29,7 +29,7 @@ runs:
         RELEASE_TAG: ${{ env.RELEASE_TAG }}
       run: |
         set -euo pipefail
-        curl -fsSL "https://raw.githubusercontent.com/SAPPHIR3-ROS3/Solomon/main/scripts/install.sh" | bash -s -- "${RELEASE_TAG}"
+        curl -fsSL --retry 5 --retry-all-errors "https://raw.githubusercontent.com/SAPPHIR3-ROS3/Solomon/main/scripts/install.sh" | bash -s -- "${RELEASE_TAG}"
 
     - name: Run README install command (Windows)
       if: runner.os == 'Windows'
@@ -37,7 +37,7 @@ runs:
       env:
         RELEASE_TAG: ${{ env.RELEASE_TAG }}
       run: |
-        $script = irm "https://raw.githubusercontent.com/SAPPHIR3-ROS3/Solomon/main/scripts/install.ps1"
+        $script = irm "https://raw.githubusercontent.com/SAPPHIR3-ROS3/Solomon/main/scripts/install.ps1" -MaximumRetryCount 5 -RetryIntervalSec 5
         $block = [scriptblock]::Create($script)
         & $block -Version $env:RELEASE_TAG
 
@@ -98,11 +98,17 @@ runs:
         fi
         "$exe" version
         case "$(uname -s)" in
-          Darwin) desktop="$HOME/Applications/Solomon.app/Contents/MacOS/solomon-desktop" ;;
-          Linux) desktop="$expected_bin/solomon-desktop" ;;
+          Darwin)
+            desktop="$HOME/Applications/Solomon.app/Contents/MacOS/solomon-desktop"
+            marker="$HOME/Applications/.solomon-desktop.install.json"
+            ;;
+          Linux)
+            desktop="$expected_bin/solomon-desktop"
+            marker="$desktop.install.json"
+            ;;
         esac
         [[ -x "$desktop" ]] || { echo "Desktop missing: $desktop" >&2; exit 1; }
-        [[ -f "$desktop.install.json" ]] || { echo "Desktop setup marker missing" >&2; exit 1; }
+        [[ -f "$marker" ]] || { echo "Desktop setup marker missing" >&2; exit 1; }
 
     - name: Smoke test installed binary (Windows)
       if: runner.os == 'Windows'
@@ -169,12 +175,13 @@ runs:
         "$GOBIN/solomon" version
         if [[ "$(uname -s)" == Darwin ]]; then
           desktop="$HOME/Applications/Solomon.app/Contents/MacOS/solomon-desktop"
-          [[ "$(readlink "$(dirname "$desktop")/solomon")" == "$GOBIN/solomon" ]]
+          marker="$HOME/Applications/.solomon-desktop.install.json"
         else
           desktop="$GOBIN/solomon-desktop"
+          marker="$desktop.install.json"
           grep -Fq "$desktop" "$HOME/.local/share/applications/solomon.desktop"
         fi
-        [[ -x "$desktop" && -f "$desktop.install.json" ]]
+        [[ -x "$desktop" && "$(jq -r .cli "$marker")" == "$GOBIN/solomon" ]]
 
     - name: Verify go install completes the desktop package (Windows)
       if: runner.os == 'Windows'
