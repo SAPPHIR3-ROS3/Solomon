@@ -35,6 +35,9 @@ func (b *Broker) UsageApproverWithPrompt(chat string, prompt func(context.Contex
 		for _, link := range network.Links {
 			pending := base
 			pending.URL, pending.Reusable = link, true
+			if !b.isGranted(chat, pending) {
+				pending.Address = network.address(ctx, link)
+			}
 			if err := b.approve(ctx, chat, pending, "usage", prompt); err != nil {
 				return err
 			}

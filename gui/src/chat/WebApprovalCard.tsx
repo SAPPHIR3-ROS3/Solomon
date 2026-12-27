@@ -20,6 +20,7 @@ type WebRequest = {
   method?: string;
   command?: string;
   program?: string;
+  address?: string;
   intent?: string;
   summary?: string;
   redirects?: { from: string; to: string; status: number; kind?: string }[];
@@ -80,7 +81,7 @@ function usageIntent(request: WebRequest) {
 function usageLine(request: WebRequest) {
   const tool = request.tool ?? "shell";
   const command = request.command || argumentText(request, ["command"]);
-  if (request.url) return [tool, command || request.program, linkLabel(request.url)].filter(Boolean).join(" → ");
+  if (request.url) return [tool, request.program || command, linkLabel(request.url) + (request.address ? ` (${request.address})` : "")].filter(Boolean).join(" → ");
   const summary = request.summary || command || argumentText(request, ["path", "url", "name", "query", "destination", "target"]);
   return [tool, summary].filter(Boolean).join(" → ");
 }
@@ -124,7 +125,10 @@ function ApprovalPrompt({ request, onDecision }: { request: WebRequest; onDecisi
         <ol>{redirects.map((hop, index) => <li key={index}>{redirectLabel(hop)} · {hop.from} → {hop.to}</li>)}</ol>
       </details>}
       {isUsage ? <>
-        <pre className="web-approval-section web-approval-command">{usageLine(request)}</pre>
+        {request.url && request.command ? <div className="web-approval-target">
+          <pre className="web-approval-section web-approval-command" tabIndex={0} aria-describedby={urlID}>{usageLine(request)}</pre>
+          <span className="web-approval-tooltip web-approval-full-command" id={urlID} role="tooltip">{request.command}</span>
+        </div> : <pre className="web-approval-section web-approval-command">{usageLine(request)}</pre>}
       </> : <div className="chat-rate-limit-resume-info web-approval-info">
         {request.method && request.method !== "GET" && <span className="chat-rate-limit-resume-text">{request.method}</span>}
         <div className="web-approval-target">

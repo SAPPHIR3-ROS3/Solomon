@@ -16,7 +16,9 @@ import {WebGrants} from '/src/settings/WebGrants.tsx';
 import {AgentPermissions} from '/src/settings/AgentPermissions.tsx';
 import {PermissionsControl} from '/src/chat/PermissionsControl.tsx';
 import '/src/styles.css';
+import '/src/chat/chat.css';
 import '/src/chat/queue/style.css';
+import '/src/chat/scroll/style.css';
 const root = createRoot(document.getElementById('root'));
 window.permissionChanges = [];
 window.go = {app: {ServerBridge: {
@@ -33,6 +35,15 @@ function ComposerPermissions() {
  return <PermissionsControl open onOpenChange={() => {}} onChange={() => {}} onWebChange={() => {}} usageValue={usage} onUsageChange={(value) => { window.permissionChanges.push(value); setUsage(value); }} />;
 }
 window.showComposerPermissions = () => root.render(<ComposerPermissions />);
+window.showDock = () => root.render(<div className="chat-view" style={{ height: 600, position: 'relative', '--chat-composer-surface-top': '180px' }}>
+ <div className="welcome-composer-dock chat-composer-dock">
+  <button type="button" className="chat-scroll-to-bottom is-visible" />
+  <div className="chat-pending-panel" style={{ height: 60 }} />
+  <WebApprovalCard chatID="chat" projectID="project" running />
+  <div className="chat-composer-background" />
+  <div className="chat-composer"><form className="welcome-composer" style={{ height: 100 }} /></div>
+ </div>
+</div>);
 window.showWebGrants = () => root.render(<WebGrants />);
 root.render(<WebApprovalCard chatID="chat" projectID="project" running />);
 `;
@@ -111,6 +122,39 @@ test('web permission popup shows redirect and truncated URL, then sends a sectio
  }
 });
 
+test('the approval card stays behind the composer while its menu or URL tooltip is open', async () => {
+ const endpoint = '**/__solomon/web-access/pending?*';
+ const url = 'https://example.com/one/two/three/four/five';
+ const sections = ['/one/two/three/four', '/one/two/three', '/one/two', '/one', ''].map(path => 'https://example.com' + path);
+ await page.route(endpoint, route => route.fulfill({json: [{id: 'layers', mode: 'ask-new-links', reusable: true, url, sections}]}));
+ const composerIsInFront = () => page.evaluate(() => {
+  const card = document.querySelector('.web-approval').getBoundingClientRect();
+  const composer = document.querySelector('.chat-composer');
+  const top = composer.getBoundingClientRect().top;
+  const overlap = card.bottom - top;
+  return overlap > 0 && composer.contains(document.elementFromPoint(card.left + card.width / 2, top + overlap / 2));
+ });
+ const isInFront = locator => locator.evaluate(node => {
+  const box = node.getBoundingClientRect();
+  return [0.1, 0.5, 0.9].every(part => node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height * part)));
+ });
+ try {
+  await load();
+  await page.evaluate(() => window.showDock());
+  const popup = page.getByRole('region', {name: 'Web access request'});
+  await popup.waitFor();
+  assert.equal(await composerIsInFront(), true);
+  await popup.locator('.web-approval-path').focus();
+  await popup.getByRole('tooltip').waitFor();
+  assert.equal(await composerIsInFront(), true);
+  await popup.getByRole('combobox').click();
+  const menu = popup.getByRole('listbox');
+  await menu.waitFor();
+  assert.equal(await composerIsInFront(), true);
+  assert.equal(await isInFront(menu), true);
+ } finally {await page.unroute(endpoint);}
+});
+
 test('approved domains expand into search and allow revoking a result', async () => {
  const endpoint = '**/__solomon/web-access/grants?*';
  const match = { url: 'https://studio.itch.io/demo', section: true };
@@ -166,7 +210,7 @@ test('Usage popup shows exact host action and accepts a single decision', async 
 
 test('Usage popup for a network command shows command, link and command grant', async () => {
  const endpoint = '**/__solomon/web-access/pending?*';
- let pending = {id: 'ssh-devbox', mode: 'usage', kind: 'usage', tool: 'shell', host: true, reusable: true, url: 'tcp://devbox/', program: 'ssh', command: 'ssh devbox "strata status"', intent: 'check strata status', arguments: {command: 'ssh devbox "strata status"', trueshell: true}};
+ let pending = {id: 'ssh-devbox', mode: 'usage', kind: 'usage', tool: 'shell', host: true, reusable: true, url: 'tcp://devbox/', address: '10.0.0.5', program: 'ssh', command: 'ssh devbox "strata status"', intent: 'check strata status', arguments: {command: 'ssh devbox "strata status"', trueshell: true}};
  let decision;
  await page.route(endpoint, async (route) => {
   if (route.request().method() === 'POST') {decision = route.request().postDataJSON();pending = undefined;await route.fulfill({status: 204});}
@@ -176,7 +220,9 @@ test('Usage popup for a network command shows command, link and command grant', 
   await load();
   const popup = page.getByRole('region', {name: 'Usage approval request'});
   await popup.waitFor();
-  assert.equal(await popup.locator('pre').innerText(), 'shell → ssh → devbox');
+  assert.equal(await popup.locator('pre').innerText(), 'shell → ssh → devbox (10.0.0.5)');
+  await popup.locator('pre').hover();
+  assert.equal(await popup.getByRole('tooltip').innerText(), 'ssh devbox "strata status"');
   assert.match(await popup.innerText(), /check strata status/);
   assert.doesNotMatch(await popup.innerText(), /[{}]|trueshell/);
   assert.deepEqual(await popup.getByRole('button').allInnerTexts(), ['Allow once', 'Allow command for link', 'Deny']);

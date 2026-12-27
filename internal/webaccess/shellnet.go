@@ -31,6 +31,7 @@ var (
 type shellNetwork struct {
 	Program string
 	Links   []string
+	SSH     map[string]sshCall
 }
 
 func parseShellNetwork(command string) shellNetwork {
@@ -56,6 +57,16 @@ func parseShellNetwork(command string) shellNetwork {
 			continue
 		}
 		for _, host := range shellHosts(program, args) {
+			if link, err := canonical(shellHostLink(program, host)); err == nil && usesSSHConfig(program) {
+				call := newSSHCall(command, host, segment)
+				if known, ok := result.SSH[link]; ok {
+					call = known.merge(call)
+				}
+				if result.SSH == nil {
+					result.SSH = make(map[string]sshCall)
+				}
+				result.SSH[link] = call
+			}
 			if len(result.Links) == 0 || !slices.ContainsFunc(result.Links, func(link string) bool { return strings.Contains(link, "://"+strings.ToLower(host)) }) {
 				add(shellHostLink(program, host))
 			}

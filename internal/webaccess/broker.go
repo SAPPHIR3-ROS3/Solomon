@@ -51,10 +51,7 @@ func (b *Broker) approve(ctx context.Context, chat string, req Request, mode str
 			b.mu.Unlock()
 			return err
 		}
-		allowed := slices.ContainsFunc(grants, func(grant Grant) bool {
-			return (grant.Chat == "" || grant.Chat == chat) && grant.Matches(req)
-		})
-		if allowed {
+		if grantsAllow(grants, chat, req) {
 			b.mu.Unlock()
 			return nil
 		}
@@ -98,6 +95,19 @@ func (b *Broker) approve(ctx context.Context, chat string, req Request, mode str
 		}
 		return ctx.Err()
 	}
+}
+
+func grantsAllow(grants []Grant, chat string, req Request) bool {
+	return slices.ContainsFunc(grants, func(grant Grant) bool {
+		return (grant.Chat == "" || grant.Chat == chat) && grant.Matches(req)
+	})
+}
+
+func (b *Broker) isGranted(chat string, req Request) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	grants, err := readGrants()
+	return err == nil && grantsAllow(grants, chat, req)
 }
 
 func (b *Broker) Pending(chat string) []Pending {

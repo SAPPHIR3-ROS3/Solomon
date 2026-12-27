@@ -25,8 +25,9 @@
   font: 11px/1.45 "Geist Mono", ui-monospace, monospace;
   z-index: 1;
 }
+.web-approval-full-command { bottom: 100%; max-height: 40vh; overflow: auto; pointer-events: auto; white-space: pre-wrap; }
 .web-approval-target:is(:hover, :focus-within) .web-approval-tooltip { display: block; }
-.chat-rate-limit-resume-card.web-approval:has(.web-approval-target:is(:hover, :focus-within)) { z-index: 3; }
+.chat-rate-limit-resume-card.web-approval:has(.web-approval-target:is(:hover, :focus-within)) { z-index: 1; }
 .web-approval-section {
   margin: 0;
   overflow-wrap: anywhere;
@@ -49,7 +50,8 @@
 .web-approval-scope .shared-select { flex: 0 1 420px; }
 .web-approval-scope .shared-select-trigger { border-radius: 6px; color: var(--color-text-muted); font: inherit; height: 26px; padding: 4px 8px; }
 .web-approval-scope .shared-select-menu { bottom: calc(100% + 4px); font: inherit; max-height: 180px; top: auto; }
-.chat-rate-limit-resume-card.web-approval:has(.shared-select-trigger[aria-expanded="true"]) { z-index: 3; }
+.chat-rate-limit-resume-card.web-approval:has(.shared-select-trigger[aria-expanded="true"]) { z-index: 1; }
+.chat-composer-dock:has(.web-approval :is(.web-approval-target:is(:hover, :focus-within), .shared-select-trigger[aria-expanded="true"])) > .chat-scroll-to-bottom { z-index: 1; }
 
 .web-approval pre.web-approval-section {
   display: block;

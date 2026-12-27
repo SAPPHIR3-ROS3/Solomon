@@ -22,6 +22,7 @@ type Request struct {
 	URL        string          `json:"url,omitempty"`
 	Command    string          `json:"command,omitempty"`
 	Program    string          `json:"program,omitempty"`
+	Address    string          `json:"address,omitempty"`
 	Intent     string          `json:"intent,omitempty"`
 	Summary    string          `json:"summary,omitempty"`
 	Sections   []string        `json:"sections,omitempty"`
