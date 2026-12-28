@@ -27,6 +27,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/support/delivery"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooloutput"
 	"github.com/gofrs/flock"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -204,7 +205,12 @@ func Run(ctx context.Context, options Options) error {
 		})
 	})
 	mux.HandleFunc("POST /_solomon/stop", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusAccepted, map[string]bool{"stopping": true})
+		const body = `{"stopping":true}`
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+		w.WriteHeader(http.StatusAccepted)
+		_, _ = io.WriteString(w, body)
+		_ = http.NewResponseController(w).Flush()
 		cancelService(errors.New("stop requested via daemon API"))
 	})
 	mux.HandleFunc("GET /__solomon/notifications", handleNotifications)
