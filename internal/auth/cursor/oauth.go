@@ -78,6 +78,7 @@ func GenerateAuthParams() (AuthParams, error) {
 	q.Set("uuid", id)
 	q.Set("mode", "login")
 	q.Set("redirectTarget", "cli")
+	q.Set("supportsSelectedTeamLogin", "true")
 	return AuthParams{
 		Verifier:  verifier,
 		Challenge: challenge,

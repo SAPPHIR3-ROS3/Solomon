@@ -193,7 +193,7 @@ func fetchQuotaJSON(ctx context.Context, urls []string, bearer, accountID, kind 
 func fetchCursorQuota(ctx context.Context, bearer string) apiProviderQuota {
 	bearer = strings.TrimSpace(bearer)
 	if bearer == "" || strings.HasPrefix(strings.ToLower(bearer), "crsr_") {
-		return apiProviderQuota{Error: "Cursor Sub: missing session token; run /connect"}
+		return apiProviderQuota{Error: "Sign in to Cursor to view usage."}
 	}
 	if q := fetchCursorDashboardUsage(ctx, bearer); len(q.Bars) > 0 {
 		return q

@@ -31,6 +31,7 @@ func TestCursorAuthParamsLoginURL(t *testing.T) {
 		"uuid=" + params.UUID,
 		"mode=login",
 		"redirectTarget=cli",
+		"supportsSelectedTeamLogin=true",
 	} {
 		if !strings.Contains(params.LoginURL, want) {
 			t.Fatalf("login URL missing %q: %s", want, params.LoginURL)
