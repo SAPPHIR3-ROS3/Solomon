@@ -77,21 +77,21 @@ func TestApprovalDecisionResolvesDuplicates(t *testing.T) {
 
 func TestApprovalWaitHookCoversPendingTime(t *testing.T) {
 	var broker webaccess.Broker
-	var events []bool
-	var mu sync.Mutex
-	ctx := approvalwait.With(context.Background(), func(waiting bool) {
-		mu.Lock()
-		events = append(events, waiting)
-		mu.Unlock()
-	})
+	events := make(chan bool, 4)
+	ctx := approvalwait.With(context.Background(), func(waiting bool) { events <- waiting })
 	done := make(chan error, 1)
 	go func() { done <- broker.UsageApprover("chat")(ctx, shellApproval("ls", "list")) }()
 	pending := waitPending(t, &broker, "chat", 1)
-	mu.Lock()
-	started := len(events) == 1 && events[0]
-	mu.Unlock()
-	if !started {
-		t.Fatalf("wait hook not started while pending: %v", events)
+	select {
+	case waiting := <-events:
+		if !waiting {
+			t.Fatal("wait hook ended before it started")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("wait hook not started while pending")
+	}
+	if len(events) != 0 {
+		t.Fatal("wait hook ended while pending")
 	}
 	if err := broker.Decide("chat", pending[0].ID, "once", ""); err != nil {
 		t.Fatal(err)
@@ -99,10 +99,8 @@ func TestApprovalWaitHookCoversPendingTime(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	mu.Lock()
-	defer mu.Unlock()
-	if len(events) != 2 || events[1] {
-		t.Fatalf("events = %v", events)
+	if len(events) != 1 || <-events {
+		t.Fatal("wait hook did not end exactly once after the decision")
 	}
 }
 
