@@ -33,6 +33,11 @@ func NewLegacyStreamWriter(out io.Writer, format FormatToolLinesFunc, allowed ma
 	return &LegacyStreamWriter{Out: out, Format: format, Allowed: allowed}
 }
 
+// RestartStream forgets an interrupted answer before the request is sent again.
+func (w *LegacyStreamWriter) RestartStream() {
+	*w = LegacyStreamWriter{Out: w.Out, Format: w.Format, Allowed: w.Allowed}
+}
+
 func (w *LegacyStreamWriter) Invocations() []Invocation {
 	return w.invs
 }

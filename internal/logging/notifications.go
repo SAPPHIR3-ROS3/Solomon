@@ -18,7 +18,10 @@ type Notification struct {
 	CreatedAt string `json:"createdAt"`
 	Level     string `json:"level"`
 	Message   string `json:"message"`
+	Action    string `json:"action,omitempty"`
 }
+
+const NotificationReport = "report"
 
 var notificationMemory []Notification
 
@@ -56,14 +59,20 @@ func notification(date, level, message string) Notification {
 }
 
 // RecordNotification keeps system output and GUI errors independently of chat transcripts.
-func RecordNotification(level, message string) {
+func RecordNotification(level, message string) { recordNotification(level, message, "") }
+
+func RecordProblem(message string) { recordNotification("error", message, NotificationReport) }
+
+func recordNotification(level, message, action string) {
 	message = strings.TrimSpace(message)
 	if message == "" {
 		return
 	}
 	logMu.Lock()
 	defer logMu.Unlock()
-	recordNotificationLocked(notification(time.Now().UTC().Format(time.RFC3339Nano), level, message))
+	entry := notification(time.Now().UTC().Format(time.RFC3339Nano), level, message)
+	entry.Action = action
+	recordNotificationLocked(entry)
 }
 
 func isGoodbyeNotification(entry Notification) bool {

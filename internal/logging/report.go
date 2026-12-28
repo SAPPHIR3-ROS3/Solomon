@@ -1,9 +1,11 @@
 package logging
 
 import (
-	"bufio"
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/user"
 	"path/filepath"
@@ -71,29 +73,29 @@ type reportEntry struct {
 	important bool
 }
 
-func ReportLogsForHome(ctx context.Context, home string) (string, error) {
-	path, err := database.Path(home, database.Logs)
-	if err != nil {
-		return "", err
-	}
+func ReportLogsForHome(ctx context.Context, home string) string {
 	note := ""
-	if _, err := os.Stat(path); err == nil {
+	path, err := database.Path(home, database.Logs)
+	if err == nil {
+		_, err = os.Stat(path)
+	}
+	if err == nil {
 		entries, err := reportDatabaseEntries(ctx, path)
 		if err == nil && len(entries) > 0 {
-			return selectReportEntries(entries), nil
+			return selectReportEntries(entries)
 		}
 		if err != nil {
 			note = "[support] log database unreadable: " + RedactReport(err.Error())
 		}
 	}
 	logs, err := ReportLogsFrom(filepath.Join(home, "logs"))
-	if note == "" || err != nil {
-		return logs, err
+	if err != nil {
+		note = strings.TrimPrefix(note+"\n[support] log files unreadable: "+RedactReport(err.Error()), "\n")
 	}
-	if logs == "" {
-		return note, nil
+	if note == "" || logs == "" {
+		return logs + note
 	}
-	return logs + "\n" + note, nil
+	return logs + "\n" + note
 }
 
 func reportDatabaseEntries(ctx context.Context, path string) ([]reportEntry, error) {
@@ -152,12 +154,13 @@ func ReportLogsFrom(dir string) (string, error) {
 	}
 	sort.Sort(sort.Reverse(sort.StringSlice(files)))
 	var selected []reportEntry
+	var failures []error
 	raw := 0
 	order := int64(0)
 	for _, path := range files {
 		lines, err := reportLines(path)
 		if err != nil {
-			return "", err
+			failures = append(failures, err)
 		}
 		for i := len(lines) - 1; i >= 0 && raw < ReportLogByteLimit*8; i-- {
 			line := lines[i]
@@ -172,7 +175,7 @@ func ReportLogsFrom(dir string) (string, error) {
 			break
 		}
 	}
-	return selectReportEntries(selected), nil
+	return selectReportEntries(selected), errors.Join(failures...)
 }
 
 func selectReportEntries(entries []reportEntry) string {
@@ -253,19 +256,30 @@ func reportWanted(line string) bool {
 	return strings.Contains(line, "][ERROR][") || strings.Contains(line, "][WARNING][") || strings.Contains(line, "][INFO][")
 }
 
+const reportFileTail = 8 * 1024 * 1024
+const reportLineLimit = 16 * 1024
+
 func reportLines(path string) ([]string, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer file.Close()
-	var lines []string
-	scanner := bufio.NewScanner(file)
-	scanner.Buffer(make([]byte, 64*1024), 1024*1024)
-	for scanner.Scan() {
-		lines = append(lines, scanner.Text())
+	if info, err := file.Stat(); err == nil && info.Size() > reportFileTail {
+		if _, err := file.Seek(-reportFileTail, io.SeekEnd); err != nil {
+			return nil, err
+		}
 	}
-	return lines, scanner.Err()
+	data, err := io.ReadAll(io.LimitReader(file, reportFileTail))
+	var lines []string
+	for line := range bytes.Lines(data) {
+		line = bytes.TrimRight(line, "\r\n")
+		if len(line) > reportLineLimit {
+			line = line[:reportLineLimit]
+		}
+		lines = append(lines, strings.ToValidUTF8(string(line), ""))
+	}
+	return lines, err
 }
 
 func ReportStamp() string {

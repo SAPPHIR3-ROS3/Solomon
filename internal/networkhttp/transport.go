@@ -126,6 +126,7 @@ func (t *Transport) RoundTrip(req *http.Request) (response *http.Response, err e
 	}()
 	response, err = current.RoundTrip(req.Clone(ctx))
 	if err != nil {
+		t.allowSlowerHeaders(current.ResponseHeaderTimeout, err)
 		if errors.Is(context.Cause(ctx), ErrRouteChanged) {
 			err = ErrRouteChanged
 		}

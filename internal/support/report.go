@@ -1,10 +1,8 @@
 package support
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -18,20 +16,10 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/support/delivery"
 )
 
-const endpoint = "https://solomon-reports.sapphir3ros3.workers.dev/reports"
-
-var ErrNoteTooLong = errors.New("note is too long")
-
-var destination = endpoint
-var client = &http.Client{Transport: networkhttp.NewDefaultTransport(), Timeout: 20 * time.Second}
-
-func SetDestinationForTest(target string) func() {
-	previous := destination
-	destination = target
-	return func() { destination = previous }
-}
+var ErrNoteTooLong = fmt.Errorf("note is longer than %d characters", logging.ReportNoteLimit)
 
 func Version() string {
 	info, ok := debug.ReadBuildInfo()
@@ -44,28 +32,49 @@ func Version() string {
 const clientErrorLimit = 30
 const clientErrorLength = 500
 
+const collectTime = 25 * time.Second
+
+func Submit(ctx context.Context, note string, clientErrors []string) (delivery.Outcome, error) {
+	payload, err := Build(ctx, note, clientErrors)
+	if err != nil {
+		return delivery.Outcome{}, err
+	}
+	return delivery.Deliver(ctx, payload)
+}
+
 func Build(ctx context.Context, note string, clientErrors []string) ([]byte, error) {
 	note = strings.TrimSpace(note)
 	if utf8.RuneCountInString(note) > logging.ReportNoteLimit {
 		return nil, ErrNoteTooLong
 	}
-	home, err := paths.SolomonHome()
-	if err != nil {
-		return nil, err
-	}
-	logs, err := logging.ReportLogsForHome(ctx, home)
-	if err != nil {
-		return nil, fmt.Errorf("read logs: %w", err)
-	}
+	ctx, cancel := context.WithTimeout(ctx, collectTime)
+	defer cancel()
+	home, homeErr := paths.SolomonHome()
 	sections := []string{}
-	if logs != "" {
-		sections = append(sections, logs)
+	add := func(name string, collect func() string) {
+		defer func() {
+			if failure := recover(); failure != nil {
+				sections = append(sections, "[support] "+name+" unavailable: "+logging.RedactReport(fmt.Sprint(failure)))
+			}
+		}()
+		if text := collect(); text != "" {
+			sections = append(sections, text)
+		}
 	}
-	if client := clientErrorSection(clientErrors); client != "" {
-		sections = append(sections, client)
-	}
-	sections = append(sections, Diagnostics(ctx))
-	return BuildPayload(note, strings.Join(sections, "\n"), daemonMemory(ctx, home))
+	add("logs", func() string {
+		if homeErr != nil {
+			return "[support] Solomon home unavailable: " + logging.RedactReport(homeErr.Error())
+		}
+		return logging.ReportLogsForHome(ctx, home)
+	})
+	add("GUI errors", func() string { return clientErrorSection(clientErrors) })
+	add("diagnostics", func() string { return Diagnostics(ctx) })
+	memory := memoryprofile.Report{}
+	add("memory", func() string {
+		memory = daemonMemory(ctx, home)
+		return ""
+	})
+	return BuildPayload(note, strings.Join(sections, "\n"), memory)
 }
 
 func clientErrorSection(entries []string) string {
@@ -83,24 +92,6 @@ func clientErrorSection(entries []string) string {
 		}
 	}
 	return strings.Join(lines, "\n")
-}
-
-func Send(ctx context.Context, payload []byte) error {
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, destination, bytes.NewReader(payload))
-	if err != nil {
-		return err
-	}
-	request.Header.Set("Content-Type", "application/json")
-	response, err := client.Do(request)
-	if err != nil {
-		return fmt.Errorf("unable to send report: %w", err)
-	}
-	defer response.Body.Close()
-	_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 4096))
-	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return fmt.Errorf("report was rejected: %s", response.Status)
-	}
-	return nil
 }
 
 func daemonMemory(ctx context.Context, home string) memoryprofile.Report {
@@ -121,7 +112,7 @@ func fetchMemory(ctx context.Context, base string) (memoryprofile.Report, error)
 	if err != nil {
 		return memoryprofile.Report{}, err
 	}
-	response, err := client.Do(request)
+	response, err := networkhttp.DefaultClient.Do(request)
 	if err != nil {
 		return memoryprofile.Report{}, err
 	}

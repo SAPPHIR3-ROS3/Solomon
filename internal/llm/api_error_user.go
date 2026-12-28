@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/transport"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhealth"
 )
 
 type codexAPIErrorBody struct {
@@ -23,6 +24,11 @@ type codexAPIErrorBody struct {
 func UserFacingAPIError(err error) string {
 	if err == nil {
 		return ""
+	}
+	var diagnosed *networkhealth.Error
+	if errors.As(err, &diagnosed) {
+		text, _, _ := strings.Cut(UserFacingAPIError(errors.New(err.Error())), "\nhint: ")
+		return text + "\nhint: " + diagnosed.Hint()
 	}
 	if errors.Is(err, ErrCircuitOpen) {
 		return strings.Join([]string{

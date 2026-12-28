@@ -22,8 +22,10 @@ func StreamText(ctx context.Context, client openai.Client, params openai.ChatCom
 		reasonSink = io.Discard
 	}
 	tStart := time.Now()
-	stream := client.Chat.Completions.NewStreaming(ctx, params)
+	var observer responseObserver
+	stream := client.Chat.Completions.NewStreaming(ctx, params, observer.option())
 	var acc openai.ChatCompletionAccumulator
+	var chunks int
 	var full string
 	skipLeadingNL := true
 	var leadBuf string
@@ -39,6 +41,7 @@ func StreamText(ctx context.Context, client openai.Client, params openai.ChatCom
 			break
 		}
 		ch := stream.Current()
+		chunks++
 		if ch.JSON.Usage.Valid() {
 			usageRaw = ch.Usage.RawJSON()
 			rt := ch.Usage.CompletionTokensDetails.ReasoningTokens
@@ -107,7 +110,11 @@ func StreamText(ctx context.Context, client openai.Client, params openai.ChatCom
 	if legacyStopped {
 		closeCompletionStream(stream)
 	}
-	if err := stream.Err(); err != nil && !(legacyStopped && legacyStreamStopErrOK(err)) {
+	err := stream.Err()
+	if !legacyStopped {
+		err = observer.verdict(err, chunks, usageRaw != "" || finished(acc))
+	}
+	if err != nil && !(legacyStopped && legacyStreamStopErrOK(err)) {
 		if f, ok := contentOut.(interface{ Flush() error }); ok {
 			_ = f.Flush()
 		}
@@ -133,8 +140,10 @@ func StreamAssistantTurn(ctx context.Context, client openai.Client, params opena
 		reasonSink = io.Discard
 	}
 	tStart := time.Now()
-	stream := client.Chat.Completions.NewStreaming(ctx, params)
+	var observer responseObserver
+	stream := client.Chat.Completions.NewStreaming(ctx, params, observer.option())
 	var acc openai.ChatCompletionAccumulator
+	var chunks int
 	skipLeadingNL := true
 	var leadBuf string
 	var reasoningFromUsage int64
@@ -152,6 +161,7 @@ func StreamAssistantTurn(ctx context.Context, client openai.Client, params opena
 			break
 		}
 		ch := stream.Current()
+		chunks++
 		if corr := parseProxyCorrectionFromChunkRawJSON(ch.RawJSON()); corr != "" {
 			proxyToolCorrection = corr
 		}
@@ -237,7 +247,11 @@ func StreamAssistantTurn(ctx context.Context, client openai.Client, params opena
 	if legacyStopped {
 		closeCompletionStream(stream)
 	}
-	if err := stream.Err(); err != nil && !(legacyStopped && legacyStreamStopErrOK(err)) {
+	err := stream.Err()
+	if !legacyStopped {
+		err = observer.verdict(err, chunks, usageRaw != "" || finished(acc))
+	}
+	if err != nil && !(legacyStopped && legacyStreamStopErrOK(err)) {
 		if f, ok := contentOut.(interface{ Flush() error }); ok {
 			_ = f.Flush()
 		}
@@ -282,6 +296,10 @@ func StreamAssistantTurn(ctx context.Context, client openai.Client, params opena
 		writeThoughtForLine(reasonSink, out.Usage.ThoughtSecs)
 	}
 	return out, nil
+}
+
+func finished(acc openai.ChatCompletionAccumulator) bool {
+	return len(acc.Choices) > 0 && strings.TrimSpace(acc.Choices[0].FinishReason) != ""
 }
 
 func AggregateConsecutiveTurnUsage(usages []apitype.UsageStats) apitype.UsageStats {

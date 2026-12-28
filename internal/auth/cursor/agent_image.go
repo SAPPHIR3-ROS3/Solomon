@@ -65,7 +65,7 @@ func (s *AgentSession) ReceiveImage(ctx context.Context, references []AgentImage
 	}
 	failure, reply := "", ""
 	for {
-		event, ok := s.Next(ctx)
+		event, ok := s.Next(ctx, 0)
 		if !ok {
 			return nil, fmt.Errorf("Cursor Agent stream ended without an image")
 		}

@@ -12,6 +12,7 @@ import (
 
 type AgentResponseError struct {
 	StatusCode int
+	Retryable  bool
 	message    string
 }
 
@@ -65,6 +66,7 @@ func (s *AgentSession) trailerError(payload []byte, resp *http.Response, client 
 		return nil
 	}
 	failure := trailer.Error
+	retryable := failure.Code == "unavailable" || failure.Code == "aborted" || failure.Code == "deadline_exceeded" || failure.Code == "internal"
 	diagnostic := fmt.Sprintf("Cursor Agent Connect error (%s connect_code=%q): %s", s.responseContext(resp, client, trailer.Metadata), cursorDiagnosticText(failure.Code), cursorDiagnosticText(failure.Message))
 	for i, detail := range failure.Details {
 		if i >= 8 {
@@ -93,10 +95,11 @@ func (s *AgentSession) trailerError(payload []byte, resp *http.Response, client 
 			diagnostic += fmt.Sprintf(" cursor_detail=%q", cursorDiagnosticText(provider.Details.Detail))
 		}
 		if provider.Details.Retryable != nil {
-			diagnostic += fmt.Sprintf(" cursor_retryable=%t", *provider.Details.Retryable)
+			retryable = *provider.Details.Retryable
+			diagnostic += fmt.Sprintf(" cursor_retryable=%t", retryable)
 		}
 	}
-	return &AgentResponseError{StatusCode: resp.StatusCode, message: diagnostic}
+	return &AgentResponseError{StatusCode: resp.StatusCode, Retryable: retryable, message: diagnostic}
 }
 
 func (d agentErrorDetail) providerError() agentProviderError {

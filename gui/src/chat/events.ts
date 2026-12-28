@@ -94,15 +94,22 @@ export function applyLiveStreamEvent(chat: LiveChat, event: ChatStreamEvent, ima
     if (channel === "reasoning") {
       return updateLastAssistant(chat, (message) => ({
         ...message,
+        retry: undefined,
         reasoning: `${message.reasoning ?? ""}${delta}`,
         reasoningStartedAt: message.reasoningStartedAt ?? (delta.trim() && !message.content.trim() ? timestamp : undefined),
       }), streamTurn);
     }
     return updateLastAssistant(chat, (message) => ({
       ...message,
+      retry: undefined,
       ...(channel === "content" && delta.trim() ? finishReasoning(message, timestamp) : {}),
       content: `${message.content}${delta}`,
     }), streamTurn);
+  }
+
+  if (type === "assistant_retry") {
+    const retry = { attempt: numberValue(event.attempt, undefined) ?? 1, maxAttempts: numberValue(event.max_attempts, undefined) ?? 1, offline: event.offline === true };
+    return updateLastAssistant(chat, (message) => ({ ...message, content: "", reasoning: "", reasoningStartedAt: undefined, thoughtFor: undefined, retry }), streamTurn);
   }
 
   if (type === "assistant_end") {
@@ -110,6 +117,7 @@ export function applyLiveStreamEvent(chat: LiveChat, event: ChatStreamEvent, ima
     return updateLastAssistant(chat, (message) => ({
       ...message,
       ...finishReasoning(message, eventTimeMilliseconds(event)),
+      retry: undefined,
       content: stringValue(event.content) || message.content,
       reasoning: stringValue(event.reasoning) || message.reasoning,
       toolCalls: toolCalls.length ? mergeSubagentCalls(message.toolCalls, toolCalls) : message.toolCalls,

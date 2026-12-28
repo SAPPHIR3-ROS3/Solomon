@@ -4,6 +4,7 @@ import { normalizeMessages, type ChatMessage } from "./history.ts";
 import { ClaudeRateLimitError } from "./rateLimit.ts";
 
 import type { Usage } from "./usage.ts";
+import { failureStatus } from "./failure.ts";
 
 export type ToolDefinition = { type?: string; function?: { name?: string; description?: string; parameters?: unknown } };
 export type Completion = { content: string; toolCalls: Array<{ id: string; name: string; arguments: string }>; finishReason: string; usage?: Usage };
@@ -128,8 +129,8 @@ async function handle(req: IncomingMessage, res: ServerResponse, token: string, 
       return;
     }
     const message = error instanceof Error ? error.message : "Claude sidecar request failed";
-    const status = message.includes("diverged") || message.includes("cannot import") || message.includes("unsupported content") ? 409 : message.includes("at capacity") ? 503 : 502;
+    const status = failureStatus(message);
     if (!res.headersSent) send(res, status, { error: { message } });
-    else res.end("data: " + JSON.stringify({ error: { message } }) + "\n\n");
+    else res.end("data: " + JSON.stringify({ error: { message, code: status } }) + "\n\n");
   }
 }

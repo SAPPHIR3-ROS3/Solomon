@@ -161,7 +161,7 @@ var (
 	agentAuthUntil     time.Time
 	agentEndpoint      string
 	agentEndpointUntil time.Time
-	agentTransport     = &http2.Transport{}
+	agentTransport     = &http2.Transport{ReadIdleTimeout: 30 * time.Second, PingTimeout: 15 * time.Second}
 )
 
 func clearAgentAccess() {
@@ -346,11 +346,21 @@ func (s *AgentSession) Write(payload []byte) error {
 	return err
 }
 
-func (s *AgentSession) Next(ctx context.Context) (AgentEvent, bool) {
+// Next returns the next event, or a networkhttp.IdleError after a silence of
+// idle; zero waits without a limit.
+func (s *AgentSession) Next(ctx context.Context, idle time.Duration) (AgentEvent, bool) {
 	if err := ctx.Err(); err != nil {
 		return AgentEvent{Err: err}, true
 	}
+	var silent <-chan time.Time
+	if idle > 0 {
+		timer := time.NewTimer(idle)
+		defer timer.Stop()
+		silent = timer.C
+	}
 	select {
+	case <-silent:
+		return AgentEvent{Err: &networkhttp.IdleError{Limit: idle}}, true
 	case <-ctx.Done():
 		return AgentEvent{Err: ctx.Err()}, true
 	case event, ok := <-s.events:

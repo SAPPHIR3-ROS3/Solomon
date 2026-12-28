@@ -11,6 +11,7 @@ const (
 	TypeRunStart         = "run_start"
 	TypeAssistantStart   = "assistant_start"
 	TypeAssistantDelta   = "assistant_delta"
+	TypeAssistantRetry   = "assistant_retry"
 	TypeAssistantEnd     = "assistant_end"
 	TypeToolStart        = "tool_start"
 	TypeSubagentStart    = "subagent_start"
@@ -65,6 +66,19 @@ func AssistantDelta(turn int, channel, delta string) Event {
 	e["turn"] = turn
 	e["channel"] = channel
 	e["delta"] = delta
+	return e
+}
+
+// AssistantRetry reports that the answer of turn starts again from nothing:
+// consumers must discard the deltas received so far.
+func AssistantRetry(turn, attempt, max int, offline bool, wait time.Duration, message string) Event {
+	e := baseEvent(TypeAssistantRetry)
+	e["turn"] = turn
+	e["attempt"] = attempt
+	e["max_attempts"] = max
+	e["offline"] = offline
+	e["wait_ms"] = wait.Milliseconds()
+	e["message"] = message
 	return e
 }
 

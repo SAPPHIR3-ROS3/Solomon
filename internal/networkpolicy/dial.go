@@ -14,6 +14,18 @@ func DialContext(ctx context.Context, network, address string) (net.Conn, error)
 
 // WrapDial preserves the caller timeout and custom dial behavior when unrestricted.
 func WrapDial(fallback func(context.Context, string, string) (net.Conn, error), timeout ...time.Duration) func(context.Context, string, string) (net.Conn, error) {
+	dial := wrapDial(fallback, timeout...)
+	return func(ctx context.Context, network, address string) (net.Conn, error) {
+		if host, port, err := net.SplitHostPort(address); err == nil {
+			if conn := dialPinned(ctx, network, host, port, dial); conn != nil {
+				return conn, nil
+			}
+		}
+		return dial(ctx, network, address)
+	}
+}
+
+func wrapDial(fallback func(context.Context, string, string) (net.Conn, error), timeout ...time.Duration) func(context.Context, string, string) (net.Conn, error) {
 	return func(ctx context.Context, network, address string) (net.Conn, error) {
 		p, err := Read()
 		if err != nil {

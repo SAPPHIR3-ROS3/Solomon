@@ -12,7 +12,7 @@ import { detectClient, initialClient, reloadPage } from "./platform";
 import { ActiveAgentsPage, prefetchActiveAgents, type ActiveAgentNode } from "./shell/ActiveAgentsPage";
 import { useAppUpdate } from "./shell/useAppUpdate";
 import { useChatContextMenu } from "./shell/useChatContextMenu";
-import { SidePanelToggle } from "./shell/SidePanelToggle";
+import { ChatPanelToggle } from "./shell/ChatPanelToggle";
 import { RightSidePanelToggle } from "./shell/RightSidePanelToggle";
 import { TerminalPanelToggle } from "./shell/TerminalPanelToggle";
 import { type View, ViewSwitch } from "./shell/ViewSwitch";
@@ -319,7 +319,7 @@ export function App() {
         className={`window-drag-area${isSidePanelOpen || isSettingsOpen ? " is-left-inset" : ""}${isRightSidePanelOpen && !isCustomizationOpen && !isSettingsOpen ? " is-right-inset" : ""}`}
       />
       {!isSettingsOpen && activeView !== "editor" ? (
-        <SidePanelToggle
+        <ChatPanelToggle appUpdate={appUpdate} focusedChatID={visibleChat?.id ?? null}
           isOpen={isSidePanelOpen}
           onToggle={() => {
             if (leftPanelOverlay) setIsRightSidePanelOpen(false);

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { serverEndpoint } from "../platform";
 import { randomID } from "../randomID";
 
-export type Notification = { id: string; createdAt: string; level: string; message: string };
+export type Notification = { id: string; createdAt: string; level: string; message: string; action?: string };
 export type NotificationGroup = Notification & { children: Notification[] };
 export type Toast = NotificationGroup & { expiresAt: number };
 
@@ -28,10 +28,12 @@ let local: Notification[] = [];
 try { local = JSON.parse(localStorage.getItem(storageKey) ?? "[]").filter(isNotification); } catch { /* Storage can be unavailable. */ }
 let history: Notification[] = local;
 let toasts: Toast[] = [];
-let snapshot = { history, toasts };
+type Snapshot = { history: Notification[]; toasts: Toast[]; problem: Notification | null };
+let problem: Notification | null = null;
+let snapshot: Snapshot = { history, toasts, problem };
 const listeners = new Set<() => void>();
 function publish() {
-  snapshot = { history, toasts };
+  snapshot = { history, toasts, problem };
   listeners.forEach((listener) => listener());
 }
 function isNotification(value: unknown): value is Notification {
@@ -72,6 +74,14 @@ export function dismissToast(id: string) {
   toasts = toasts.filter((entry) => entry.id !== id);
   publish();
 }
+export function dismissProblem() {
+  problem = null;
+  publish();
+}
+function announce(entry: Notification) {
+  if (entry.action === "report") problem ??= entry;
+  else toast(entry);
+}
 export function useNotifications() {
   return useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => snapshot);
 }
@@ -93,7 +103,7 @@ export function watchNotifications() {
       seen = new Set(entries.map((entry) => entry.id));
       const combined = [...entries, ...local.filter((entry) => !entries.some((remote) => remote.message === entry.message && Math.abs(Date.parse(remote.createdAt) - Date.parse(entry.createdAt)) < 10_000))];
       history = combined.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-      arrivals.forEach(toast);
+      arrivals.forEach(announce);
       publish();
     } catch { /* Reconnect without generating repeated connection errors. */ }
     if (!controller.signal.aborted) timer = setTimeout(poll, 2000);

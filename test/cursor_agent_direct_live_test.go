@@ -53,7 +53,7 @@ func TestCursorAgentDirectLive(t *testing.T) {
 	defer s.Close()
 	var response string
 	for {
-		event, ok := s.Next(ctx)
+		event, ok := s.Next(ctx, 0)
 		if !ok {
 			break
 		}

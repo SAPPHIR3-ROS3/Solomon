@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { ChatMessage, ChatStats } from "./chatTypes";
+import type { ChatMessage, ChatRetry, ChatStats } from "./chatTypes";
 import { CheckIcon, CloseIcon, CopyIcon, InfoIcon } from "./ChatIcons";
 import { copyText } from "./chatClipboard";
 
@@ -185,6 +185,10 @@ function useLiveThoughtDuration(isThinking: boolean, startedAt?: number) {
 export function LiveThoughtSummary({ startedAt }: { startedAt?: number }) {
   const seconds = useLiveThoughtDuration(true, startedAt);
   return <ReasoningSummaryBlock isLive seconds={seconds} />;
+}
+
+export function RetryNotice({ retry }: { retry: ChatRetry }) {
+  return <div className="chat-retry" role="status">{retry.offline ? "no internet, waiting" : `reconnecting ${retry.attempt}/${retry.maxAttempts}`}</div>;
 }
 
 export function BriefThought() {

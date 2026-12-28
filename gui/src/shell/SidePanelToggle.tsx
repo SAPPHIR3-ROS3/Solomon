@@ -1,9 +1,10 @@
 type SidePanelToggleProps = {
+  attention?: string;
   isOpen: boolean;
   onToggle: () => void;
 };
 
-export function SidePanelToggle({ isOpen, onToggle }: SidePanelToggleProps) {
+export function SidePanelToggle({ attention, isOpen, onToggle }: SidePanelToggleProps) {
   const label = isOpen ? "Collapse side panel" : "Expand side panel";
 
   return (
@@ -11,9 +12,9 @@ export function SidePanelToggle({ isOpen, onToggle }: SidePanelToggleProps) {
       aria-controls="side-panel"
       aria-expanded={isOpen}
       aria-label={label}
-      className={`side-panel-toggle${isOpen ? " is-active" : ""}`}
+      className={`side-panel-toggle${isOpen ? " is-active" : ""}${attention ? " needs-attention" : ""}`}
       onClick={onToggle}
-      title={label}
+      title={attention ? `${label}: ${attention}` : label}
       type="button"
     >
       <svg aria-hidden="true" viewBox="0 0 24 24">

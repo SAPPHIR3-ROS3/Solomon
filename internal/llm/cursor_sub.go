@@ -362,7 +362,7 @@ func (b *cursorSubBackend) streamAgent(ctx context.Context, model, system string
 	result := cursorauth.ChatResult{FinishReason: FinishReasonStop, Usage: cursorauth.ChatUsage{CachedPromptTokens: -1, CacheWriteTokens: -1}}
 	rejectedTools := 0
 	for {
-		event, ok := session.Next(ctx)
+		event, ok := session.Next(ctx, b.idle)
 		if !ok {
 			b.closeAgent(session)
 			return cursorauth.ChatResult{}, fmt.Errorf("Cursor Agent stream ended before turn completion")

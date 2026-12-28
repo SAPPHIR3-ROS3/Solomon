@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { createSdkMcpServer, query, tool } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
 import { nextAction, plainText, type Action, type Block, type ChatMessage, type ToolCall } from "./history.ts";
+import { connectionFailure } from "./connection.ts";
 import { ClaudeRateLimitError, isClaudeLimitNotice } from "./rateLimit.ts";
 import { TurnUsage } from "./usage.ts";
 import type { Completion, PlanUsage, ToolDefinition } from "./server.ts";
@@ -205,6 +206,8 @@ class LiveSession implements PoolSession {
         return { content, toolCalls: calls, finishReason: "tool_calls", usage: this.usage.take() };
       }
       const message = event.value.message;
+      const unreachable = connectionFailure(message);
+      if (unreachable) throw unreachable;
       if (message.type === "rate_limit_event") {
         const info = message.rate_limit_info;
         resetsAt = info?.status === "rejected" && Number.isSafeInteger(info.resetsAt) && info.resetsAt > 0 ? info.resetsAt : undefined;

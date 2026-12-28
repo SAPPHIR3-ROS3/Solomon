@@ -19,8 +19,12 @@ export function helperUpdateLabel(status: HelperUpdateStatus) {
   return status.latest_revision && status.latest_revision > 1 ? `${status.tag} r${status.latest_revision}` : status.tag;
 }
 
+export function useHelperUpdateStatus() {
+  return useUpdateEndpoint<HelperUpdateStatus>("/__solomon/helper-update", ["checking", "downloading", "installing"], 60_000, 10_000, "Unable to update solomonh. Try again.");
+}
+
 export function useHelperUpdate() {
-  const update = useUpdateEndpoint<HelperUpdateStatus>("/__solomon/helper-update", ["checking", "downloading", "installing"], 60_000, 10_000, "Unable to update solomonh. Try again.");
+  const update = useHelperUpdateStatus();
   const { status } = update;
   const busy = update.pending || status?.phase === "downloading" || status?.phase === "installing";
 

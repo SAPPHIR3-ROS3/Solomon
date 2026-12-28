@@ -17,16 +17,19 @@ func TestCursorAgentTrailerDiagnostics(t *testing.T) {
 	for _, tc := range []struct {
 		name, detail string
 		want         []string
+		class        llm.ErrorClass
 	}{
 		{
 			name:   "protobuf",
 			detail: fmt.Sprintf(`"value":%q`, base64.StdEncoding.EncodeToString(wire)),
 			want:   []string{`cursor_error="5"`, `cursor_title="Busy"`, `cursor_detail="try again"`, "cursor_retryable=true"},
+			class:  llm.ErrorRetryable,
 		},
 		{
 			name:   "JSON",
 			detail: `"debug":{"error":"BAD_MODEL_NAME","details":{"title":"Model unavailable","detail":"Bearer test-credential","isRetryable":false}}`,
 			want:   []string{`cursor_error="BAD_MODEL_NAME"`, `cursor_title="Model unavailable"`, `cursor_detail="Bearer <secret>"`, "cursor_retryable=false"},
+			class:  llm.ErrorPermanent,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -40,8 +43,8 @@ func TestCursorAgentTrailerDiagnostics(t *testing.T) {
 					t.Errorf("missing %q in %s", part, err)
 				}
 			}
-			if class, status, _ := llm.ClassifyAPIError(err, false); class != llm.ErrorPermanent || status != http.StatusOK {
-				t.Errorf("request ID affected classification: class=%v status=%d", class, status)
+			if class, status, _ := llm.ClassifyAPIError(err, false); class != tc.class || status != http.StatusOK {
+				t.Errorf("classification: class=%v status=%d", class, status)
 			}
 		})
 	}

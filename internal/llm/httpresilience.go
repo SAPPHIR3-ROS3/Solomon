@@ -8,28 +8,16 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
-	cursorauth "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/cursor"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/transport"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
-	openai "github.com/openai/openai-go/v2"
 )
 
 var ErrCircuitOpen = errors.New("provider temporarily unavailable")
-
-type ErrorClass int
-
-const (
-	ErrorPermanent ErrorClass = iota
-	ErrorRetryable
-	ErrorCircuitOpen
-)
 
 func HostKeyFromBaseURL(baseURL string) string {
 	baseURL = strings.TrimSpace(baseURL)
@@ -41,98 +29,6 @@ func HostKeyFromBaseURL(baseURL string) string {
 		return strings.TrimSuffix(strings.TrimPrefix(baseURL, "https://"), "/")
 	}
 	return u.Host
-}
-
-func ClassifyAPIError(err error, circuitOpen bool) (ErrorClass, int, time.Duration) {
-	if circuitOpen || errors.Is(err, ErrCircuitOpen) {
-		return ErrorCircuitOpen, 0, 0
-	}
-	if err == nil {
-		return ErrorPermanent, 0, 0
-	}
-	if errors.Is(err, ErrStreamAccumulatorRejected) {
-		return ErrorPermanent, 0, 0
-	}
-	var cursorErr *cursorauth.AgentResponseError
-	if errors.As(err, &cursorErr) {
-		if retryableStatus(cursorErr.StatusCode) {
-			return ErrorRetryable, cursorErr.StatusCode, 0
-		}
-		return ErrorPermanent, cursorErr.StatusCode, 0
-	}
-	var phe *transport.ProviderHTTPError
-	if errors.As(err, &phe) {
-		if retryableStatus(phe.StatusCode) {
-			return ErrorRetryable, phe.StatusCode, phe.RetryAfter
-		}
-		return ErrorPermanent, phe.StatusCode, 0
-	}
-	var apiErr *openai.Error
-	if errors.As(err, &apiErr) {
-		ra := transport.ParseRetryAfterHeader(apiErr.Response)
-		if retryableStatus(apiErr.StatusCode) {
-			return ErrorRetryable, apiErr.StatusCode, ra
-		}
-		return ErrorPermanent, apiErr.StatusCode, 0
-	}
-	var networkErr net.Error
-	if errors.Is(err, networkhttp.ErrRouteChanged) || errors.Is(err, context.DeadlineExceeded) ||
-		(errors.As(err, &networkErr) && networkErr.Timeout()) {
-		return ErrorRetryable, 0, 0
-	}
-	if code := statusCodeFromMessage(err.Error()); code > 0 {
-		if retryableStatus(code) {
-			return ErrorRetryable, code, 0
-		}
-		return ErrorPermanent, code, 0
-	}
-	if isRetryableNetErr(err) {
-		return ErrorRetryable, 0, 0
-	}
-	return ErrorPermanent, 0, 0
-}
-
-func retryableStatus(code int) bool {
-	switch code {
-	case http.StatusRequestTimeout, http.StatusTooManyRequests,
-		http.StatusInternalServerError, http.StatusBadGateway,
-		http.StatusServiceUnavailable, http.StatusGatewayTimeout:
-		return true
-	default:
-		return false
-	}
-}
-
-func isRetryableNetErr(err error) bool {
-	msg := strings.ToLower(err.Error())
-	for _, sub := range []string{
-		"connection reset",
-		"connection refused",
-		"forcibly closed",
-		"broken pipe",
-		"unexpected eof",
-		"eof",
-		"i/o timeout",
-		"timeout",
-		"tls handshake timeout",
-		"no such host",
-		"stream error",
-	} {
-		if strings.Contains(msg, sub) {
-			return true
-		}
-	}
-	return false
-}
-
-func statusCodeFromMessage(msg string) int {
-	msg = strings.ToLower(msg)
-	for _, code := range []int{429, 404, 401, 403, 503, 502, 500, 504, 408} {
-		if strings.Contains(msg, strconv.Itoa(code)) {
-			return code
-		}
-	}
-	return 0
 }
 
 func BackoffDelay(policy config.APIResiliencePolicy, attempt int, retryAfter time.Duration) time.Duration {
@@ -226,7 +122,7 @@ func NewResilientHTTPClient(policy config.APIResiliencePolicy) *http.Client {
 		routeTransport = networkhttp.NewRetrying(transport)
 	}
 	return &http.Client{
-		Transport: routeTransport,
+		Transport: &networkhttp.IdleTransport{Transport: routeTransport, Limit: policy.StreamIdleTimeout},
 		Timeout:   0,
 	}
 }
@@ -270,6 +166,9 @@ func logAPIFailure(hostKey, protocol string, attempt, max int, status int, err e
 }
 
 func RetryMessage(attempt, max int, err error, wait time.Duration) string {
+	if WaitingForNetwork(err) {
+		return "No internet connection, continuing as soon as it returns..."
+	}
 	detail := "request failed"
 	if err != nil {
 		detail = err.Error()

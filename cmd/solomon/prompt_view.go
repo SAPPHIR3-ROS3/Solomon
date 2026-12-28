@@ -47,6 +47,10 @@ func (v *promptView) event(event cievents.Event) {
 		if v.text != nil {
 			_, _ = io.WriteString(v.text, text)
 		}
+	case cievents.TypeAssistantRetry:
+		message, _ := event["message"].(string)
+		fmt.Fprintf(v.out, "\n%s\n", termcolor.WrapRed(message))
+		v.text, v.open, v.thought, v.written = termcolor.NewErrorLineWriter(v.out), true, false, false
 	case cievents.TypeAssistantEnd:
 		if text, _ := event["content"].(string); !v.written && v.text != nil {
 			_, _ = io.WriteString(v.text, text)

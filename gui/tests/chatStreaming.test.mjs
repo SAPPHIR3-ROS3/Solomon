@@ -303,3 +303,21 @@ test("a delayed spawn result does not reactivate a completed subagent", () => {
   assert.equal(next.messages[0].toolCalls[0].result.subchatStatus, "done");
   assert.equal(next.messages[0].toolCalls[0].status, "success");
 });
+
+test("a repeated request replaces the interrupted answer", () => {
+  let chat = { id: "chat", projectID: "project", messages: [], source: "daemon" };
+  const apply = event => { chat = applyLiveStreamEvent(chat, { ts: "2026-10-20T13:00:00Z", turn: 0, ...event }); };
+  apply({ type: "assistant_start" });
+  apply({ type: "assistant_delta", channel: "reasoning", delta: "thinking" });
+  apply({ type: "assistant_delta", channel: "content", delta: "HELLO " });
+  apply({ type: "assistant_retry", attempt: 2, max_attempts: 6, offline: false });
+  let message = chat.messages[0];
+  assert.equal(message.content, "");
+  assert.equal(message.reasoning, "");
+  assert.equal(message.thoughtFor, undefined);
+  assert.deepEqual(message.retry, { attempt: 2, maxAttempts: 6, offline: false });
+  apply({ type: "assistant_delta", channel: "content", delta: "HELLO WORLD" });
+  message = chat.messages[0];
+  assert.equal(message.content, "HELLO WORLD");
+  assert.equal(message.retry, undefined);
+});

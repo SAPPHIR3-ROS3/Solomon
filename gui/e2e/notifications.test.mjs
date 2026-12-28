@@ -5,8 +5,36 @@ import { createServer } from "../tests/support/vite.mjs";
 import react from "@vitejs/plugin-react";
 import { chromium } from "playwright-core";
 
+const fixture = `import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { NotificationToasts } from '/src/notifications/Notifications.tsx';
+import { watchNotifications } from '/src/notifications/store.ts';
+import '/src/styles.css';
+import '/src/home/welcome.css';
+import '/src/home/welcome-reasoning.css';
+import '/src/theme/themes.css';
+import '/src/typography.css';
+import '/src/home/welcome-branch.css';
+import '/src/responsive.css';
+import { ChatView } from '/src/chat/ChatView.tsx';
+import { useChatRuntime } from '/src/chat/useChatRuntime.ts';
+function CommandHarness() {
+  const runtime = useChatRuntime();
+  window.runHomeCommand = (content) => runtime.sendNewProjectMessage({id:'project-fixture',name:'Folder',path:'/tmp/fixture',chats:[],chatCount:0}, content);
+  window.selectedCommandChat = runtime.selectedChatID;
+  return null;
+}
+createRoot(document.getElementById('root')).render(React.createElement('main', {className:'app-shell', style:{'--right-panel-width':'240px','--top-bar-height':'56px'}}, React.createElement(ChatView, {chat:{id:'fixture', title:'Notifications', messages:[]}, workspaceName:'Folder', branch:'main', worktree:'Worktree', onSend:()=>{}, onStopStreaming:()=>{}}), React.createElement(NotificationToasts), React.createElement(CommandHarness)));
+watchNotifications();
+`;
+const fixturePlugin = {
+  name: "notifications-fixture",
+  resolveId: (id) => id === "/notifications-fixture.js" ? id : null,
+  load: (id) => id === "/notifications-fixture.js" ? fixture : null,
+};
+
 test("composer history scrolls and new notifications expire after ten seconds", async () => {
-  const server = await createServer({ root: fileURLToPath(new URL("..", import.meta.url)), configFile: false, plugins: [react()], server: { host: "127.0.0.1", port: 0 } });
+  const server = await createServer({ root: fileURLToPath(new URL("..", import.meta.url)), configFile: false, plugins: [react(), fixturePlugin], server: { host: "127.0.0.1", port: 0 } });
   await server.listen();
   const browser = await chromium.launch({ executablePath: "/usr/bin/chromium", headless: true, args: ["--no-sandbox"] });
   try {
@@ -15,11 +43,14 @@ test("composer history scrolls and new notifications expire after ten seconds", 
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     const commandRequests = [];
+    const nextPoll = async () => {
+      for (let count = 0; count < 2; count += 1) await page.waitForResponse((response) => response.url().endsWith("/notifications"));
+    };
     let notifications = Array.from({ length: 12 }, (_, index) => ({ id: String(index), createdAt: new Date(Date.now() - index * 60000).toISOString(), level: index === 0 ? "error" : "system", message: `Historical notice ${index}` }));
     await page.route("**/__solomon/**", async (route) => {
       const url = route.request().url();
       if (route.request().method() === "POST") commandRequests.push({ path: new URL(url).pathname, body: route.request().postDataJSON() });
-      const data = url.endsWith("/notifications") ? notifications : url.includes("models") ? { current: { provider: "", model: "" }, providers: [], recent: [] } : { projects: [], reasoningEffort: "none", fastMode: false };
+      const data = url.endsWith("/notifications") ? notifications : url.endsWith("/slash-commands") ? [] : url.includes("models") ? { current: { provider: "", model: "" }, providers: [], recent: [] } : { projects: [], reasoningEffort: "none", fastMode: false };
       await route.fulfill({ json: data });
     });
     await page.route("**/notification-fixture", (route) => route.fulfill({ contentType: "text/html", body: `<html><body><div id="root"></div><script type="module">
@@ -28,32 +59,10 @@ test("composer history scrolls and new notifications expire after ten seconds", 
       window.$RefreshReg$ = () => {};
       window.$RefreshSig$ = () => (type) => type;
       window.__vite_plugin_react_preamble_installed__ = true;
-    </script><script type="module">
-      import React from '/node_modules/.vite/deps/react.js';
-      import ReactDOM from '/node_modules/.vite/deps/react-dom_client.js';
-      const { createRoot } = ReactDOM;
-      import { NotificationToasts } from '/src/notifications/Notifications.tsx';
-      import { watchNotifications } from '/src/notifications/store.ts';
-      import '/src/styles.css';
-      import '/src/home/welcome.css';
-      import '/src/home/welcome-reasoning.css';
-      import '/src/theme/themes.css';
-      import '/src/typography.css';
-      import '/src/home/welcome-branch.css';
-      import '/src/responsive.css';
-      import { ChatView } from '/src/chat/ChatView.tsx';
-      import { useChatRuntime } from '/src/chat/useChatRuntime.ts';
-      function CommandHarness() {
-        const runtime = useChatRuntime();
-        window.runHomeCommand = (content) => runtime.sendNewProjectMessage({id:'project-fixture',name:'Folder',path:'/tmp/fixture',chats:[],chatCount:0}, content);
-        window.selectedCommandChat = runtime.selectedChatID;
-        return null;
-      }
-      createRoot(document.getElementById('root')).render(React.createElement('main', {className:'app-shell', style:{'--right-panel-width':'240px','--top-bar-height':'56px'}}, React.createElement(ChatView, {chat:{id:'fixture', title:'Notifications', messages:[]}, workspaceName:'Folder', branch:'main', worktree:'Worktree', onSend:()=>{}, onStopStreaming:()=>{}}), React.createElement(NotificationToasts), React.createElement(CommandHarness))); 
-      watchNotifications();
-    </script></body></html>` }));
+    </script><script type="module" src="/notifications-fixture.js"></script></body></html>` }));
     await page.goto(server.resolvedUrls.local[0] + "notification-fixture");
-    await page.waitForTimeout(1500);
+    await page.waitForFunction(() => window.runHomeCommand);
+    await nextPoll();
     assert.deepEqual(errors, []);
     await page.evaluate(() => window.runHomeCommand("/help"));
     assert.deepEqual(commandRequests, [{path:"/__solomon/projects/project-fixture/commands", body:{content:"/help",surface:"web"}}]);
@@ -76,7 +85,7 @@ test("composer history scrolls and new notifications expire after ten seconds", 
     assert.equal(await page.getByRole("dialog").count(), 0);
     notifications = [{ id: "new", createdAt: new Date().toISOString(), level: "system", message: "New system notice" }, ...notifications];
     await page.locator(".notification-toast").waitFor();
-    await page.waitForTimeout(250);
+    await page.locator(".notification-toast").evaluate((node) => Promise.all(node.getAnimations().map((animation) => animation.finished)));
     const bounds = await page.locator(".notification-toast").boundingBox();
     assert.ok(bounds.y >= 64);
     assert.ok(bounds.x + bounds.width <= 1280 - 240);
@@ -84,7 +93,7 @@ test("composer history scrolls and new notifications expire after ten seconds", 
     await page.locator(".notification-toast").getByRole("button", { name: "Copy notification text", exact: true }).click();
     await page.locator(".notification-toast").getByRole("button", { name: "Notification copied", exact: true }).waitFor();
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "New system notice");
-    await page.waitForTimeout(500);
+    await nextPoll();
     assert.equal(await page.locator(".notification-toast").count(), 1);
     await page.locator(".notification-toast").waitFor({ state: "detached", timeout: 11000 });
     await page.getByRole("button", { name: "Notifications", exact: true }).click();
@@ -102,7 +111,7 @@ test("composer history scrolls and new notifications expire after ten seconds", 
     await page.locator(".notification-toast .notification-child").getByText("Stream cleanup failed", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Dismiss notification", exact: true }).click();
     notifications = [{ id: "burst-child-2", createdAt: new Date(burstTime + 2).toISOString(), level: "error", message: "Transport closed" }, ...notifications];
-    await page.waitForTimeout(2200);
+    await nextPoll();
     assert.equal(await page.locator(".notification-toast").count(), 0);
     await page.getByRole("button", { name: "Notifications", exact: true }).click();
     const burst = page.locator(".notification-entry").filter({ hasText: "Stream interrupted" });

@@ -14,27 +14,37 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/support"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/support/delivery"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/support/launcher"
 )
 
 var servicesRestart sync.Mutex
 
-func (b *ServerBridge) SendReport(note string, clientErrors []string) error {
-	cli, err := desktopCLI()
-	if err != nil {
-		logging.Diagnostic("support report failed", map[string]any{"surface": "desktop", "stage": "locate_cli", "error": err.Error()})
-		return err
-	}
+func (b *ServerBridge) SendReport(note string, clientErrors []string) (saved bool, err error) {
 	started := time.Now()
-	err = launcher.Run(context.Background(), cli, launcher.Request{Note: note, ClientErrors: clientErrors})
-	params := map[string]any{"surface": "desktop", "client_errors": len(clientErrors), "duration_ms": time.Since(started).Milliseconds()}
+	params := map[string]any{"surface": "desktop", "client_errors": len(clientErrors)}
+	cli, err := desktopCLI()
+	if err == nil {
+		saved, err = launcher.Run(context.Background(), cli, launcher.Request{Note: note, ClientErrors: clientErrors})
+	}
+	if err != nil {
+		params["process_error"] = err.Error()
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		var outcome delivery.Outcome
+		outcome, err = support.Submit(ctx, note, clientErrors)
+		saved = outcome.Saved
+	}
+	params["duration_ms"] = time.Since(started).Milliseconds()
 	if err != nil {
 		params["error"] = err.Error()
 		logging.Diagnostic("support report failed", params)
-		return err
+		return false, err
 	}
-	logging.Diagnostic("support report sent", params)
-	return nil
+	params["saved"] = saved
+	logging.Diagnostic("support report accepted", params)
+	return saved, nil
 }
 
 func (b *ServerBridge) RestartServices() error {

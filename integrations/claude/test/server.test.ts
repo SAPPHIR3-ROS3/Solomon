@@ -169,7 +169,7 @@ test("slow streaming completions open early with empty chunks and report late er
 
     const broken = await request(address.port, "secret", "/v1/chat/completions", { model: "broken", stream: true });
     assert.equal(broken.status, 200);
-    assert.ok(broken.text.endsWith("data: " + JSON.stringify({ error: { message: "upstream failed" } }) + "\n\n"));
+    assert.ok(broken.text.endsWith("data: " + JSON.stringify({ error: { message: "upstream failed", code: 502 } }) + "\n\n"));
 
     const plain = await request(address.port, "secret", "/v1/chat/completions", { model: "broken" });
     assert.equal(plain.status, 502);

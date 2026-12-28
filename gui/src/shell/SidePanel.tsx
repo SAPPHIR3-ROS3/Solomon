@@ -1,5 +1,6 @@
 import { useChatPins, usePinDrag, visibleProjectChats } from "./sidebar/Pins";
 import { chatFolderOverrides, saveFolderState } from "../projects/folders";
+import { CHAT_ACTIVITY_POLL_MS } from "./usePanelAttention";
 import { awaitingInputMarkers, type AwaitingInput } from "./sidebar/awaitingInput";
 import { ChatRow } from "./sidebar/ChatRow";
 import { CompletedChats } from "./sidebar/CompletedChats";
@@ -28,7 +29,6 @@ import { User } from "./sidebar/User";
 
 const PROJECT_CONTEXT_MENU_HEIGHT = 158;
 const PROJECT_CONTEXT_MENU_WIDTH = 200;
-const ACTIVE_AGENT_POLL_MS = 1000;
 const LIST_CHAT_LIMIT = 5;
 
 type ProjectContextMenu = { project: Project; x: number; y: number };
@@ -126,7 +126,7 @@ export function SidePanel({
       }
     };
     void loadChatActivity();
-    const timer = window.setInterval(() => void loadChatActivity(), ACTIVE_AGENT_POLL_MS);
+    const timer = window.setInterval(() => void loadChatActivity(), CHAT_ACTIVITY_POLL_MS);
     return () => {
       cancelled = true;
       window.clearInterval(timer);

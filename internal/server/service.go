@@ -24,6 +24,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/guest"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/quota"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/terminal"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/support/delivery"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooloutput"
 	"github.com/gofrs/flock"
 	"net"
@@ -158,6 +159,7 @@ func Run(ctx context.Context, options Options) error {
 	tooloutput.RetryPendingDeletions()
 	go chatstore.RunChatMigration(serviceCtx)
 	go database.RunArtifactCollection(serviceCtx, home)
+	go delivery.Run(serviceCtx)
 	frontend.ctx = serviceCtx
 	terminalManager := terminal.NewManager(serviceCtx.Done())
 	defer terminalManager.CloseAll()

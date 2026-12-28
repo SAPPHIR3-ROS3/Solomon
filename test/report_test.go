@@ -17,6 +17,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/support"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/support/delivery"
 )
 
 func TestReportRedactsAndKeepsNewestLogs(t *testing.T) {
@@ -61,7 +62,7 @@ func TestSupportReportPostsAnonymizedBodyWithoutDaemon(t *testing.T) {
 		w.WriteHeader(http.StatusCreated)
 	}))
 	defer remote.Close()
-	restore := support.SetDestinationForTest(remote.URL)
+	restore := delivery.SetDestinationForTest(remote.URL)
 	defer restore()
 	home := t.TempDir()
 	setSolomonHome(t, home)
@@ -81,8 +82,8 @@ func TestSupportReportPostsAnonymizedBodyWithoutDaemon(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := support.Send(ctx, payload); err != nil {
-		t.Fatal(err)
+	if outcome, err := delivery.Deliver(ctx, payload); err != nil || outcome.Saved {
+		t.Fatalf("%+v %v", outcome, err)
 	}
 	var memory map[string]any
 	if err := json.Unmarshal([]byte(got["memory"]), &memory); err != nil {
@@ -140,10 +141,7 @@ func TestReportLogsPreferDatabaseErrorsAndCollapseRepeats(t *testing.T) {
 		add(i, "INFO", "chat stream event "+strings.Repeat("i", 200))
 	}
 	db.Close()
-	logs, err := logging.ReportLogsForHome(ctx, home)
-	if err != nil {
-		t.Fatal(err)
-	}
+	logs := logging.ReportLogsForHome(ctx, home)
 	if len(logs) > logging.ReportLogByteLimit {
 		t.Fatalf("logs exceed budget: %d", len(logs))
 	}

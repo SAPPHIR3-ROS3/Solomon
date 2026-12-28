@@ -75,6 +75,10 @@
   width: 16px;
 }
 
+.side-panel-toggle.needs-attention {
+  color: var(--color-crown-gold);
+}
+
 .side-panel {
   background: var(--color-surface);
   border-right: 1px solid var(--color-border);

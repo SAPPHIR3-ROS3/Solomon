@@ -3,6 +3,7 @@ package agentruntime
 import (
 	"context"
 	"encoding/json"
+	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
@@ -133,6 +134,11 @@ func (r *Runtime) streamOptsCI(turn int) llm.StreamOpts {
 		r.ciEmit(cievents.AssistantDelta(turnCopy, channel, text))
 	}
 	r.bindAPIRetry(&opts)
+	logRetry := opts.OnRetry
+	opts.OnRetry = func(attempt, max int, err error, wait time.Duration) {
+		logRetry(attempt, max, err, wait)
+		r.ciEmit(cievents.AssistantRetry(turnCopy, min(attempt+1, max), max, llm.WaitingForNetwork(err), wait, llm.RetryMessage(attempt, max, err, wait)))
+	}
 	return opts
 }
 

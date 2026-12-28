@@ -40,6 +40,7 @@ import (
 
 func init() {
 	config.RolesModelLister = catalog.Models
+	serverruntime.SetReportSubmitter(submitSupport)
 }
 
 func expandPathArg(raw string) string {

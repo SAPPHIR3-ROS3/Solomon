@@ -78,6 +78,16 @@ func run(opts options) error {
 		return err
 	}
 	built := time.Since(started)
+	if runtime.GOOS == "linux" {
+		temporary, err := os.MkdirTemp("", "st")
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(temporary)
+		if err := os.Setenv("TMPDIR", temporary); err != nil {
+			return err
+		}
+	}
 	results := execute(groups, opts)
 	return report(results, built, time.Since(started))
 }

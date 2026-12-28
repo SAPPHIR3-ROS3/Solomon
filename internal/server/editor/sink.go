@@ -42,6 +42,12 @@ func (s *sink) Emit(e cievents.Event) {
 			kind = "agent_thought_chunk"
 		}
 		s.emit(acp.Update{"sessionUpdate": kind, "content": map[string]any{"type": "text", "text": e["delta"]}})
+	case cievents.TypeAssistantRetry:
+		if s.content {
+			s.emit(acp.Update{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": "\n\n*Connection interrupted, the answer starts again.*\n\n"}})
+		}
+		s.content = false
+		s.reasoning = false
 	case cievents.TypeToolStart:
 		s.emit(acp.Update{"sessionUpdate": "tool_call", "toolCallId": e["id"], "title": e["name"], "name": e["name"], "kind": "other", "status": "in_progress", "rawInput": e["arguments"]})
 	case cievents.TypeToolResult:

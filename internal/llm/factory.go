@@ -19,6 +19,7 @@ import (
 	cursorint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/cursor"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/anthropic"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhealth"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/videogen"
 	"github.com/openai/openai-go/v2"
@@ -26,6 +27,9 @@ import (
 )
 
 const imageRequestTimeout = 10 * time.Minute
+
+// localModelSilence is long because a local model reads a prompt in silence.
+const localModelSilence = 30 * time.Minute
 
 func NewCompletionBackend(ctx context.Context, cfg *config.Root, p *config.Provider) (CompletionBackend, error) {
 	if p == nil {
@@ -36,16 +40,17 @@ func NewCompletionBackend(ctx context.Context, cfg *config.Root, p *config.Provi
 	config.EnsureCursorSubBaseURL(p)
 	policy := config.EffectiveAPIResilience(cfg)
 	if p.IsCursorSub() {
-		// A streamed tool call can have side effects; never replay the run.
-		policy.MaxRetries = 1
 		policy.ReadTimeout = 0
 	}
 	hostKey := HostKeyFromBaseURL(p.BaseURL)
+	if localHost(hostKey) && !p.IsClaudeSub() && (cfg == nil || cfg.APIResilience.StreamIdleSec == 0) {
+		policy.StreamIdleTimeout = localModelSilence
+	}
 	httpClient := NewResilientHTTPClient(policy)
 	var inner CompletionBackend
 	switch {
 	case p.IsCursorSub():
-		inner = &cursorSubBackend{cfg: cfg, provider: p, httpClient: httpClient}
+		inner = &cursorSubBackend{cfg: cfg, provider: p, httpClient: httpClient, idle: policy.StreamIdleTimeout}
 	case p.IsClaudeSub():
 		cwd, _ := os.Getwd()
 		base, token, err := claudeint.Ensure(ctx, cwd)
@@ -53,7 +58,7 @@ func NewCompletionBackend(ctx context.Context, cfg *config.Root, p *config.Provi
 			logging.Log(logging.ERROR_LOG_LEVEL, "claude sidecar ensure failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
 			return nil, err
 		}
-		client := openai.NewClient(option.WithAPIKey(token), option.WithBaseURL(base), option.WithHTTPClient(httpClient))
+		client := openai.NewClient(option.WithAPIKey(token), option.WithBaseURL(base), option.WithHTTPClient(httpClient), option.WithMaxRetries(0))
 		inner = &OpenAIBackend{Client: client}
 	case p.EffectiveAPIProtocol() == config.APIProtocolAnthropic:
 		bearer, err := config.ResolveProviderBearer(ctx, cfg, p)
@@ -74,6 +79,10 @@ func NewCompletionBackend(ctx context.Context, cfg *config.Root, p *config.Provi
 	if transport, ok := httpClient.Transport.(interface{ PrepareRetry() }); ok {
 		rb.BeforeRetry = transport.PrepareRetry
 	}
+	rb.Recover = networkhealth.Default.Recover
+	rb.WaitOnline = networkhealth.Default.WaitOnline
+	// A streamed Cursor run can have side effects; replay only silent failures.
+	rb.KeepOutput = p.IsCursorSub()
 	if p.IsCursorAPI() && !p.IsCursorSub() {
 		cfgCopy := cfg
 		rb.SidecarRevive = func(ctx context.Context, err error) {
@@ -157,6 +166,7 @@ type cursorSubBackend struct {
 	cfg        *config.Root
 	provider   *config.Provider
 	httpClient *http.Client
+	idle       time.Duration
 	mu         sync.Mutex
 	pending    *cursorPendingTool
 	live       *cursorLive
@@ -212,7 +222,7 @@ func (b *cursorSubBackend) detached() *cursorSubBackend {
 	if b == nil {
 		return nil
 	}
-	return &cursorSubBackend{cfg: b.cfg, provider: b.provider, httpClient: b.httpClient}
+	return &cursorSubBackend{cfg: b.cfg, provider: b.provider, httpClient: b.httpClient, idle: b.idle}
 }
 
 func cursorSimpleEffort(req SimpleCompletionRequest) string {

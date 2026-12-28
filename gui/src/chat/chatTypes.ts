@@ -133,6 +133,7 @@ export type ChatMessage = {
   role: "assistant" | "user";
   reasoning?: string;
   reasoningStartedAt?: number;
+  retry?: ChatRetry;
   stats?: ChatStats;
   status?: "interrupted";
   thoughtFor?: number;
@@ -145,6 +146,8 @@ export type ChatMessage = {
   sendNow?: boolean;
   summary?: string;
 };
+
+export type ChatRetry = { attempt: number; maxAttempts: number; offline: boolean };
 
 export type RateLimitResumeSubagent = {
   subchatID: string;

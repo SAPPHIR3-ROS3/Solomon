@@ -1,12 +1,14 @@
-# Claude sidecar: blocked capability investigation
+<a id="claude-sidecar-blocked-capability-investigation"></a>
+
+# Claude sidecar
 
 ## Status
 
-Solomon starts this directory as a local OpenAI-compatible sidecar for the Claude Sub provider. Chat completion uses the official Agent SDK and the installed Claude CLI login. Like the Cursor sidecar, requests run concurrently and share no state: each conversation gets its own live SDK session (at most 8, closed after 30 idle minutes; a request that finds every session running or waiting on tool results waits up to two minutes for a slot, then fails with 503, and such sessions are never evicted to make room), and every request continues the session whose exact history it extends, so background title or subagent requests never disturb a chat waiting on tool results. History that no live session holds (a restarted sidecar, an edited or branched chat, a model switch) starts a new session with the transcript replayed as text in the first prompt, never through undocumented transcript records.
+Solomon starts this directory as a local OpenAI-compatible sidecar for the Claude Sub provider. Chat completion uses the official Agent SDK and the installed Claude CLI login. Like the Cursor sidecar, requests run concurrently and share no state: each conversation gets its own live SDK session (at most 8; idle sessions become eligible for removal after 30 minutes when another request arrives; a request that finds every session running or waiting on tool results waits up to two minutes for a slot, then reports a capacity error, and such sessions are never evicted to make room), and every request continues the session whose exact history it extends, so background title or subagent requests never disturb a chat waiting on tool results. History that no live session holds (a restarted sidecar, an edited or branched chat, a model switch) starts a new session with the transcript replayed as text in the first prompt, never through undocumented transcript records.
 
 ## Verified dependency
 
-Installed the approved `@anthropic-ai/claude-agent-sdk` at exactly `0.3.357`, with a local package-lock. npm installed its declared peer and optional transitive packages; no additional direct dependencies were added. The package reports Claude Code `2.1.357`. Its official Linux x64 bundled executable reports `2.1.357 (Claude Code)`. The SDK module imports successfully. No authenticated inference was performed.
+The only direct dependency is `@anthropic-ai/claude-agent-sdk` at exactly `0.3.357`, with a local package-lock. Its declared peer and optional packages are included in the lockfile. The package reports Claude Code `2.1.357`. Node.js 22.18 or newer is required by this sidecar. Capability tests check the installed version and public entrypoints without authenticated inference.
 
 ## Public-interface evidence
 
@@ -20,18 +22,22 @@ See `node_modules/@anthropic-ai/claude-agent-sdk/sdk.d.ts`:
 - `Options.tools: []`: disables built-in tools. `PreToolUse` exposes tool name, input and tool-use ID and supports permission denial. `createSdkMcpServer` supports SDK-hosted custom tools. These capabilities can intercept new calls, but do not resolve arbitrary history restoration.
 - `Query.close()` terminates the CLI and cleans up pending requests and MCP transports.
 
-An MCP handler could remain pending while Solomon approves and executes its tool, then return the real result to a live SDK session. That requires a separately designed stateful continuation protocol and exact session-prefix validation. It is not a general replacement for stateless OpenAI conversation replay, especially after a parent restart or history edit. This alternative was not implemented or validated.
+SDK-hosted MCP handlers remain pending while Solomon approves and executes its tools. The runner returns their calls as OpenAI tool calls, then resolves the handlers with the next request's tool results. Built-in CLI tools, skills and settings sources are disabled. History that cannot continue a live session is replayed as a prompt, not imported as SDK transcript records. Base64 PNG, JPEG, GIF and WebP images are preserved; images sent after tool results are folded into the last result.
 
 ## CLI and cleanup
 
-No existing `claude` executable was found on PATH during investigation. No existing installation or Claude settings were changed. The approved SDK installation supplied its official platform CLI under this directory's `node_modules`. It is an installed artifact, not automatically removed on SDK query completion. No global CLI installer was run and no CLI identity was spoofed.
+The Go parent prefers an existing `claude` executable on PATH or in common user installation directories. Otherwise it uses the SDK's official platform CLI under `node_modules`, including the musl package on musl Linux. It passes the selected path through `pathToClaudeCodeExecutable`. It does not install a global CLI or remove existing CLI installations or authentication directories.
 
-A future Go parent must install the locked package in a parent-owned temporary runtime directory, use any existing CLI via `pathToClaudeCodeExecutable` without modifying it, otherwise use the SDK's bundled CLI, terminate all queries before removing the owned temporary directory, and clean stale owned directories after crashes. It must never remove an existing CLI installation or user authentication directory. Cleanup management is not implemented here.
+Sources come from `SOLOMON_CLAUDE_SIDECAR_DIR`, a nearby repository checkout, or the embedded copy extracted to `~/.solomon/integrations/claude` (`SOLOMON_HOME` overrides the home). The parent runs locked `npm ci --no-audit --no-fund` when the package hash changes or the SDK is missing. This runtime cache persists across exits. Closing the parent's stdin pipe makes the sidecar close its SDK sessions and exit.
 
 ## Protocol and launch environment
 
-There is no launch command, launch environment contract, listening port, or implemented `/health`, `/v1/models`, or `/v1/chat/completions` protocol. Streaming, nonstreaming, token authentication, request limits, cancellation and tool-call delivery are therefore not claimed as implemented. Provider credentials must remain separate from any future localhost bearer token. No credentials were printed by this investigation.
+The Go parent launches `node --experimental-strip-types src/index.ts`. It sets `SOLOMON_CLAUDE_TOKEN`, `SOLOMON_CLAUDE_PORT=0`, `SOLOMON_CLAUDE_CWD` and `SOLOMON_CLAUDE_EXECUTABLE`. The server binds to `127.0.0.1`, chooses a free port and prints a JSON ready line containing `port` and `baseURL`. All routes require the separate localhost bearer token. The parent removes Anthropic API credentials and `CLAUDE_CODE_OAUTH_TOKEN` from the child environment so the CLI uses its own subscription login.
+
+Routes are `GET /health`, `GET /v1/models` (also `/models`), `GET /v1/usage`, and `POST /v1/chat/completions` (also `/chat/completions`). Completions support JSON and SSE, tool calls, usage, `reasoning_effort` and `max_completion_tokens`. Request bodies are limited to 64,000,000 bytes. Disconnecting an unfinished response cancels its request. SSE sends empty keepalive chunks every 10 seconds while waiting for SDK output; text arrives in whole assistant-message blocks, not token deltas.
+
+Rate limits return HTTP 429 and capacity errors return HTTP 503 before headers are sent; after streaming starts, errors are sent in the SSE body. Model discovery reports SDK model IDs and reasoning levels. Plan usage comes from the SDK's experimental usage API, not an inference request.
 
 ## Verification
 
-Run `npm ci` followed by `npm test` in this directory using Node 22.18 or newer with TypeScript stripping. Tests use only Node built-ins and the approved SDK. They check the installed SDK version, exported entrypoints and the documented history/safety contracts; they are not inference, HTTP or end-to-end Solomon-loop tests. `npm ci` installs the same approved dependency graph and may download the official platform CLI.
+Run `npm ci` followed by `npm test` in this directory using Node 22.18 or newer with TypeScript stripping. Tests cover dependency capabilities, history and image conversion, session admission and cancellation, HTTP authentication, JSON and SSE responses, limits, reasoning and usage. HTTP tests use fake runners; they are not authenticated inference or end-to-end Solomon-loop tests. `npm ci` installs the same approved dependency graph and may download the official platform CLI.
