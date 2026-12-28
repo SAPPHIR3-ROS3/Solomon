@@ -21,12 +21,14 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/database"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/lifecycle"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/project"
 	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/creack/pty"
+	"github.com/gofrs/flock"
 )
 
 // Real CLI, PTY, REPL commands, checksum verification, installation and detached
@@ -208,6 +210,15 @@ func init(){ if address:=os.Getenv("SOLOMON_UPGRADE_FIXTURE"); address!="" { bas
 
 				ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 				defer cancel()
+				updateLockPath := filepath.Join(appHome, "run", "update.lock")
+				if _, err := os.Stat(updateLockPath); err == nil {
+					updateLock := flock.New(updateLockPath)
+					defer updateLock.Close()
+					locked, err := updateLock.TryLockContext(ctx, 20*time.Millisecond)
+					if err != nil || !locked {
+						t.Errorf("wait for fixture update cleanup: %v", err)
+					}
+				}
 				state, err := serverruntime.LoadState()
 				if os.IsNotExist(err) {
 					if _, lockErr := os.Stat(filepath.Join(appHome, "run", "server", "daemon.lock")); lockErr == nil {
@@ -242,6 +253,9 @@ func init(){ if address:=os.Getenv("SOLOMON_UPGRADE_FIXTURE"); address!="" { bas
 					}
 				}
 				if err := serverruntime.WaitForShutdown(ctx); err != nil {
+					t.Error(err)
+				}
+				if err := lifecycle.WaitProcessExitForTest(ctx, state.PID, state.PIDIdentity); err != nil {
 					t.Error(err)
 				}
 			})
