@@ -17,6 +17,7 @@ import (
 )
 
 type Policy struct {
+	AllowedHosts      []string                   `json:"allowed_hosts,omitempty"`
 	AllowedDevices    map[string]map[string]bool `json:"allowed_devices,omitempty"`
 	OutboundInterface string                     `json:"outbound_interface,omitempty"`
 	Disabled          map[string]bool            `json:"disabled"`

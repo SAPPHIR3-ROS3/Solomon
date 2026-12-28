@@ -12,18 +12,20 @@ import (
 )
 
 const createWidgetDescription = "Create a widget shown to the user inside your reply from media files or from a page you write. For common pages prefer the dedicated tools, which need only data: createChart, createForm, createMockup, createCalculator, createExplainer and createComparison. Give either HTML or Items, plus an optional title. " +
-	"HTML is one self-contained page (or fragment) shown live in the chat, for interactive pieces that no dedicated tool covers, such as a small game, a custom editor or a dashboard. It runs isolated and without network: inline all CSS and JavaScript and embed images as data URIs. It starts from the app's dark theme with a transparent background and the CSS variables --color-canvas, --color-surface, --color-surface-raised, --color-border, --color-text, --color-text-muted, --color-accent, --color-accent-contrast, --color-danger and --color-success; a mockup with its own look must set its own background and colors. A widget should be visible all at once: aim for a page that fits the visible chat area (often 500 to 800px high), using columns, tabs or pages for long content. The frame grows to the full height of the content and never shows a scrollbar, so size the page in px rather than vh, make it work from 320px wide, and avoid inner areas that scroll. If the page has to be taller than that, say explicitly in your reply that it does not fit on the screen all at once and the user must scroll to see the rest; the app also marks it. The page has no margin, so add padding when the content should not touch the frame. From a click or other user action, the page can call solomon.reply(text) to put text in the message box, which the user reviews and sends; the page state is not saved. " +
+	"HTML is one self-contained page (or fragment) shown live in the chat, for interactive pieces that no dedicated tool covers, such as a small game, a custom editor or a dashboard. It runs isolated: inline all CSS and JavaScript and embed images as data URIs; iframes and link elements in the page are ignored. The only way out is solomon.fetch(url), for live data: a GET without credentials that returns a promise of a standard Response, also from a timer (at most 60 requests a minute and 5 MiB each). Declare every address in Network, as []WidgetEndpoint{URL, Intent}: URL without query (any query is allowed on it, and a final /* covers all paths below) and Intent telling the user why the page reads it. The user approves them with the web permissions of the chat; undeclared addresses, redirects to them, and local or private networks are refused, so handle the rejected promise. It starts from the app's dark theme with a transparent background and the CSS variables --color-canvas, --color-surface, --color-surface-raised, --color-border, --color-text, --color-text-muted, --color-accent, --color-accent-contrast, --color-danger and --color-success; a mockup with its own look must set its own background and colors. A widget should be visible all at once: aim for a page that fits the visible chat area (often 500 to 800px high), using columns, tabs or pages for long content. The frame grows to the full height of the content and never shows a scrollbar, so size the page in px rather than vh, make it work from 320px wide, and avoid inner areas that scroll. If the page has to be taller than that, say explicitly in your reply that it does not fit on the screen all at once and the user must scroll to see the rest; the app also marks it. The page has no margin, so add padding when the content should not touch the frame. From a click or other user action, the page can call solomon.reply(text) to put text in the message box, which the user reviews and sends; the page state is not saved. " +
 	"Items are file paths in display order, including the chat:// paths returned by generateImage, cropImage and generateVideo: images, shown as a gallery with a carousel, videos (MP4 or WebM), shown as players, or a single .html file. All items must be the same kind of media, otherwise the call fails. " +
-	"Contents are copied into the conversation, not into the project, and pinned by SHA-256, so the widget always shows exactly these contents; if a copy changes the widget becomes invalid and must be created again. Use exportMedia to save a widget as files. Nothing is shown until you write the returned embed block on its own lines in your reply, where you want it to appear: ```widget, then the ID, then ```. An ID can be shown again anywhere later in the same conversation, including delegated chats. WidgetRequest fields: Items []string, HTML, Title. Widget fields: ID, Type, Title, CreatedAt, Embed, Items []WidgetItem{Name, Path, MIME, Width, Height, SizeBytes, SHA256}."
+	"The intent of the call is saved with the widget and shown to the user, so say what the widget is for. Contents are copied into the conversation, not into the project, and pinned by SHA-256, so the widget always shows exactly these contents; if a copy changes the widget becomes invalid and must be created again. Use exportMedia to save a widget as files. Nothing is shown until you write the returned embed block on its own lines in your reply, where you want it to appear: ```widget, then the ID, then ```. An ID can be shown again anywhere later in the same conversation, including delegated chats. WidgetRequest fields: Items []string, HTML, Title, Network []WidgetEndpoint{URL, Intent}. Widget fields: ID, Type, Title, Intent, Network, CreatedAt, Embed, Items []WidgetItem{Name, Path, MIME, Width, Height, SizeBytes, SHA256}."
 
 const listWidgetsDescription = "List the widgets of this conversation, oldest first, with their embed block and whether their files are still intact. Show one again by writing its embed block in your reply; an invalid widget must be created again. Widgets fields: Widgets []Widget{ID, Type, Title, CreatedAt, Embed, Valid, Error, Items}, Count."
 
 var errNoSavedChat = errors.New("widgets and generated media need a saved chat")
 
 type createWidgetArgs struct {
-	Items []string `json:"items"`
-	HTML  string   `json:"html"`
-	Title string   `json:"title"`
+	Items   []string           `json:"items"`
+	HTML    string             `json:"html"`
+	Title   string             `json:"title"`
+	Intent  string             `json:"intent"`
+	Network []widgets.Endpoint `json:"network"`
 }
 
 type widgetItemResult struct {
@@ -40,6 +42,8 @@ type widgetResult struct {
 	ID        string             `json:"id"`
 	Type      string             `json:"type"`
 	Title     string             `json:"title,omitempty"`
+	Intent    string             `json:"intent,omitempty"`
+	Network   []widgets.Endpoint `json:"network,omitempty"`
 	CreatedAt time.Time          `json:"created_at"`
 	Embed     string             `json:"embed"`
 	Valid     *bool              `json:"valid,omitempty"`
@@ -72,6 +76,8 @@ func createdWidget(env *Env, widget widgets.Widget) map[string]any {
 		"id":         result.ID,
 		"type":       result.Type,
 		"title":      result.Title,
+		"intent":     result.Intent,
+		"network":    result.Network,
 		"created_at": result.CreatedAt,
 		"embed":      result.Embed,
 		"items":      result.Items,
@@ -80,8 +86,9 @@ func createdWidget(env *Env, widget widgets.Widget) map[string]any {
 }
 
 func createWidget(env *Env, projectHex, chatID string, args createWidgetArgs) (widgets.Widget, error) {
+	details := widgets.Details{Title: args.Title, Intent: args.Intent, Network: args.Network}
 	if args.HTML != "" {
-		return widgets.CreatePage(projectHex, chatID, args.Title, args.HTML, time.Now())
+		return widgets.CreatePage(projectHex, chatID, details, args.HTML, time.Now())
 	}
 	sources := make([]string, 0, len(args.Items))
 	for _, item := range args.Items {
@@ -94,7 +101,7 @@ func createWidget(env *Env, projectHex, chatID string, args createWidgetArgs) (w
 		}
 		sources = append(sources, path)
 	}
-	return widgets.Create(projectHex, chatID, args.Title, sources, time.Now())
+	return widgets.Create(projectHex, chatID, details, sources, time.Now())
 }
 
 func execListWidgets(_ context.Context, env *Env, _ json.RawMessage) (any, error) {
@@ -135,7 +142,7 @@ func widgetChat(env *Env) (string, string, error) {
 }
 
 func widgetToResult(env *Env, widget widgets.Widget) widgetResult {
-	result := widgetResult{ID: widget.ID, Type: widget.Type, Title: widget.Title, CreatedAt: widget.CreatedAt, Embed: widgets.Embed(widget.ID), Items: make([]widgetItemResult, 0, len(widget.Items))}
+	result := widgetResult{ID: widget.ID, Type: widget.Type, Title: widget.Title, Intent: widget.Intent, Network: widget.Network, CreatedAt: widget.CreatedAt, Embed: widgets.Embed(widget.ID), Items: make([]widgetItemResult, 0, len(widget.Items))}
 	for _, item := range widget.Items {
 		path := ""
 		if item.Source != "" {

@@ -26,6 +26,16 @@ function styleResearchReport(html: string) {
   return /<\/body>/i.test(styled) ? styled.replace(/<\/body>/i, `${REPORT_SCROLL_FADE_MARKUP}</body>`) : `${styled}${REPORT_SCROLL_FADE_MARKUP}`;
 }
 
+function prepareReportLinks(frame: HTMLIFrameElement) {
+  frame.contentDocument?.querySelectorAll<HTMLAnchorElement>('a[href^="#"]').forEach(link => {
+    link.href = `about:srcdoc${link.getAttribute("href")}`;
+  });
+  frame.contentDocument?.querySelectorAll<HTMLAnchorElement>('a[href^="http"]').forEach(link => {
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+  });
+}
+
 export function ResearchReportView({ bottomInset = 0, project, research }: ResearchReportViewProps) {
   const [report, setReport] = useState("");
   const [error, setError] = useState("");
@@ -44,7 +54,7 @@ export function ResearchReportView({ bottomInset = 0, project, research }: Resea
     <section aria-label={`Deep research: ${research.title}`} className="research-report-view" style={{ bottom: Math.max(0, bottomInset) }}>
       {error ? <p className="research-report-message" role="status">{error}</p> : null}
       {!error && !report ? <p className="research-report-message">Loading deep research…</p> : null}
-      {report ? <iframe className="research-report-frame" sandbox="allow-popups allow-popups-to-escape-sandbox allow-same-origin" srcDoc={styleResearchReport(report)} title={research.title} /> : null}
+      {report ? <iframe className="research-report-frame" onLoad={event => prepareReportLinks(event.currentTarget)} sandbox="allow-popups allow-popups-to-escape-sandbox allow-same-origin" srcDoc={styleResearchReport(report)} title={research.title} /> : null}
     </section>
   );
 }

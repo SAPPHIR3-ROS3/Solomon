@@ -60,7 +60,7 @@ func TestCreateWidgetToolAcceptsInlineHTMLOrOnePage(t *testing.T) {
 
 func TestTerminalPointsToHTMLWidgetFile(t *testing.T) {
 	setSolomonHome(t, t.TempDir())
-	widget, err := widgets.CreatePage(widgetTestProject, "chat-1", "Mockup", widgetTestPage, time.Now())
+	widget, err := widgets.CreatePage(widgetTestProject, "chat-1", widgets.Details{Title: "Mockup", Intent: "Show a sample"}, widgetTestPage, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestServerSandboxesHTMLWidgetPages(t *testing.T) {
 		ID string `json:"id"`
 	}
 	decodeServerTestJSON(t, postJSONForServerTest(t, server.URL+"/__solomon/projects/"+created.Project.ID+"/chats", map[string]string{}), &chat)
-	widget, err := widgets.CreatePage(created.Project.ID, chat.ID, "", widgetTestPage, time.Now())
+	widget, err := widgets.CreatePage(created.Project.ID, chat.ID, widgets.Details{Title: "", Intent: "Show a sample"}, widgetTestPage, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -34,11 +34,11 @@ func TestWidgetIDIsHashOfWidgetWithZeroBytesOnCollision(t *testing.T) {
 	source := writeWidgetTestImage(t, t.TempDir(), "fox.png")
 	now := time.Date(2026, 12, 17, 15, 42, 0, 0, time.UTC)
 
-	first, err := widgets.Create(widgetTestProject, "chat-1", "Foxes", []string{source}, now)
+	first, err := widgets.Create(widgetTestProject, "chat-1", widgets.Details{Title: "Foxes", Intent: "Show a sample"}, []string{source}, now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	content, err := json.Marshal(widgets.Widget{Type: first.Type, Title: first.Title, CreatedAt: first.CreatedAt, Items: first.Items})
+	content, err := json.Marshal(widgets.Widget{Type: first.Type, Title: first.Title, Intent: first.Intent, CreatedAt: first.CreatedAt, Items: first.Items})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestWidgetIDIsHashOfWidgetWithZeroBytesOnCollision(t *testing.T) {
 	if first.ID != hex.EncodeToString(sum[:])[:widgets.IDLength] || first.Type != widgets.TypeGallery {
 		t.Fatalf("unexpected widget %+v", first)
 	}
-	second, err := widgets.Create(widgetTestProject, "chat-1", "Foxes", []string{source}, now)
+	second, err := widgets.Create(widgetTestProject, "chat-1", widgets.Details{Title: "Foxes", Intent: "Show a sample"}, []string{source}, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestWidgetIDIsHashOfWidgetWithZeroBytesOnCollision(t *testing.T) {
 func TestWidgetBecomesInvalidWhenStoredFileChanges(t *testing.T) {
 	setSolomonHome(t, t.TempDir())
 	source := writeWidgetTestImage(t, t.TempDir(), "fox.png")
-	widget, err := widgets.Create(widgetTestProject, "chat-1", "", []string{source}, time.Now())
+	widget, err := widgets.Create(widgetTestProject, "chat-1", widgets.Details{Title: "", Intent: "Show a sample"}, []string{source}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,27 +92,27 @@ func TestWidgetRejectsNonImagesAndFollowsChatLifecycle(t *testing.T) {
 	if err := os.WriteFile(text, []byte("hello"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := widgets.Create(widgetTestProject, "chat-1", "", []string{text}, time.Now()); err == nil || !strings.Contains(err.Error(), "not an image, video, audio or 3D") {
+	if _, err := widgets.Create(widgetTestProject, "chat-1", widgets.Details{Title: "", Intent: "Show a sample"}, []string{text}, time.Now()); err == nil || !strings.Contains(err.Error(), "not an image, video, audio or 3D") {
 		t.Fatalf("expected non-media items to be rejected, got %v", err)
 	}
 	clip := filepath.Join(dir, "clip.mp4")
 	if err := os.WriteFile(clip, []byte("not really a video"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := widgets.Create(widgetTestProject, "chat-1", "", []string{writeWidgetTestImage(t, dir, "a.png"), clip}, time.Now()); err == nil || !strings.Contains(err.Error(), "same kind of media") {
+	if _, err := widgets.Create(widgetTestProject, "chat-1", widgets.Details{Title: "", Intent: "Show a sample"}, []string{writeWidgetTestImage(t, dir, "a.png"), clip}, time.Now()); err == nil || !strings.Contains(err.Error(), "same kind of media") {
 		t.Fatalf("expected mixed media to be rejected, got %v", err)
 	}
-	if _, err := widgets.Create(widgetTestProject, "chat-1", "", []string{clip, clip}, time.Now()); err != nil {
+	if _, err := widgets.Create(widgetTestProject, "chat-1", widgets.Details{Title: "", Intent: "Show a sample"}, []string{clip, clip}, time.Now()); err != nil {
 		t.Fatalf("expected a video widget, got %v", err)
 	}
 	song := filepath.Join(dir, "song.mp3")
 	if err := os.WriteFile(song, []byte("not really a song"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := widgets.Create(widgetTestProject, "chat-1", "", []string{song}, time.Now()); err == nil || !strings.Contains(err.Error(), "audio widgets are not supported yet") {
+	if _, err := widgets.Create(widgetTestProject, "chat-1", widgets.Details{Title: "", Intent: "Show a sample"}, []string{song}, time.Now()); err == nil || !strings.Contains(err.Error(), "audio widgets are not supported yet") {
 		t.Fatalf("expected audio widgets to be unsupported, got %v", err)
 	}
-	widget, err := widgets.Create(widgetTestProject, "newchat-1", "", []string{writeWidgetTestImage(t, dir, "fox.png")}, time.Now())
+	widget, err := widgets.Create(widgetTestProject, "newchat-1", widgets.Details{Title: "", Intent: "Show a sample"}, []string{writeWidgetTestImage(t, dir, "fox.png")}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +173,7 @@ func TestServerServesVerifiedWidgets(t *testing.T) {
 		ID string `json:"id"`
 	}
 	decodeServerTestJSON(t, chatResponse, &chat)
-	widget, err := widgets.Create(created.Project.ID, chat.ID, "Fox", []string{writeWidgetTestImage(t, t.TempDir(), "fox.png")}, time.Now())
+	widget, err := widgets.Create(created.Project.ID, chat.ID, widgets.Details{Title: "Fox", Intent: "Show a sample"}, []string{writeWidgetTestImage(t, t.TempDir(), "fox.png")}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -231,7 +231,7 @@ func TestWidgetRejectsNonMediaBeforeMixedKinds(t *testing.T) {
 	if err := os.WriteFile(text, []byte("hello"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_, err := widgets.Create(widgetTestProject, "chat-1", "", []string{writeWidgetTestImage(t, dir, "fox.png"), text}, time.Now())
+	_, err := widgets.Create(widgetTestProject, "chat-1", widgets.Details{Title: "", Intent: "Show a sample"}, []string{writeWidgetTestImage(t, dir, "fox.png"), text}, time.Now())
 	if err == nil || !strings.Contains(err.Error(), "notes.txt is text/plain") {
 		t.Fatalf("expected the non-media file to be named, got %v", err)
 	}

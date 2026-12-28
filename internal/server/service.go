@@ -264,6 +264,8 @@ func Run(ctx context.Context, options Options) error {
 		w.Header().Set("Cache-Control", "no-store")
 		writeJSON(w, http.StatusOK, agentpermissions.Active())
 	})
+	mux.HandleFunc("GET "+allowedHostsPath, handleAllowedHosts)
+	mux.HandleFunc("PATCH "+allowedHostsPath, handleAllowedHosts)
 	mux.HandleFunc("GET /__solomon/device-links", HandleDeviceLinks)
 	mux.HandleFunc("PATCH /__solomon/device-links", HandleDeviceLinks)
 	mux.HandleFunc("/__solomon/programming-languages", handleProgrammingLanguages)
@@ -288,7 +290,7 @@ func Run(ctx context.Context, options Options) error {
 	})
 	mux.Handle("/", frontend)
 	httpServer.Handler = requestDiagnostics(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !allowNetworkRequest(w, r) || !allowDeviceRequest(w, r) {
+		if !allowNetworkRequest(w, r) || !allowDeviceRequest(w, r) || !allowRequestOrigin(w, r) {
 			return
 		}
 		if r.URL.Path == "/health" || r.URL.Path == "/__solomon" || strings.HasPrefix(r.URL.Path, "/__solomon/") {

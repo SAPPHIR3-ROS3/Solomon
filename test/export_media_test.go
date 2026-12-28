@@ -99,7 +99,7 @@ func TestExportMediaFollowsFileAccess(t *testing.T) {
 func TestExportMediaSavesWidgets(t *testing.T) {
 	env := exportTestEnv(t)
 	now := time.Now()
-	page, err := widgets.CreatePage(widgetTestProject, "chat-1", "Login Mockup", "<h1>Hi</h1>", now)
+	page, err := widgets.CreatePage(widgetTestProject, "chat-1", widgets.Details{Title: "Login Mockup", Intent: "Show a sample"}, "<h1>Hi</h1>", now)
 	if err != nil {
 		t.Fatal(err)
 	}

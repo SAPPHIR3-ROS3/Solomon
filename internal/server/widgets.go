@@ -21,17 +21,20 @@ type apiWidgetItem struct {
 }
 
 type apiWidget struct {
-	ID        string          `json:"id"`
-	Type      string          `json:"type"`
-	Title     string          `json:"title,omitempty"`
-	CreatedAt time.Time       `json:"createdAt"`
-	Valid     bool            `json:"valid"`
-	Error     string          `json:"error,omitempty"`
-	Items     []apiWidgetItem `json:"items"`
+	ID        string             `json:"id"`
+	Type      string             `json:"type"`
+	Title     string             `json:"title,omitempty"`
+	Intent    string             `json:"intent,omitempty"`
+	Network   []widgets.Endpoint `json:"network,omitempty"`
+	CreatedAt time.Time          `json:"createdAt"`
+	Valid     bool               `json:"valid"`
+	Error     string             `json:"error,omitempty"`
+	Items     []apiWidgetItem    `json:"items"`
 }
 
 func (a *chatAPI) handleChatWidgetRoute(w http.ResponseWriter, r *http.Request, projectID, chatID string, parts []string) {
-	if r.Method != http.MethodGet || len(parts) < 1 || len(parts) > 2 || !widgets.ValidID(parts[0]) {
+	isFetch := r.Method == http.MethodPost && len(parts) == 2 && parts[1] == "fetch"
+	if (r.Method != http.MethodGet && !isFetch) || len(parts) < 1 || len(parts) > 2 || !widgets.ValidID(parts[0]) {
 		writeAPIError(w, http.StatusNotFound, widgets.ErrNotFound)
 		return
 	}
@@ -43,6 +46,10 @@ func (a *chatAPI) handleChatWidgetRoute(w http.ResponseWriter, r *http.Request, 
 			status = http.StatusNotFound
 		}
 		writeAPIError(w, status, err)
+		return
+	}
+	if isFetch {
+		a.handleWidgetFetch(w, r, projectID, chatID, widget)
 		return
 	}
 	if len(parts) == 1 {
@@ -69,7 +76,7 @@ func (a *chatAPI) handleChatWidgetRoute(w http.ResponseWriter, r *http.Request, 
 }
 
 func widgetForAPI(projectID, root, chatID string, widget widgets.Widget) apiWidget {
-	out := apiWidget{ID: widget.ID, Type: widget.Type, Title: widget.Title, CreatedAt: widget.CreatedAt, Valid: true, Items: make([]apiWidgetItem, 0, len(widget.Items))}
+	out := apiWidget{ID: widget.ID, Type: widget.Type, Title: widget.Title, Intent: widget.Intent, Network: widget.Network, CreatedAt: widget.CreatedAt, Valid: true, Items: make([]apiWidgetItem, 0, len(widget.Items))}
 	if err := widgets.Verify(projectID, root, widget); err != nil {
 		out.Valid = false
 		out.Error = err.Error()

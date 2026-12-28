@@ -29,7 +29,7 @@ func streamThroughWidgetWriter(t *testing.T, scope terminalmedia.WidgetScope, te
 
 func TestWidgetWriterReplacesWidgetBlocksOnly(t *testing.T) {
 	setSolomonHome(t, t.TempDir())
-	widget, err := widgets.Create(widgetTestProject, "chat-1", "Foxes", []string{writeWidgetTestImage(t, t.TempDir(), "fox.png")}, time.Now())
+	widget, err := widgets.Create(widgetTestProject, "chat-1", widgets.Details{Title: "Foxes", Intent: "Show a sample"}, []string{writeWidgetTestImage(t, t.TempDir(), "fox.png")}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,13 +1,17 @@
+import { GUARD, GUARD_POLICY, withoutEscapes } from "./guard";
+
 export type PageMessage =
   | { type: "height"; value: number }
   | { type: "reply"; value: string }
   | { type: "open"; value: string }
   | { type: "overflow"; value: boolean }
   | { type: "fluid" }
+  | { type: "fetch"; id: number; url: string }
   | { type: "escape" };
 
 const MIN_PAGE_HEIGHT = 40;
 const MAX_REPLY_LENGTH = 4000;
+const MAX_URL_LENGTH = 8192;
 
 const POLICY = [
   "default-src 'none'",
@@ -18,6 +22,7 @@ const POLICY = [
   "media-src data: blob:",
   "form-action 'none'",
   "base-uri 'none'",
+  ...GUARD_POLICY,
 ].join("; ");
 
 const TOKENS = ["canvas", "surface", "surface-raised", "border", "text", "text-muted", "accent", "accent-contrast", "danger", "success"];
@@ -32,8 +37,16 @@ const SCROLLBARS = [
   ":root::-webkit-scrollbar,:root body::-webkit-scrollbar{display:none!important}",
 ].join("");
 
-const BRIDGE = `(() => {
-  const post = (type, value) => parent.postMessage({ solomonWidget: type, value }, "*");
+const bridge = (key: string) => `(() => {
+  "use strict";
+  const key = ${JSON.stringify(key)};
+  const host = parent;
+  const activation = navigator.userActivation;
+  const isActive = activation && Object.getOwnPropertyDescriptor(Object.getPrototypeOf(activation), "isActive").get;
+  const apply = Reflect.apply;
+  document.currentScript.remove();
+  const post = (type, value) => host.postMessage({ solomonWidget: type, value }, "*");
+  const act = (type, value) => { if (!isActive || apply(isActive, activation, [])) host.postMessage({ solomonWidget: type, value, key }, "*"); };
   const root = document.documentElement;
   let floor = 0;
   let last = 0;
@@ -76,7 +89,7 @@ const BRIDGE = `(() => {
   addEventListener("resize", measure);
   let fluid = false;
   addEventListener("message", event => {
-    if (event.source !== parent || typeof event.data?.solomonExpanded !== "boolean") return;
+    if (event.source !== host || typeof event.data?.solomonExpanded !== "boolean") return;
     const expanded = event.data.solomonExpanded;
     if (expanded) fluid = paused;
     paused = true;
@@ -89,27 +102,53 @@ const BRIDGE = `(() => {
     event.preventDefault();
     const href = anchor.getAttribute("href");
     if (href.startsWith("#")) document.getElementById(href.slice(1))?.scrollIntoView({ block: "nearest" });
-    else post("open", href);
+    else act("open", href);
   });
   addEventListener("submit", event => event.preventDefault());
   addEventListener("keydown", event => { if (event.key === "Escape" && !event.defaultPrevented) post("escape"); });
-  Object.defineProperty(window, "solomon", { value: Object.freeze({ reply: text => post("reply", String(text)) }) });
+  const requests = new Map();
+  let count = 0;
+  addEventListener("message", event => {
+    if (event.source !== host || event.data?.solomonWidget !== "fetched") return;
+    event.stopImmediatePropagation();
+    const { id, error, status, contentType, body } = event.data;
+    const request = requests.get(id);
+    if (!request) return;
+    requests.delete(id);
+    if (error) request.reject(new TypeError(error));
+    else request.resolve(new Response([204, 205, 304].includes(status) ? null : body, { status, headers: contentType ? { "Content-Type": contentType } : {} }));
+  });
+  const load = url => new Promise((resolve, reject) => {
+    count += 1;
+    requests.set(count, { resolve, reject });
+    post("fetch", { id: count, url: String(url) });
+  });
+  Object.defineProperty(window, "solomon", { value: Object.freeze({ reply: text => act("reply", String(text)), fetch: load }) });
 })();`;
 
-export function widgetDocument(page: string, token: (name: string) => string): string {
-  const variables = TOKENS.map(name => [`--color-${name}`, token(`--color-${name}`).trim()]).filter(([, value]) => value).map(([name, value]) => `${name}:${value}`).join(";");
-  const style = `:root{color-scheme:dark;${variables}}body{margin:0;background:transparent;color:var(--color-text,#e8e5df);font:14px/1.5 Geist,system-ui,sans-serif}${SCROLLBARS}`;
-  return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${POLICY}"><meta name="viewport" content="width=device-width"><base target="_blank"><style>${style}</style><script>${BRIDGE}</script>${page}`;
+export function widgetKey(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export function pageMessage(data: unknown): PageMessage | null {
+export function widgetDocument(page: string, token: (name: string) => string, key: string): string {
+  const variables = TOKENS.map(name => [`--color-${name}`, token(`--color-${name}`).trim()]).filter(([, value]) => value).map(([name, value]) => `${name}:${value}`).join(";");
+  const style = `:root{color-scheme:dark;${variables}}body{margin:0;background:transparent;color:var(--color-text,#e8e5df);font:14px/1.5 Geist,system-ui,sans-serif}${SCROLLBARS}`;
+  return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${POLICY}"><meta http-equiv="x-dns-prefetch-control" content="off"><meta name="viewport" content="width=device-width"><base target="_blank"><style>${style}</style><script>${GUARD}</script><script>${bridge(key)}</script>${withoutEscapes(page)}`;
+}
+
+export function pageMessage(data: unknown, key: string): PageMessage | null {
   if (!data || typeof data !== "object") return null;
-  const { solomonWidget: type, value } = data as Record<string, unknown>;
+  const { solomonWidget: type, value, key: sentKey } = data as Record<string, unknown>;
   if (type === "escape" || type === "fluid") return { type };
   if (type === "overflow" && typeof value === "boolean") return { type, value };
   if (type === "height" && typeof value === "number" && Number.isFinite(value)) {
     return { type, value: Math.max(MIN_PAGE_HEIGHT, Math.ceil(value)) };
   }
+  if (type === "fetch" && value && typeof value === "object") {
+    const { id, url } = value as Record<string, unknown>;
+    return typeof id === "number" && typeof url === "string" && url.length <= MAX_URL_LENGTH ? { type, id, url } : null;
+  }
+  if (sentKey !== key) return null;
   if (type === "reply" && typeof value === "string" && value.trim()) return { type, value: value.trim().slice(0, MAX_REPLY_LENGTH) };
   if (type === "open" && typeof value === "string" && /^(?:https?:\/\/|mailto:)/i.test(value)) return { type, value };
   return null;

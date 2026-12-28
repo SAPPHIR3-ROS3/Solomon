@@ -17,7 +17,10 @@ import (
 const deviceLinksPath = "/__solomon/device-links"
 
 func RunAccess(ctx context.Context, out io.Writer, args []string) error {
-	const usage = "Usage: access [<interface> <ipv4> <on|off>]"
+	const usage = "Usage: access [<interface> <ipv4> <on|off>] | access host [<name> <on|off>]"
+	if len(args) > 0 && args[0] == "host" {
+		return runHostAccess(ctx, out, args[1:])
+	}
 	switch {
 	case len(args) == 1 && (args[0] == "--help" || args[0] == "-h"):
 		_, err := fmt.Fprintln(out, usage)

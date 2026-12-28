@@ -40,7 +40,7 @@ export function WidgetBlock({ id, isStreaming = false }: { id: string; isStreami
     <section aria-label={widget.title ?? `Widget ${id}`} className={`chat-widget is-${widget.type}`}>
       <header className="chat-widget-header">
         {isVideo ? <VideoIcon /> : <GalleryIcon />}
-        {widget.title ? <b>{widget.title}</b> : null}
+        {widget.title ? <b title={widget.intent}>{widget.title}</b> : null}
         <span className={widget.title ? "chat-widget-detail" : undefined}>{count} {count === 1 ? noun : `${noun}s`}</span>
         {widget.createdAt ? <span className="chat-widget-detail">{formatCreated(widget.createdAt)}</span> : null}
       </header>

@@ -2,10 +2,16 @@ package sdk
 
 import "encoding/json"
 
+type WidgetEndpoint struct {
+	URL    string `json:"url"`
+	Intent string `json:"intent"`
+}
+
 type WidgetRequest struct {
-	Items []string `json:"items"`
-	HTML  string   `json:"html,omitempty"`
-	Title string   `json:"title,omitempty"`
+	Items   []string         `json:"items"`
+	HTML    string           `json:"html,omitempty"`
+	Title   string           `json:"title,omitempty"`
+	Network []WidgetEndpoint `json:"network,omitempty"`
 }
 
 type WidgetItem struct {
@@ -19,14 +25,16 @@ type WidgetItem struct {
 }
 
 type Widget struct {
-	ID        string       `json:"id"`
-	Type      string       `json:"type"`
-	Title     string       `json:"title,omitempty"`
-	CreatedAt string       `json:"created_at"`
-	Embed     string       `json:"embed"`
-	Valid     bool         `json:"valid"`
-	Error     string       `json:"error,omitempty"`
-	Items     []WidgetItem `json:"items"`
+	ID        string           `json:"id"`
+	Type      string           `json:"type"`
+	Title     string           `json:"title,omitempty"`
+	Intent    string           `json:"intent,omitempty"`
+	Network   []WidgetEndpoint `json:"network,omitempty"`
+	CreatedAt string           `json:"created_at"`
+	Embed     string           `json:"embed"`
+	Valid     bool             `json:"valid"`
+	Error     string           `json:"error,omitempty"`
+	Items     []WidgetItem     `json:"items"`
 }
 
 type Widgets struct {
@@ -36,7 +44,7 @@ type Widgets struct {
 
 func CreateWidget(req WidgetRequest, intent string) (Widget, error) {
 	var result Widget
-	raw, err := callTool("createWidget", map[string]any{"items": req.Items, "html": req.HTML, "title": req.Title, "intent": intent})
+	raw, err := callTool("createWidget", map[string]any{"items": req.Items, "html": req.HTML, "title": req.Title, "network": req.Network, "intent": intent})
 	if err == nil {
 		err = json.Unmarshal(raw, &result)
 		result.Valid = err == nil

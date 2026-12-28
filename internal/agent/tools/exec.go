@@ -212,12 +212,12 @@ func dispatchInternal(ctx context.Context, env *Env, mode string, inv tooling.In
 		return execExtractPDFImages(ctx, env, inv.Args)
 	case "searchInPDF":
 		return execSearchInPDF(ctx, env, inv.Args)
+	case "readBigMedia":
+		return execReadBigMedia(ctx, env, inv.Args)
 	case "readVideo":
 		return execReadVideo(ctx, env, inv.Args)
 	case "transcribeVideo":
 		return execTranscribeVideo(ctx, env, inv.Args)
-	case "readBigMedia":
-		return execReadBigMedia(ctx, env, inv.Args)
 	case "generateImage":
 		return execGenerateImage(ctx, env, inv.Args)
 	case "generateVideo":

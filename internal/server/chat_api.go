@@ -32,6 +32,7 @@ type chatAPI struct {
 	browsers             *cloak.Sessions
 	webAccess            webaccess.Broker
 	webApprovalToken     string
+	widgetTraffic        widgetTraffic
 	clients              localClients
 }
 

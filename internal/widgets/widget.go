@@ -39,11 +39,13 @@ type Item struct {
 }
 
 type Widget struct {
-	ID        string    `json:"id,omitempty"`
-	Type      string    `json:"type"`
-	Title     string    `json:"title,omitempty"`
-	CreatedAt time.Time `json:"createdAt"`
-	Items     []Item    `json:"items"`
+	ID        string     `json:"id,omitempty"`
+	Type      string     `json:"type"`
+	Title     string     `json:"title,omitempty"`
+	Intent    string     `json:"intent,omitempty"`
+	Network   []Endpoint `json:"network,omitempty"`
+	CreatedAt time.Time  `json:"createdAt"`
+	Items     []Item     `json:"items"`
 }
 
 // Embed is the fenced block the agent writes in a reply to show the widget.
@@ -61,7 +63,7 @@ func ValidID(raw string) bool {
 }
 
 // Create copies the files into the chat's widget folder and records a new widget.
-func Create(projectHex, chatID, title string, sources []string, now time.Time) (Widget, error) {
+func Create(projectHex, chatID string, details Details, sources []string, now time.Time) (Widget, error) {
 	if len(sources) == 0 {
 		return Widget{}, errors.New("at least one item is required")
 	}
@@ -80,27 +82,34 @@ func Create(projectHex, chatID, title string, sources []string, now time.Time) (
 		}
 		items[i], contents[i] = item, data
 	}
-	return record(projectHex, chatID, title, items, contents, now)
+	return record(projectHex, chatID, details, items, contents, now)
 }
 
 // CreatePage records a widget showing an HTML page given as text.
-func CreatePage(projectHex, chatID, title, html string, now time.Time) (Widget, error) {
+func CreatePage(projectHex, chatID string, details Details, html string, now time.Time) (Widget, error) {
 	if strings.TrimSpace(html) == "" {
 		return Widget{}, errors.New("the HTML page is empty")
 	}
 	data := []byte(html)
-	return record(projectHex, chatID, title, []Item{newItem("page.html", "", data)}, [][]byte{data}, now)
+	return record(projectHex, chatID, details, []Item{newItem("page.html", "", data)}, [][]byte{data}, now)
 }
 
-func record(projectHex, chatID, title string, items []Item, contents [][]byte, now time.Time) (Widget, error) {
+func record(projectHex, chatID string, details Details, items []Item, contents [][]byte, now time.Time) (Widget, error) {
+	details, err := details.clean()
+	if err != nil {
+		return Widget{}, err
+	}
 	dir, err := Dir(projectHex, chatID)
 	if err != nil {
 		return Widget{}, err
 	}
-	widget := Widget{Title: strings.TrimSpace(title), CreatedAt: now.UTC().Truncate(time.Second), Items: items}
+	widget := Widget{Title: details.Title, Intent: details.Intent, Network: details.Network, CreatedAt: now.UTC().Truncate(time.Second), Items: items}
 	widget.Type, err = typeOf(widget.Items)
 	if err != nil {
 		return Widget{}, err
+	}
+	if len(widget.Network) > 0 && widget.Type != TypeHTML {
+		return Widget{}, errors.New("only HTML widgets can declare network endpoints")
 	}
 	err = withLock(dir, func() error {
 		index, err := readIndex(dir)

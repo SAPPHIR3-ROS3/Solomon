@@ -4,10 +4,14 @@ import type { WidgetScope } from "./scope";
 
 export type WidgetItem = { name: string; mime: string; width?: number; height?: number; url: string };
 
+export type WidgetEndpoint = { url: string; intent: string };
+
 export type Widget = {
   id: string;
   type: string;
   title?: string;
+  intent?: string;
+  network: WidgetEndpoint[];
   createdAt: number;
   valid: boolean;
   error?: string;
@@ -51,14 +55,31 @@ export async function loadWidgetPage(url: string): Promise<string> {
   return response.text();
 }
 
+export type WidgetFetchResult = { status: number; contentType: string; body: ArrayBuffer } | { error: string; denied?: string };
+
+export async function fetchForWidget(pageURL: string, url: string, signal: AbortSignal): Promise<WidgetFetchResult> {
+  const response = await chatRequest("Unable to reach the network for a widget", pageURL.replace(/\/0$/, "/fetch"), {
+    body: JSON.stringify({ url }),
+    headers: { "Content-Type": "application/json" },
+    method: "POST",
+    signal,
+  });
+  const result = await response.json() as { status?: number; type?: string; body?: string; error?: string; denied?: string };
+  if (!result.status) return { error: result.error || `HTTP ${response.status}`, denied: result.denied };
+  return { status: result.status, contentType: result.type ?? "", body: Uint8Array.from(atob(result.body ?? ""), char => char.charCodeAt(0)).buffer };
+}
+
 export function widgetFromPayload(payload: unknown, origin: string): Widget {
   const record = payload && typeof payload === "object" ? payload as Record<string, unknown> : {};
   const items = Array.isArray(record.items) ? record.items : [];
+  const network = Array.isArray(record.network) ? record.network as Partial<WidgetEndpoint>[] : [];
   const created = Date.parse(String(record.createdAt ?? ""));
   return {
     id: String(record.id ?? ""),
     type: String(record.type ?? ""),
     title: typeof record.title === "string" && record.title ? record.title : undefined,
+    intent: typeof record.intent === "string" && record.intent ? record.intent : undefined,
+    network: network.map(endpoint => ({ url: String(endpoint.url ?? ""), intent: String(endpoint.intent ?? "") })),
     createdAt: Number.isFinite(created) ? created : 0,
     valid: record.valid === true,
     error: typeof record.error === "string" && record.error ? record.error : undefined,

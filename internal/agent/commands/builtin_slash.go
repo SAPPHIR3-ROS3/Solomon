@@ -149,7 +149,7 @@ func getSlashBuiltins() []slashBuiltin {
 		}},
 		{[]string{"worktrees"}, "/worktrees", "show or set the global or project worktree directory", nil, slashWorktrees},
 		{[]string{"agent-permissions"}, "/agent-permissions", "show or change Files, Web and Usage defaults, maximums, approved links and isolation backend", nil, func(d Deps, parts []string) error { return RunAgentPermissions(d.Out, parts[1:]) }},
-		{[]string{"access"}, "/access", "list devices or set access with /access <interface> <ipv4> <on|off>", nil, func(d Deps, parts []string) error { return RunAccess(d.Ctx, d.Out, parts[1:]) }},
+		{[]string{"access"}, "/access", "list devices or set access with /access <interface> <ipv4> <on|off>, or proxy names with /access host <name> <on|off>", nil, func(d Deps, parts []string) error { return RunAccess(d.Ctx, d.Out, parts[1:]) }},
 		{[]string{"mcp"}, "/mcp", "list MCP servers from config (URLs redacted)", nil, func(d Deps, parts []string) error { return SlashMCP(d) }},
 		{[]string{"integrations"}, "/integrations", "Cursor API sidecar URL, health, and install path", nil, func(d Deps, parts []string) error { return SlashIntegrations(d) }},
 		{[]string{"testweb"}, "/testweb", "test web search config; OK or NOT OK then duckduckgo fallback", nil, func(d Deps, parts []string) error { return TestWeb(d) }},

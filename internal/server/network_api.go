@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"fmt"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkpolicy"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/guest"
 	"net"
@@ -84,6 +85,11 @@ func allowNetworkRequest(w http.ResponseWriter, r *http.Request) bool {
 	p, err := networkpolicy.Read()
 	if err != nil || !p.AllowedHostname(r.Host) {
 		http.Error(w, "Solomon access via this MagicDNS name is disabled", http.StatusForbidden)
+		return false
+	}
+	if !p.KnownHostname(r.Host) {
+		name := requestHostname(r.Host)
+		http.Error(w, fmt.Sprintf("Solomon does not know the host name %q. To allow it, run on this computer: solomon access host %s on", name, name), http.StatusForbidden)
 		return false
 	}
 	return true

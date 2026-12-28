@@ -60,7 +60,7 @@ func TestNetworkRequestSelection(t *testing.T) {
 			}
 		}
 	}
-	r := httptest.NewRequest("GET", "/", nil)
+	r := httptest.NewRequest("GET", "http://localhost/", nil)
 	r = r.WithContext(context.WithValue(r.Context(), http.LocalAddrContextKey, &net.TCPAddr{IP: net.ParseIP("127.0.0.1")}))
 	if !server.AllowNetworkRequest(httptest.NewRecorder(), r) {
 		t.Fatal("local access blocked")
