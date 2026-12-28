@@ -22,13 +22,14 @@ import (
 // Export and import need the master password, enforced by solomonh.
 
 func registerVaultAPI(mux *http.ServeMux) {
-	mux.HandleFunc("GET /__solomon/vault", handleVaultStatus)
-	mux.HandleFunc("POST /__solomon/vault/unlock", handleVaultUnlock)
-	mux.HandleFunc("POST /__solomon/vault/lock", handleVaultLock)
-	mux.HandleFunc("DELETE /__solomon/vault/keys", handleVaultDelete)
-	mux.HandleFunc("POST /__solomon/vault/password", handleVaultPassword)
-	mux.HandleFunc("POST /__solomon/vault/export", handleVaultExport)
-	mux.HandleFunc("POST /__solomon/vault/import", handleVaultImport)
+	mux.HandleFunc("GET /__solomon/vault", throughKeeper(vaultRequestAllowed, handleVaultStatus))
+	mux.HandleFunc("POST /__solomon/vault/repair", handleVaultRepair)
+	mux.HandleFunc("POST /__solomon/vault/unlock", throughKeeper(vaultRequestAllowed, handleVaultUnlock))
+	mux.HandleFunc("POST /__solomon/vault/lock", throughKeeper(vaultRequestAllowed, handleVaultLock))
+	mux.HandleFunc("DELETE /__solomon/vault/keys", throughKeeper(vaultRequestAllowed, handleVaultDelete))
+	mux.HandleFunc("POST /__solomon/vault/password", throughKeeper(vaultRequestAllowed, handleVaultPassword))
+	mux.HandleFunc("POST /__solomon/vault/export", throughKeeper(vaultRequestAllowed, handleVaultExport))
+	mux.HandleFunc("POST /__solomon/vault/import", throughKeeper(vaultRequestAllowed, handleVaultImport))
 }
 
 // VaultStatus is the GET /__solomon/vault response.

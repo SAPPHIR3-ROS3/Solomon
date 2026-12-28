@@ -101,12 +101,19 @@ func resolveSubscriptionOAuthBearer(ctx context.Context, root *Root, provider *P
 		updateSubscriptionSnapshot(root, provider, kind, OAuthTokenSet{AccessToken: working.OAuthAccessToken, RefreshToken: working.OAuthRefreshToken, ExpiresAt: parseSubscriptionExpiry(&working), AccountID: working.OAuthAccountID})
 		return provider.OAuthAccessToken, nil
 	}
+	if bearer, ok := relayBearer(&working); ok {
+		return bearer, nil
+	}
 	if strings.TrimSpace(working.OAuthRefreshToken) == "" {
-		return "", fmt.Errorf("%s: missing OAuth tokens; run /connect", provider.Name)
+		return "", missingSignIn(provider)
 	}
 	rotationKey := kind + "\x00" + working.OAuthRefreshToken
 	tokens, pending := pendingSubscriptionRotations[rotationKey]
 	if !pending {
+		// A renewed token that cannot be saved ends the sign-in.
+		if err := vaultUsable(ctx); err != nil {
+			return "", fmt.Errorf("%s: %w", provider.Name, vaultUnavailable(err))
+		}
 		var err error
 		tokens, err = refresh(ctx, working.OAuthRefreshToken)
 		if err != nil {

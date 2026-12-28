@@ -99,6 +99,32 @@ func TestShellReportsDeniedWebRequests(t *testing.T) {
 	}
 }
 
+func TestMissingSignInNamesTheVaultProblem(t *testing.T) {
+	setSolomonHome(t, t.TempDir())
+	for _, provider := range []*config.Provider{
+		{Name: config.ProviderNameChatGPTSub, AuthKind: config.AuthKindOAuthChatGPT},
+		{Name: config.ProviderNameClaudeSub, AuthKind: config.AuthKindOAuthClaude},
+		{Name: config.ProviderNameCursorSub, AuthKind: config.AuthKindOAuthCursor},
+	} {
+		t.Run(provider.Name, func(t *testing.T) {
+			for _, check := range []struct {
+				problem error
+				want    string
+			}{
+				{nil, "no sign-in is saved"},
+				{errors.New("vault service not running"), "cannot read the vault, where your sign-in may be saved (vault service not running)"},
+			} {
+				config.SetVaultProblem(check.problem)
+				t.Cleanup(func() { config.SetVaultProblem(nil) })
+				_, err := config.ResolveProviderBearer(t.Context(), &config.Root{}, provider)
+				if err == nil || !strings.HasPrefix(err.Error(), provider.Name+": ") || !strings.Contains(err.Error(), check.want) {
+					t.Fatalf("error = %v, want %q", err, check.want)
+				}
+			}
+		})
+	}
+}
+
 func TestMissingAPIKeyNamesTheProvider(t *testing.T) {
 	setSolomonHome(t, t.TempDir())
 	provider := &config.Provider{Name: "OpenRouter", BaseURL: "https://openrouter.ai/api/v1"}

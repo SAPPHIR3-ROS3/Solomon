@@ -1,6 +1,9 @@
 package config
 
-import "sync/atomic"
+import (
+	"fmt"
+	"sync/atomic"
+)
 
 // lastSecretError holds a secretFailure: why the last load found no secrets.
 var lastSecretError atomic.Value
@@ -34,4 +37,11 @@ func vaultProblem() string {
 		return ""
 	}
 	return err.Error()
+}
+
+func missingSignIn(p *Provider) error {
+	if reason := vaultProblem(); reason != "" {
+		return fmt.Errorf("%s: Solomon cannot read the vault, where your sign-in may be saved (%s)", p.Name, reason)
+	}
+	return fmt.Errorf("%s: no sign-in is saved; sign in from Settings > Models or with /connect", p.Name)
 }

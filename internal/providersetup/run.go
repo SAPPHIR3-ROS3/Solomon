@@ -15,6 +15,12 @@ import (
 )
 
 func RunProviderSetupByKind(ctx context.Context, pio config.PromptIO, cfg *config.Root, existing *config.Root, kind int, opts config.ProviderSetupOpts) (*config.ProviderSetupResult, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := config.EnsureVault(ctx); err != nil {
+		return nil, err
+	}
 	if kind == config.ProviderKindCursorAPI {
 		return setupCursorAPI(ctx, pio, cfg, existing, opts)
 	}

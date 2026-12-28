@@ -2,7 +2,6 @@ package config
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -101,7 +100,10 @@ func resolveCursorSessionBearer(ctx context.Context, r *Root, p *Provider) (stri
 	seed := cursorRefreshSeed(p)
 	if seed == "" {
 		logging.Log(logging.ERROR_LOG_LEVEL, "Cursor OAuth refresh token missing", logging.LogOptions{Params: map[string]any{"provider": p.Name}})
-		return "", errors.New("Sign in to Cursor to continue.")
+		return "", missingSignIn(p)
+	}
+	if err := vaultUsable(ctx); err != nil {
+		return "", fmt.Errorf("%s: %w", p.Name, vaultUnavailable(err))
 	}
 	tokens, err := cursorauth.Refresh(ctx, seed)
 	if err != nil {

@@ -2,6 +2,7 @@ package vault
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -113,6 +114,17 @@ func (c *Client) Launch(ctx context.Context, launch Launch) (int, error) {
 	}()
 	response, err := c.do(ctx, Request{Op: OpLaunch, Launch: &launch}, files...)
 	return response.PID, err
+}
+
+// ServiceReady reports whether the vault service answers.
+func ServiceReady(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	// To a process that is no daemon the service answers with a refusal.
+	if _, err := Default().Status(ctx); err != nil && !errors.Is(err, ErrDenied) {
+		return err
+	}
+	return nil
 }
 
 func (c *Client) do(ctx context.Context, request Request, files ...*os.File) (Response, error) {

@@ -27,6 +27,7 @@ import (
 	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sourcebuild"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault/keeper"
 )
 
 const handoffCommand = "__handoff"
@@ -255,6 +256,14 @@ func (p plan) prepare(ctx context.Context, out io.Writer) error {
 	fmt.Fprintln(out, "\nPreparing Cursor integration dependencies...")
 	if err := run("go", "run", "scripts/cursor_bundler.go", "prepare-install", p.CursorStage); err != nil {
 		return fmt.Errorf("prepare Cursor dependencies: %w", err)
+	}
+	fmt.Fprintln(out, "\nPreparing the signed release that opens the vault for this build...")
+	home, err := paths.SolomonHome()
+	if err == nil {
+		err = keeper.Prepare(ctx, home, out)
+	}
+	if err != nil {
+		fmt.Fprintf(out, "Vault not prepared: %v\n", err)
 	}
 	return nil
 }

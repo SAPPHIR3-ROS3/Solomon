@@ -95,12 +95,15 @@ export function VaultSetting() {
     <div className="settings-model-row settings-dev-header">
       <div className="settings-model-row-copy">
         <div className="settings-dev-heading"><strong>Vault</strong><span className={`settings-dev-state${ready && !status?.locked ? " is-live" : ""}`}>{state}</span></div>
-        <small>{problem ? "Secrets are kept by solomonh, encrypted; it does not answer now." : "Secrets kept by solomonh, encrypted and readable only by the Solomon daemon. Values are never shown here."}</small>
+        <small>{problem ? "New keys and sign-ins need the vault: Solomon never writes them to its settings file." : "Secrets kept by solomonh, encrypted and readable only by the Solomon daemon. Values are never shown here."}</small>
         {problem ? <small className="settings-dev-error">{problem}</small> : null}
         {notice ? <small aria-live="polite">{notice}</small> : null}
         {error ? <small className="settings-dev-error" role="alert">{error}</small> : null}
       </div>
     </div>
+    {status && !ready ? <div className="settings-vault-actions">
+      <button className="settings-dev-apply" disabled={busy} onClick={() => void run(async () => { await vaultRequest("/repair", "POST"); return "Vault available."; })} type="button">{busy ? "Repairing…" : "Repair vault"}</button>
+    </div> : null}
     {ready ? <div className="settings-vault-actions">
       {status.locked
         ? <button className="settings-dev-apply" disabled={busy} onClick={() => open("unlock")} type="button">Unlock</button>

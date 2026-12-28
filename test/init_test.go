@@ -55,6 +55,13 @@ func TestMain(m *testing.M) {
 	if len(os.Args) >= 2 && os.Args[1] == "web-ssh" {
 		os.Exit(tunnel.RunSSH(os.Args[2:]))
 	}
+	if len(os.Args) >= 2 && os.Args[1] == vaultKeeperChild {
+		if err := runVaultKeeperChild(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) >= 2 && os.Args[1] == "sandbox-worker" {
 		sandboxworker.Main()
 		return

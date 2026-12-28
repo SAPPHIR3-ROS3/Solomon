@@ -150,6 +150,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/docs/` | Embedded docs corpus, BM25 retrieval for `docsRetrieval` and `/docs` | [Supporting packages](supporting-packages.md) |
 | `internal/bm25/` | BM25, BM25F and BM25+ ranking shared by docs, skill search and tool output compression | [Supporting packages](supporting-packages.md) |
 | `internal/versionkey/` | Numeric version keys extracted from model and release names | [Supporting packages](supporting-packages.md) |
+| `internal/vault/keeper/` | Starts a signed release that opens the vault for a daemon solomonh refuses | [Vault](vault.md#vault-keeper) |
 | `internal/vault/proxyca/` | Persistent proxy CA: per-user root and short-lived intermediates, Windows `LocalMachine\Root` store | [Vault](vault.md) |
 | `internal/vault/` | Solomon client and protocol for the solomonh secrets vault, daemon cache, placeholders | [Vault](vault.md) |
 | `internal/vault/vaultfile/` | Encrypted `secrets.vault` format, master password, export and import | [Vault](vault.md) |
@@ -386,6 +387,7 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/updater/` | Integration |
 | `internal/usage/` | Feature |
 | `internal/vault/` | Feature |
+| `internal/vault/keeper/` | Feature |
 | `internal/vault/proxyca/` | Feature |
 | `internal/vault/vaultfile/` | Feature |
 | `internal/versionkey/` | Feature |

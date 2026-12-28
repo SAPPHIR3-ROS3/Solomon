@@ -139,6 +139,9 @@ func candidate(ctx context.Context, dir, tag string) error {
 			return err
 		}
 	}
+	if err := vault.checkDevelopment(ctx, tag); err != nil {
+		return err
+	}
 	tag, err = updater.LatestNightlyTag(ctx)
 	if errors.Is(err, updater.ErrNoNightly) {
 		return nil
@@ -162,9 +165,12 @@ func nightly(ctx context.Context, tag string) error {
 	if err := serviceReady(installed); err != nil {
 		return err
 	}
-	vault := &vaultCheck{key: rand.Text(), seen: make(chan string, 1)}
+	vault := &vaultCheck{tag: tag, provider: smokeProvider, key: rand.Text(), seen: make(chan string, 1)}
 	defer vault.close()
-	return vault.checkNightly(ctx, tag)
+	if err := vault.checkNightly(ctx, tag); err != nil {
+		return err
+	}
+	return vault.checkDevelopment(ctx, tag)
 }
 
 // readCandidate verifies the manifest in dir and returns its newest helper for

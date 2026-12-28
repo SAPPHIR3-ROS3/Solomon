@@ -31,8 +31,8 @@ import (
 )
 
 const (
-	provider   = "HelperSmoke"
-	vaultRoute = "/__solomon/vault/relay"
+	smokeProvider = "HelperSmoke"
+	vaultRoute    = "/__solomon/vault/relay"
 	// Helpers up to this release served only the Solomon of the current
 	// release.
 	lastCurrentOnly = "v2026.1215.0"
@@ -42,16 +42,17 @@ const (
 // must leave config.toml, reach only its provider, stay closed to other
 // processes, and survive every change of helper.
 type vaultCheck struct {
-	solomon string // empty: this Solomon has no vault
-	tag     string
-	key     string
-	seeded  bool
-	server  net.Listener
-	seen    chan string
+	solomon  string // empty: this Solomon has no vault
+	tag      string
+	provider string
+	key      string
+	seeded   bool
+	server   net.Listener
+	seen     chan string
 }
 
 func newVaultCheck(ctx context.Context, tag string, manifest []byte) (*vaultCheck, error) {
-	check := &vaultCheck{tag: tag, key: rand.Text(), seen: make(chan string, 1)}
+	check := &vaultCheck{tag: tag, provider: smokeProvider, key: rand.Text(), seen: make(chan string, 1)}
 	path := os.Getenv("SOLOMON_BIN")
 	if path == "" {
 		var err error
@@ -183,7 +184,7 @@ func (v *vaultCheck) check(ctx context.Context) error {
 		}
 		v.seeded = true
 	}
-	name := config.ProviderSecretKey(provider, "api_key")
+	name := config.ProviderSecretKey(v.provider, "api_key")
 	// The restarted service may need a moment.
 	var status string
 	var err error
@@ -225,7 +226,7 @@ func (v *vaultCheck) seed(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(file, "\n[providers.%s]\nbase_url = 'http://%s/v1/'\napi_key = '%s'\napi_protocol = 'openai'\nauth_kind = 'api_key'\n", provider, v.server.Addr(), v.key)
+	_, err = fmt.Fprintf(file, "\n[providers.%s]\nbase_url = 'http://%s/v1/'\napi_key = '%s'\napi_protocol = 'openai'\nauth_kind = 'api_key'\n", v.provider, v.server.Addr(), v.key)
 	if err := errors.Join(err, file.Close()); err != nil {
 		return err
 	}

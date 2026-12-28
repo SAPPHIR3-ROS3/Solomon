@@ -84,13 +84,17 @@ func EnsureCursorSidecarThroughDaemon(ctx context.Context, cwd string, internalT
 }
 
 func daemonJSON(ctx context.Context, method, path string, body, out any) error {
-	return relayError(daemon.JSON(ctx, method, path, body, out))
+	base, err := secretsBase(ctx)
+	if err != nil {
+		return err
+	}
+	return relayError(daemon.JSONAt(ctx, base, method, path, body, out))
 }
 
 // RelaySecretRequest sends req, which carries vault placeholders, through the
 // daemon. Install it as networkhttp.SecretRelay outside the daemon.
 func RelaySecretRequest(req *http.Request) (*http.Response, error) {
-	base, err := daemon.Base(req.Context())
+	base, err := secretsBase(req.Context())
 	if err != nil {
 		closeBody(req)
 		return nil, fmt.Errorf("this request needs a secret from the vault: %w", err)

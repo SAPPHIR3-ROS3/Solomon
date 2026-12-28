@@ -18,12 +18,17 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault/keeper"
 )
 
 func Run(args []string) error {
 	if len(args) == 0 {
 		usage()
 		return fmt.Errorf("missing server subcommand")
+	}
+	if len(args) == 1 && args[0] == keeper.Command {
+		logging.LogInit(logging.INFO_LOG_LEVEL)
+		return serverruntime.RunVaultKeeper(context.Background())
 	}
 	// Server commands bypass the main CLI logging setup. Persist startup
 	// notifications so the daemon and GUI can read them after this process exits.

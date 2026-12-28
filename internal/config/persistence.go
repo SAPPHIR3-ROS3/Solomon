@@ -168,13 +168,20 @@ func saveUnlocked(r *Root) error {
 		return err
 	}
 
-	stored := storeSecrets(r)
+	allowed, err := storeSecrets(r)
+	if err != nil {
+		return err
+	}
+	if keepingVault() {
+		rememberExpiries(r)
+		return nil
+	}
 	file := rootToFile(r)
 	previous, known := storedModelDefaults(cfgPath)
 	if known {
 		keepStoredModelDefaults(r, file, previous)
 	}
-	removeFileSecrets(file, stored)
+	limitFileSecrets(file, allowed)
 	buf, err := to.Marshal(file)
 	if err != nil {
 		logging.Log(logging.ERROR_LOG_LEVEL, "config marshal failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
@@ -196,8 +203,7 @@ func saveUnlocked(r *Root) error {
 		logCurrentChange(previous.Current, file.Current)
 	}
 
-	if !stored && r != nil {
-		// config.toml now lists what the vault lacks; the next load moves it.
+	if r != nil && !vaultRequired() {
 		r.secretSnapshot, r.secretsInFile = nil, snapshotSecrets(r)
 	}
 	r.currentSnapshot = r.Current

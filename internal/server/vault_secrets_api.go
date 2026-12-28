@@ -49,12 +49,13 @@ func EnableVaultSecrets(ctx context.Context) {
 		if refused != "" {
 			err = errors.New(refused)
 		}
-		config.SetVaultProblem(err)
-		logging.Diagnostic("vault unavailable; secrets stay in config.toml", map[string]any{"reason": err.Error(), "parent_pid": os.Getppid()})
+		logging.Diagnostic("vault closed to this daemon; using a signed release as keeper", map[string]any{"reason": err.Error(), "parent_pid": os.Getppid()})
+		useVaultKeeper(ctx)
 		return
 	}
 	secretStore = vault.NewStore(client)
 	config.SetSecretBackend(secretStore)
+	config.RecoverVault = recoverVault
 	logging.Diagnostic("vault connected", nil)
 	go alignMCPSecrets(context.WithoutCancel(ctx), "")
 }
@@ -66,23 +67,27 @@ func invalidateSecrets() {
 }
 
 func registerVaultSecretsAPI(mux *http.ServeMux) {
-	mux.HandleFunc("GET /__solomon/vault/secrets", handleSecretList)
-	mux.HandleFunc("POST /__solomon/vault/secrets", handleSecretApply)
-	mux.HandleFunc("POST /__solomon/vault/relay", handleSecretRelay)
-	mux.HandleFunc("POST /__solomon/vault/cursor-sidecar", handleCursorSidecar)
-	mux.HandleFunc("POST /__solomon/vault/mcp-stdio", handleMCPStdioSecrets)
-	mux.HandleFunc("POST /__solomon/vault/mcp-align", handleMCPAlign)
+	mux.HandleFunc("GET /__solomon/vault/secrets", throughKeeper(secretRequestAllowed, handleSecretList))
+	mux.HandleFunc("POST /__solomon/vault/secrets", throughKeeper(secretRequestAllowed, handleSecretApply))
+	mux.HandleFunc("POST /__solomon/vault/relay", throughKeeper(secretRequestAllowed, handleSecretRelay))
+	mux.HandleFunc("POST /__solomon/vault/cursor-sidecar", throughKeeper(secretRequestAllowed, handleCursorSidecar))
+	mux.HandleFunc("POST /__solomon/vault/mcp-stdio", throughKeeper(secretRequestAllowed, handleMCPStdioSecrets))
+	mux.HandleFunc("POST /__solomon/vault/mcp-align", throughKeeper(secretRequestAllowed, handleMCPAlign))
 }
 
-// secretRouteAllowed is vaultRequestAllowed for Solomon processes only:
+// secretRequestAllowed is vaultRequestAllowed for Solomon processes only:
 // browsers always send Origin on these requests, Solomon never does.
-func secretRouteAllowed(w http.ResponseWriter, r *http.Request) bool {
+func secretRequestAllowed(w http.ResponseWriter, r *http.Request) bool {
 	if r.Header.Get("Origin") != "" {
 		w.Header().Set("Cache-Control", "no-store")
 		writeAPIError(w, http.StatusForbidden, fmt.Errorf("secrets are only available to Solomon processes"))
 		return false
 	}
-	if !vaultRequestAllowed(w, r) {
+	return vaultRequestAllowed(w, r)
+}
+
+func secretRouteAllowed(w http.ResponseWriter, r *http.Request) bool {
+	if !secretRequestAllowed(w, r) {
 		return false
 	}
 	if secretStore == nil {

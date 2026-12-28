@@ -1,13 +1,13 @@
 package test
 
 import (
+	"context"
 	"errors"
 	"os"
 	"strings"
 	"testing"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
 )
 
 const pendingConfig = `[providers.sub]
@@ -19,7 +19,7 @@ func pendingSetup(t *testing.T) (string, string, *memorySecrets) {
 	t.Helper()
 	path := writeConfig(t, pendingConfig)
 	key := config.ProviderSecretKey("sub", config.SecretOAuthRefresh)
-	backend := &memorySecrets{entries: map[string]string{key: "old"}}
+	backend := &memorySecrets{entries: map[string]string{key: "earlier"}}
 	useSecrets(t, backend)
 	return path, key, backend
 }
@@ -50,9 +50,7 @@ func assertNoPending(t *testing.T, path string, secrets ...string) {
 	}
 }
 
-// A token renewed while the vault refuses writes must win over the older one
-// in the vault once it is back.
-func TestSecretChangedWhileVaultIsAwayWins(t *testing.T) {
+func TestSecretIsRefusedWhileVaultIsAway(t *testing.T) {
 	for _, loadedWithVault := range []bool{true, false} {
 		path, key, backend := pendingSetup(t)
 		if !loadedWithVault {
@@ -60,49 +58,65 @@ func TestSecretChangedWhileVaultIsAwayWins(t *testing.T) {
 		}
 		root := mustLoad(t)
 		backend.fail = errors.New("denied")
-		config.ProviderByName(root, "sub").OAuthRefreshToken = "renewed"
+		root.ResponseLanguage = "it"
 		mustSave(t, root)
-		if got := config.ProviderByName(mustLoad(t), "sub").OAuthRefreshToken; got != "renewed" {
-			t.Fatalf("while away: %q", got)
+		assertNoPending(t, path, "earlier")
+		config.ProviderByName(root, "sub").OAuthRefreshToken = "renewed"
+		if err := config.Save(root); err == nil || !strings.Contains(err.Error(), "only in its vault") {
+			t.Fatalf("save error = %v", err)
 		}
+		assertNoPending(t, path, "renewed", "earlier")
 
 		backend.fail = nil
-		if got := config.ProviderByName(mustLoad(t), "sub").OAuthRefreshToken; got != "renewed" || backend.entries[key] != "renewed" {
-			t.Fatalf("after return: %q, vault %q", got, backend.entries[key])
+		mustSave(t, root)
+		if backend.entries[key] != "renewed" {
+			t.Fatalf("vault = %q", backend.entries[key])
 		}
 		assertNoPending(t, path, "renewed")
-
-		// root is now stale: a later renewal elsewhere must survive its save.
-		backend.entries[key] = "later"
-		mustSave(t, root)
-		if backend.entries[key] != "later" {
-			t.Fatalf("stale root overwrote the vault with %q", backend.entries[key])
-		}
-		assertNoPending(t, path, "renewed", "later")
 	}
 }
 
-// Another root saved after the vault returns must not drop the pending token.
-func TestPendingSecretSurvivesSaveOfAnotherRoot(t *testing.T) {
+func TestSecretLeftByAnEarlierVersionMovesToTheVault(t *testing.T) {
 	path, key, backend := pendingSetup(t)
-	other := mustLoad(t)
-	renewing := mustLoad(t)
+	pending := "pending_vault_secrets = [\"" + key + "\"]\n" + pendingConfig + "oauth_refresh_token = \"renewed\"\n"
+	if err := os.WriteFile(path, []byte(pending), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	backend.fail = errors.New("denied")
-	config.ProviderByName(renewing, "sub").OAuthRefreshToken = "renewed"
-	mustSave(t, renewing)
-
-	other.ResponseLanguage = "it"
-	mustSave(t, other)
-	data, _ := os.ReadFile(path)
-	if !strings.Contains(string(data), "renewed") {
-		t.Fatalf("pending token lost while the vault was away:\n%s", data)
+	root := mustLoad(t)
+	root.ResponseLanguage = "it"
+	mustSave(t, root)
+	if data, _ := os.ReadFile(path); !strings.Contains(string(data), "renewed") {
+		t.Fatalf("the only copy of the token was lost:\n%s", data)
 	}
 	backend.fail = nil
-	mustSave(t, other)
-	if backend.entries[key] != "renewed" {
-		t.Fatalf("vault = %q", backend.entries[key])
+	if got := config.ProviderByName(mustLoad(t), "sub").OAuthRefreshToken; got != "renewed" || backend.entries[key] != "renewed" {
+		t.Fatalf("after return: %q, vault %q", got, backend.entries[key])
 	}
 	assertNoPending(t, path, "renewed")
+}
+
+func TestTokenIsNotRenewedWhileVaultIsAway(t *testing.T) {
+	_, _, backend := pendingSetup(t)
+	root := mustLoad(t)
+	backend.fail = errors.New("denied")
+	_, err := config.ResolveProviderBearer(t.Context(), root, config.ProviderByName(root, "sub"))
+	if err == nil || !strings.Contains(err.Error(), "denied") {
+		t.Fatalf("error = %v", err)
+	}
+}
+
+func TestEnsureVaultRecoversBeforeASignIn(t *testing.T) {
+	_, _, backend := pendingSetup(t)
+	backend.fail = errors.New("stopped")
+	t.Cleanup(func() { config.RecoverVault = nil })
+	if err := config.EnsureVault(t.Context()); err == nil || !strings.Contains(err.Error(), "stopped") {
+		t.Fatalf("error = %v", err)
+	}
+	config.RecoverVault = func(context.Context) error { backend.fail = nil; return nil }
+	if err := config.EnsureVault(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestProviderRemovedWhileVaultIsAway(t *testing.T) {
@@ -119,23 +133,6 @@ func TestProviderRemovedWhileVaultIsAway(t *testing.T) {
 	assertNoPending(t, path)
 }
 
-func TestSecretChangedWithoutVaultAccessWins(t *testing.T) {
-	if !vault.Installed() {
-		t.Skip("solomonh is not installed with the vault service")
-	}
-	path, key, backend := pendingSetup(t)
-	config.SetSecretBackend(nil)
-	root := mustLoad(t)
-	config.ProviderByName(root, "sub").OAuthRefreshToken = "renewed"
-	mustSave(t, root)
-	config.SetSecretBackend(backend)
-	mustLoad(t)
-	if backend.entries[key] != "renewed" {
-		t.Fatalf("vault = %q", backend.entries[key])
-	}
-	assertNoPending(t, path, "renewed")
-}
-
 func TestPendingListCannotNameReservedKeys(t *testing.T) {
 	path := writeConfig(t, "pending_vault_secrets = [\"proxy_ca.key\"]\n"+pendingConfig)
 	backend := &memorySecrets{entries: map[string]string{"proxy_ca.key": "k"}}
@@ -145,4 +142,21 @@ func TestPendingListCannotNameReservedKeys(t *testing.T) {
 		t.Fatal("a config.toml entry changed a reserved key")
 	}
 	assertNoPending(t, path)
+}
+
+func TestUnknownPendingNameDoesNotKeepSecretsInTheFile(t *testing.T) {
+	path := writeConfig(t, "pending_vault_secrets = [\"provider.not a key.api_key\"]\n"+pendingConfig+"oauth_refresh_token = \"newer\"\n")
+	key := config.ProviderSecretKey("sub", config.SecretOAuthRefresh)
+	backend := &memorySecrets{entries: map[string]string{}}
+	useSecrets(t, backend)
+	mustLoad(t)
+	assertNoPending(t, path, "newer")
+	if len(backend.entries) == 0 || backend.entries[key] != "newer" {
+		t.Fatalf("vault holds %d entries", len(backend.entries))
+	}
+	for name := range backend.entries {
+		if strings.Contains(name, "not a key") {
+			t.Fatalf("the vault was sent %q", name)
+		}
+	}
 }

@@ -161,7 +161,7 @@ When the calendar year advances, create a new major module path (e.g. `.../Solom
 
 **Actions → Release → Run workflow** creates tag `vYYYY.MDD.N`, GitHub release assets, and a GitHub release. The release starts as a prerelease, which no client follows:
 
-1. `candidate_smoke` installs the real assets on Linux, Windows and macOS, by tag: the install command, the desktop, `go install`, and the signed helper (see [Helper revisions](#helper-revisions)).
+1. `candidate_smoke` installs the real assets on Linux, Windows and macOS, by tag: the install command, the desktop, `go install`, and the signed helper (see [Helper revisions](#helper-revisions)). It also builds a development Solomon from the tag and checks that it stores and uses keys in the vault through the release (see [Vault keeper](../architecture/vault.md#vault-keeper)); `nightly_smoke` does the same.
 2. `promote` makes it the latest release only when every platform passed.
 3. `post_release_smoke` upgrades earlier versions, which can only reach the latest release.
 4. `rollback` withdraws the release and restores the previous one when any of these steps fails. It records the number in `refs/withdrawn/<tag>`, and the next release takes the following one: Go keeps the contents of a version forever, so a reused number would install the withdrawn code. `candidate_smoke` also checks that the assets report the version of the release and that its source is the one Go recorded.

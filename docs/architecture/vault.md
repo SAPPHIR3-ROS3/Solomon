@@ -5,7 +5,7 @@ Status: implemented on Windows, Linux and macOS: vault, daemon launch through `s
 ## Phase 1 implementation notes
 
 - The vault runs inside the existing `SolomonWFP` service process on `\\.\pipe\solomon-vault`; no second service to install. The client checks that the pipe server is that service.
-- `solomon server start` asks `solomonh` to launch the daemon (`launch` request, impersonation level). If the helper refuses or is missing (development builds, helper not installed), the daemon starts directly without vault access and the reason goes to the daemon log.
+- `solomon server start` asks `solomonh` to launch the daemon (`launch` request, impersonation level). If the helper refuses or is missing (development builds, helper not installed), the daemon starts directly and uses a [keeper](#vault-keeper); the reason goes to the daemon log.
 - The launched daemon gets `SOLOMON_BINARY` set to the user's installed binary, so updates and restarts keep targeting it rather than the protected copy.
 - An unreadable vault is renamed `secrets.vault.unreadable-<time>` (with its key file) before a new one is created, so damage never silently deletes data. Set-aside files older than 30 days are removed the next time the service loads that vault. A key rotation stages `key.next` first.
 - `solomonh` records the daemons it started in `daemon\.daemons.json` (admin-only writable: PID, creation time, user, copy). After a restart or reinstall it takes back those still running, if PID, creation time, program path and user all match; a release helper ignores daemons started by the unsigned test helper.
@@ -24,7 +24,7 @@ Status: implemented on Windows, Linux and macOS: vault, daemon launch through `s
 ## Phase 3 implementation notes (secrets)
 
 - Vault keys: `provider.<name>.api_key`, `provider.<name>.oauth_access`, `provider.<name>.oauth_refresh`, `provider.<name>.oauth_account`, `web_search.api_key`. Characters a key cannot hold become `_` plus a short hash of the real name (`provider.Cursor_API-<hash>.api_key`).
-- `config.Load` fills the secret fields from the backend (`internal/config/secrets.go`). The vault wins; a value only in `config.toml` is copied to the vault, then `config.toml` is rewritten without it and old `config.toml.*.bak` backups lose their secret lines. `config.Save` sends changed and removed secrets to the backend and writes `config.toml` without them. If the backend is unavailable, values stay in `config.toml` (nothing is lost) and move at the next load. Keys that changed meanwhile are listed in `pending_vault_secrets`: for those `config.toml` is newer (a renewed OAuth token, a removed provider) and wins once; for every other key the vault wins, so a stale root never overwrites it.
+- `config.Load` fills the secret fields from the backend (`internal/config/secrets.go`). The vault wins; a value only in `config.toml` is copied to the vault, then `config.toml` is rewritten without it and old `config.toml.*.bak` backups lose their secret lines. `config.Save` sends changed and removed secrets to the backend and writes `config.toml` without them. `config.toml` never receives a new secret: while the backend is unavailable `config.Save` refuses it, OAuth tokens are not renewed, and connecting a provider first tries to repair the vault (`config.EnsureVault`). Secrets an earlier version left in `config.toml` stay until the vault takes them. `pending_vault_secrets` lists the keys the vault must still learn (a removed provider, a value left by an earlier version): for those `config.toml` wins once; for every other key the vault wins, so a stale root never overwrites it.
 - Every secret is bound to the address it was entered for (`internal/config/secret_address.go`), stored as `<key>.address`: `scheme://host:port`, `local` for a stdio MCP server, `default` for web search without a URL. The address in `config.toml` or `mcp.json` is only a copy.
   - When it no longer matches, the secret is withheld: not loaded, not relayed, not given to a program. `solomon vault status`, the GUI and the provider error say why. Restoring the address makes it work again.
   - Entering the secret again (`/connect`, a new login, the value written in the file) stores the new address. The other secrets saved for the old address of that provider are deleted.
@@ -44,7 +44,8 @@ Status: implemented on Windows, Linux and macOS: vault, daemon launch through `s
   - `solomon vault` and the GUI refuse to delete a key that is still used.
 - A file chosen with `SOLOMON_MCP_CONFIG` is aligned the same way with keys of its own, `mcp-<file name>-<id>.<server>.<name>` (the id comes from the path). `mcp-<file name>-<id>.file` holds its path, so the daemon still follows the file when no session uses it. Moving the file moves its keys. The references written in it are valid only on that machine.
 - When restoring a backup, restore the configuration files before importing the vault.
-- The vault belongs to the standard home: a daemon with a custom `SOLOMON_HOME` keeps its secrets in its own files.
+- The vault belongs to the standard home. It is the only case where `config.toml` still holds secrets: a daemon with a custom `SOLOMON_HOME` keeps its secrets in its own files.
+- `POST /__solomon/vault/repair` (Settings > Advanced > Vault > Repair) installs or starts the service, with administrator consent, and starts the keeper again.
 - Without a running daemon, other processes have no access to vault secrets. The commands that need it start it (`daemon.Ensure`). `solomon exec` and `solomon acp` run inside the daemon, so they read secrets directly.
 
 ## Phase 4 implementation notes (Linux, macOS)
@@ -59,6 +60,16 @@ Status: implemented on Windows, Linux and macOS: vault, daemon launch through `s
 - Linux: the daemon starts in the client's cgroup, so it belongs to the user's session. A client in another user or network namespace, as a sandboxed command is, may not start one.
 - macOS: the daemon starts in the user's launchd domain (`launchctl asuser`). The sandbox profile closes the vault socket even when direct network access is approved.
 - Changing the master password from a terminal asks for the administrator password with `sudo` or `doas`; from the GUI, with the system dialog (polkit, macOS authorization).
+
+## Vault keeper
+
+`solomonh` hands values only to signed releases, so a daemon it refuses, such as a development build, never gets them. That daemon asks `solomonh` to start the newest signed release as a keeper (`solomon server keeper`, `internal/vault/keeper`), without administrator consent.
+
+- The keeper serves the vault and secret routes on loopback. The daemon works like every other Solomon process: placeholders, requests through the relay, new secrets sent to the keeper. It forwards its own `/__solomon/vault` routes there.
+- The keeper renews OAuth tokens. It never writes `config.toml` and ignores the secrets there, because it can be a different version from the daemon.
+- `make install` and the daemon download the signed binary to `~/.solomon/vault-keeper/<tag>`: the current release, or the newest nightly when that release cannot be a keeper. `solomonh` checks it again at every launch. Without a network the last download is used.
+- The keeper reports its address to the daemon over a request that stays open: when either process ends, the other knows. A keeper that ends is started again.
+- A process of the same user can send requests through the keeper, as it can through the daemon, but cannot read secrets. MCP stdio servers still receive their own values.
 
 ## Goals
 
@@ -141,7 +152,7 @@ The service accepts a request only from the installed Solomon executable. No pai
 - `solomonh` launches the daemon itself (no path trust): it hashes the user's `solomon.exe`, requires that hash in the Ed25519-signed manifest of the release the binary declares, copies it to `C:\Program Files\Solomon\daemon\<sha256>\solomon.exe` (admin-only, shared by all users and versions), starts it in the caller's session with the caller's non-elevated token, and keeps a process handle. The vault serves only processes it launched this way; the open handle prevents PID reuse. A `daemon\<sha256>` folder is removed when no daemon of any user runs from it.
 - No version pinning: any signed release is accepted, older or newer than `solomonh`. The signed manifests of the last five releases used are kept in `daemon\.manifests` (admin-only), so a known release starts offline; the signature is checked on every read, and a binary the kept manifest does not list is looked up online again. Compatibility between Solomon and `solomonh` rests on a protocol version in every pipe message, not on matching releases.
 - `solomonh` can update itself as a service (download, verify the signed manifest, replace, restart) so updates need no UAC after the first install; updating stays optional.
-- Development builds: allowed only through the existing local test helper path (`cmd/solomonh/install/local_test_helper.go`), never in release builds.
+- Development builds: served through a [keeper](#vault-keeper). They get values directly only through the local test helper path (`cmd/solomonh/install/local_test_helper.go`), never in release builds.
 - Process path per platform:
   - Windows: named pipe, `GetNamedPipeClientProcessId` → `QueryFullProcessImageName`.
   - Linux: Unix socket, `SO_PEERCRED` → `/proc/<pid>/exe`.
@@ -188,11 +199,11 @@ Only the daemon (the process that holds secrets) is hardened. GUI clients, WebKi
 ## Limits
 
 - A process running as the same user can drive Solomon through its GUI or local API, but cannot read the daemon's memory. Administrator or root access defeats everything.
-- If `solomonh` is not running, the daemon starts without vault access and secrets already moved to the vault are unavailable until it runs again.
+- If `solomonh` is not running, secrets are unavailable and new ones are refused until it runs again.
 - The address of a stdio MCP server is `local`: a same-user process that edits its command in `mcp.json` can still have its keys given to another program.
 - Values passed to MCP servers and other child processes live in those processes, outside the vault's protection.
 - Master password mode asks for the password at every service start.
-- A key entered while the vault is locked stays in `config.toml` until it is unlocked.
+- A key entered while the vault is locked is refused until it is unlocked.
 - Do not synchronize `config.toml` and `mcp.json` between computers: their secrets are in the vault of one of them. Use an encrypted export instead.
 
 ## Migration

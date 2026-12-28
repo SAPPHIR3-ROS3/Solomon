@@ -92,6 +92,10 @@ func JSON(ctx context.Context, method, path string, body, out any) error {
 	if err != nil {
 		return err
 	}
+	return JSONAt(ctx, base, method, path, body, out)
+}
+
+func JSONAt(ctx context.Context, base, method, path string, body, out any) error {
 	var reader io.Reader
 	if body != nil {
 		data, err := json.Marshal(body)

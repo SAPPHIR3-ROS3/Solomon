@@ -166,7 +166,7 @@ Type `@` in the prompt to cite workspace files or directories: a path picker lis
 
 ### OAuth ChatGPT subscription provider
 
-`/connect` can add **ChatGPT Sub** with browser OAuth and Codex-oriented request middleware for OpenAI’s subscription endpoint. Codex CLI’s “Sign in with ChatGPT” is the closest peer. Tokens live in the encrypted [vault](architecture/vault.md) when the `solomonh` helper is installed, otherwise in config TOML.
+`/connect` can add **ChatGPT Sub** with browser OAuth and Codex-oriented request middleware for OpenAI’s subscription endpoint. Codex CLI’s “Sign in with ChatGPT” is the closest peer. Tokens live in the encrypted [vault](architecture/vault.md).
 
 ### OAuth Claude subscription provider
 

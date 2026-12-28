@@ -15,7 +15,8 @@ import (
 // startDaemon asks solomonh to start the daemon from a verified, protected
 // copy, the only kind of daemon the vault serves. When solomonh refuses or is
 // unavailable (development builds, helper not installed), the daemon starts
-// directly, without vault access; the reason goes to the daemon and its log.
+// directly and reaches the vault through a keeper (internal/vault/keeper); the
+// reason goes to the daemon and its log.
 func startDaemon(executable string, args []string, directory string, logFile *os.File, logPath string) (startedDaemon, error) {
 	if !vault.Installed() {
 		return startDirect(executable, args, directory, logFile)
@@ -25,7 +26,7 @@ func startDaemon(executable string, args []string, directory string, logFile *os
 	if err == nil {
 		return daemon, nil
 	}
-	fmt.Fprintf(logFile, "solomonh did not start the daemon (%v); starting it directly without vault access\n", err)
+	fmt.Fprintf(logFile, "solomonh did not start the daemon (%v); starting it directly; a signed release opens the vault for it\n", err)
 	_ = os.Setenv(serverruntime.VaultProblemEnv, err.Error())
 	return startDirect(executable, args, directory, logFile)
 }

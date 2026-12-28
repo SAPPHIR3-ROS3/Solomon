@@ -1,7 +1,6 @@
 package config
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -18,6 +17,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault/vaultfile"
 	"github.com/gofrs/flock"
 )
 
@@ -168,6 +168,10 @@ func hydrateSecrets(r *Root) bool {
 	if backend == nil || r == nil {
 		return false
 	}
+	if keepingVault() {
+		forgetFileSecrets(r)
+		defer recallExpiries(r)
+	}
 	ctx, cancel := secretContext()
 	defer cancel()
 	entries, err := backend.Entries(ctx)
@@ -270,6 +274,10 @@ func hydrateSecrets(r *Root) bool {
 	return rewrite
 }
 
+func configSecretKey(key string) bool {
+	return vaultfile.ValidKey(key) && (key == WebSearchSecretKey || strings.HasPrefix(key, "provider."))
+}
+
 func snapshotSecrets(r *Root) map[string]string {
 	out := map[string]string{}
 	for _, field := range secretFields(r) {
@@ -289,7 +297,7 @@ func pendingSecrets(r *Root) map[string]string {
 	values := snapshotSecrets(r)
 	out := map[string]string{}
 	for _, key := range r.PendingVaultSecrets {
-		if key == WebSearchSecretKey || strings.HasPrefix(key, "provider.") {
+		if configSecretKey(key) {
 			out[key] = values[key]
 		}
 	}
@@ -299,35 +307,27 @@ func pendingSecrets(r *Root) map[string]string {
 // pendingSecretsOnDisk reads the pending secrets config.toml holds now; r may
 // have been loaded before another save left them there.
 func pendingSecretsOnDisk() map[string]string {
-	path, err := paths.ConfigPath()
-	if err != nil {
-		return nil
+	values, pending := secretsOnDisk()
+	out := map[string]string{}
+	for _, key := range pending {
+		if configSecretKey(key) {
+			out[key] = values[key]
+		}
 	}
-	data, err := os.ReadFile(path)
-	if err != nil || !bytes.Contains(data, []byte("pending_vault_secrets")) {
-		return nil
-	}
-	disk, err := decodeRoot(data)
-	if err != nil {
-		return nil
-	}
-	normalizeRoot(disk)
-	return pendingSecrets(disk)
+	return out
 }
 
-// storeSecrets sends the secrets of r that changed to the backend and reports
-// whether config.toml can be written without secrets. Otherwise real values
-// must stay there so nothing is lost, and r.PendingVaultSecrets names the ones
-// newer than the vault. The caller holds the config lock.
-func storeSecrets(r *Root) bool {
-	if r == nil {
-		return false
+// storeSecrets sends the secrets of r that changed to the backend and returns
+// the ones config.toml may hold: none once the backend has them. While the
+// vault is unavailable a new secret is refused, config.toml keeps only what it
+// already held, and r.PendingVaultSecrets names what the vault must still
+// learn, such as a removed provider. Where no vault can exist config.toml is
+// the store. The caller holds the config lock.
+func storeSecrets(r *Root) (map[string]string, error) {
+	if r == nil || !vaultRequired() {
+		return snapshotSecrets(r), nil
 	}
 	backend := CurrentSecretBackend()
-	// Without the vault service config.toml is the store.
-	if backend == nil && !vault.Installed() {
-		return false
-	}
 	known := r.secretSnapshot
 	if known == nil {
 		known = r.secretsInFile
@@ -365,17 +365,35 @@ func storeSecrets(r *Root) bool {
 		}
 	}
 	setSecrets(r, carried)
+	var failed error
 	if backend != nil {
-		err := applySecrets(r, backend, changes)
-		if err == nil {
+		if failed = applySecrets(r, backend, changes); failed == nil {
 			r.PendingVaultSecrets = nil
 			r.secretSnapshot = snapshotSecrets(r)
-			return true
+			return nil, nil
 		}
-		logging.Log(logging.WARNING_LOG_LEVEL, "saving secrets to the vault failed; keeping them in config.toml", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
+	} else {
+		ctx, cancel := secretContext()
+		defer cancel()
+		failed = vaultUsable(ctx)
+	}
+	if len(changes) > 0 {
+		logging.Log(logging.WARNING_LOG_LEVEL, "saving secrets to the vault failed", logging.LogOptions{Params: map[string]any{"err": failed.Error()}})
+	}
+	allowed, _ := secretsOnDisk()
+	for key, value := range changes {
+		if value != "" && allowed[key] != value {
+			return nil, vaultUnavailable(failed)
+		}
+	}
+	for key, value := range changes {
+		if value == "" {
+			delete(allowed, key)
+			delete(known, key)
+		}
 	}
 	r.PendingVaultSecrets = slices.Sorted(maps.Keys(changes))
-	return false
+	return allowed, nil
 }
 
 func applySecrets(r *Root, backend SecretBackend, changes map[string]string) error {
@@ -419,24 +437,6 @@ func setSecrets(r *Root, values map[string]string) {
 		if value, ok := values[field.key]; ok && *field.value != value {
 			*field.value = value
 		}
-	}
-}
-
-// removeFileSecrets clears the placeholders of file and, once the backend
-// holds them, every secret.
-func removeFileSecrets(file *rootFile, stored bool) {
-	clear := func(value *string) {
-		if stored || vault.IsPlaceholder(*value) {
-			*value = ""
-		}
-	}
-	clear(&file.WebSearchAPIKey)
-	for name, p := range file.Providers {
-		clear(&p.APIKey)
-		clear(&p.OAuthAccessToken)
-		clear(&p.OAuthRefreshToken)
-		clear(&p.OAuthAccountID)
-		file.Providers[name] = p
 	}
 }
 

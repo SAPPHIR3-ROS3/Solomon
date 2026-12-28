@@ -10,7 +10,6 @@ import (
 	"io/fs"
 	"net"
 	"os"
-	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/peercred"
 	"golang.org/x/sys/unix"
@@ -28,17 +27,6 @@ func Installed() bool {
 		}
 	}
 	return false
-}
-
-// ServiceReady reports whether the vault service answers.
-func ServiceReady(ctx context.Context) error {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	// To a process that is no daemon the service answers with a refusal.
-	if _, err := Default().Status(ctx); err != nil && !errors.Is(err, ErrDenied) {
-		return err
-	}
-	return nil
 }
 
 func dialService(ctx context.Context) (io.ReadWriteCloser, error) {
