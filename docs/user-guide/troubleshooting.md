@@ -12,9 +12,9 @@ solomon server logs
 
 `version --binary` identifies the installed CLI independently of daemon health. `solomon version` reports the running daemon version. Record both when investigating an update mismatch. Include your OS, CPU architecture, terminal, installation method, exact command and a minimal reproduction.
 
-General logs are under `~/.solomon/logs/`. The daemon writes `logs/server/server.log`; updates write `logs/update/update.log`. For a running incident, `solomon server logs interactive` follows the daemon log until interrupted. The `/log` command changes the configured log level; restart the application for that change to take effect.
+General logs are in the database `~/.solomon/logs.db`. The daemon also writes `logs/server/server.log`; updates write `logs/update/update.log`. For a running incident, `solomon server logs interactive` follows the daemon log until interrupted. The `/log` command changes the log level of the current terminal session immediately and does not save it. Set `log_level` in `config.toml` to choose the level at terminal startup.
 
-Before sharing logs, redact API keys, OAuth access/refresh tokens, Authorization headers, MCP credentials, signed URLs, private paths and conversation content. Do not attach `config.toml`, `mcp.json`, session JSON or your complete Solomon home without reviewing and sanitizing them.
+Before sharing logs, redact API keys, OAuth access/refresh tokens, Authorization headers, MCP credentials, signed URLs, private paths and conversation content. Do not attach `config.toml`, `mcp.json`, `data.db`, `logs.db`, session JSON or your complete Solomon home without reviewing and sanitizing them.
 
 ## Solomon is slow or uses too much memory
 
@@ -26,9 +26,9 @@ Reopen the terminal after installation. Check `go env GOBIN` and `go env GOPATH`
 
 ## Daemon does not start or the port is occupied
 
-Read `solomon server logs` and `solomon server status` first. The default port is `64000`; `server_port` in the configuration and `SOLOMON_SERVER_PORT` can change it. An explicit environment value takes precedence and is persisted. Identify the process using that port with your OS networking tools before stopping anything. Never kill an unrelated process merely to free the default port.
+Read `solomon server logs` and `solomon server status` first. The default port is `64000`; `server_port` in the configuration and `SOLOMON_SERVER_PORT` can change it. An explicit environment value takes precedence and is persisted. If the port is occupied, the daemon uses the next free one and records the change in its log. Identify the process using that port with your OS networking tools before stopping anything. Never kill an unrelated process merely to free the default port.
 
-If Solomon owns stale runtime state, use `solomon server stop` followed by `solomon server start`. These commands reclaim recorded daemon/Vite processes after a crash; do not manually remove `run/server/state.json` while those processes may still be running. Stopping or restarting the daemon interrupts active chats and terminal processes.
+After a crash, run `solomon server start`: it replaces stale runtime state and stops the Vite process recorded by the previous daemon. `solomon server stop` stops only a daemon that responds. Do not manually remove `run/server/state.json` while those processes may still be running. Stopping or restarting the daemon interrupts active chats and terminal processes.
 
 For a deliberate port change, stop Solomon, set `SOLOMON_SERVER_PORT` in the shell that starts it, then start the server again. Use the URLs printed by `solomon server status`, not a remembered address. The server has no authentication layer and listens on network interfaces: restrict access with your firewall and trusted-network policy. See [Local server](../architecture/server.md).
 
@@ -36,7 +36,7 @@ For a deliberate port change, stop Solomon, set `SOLOMON_SERVER_PORT` in the she
 
 Confirm the daemon is healthy and open its reported loopback URL in a browser. Browser and desktop use the same daemon; a desktop window closing does not stop it. Compare the daemon version with `solomon version --binary` before diagnosing frontend caching.
 
-For source builds, run `make gui-build` before rebuilding the CLI; plain `go build` uses the last staged frontend. Development mode needs a GUI directory containing `package.json` and `src/`, plus working Node/npm dependencies. Use `solomon server start dev /absolute/path/to/Solomon/gui` when the server is stopped. See [Building and releases](../development/building-and-releases.md).
+For source builds, run `make gui-build` before rebuilding the CLI; plain `go build` uses the last staged frontend. Development mode needs a GUI directory containing `package.json` and `src/`, plus working Node/npm dependencies. Use `solomon server start dev /absolute/path/to/Solomon/gui`; if the server is already running, this switches the frontend without a restart. See [Building and releases](../development/building-and-releases.md).
 
 ## Phone app is blank or reloads often
 
@@ -52,9 +52,15 @@ Use `/models` to inspect the selected provider/model and `/connect` to run the a
 
 If login expired, repeat the provider's setup/login flow. Do not paste tokens into an issue or disable TLS verification. For local providers, confirm the service is running and the configured model exists. See [Configuration](configuration.md).
 
+## The provider cannot be found or reached
+
+For errors such as `no such host` or `connection refused`, Solomon checks the connection, clears the DNS cache and tries again. If the DNS server of the computer does not answer, Solomon asks Cloudflare or Google for the address of well-known providers and uses it for ten minutes. If the problem remains and the internet works, the GUI shows **Something went wrong** with the cause it found: **Send report** sends anonymized logs, **Cancel** closes the message. In a terminal the cause is in the `hint` line, and `solomon support` sends the report. A report that cannot be sent is saved and sent later without another action.
+
+Solomon does not bypass a DNS filter, a VPN, an antivirus or a hosts file entry that blocks one provider: allow the provider there.
+
 ## MCP server or tools are missing
 
-Use `/mcp` to inspect servers and `/integrations` for integration health. Review the relevant entry in `~/.solomon/mcp.json`, transport, executable path, environment and credentials. A command available in an interactive shell may be unavailable to a detached daemon with a different PATH; prefer an explicit executable path when needed.
+Use `/mcp` to list the configured servers; it does not check their connections. `/integrations` shows only the health of the Cursor API sidecar. Review the relevant entry in `~/.solomon/mcp.json`, transport, executable path, environment and credentials. A command available in an interactive shell may be unavailable to a detached daemon with a different PATH; prefer an explicit executable path when needed.
 
 Check the server log for connection errors and review tool allow/deny rules before assuming discovery failed. After changing startup environment or MCP configuration, restart Solomon when no work is running. See [MCP integration](../architecture/mcp-integration.md).
 
@@ -66,7 +72,7 @@ Standalone release installers require Solomon to be closed. Use `solomon upgrade
 
 ## Platform-specific checks
 
-- **Windows:** run the documented installer from PowerShell with a process-scoped execution-policy bypass; do not weaken machine-wide policy. Verify WebView2 for desktop use. Extended ANSI colors in readline prompts have a known limitation; see [Terminal setup](terminal-setup.md).
+- **Windows:** run the documented installer from PowerShell with a process-scoped execution-policy bypass; do not weaken machine-wide policy. Verify WebView2 for desktop use. Prefer Windows Terminal for reliable input; see [Terminal setup](terminal-setup.md).
 - **Linux:** desktop runtime needs GTK3/WebKitGTK 4.1; native source builds also need development headers and pkg-config. The CLI alone does not need those desktop build headers.
 - **macOS:** Homebrew setup may require Xcode Command Line Tools and administrator approval. For REPL image paste use `Ctrl+V`; `Cmd+V` is handled by the terminal and is not a universal image-paste shortcut.
 

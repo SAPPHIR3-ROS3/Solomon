@@ -17,15 +17,16 @@ How Solomon is structured in Go: entry points, runtime loop, LLM layer, tools, p
 | [agent-turn-pipeline.md](agent-turn-pipeline.md) | `runAgentTurns`, stream, tool execution, legacy XML, compaction |
 | [plan-vs-build.md](plan-vs-build.md) | Modes, prompts, native tool sets, legacy syntax in templates |
 | [llm-layer.md](llm-layer.md) | Streaming, params, images, stream integrity, legacy early stop |
-| [native-tools.md](native-tools.md) | Tool router, plan/build tools, legacy XML parse and validation |
+| [native-tools.md](native-tools.md) | Tool router, agent/chat tools, legacy XML parse and validation |
 | [background-runs.md](background-runs.md) | Background scripts and shell processes, ports on localhost, logs |
 | [mcp-integration.md](mcp-integration.md) | MCP config, manager, adapter, runtime wiring |
 | [research.md](research.md) | Asynchronous deep research jobs, web routing, persistence, and GUI/terminal surfaces |
-| [sessions-and-storage.md](sessions-and-storage.md) | `chatstore`, `project`, `paths` |
+| [sessions-and-storage.md](sessions-and-storage.md) | SQLite transcripts, project registration, assets and subagent state |
 | [checkpoints.md](checkpoints.md) | Branching, goto, git OID sync |
 | [skills-and-slash.md](skills-and-slash.md) | Skills registry, slash dispatch, commands |
 | [cursor-integration.md](cursor-integration.md) | Cursor API sidecar: HTTP proxy, fail-closed, tool bridge, debug |
-| [vault.md](vault.md) | Secret vault in `solomonh`, caller verification, persistent proxy CA (design) |
+| [usage.md](usage.md) | Usage approvals, Files/Web boundaries and execution backends |
+| [vault.md](vault.md) | Secret vault in `solomonh`, caller verification, Windows persistent proxy CA |
 | [supporting-packages.md](supporting-packages.md) | Auth, tooloutput, search, instructions, updater, UX helpers |
 
 ## Suggested order

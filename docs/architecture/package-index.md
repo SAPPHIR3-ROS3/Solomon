@@ -1,6 +1,6 @@
 # Package index
 
-Canonical map of every Go package under `internal/` and `cmd/`, plus non-Go integration roots. Use this when you need to find where something lives before reading code.
+Canonical map of every Go package under `internal/` and `cmd/`, plus non-Go integration roots. The GUI (`gui/`), the desktop app (`gui/desktop/`) and the terminal UI (`tui/`) are outside this map. Use this when you need to find where something lives before reading code.
 
 **Tiers**
 
@@ -22,7 +22,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `cmd/solomon/server/` | Detached local server lifecycle commands and log reader | [Local server](server.md) |
 | `cmd/solomon/server/detach/` | Platform-specific process detachment for the local server | [Local server](server.md) |
 | `cmd/solomon/debug/` | `solomon debug profile` command | [Profiling](../development/profiling.md) |
-| `cmd/solomonh/` | Privileged helper for managing the machine-wide agent permission policy; all helper code lives in this tree | [Agent permissions](../user-guide/configuration.md#agent-permissions) |
+| `cmd/solomonh/` | Privileged helper: machine-wide agent permission policy, secrets vault, network filter and their services | [Agent permissions](../user-guide/configuration.md#agent-permissions) |
 | `cmd/solomonh/agentpermissions/` | Agent permission policy, protected storage, elevation and local test marker; Solomon reads the policy from here | [Agent permissions](../user-guide/configuration.md#agent-permissions) |
 | `cmd/solomonh/install/` | Protected installation of the signed or locally built helper, and verification against the signed release | [Agent permissions](../user-guide/configuration.md#agent-permissions) |
 | `cmd/solomonh/wfp/` | Windows Filtering Platform service run by the helper, and the client the web proxy uses | [Agent permissions](../user-guide/configuration.md#agent-permissions) |
@@ -36,7 +36,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/daemon/console/` | Commands that run in the daemon and print in a terminal | [Startup and CLI](startup-and-cli.md) |
 | `internal/daemon/release/` | Update state and actions of the daemon, for terminal clients | [Local server](server.md) |
 | `internal/modelreasoning/` | Automatic provider reasoning capability decoding and model-scoped metadata cache | [ACP integration](../user-guide/acp.md) |
-| `internal/server/` | Local HTTP host: health, Vite reverse proxy, process lifecycle | [Local server](server.md) |
+| `internal/server/` | Local HTTP host: web GUI, chat, project, settings, update, vault and console APIs, process lifecycle | [Local server](server.md) |
 | `internal/server/editor/` | ACP server hosted by the daemon: sessions, prompts, permissions | [ACP integration](../user-guide/acp.md) |
 | `internal/server/customization/` | Customization HTTP APIs for rules, skills, models, and agents | [Local server](server.md) |
 | `internal/server/guest/` | Refuses connections that virtual machines and containers make through the host loopback | [Local server](server.md#connections-from-virtual-machines-and-containers) |
@@ -48,7 +48,6 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/server/terminal/` | Terminal sessions, process adapters, and HTTP endpoints | [Local server](server.md) |
 | `internal/server/clone/` | Git repository cloning and discovery of GitHub, Git credential helper, and SSH identities | [Local server](server.md) |
 | `internal/guicustom/` | Local daemon client for chat-driven GUI customization without restarting sessions | [Local server](server.md#development-frontend) |
-| `internal/agent/slash/` | Slash command dispatch (`dispatch.go`) | [Skills and slash](skills-and-slash.md) |
 | `internal/agent/runtime/` | REPL, turns, session I/O, MCP init, Cursor hooks | [Runtime hub](runtime.md) |
 | `internal/agent/filelocks/` | Registry of the files that running agents reserve or edit | [Native tools](native-tools.md#file-locks-between-agents) |
 | `internal/agent/runs/` | Registry, logs and result delivery of background scripts and shell processes | [Background runs](background-runs.md) |
@@ -65,17 +64,17 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/agent/runtime/repl/shellhist/` | Shell command history for `!` replay | [Runtime — REPL](runtime-repl.md) |
 | `internal/agent/runtime/repl/shelllex/` | Shell line lexer for highlighting/completion | [Runtime — REPL](runtime-repl.md) |
 | `internal/agent/runtime/replcomplete/` | Tab completion (slash, `@`, paths) | [Runtime — REPL](runtime-repl.md) |
-| `internal/agent/runtime/multiline/` | Bracket/quote-aware multiline terminal modes | [Runtime — REPL](runtime-repl.md) |
+| `internal/agent/runtime/multiline/` | Terminal modes, input readiness, paste and key sequence translation | [Runtime — REPL](runtime-repl.md) |
 | `internal/llm/` | Streaming chat facade, usage, backend factory | [LLM layer](llm-layer.md) |
 | `internal/llm/anthropic/` | Anthropic Messages API adapter | [LLM layer](llm-layer.md) |
 | `internal/llm/apitype/` | Shared request/response type helpers | [LLM layer](llm-layer.md) |
-| `internal/llm/images/` | Image part encoding for multimodal calls | [LLM layer](llm-layer.md) |
-| `internal/llm/images/token/` | Image token encoding and `[img-N]` placeholder expansion | [LLM layer](llm-layer.md) |
+| `internal/llm/images/` | Image placeholders and tool image attachments | [LLM layer](llm-layer.md) |
+| `internal/llm/images/token/` | Image token encoding and placeholder expansion | [LLM layer](llm-layer.md) |
 | `internal/llm/promptparts/` | Prompt token split helpers for usage display | [LLM layer](llm-layer.md) |
 | `internal/llm/ratelimit/` | Shared parsing of Claude rate-limit reset notices | [LLM layer](llm-layer.md) |
 | `internal/llm/stream/` | OpenAI completion streaming (`StreamText`, `StreamAssistantTurn`) | [LLM layer](llm-layer.md) |
-| `internal/llm/streamio/` | Stream read/write utilities | [LLM layer](llm-layer.md) |
-| `internal/llm/transport/` | HTTP transport, retries, stream integrity | [LLM layer](llm-layer.md) |
+| `internal/llm/streamio/` | Writers for assistant content and reasoning output | [LLM layer](llm-layer.md) |
+| `internal/llm/transport/` | Provider HTTP error type and `Retry-After` parsing | [LLM layer](llm-layer.md) |
 | `internal/tokcount/` | Tiktoken `o200k_base` prompt estimates (messages, tools, vision) | [LLM layer](llm-layer.md) |
 | `internal/chatquery/` | Read-only listing, search, statistics and SQL on saved chats | [Native tools](native-tools.md#finding-and-measuring-saved-chats) |
 | `internal/chatstore/` | Chat persistence, legacy session migration, and media references | [Sessions and storage](sessions-and-storage.md) |
@@ -92,7 +91,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 
 | Path | Role | Article |
 |------|------|---------|
-| `internal/agent/tools/` | Native OpenAI tools (plan/build), router `Exec` | [Native tools](native-tools.md) |
+| `internal/agent/tools/` | Native tools (agent/chat), router `Exec` | [Native tools](native-tools.md) |
 | `internal/agent/toolenv/` | `Env` struct — callbacks and deps passed into every tool | [Native tools](native-tools.md#toolenv) |
 | `internal/agent/slash/` | Slash line parse and dispatch | [Skills and slash](skills-and-slash.md) |
 | `internal/agent/commands/` | Slash command implementations | [Skills and slash](skills-and-slash.md) |
@@ -110,6 +109,9 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/compression/` | JSON, log and search compressors ported from Headroom | [Agent turn pipeline](agent-turn-pipeline.md#tool-output-compression) |
 | `internal/imagegen/` | Image generation through provider image APIs | [LLM layer](llm-layer.md) |
 | `internal/videogen/` | Video generation through asynchronous video APIs and video model detection | [LLM layer](llm-layer.md) |
+| `internal/speech/` | Speech model download, transcription queue and `speech-worker` process | [LLM layer](llm-layer.md#videos) |
+| `internal/whisper/` | Whisper speech recognition in Go, with AVX2 and NEON assembly | [LLM layer](llm-layer.md#videos) |
+| `internal/video/` | Video reading: frames, sound peaks, contact sheets and transcripts | [LLM layer](llm-layer.md#videos) |
 | `internal/widgets/pages/` | HTML pages for charts, forms, mockups, calculators, explainers and comparisons | [Sessions and storage](sessions-and-storage.md#ready-made-pages) |
 | `internal/widgets/` | Chat widgets: hashed copies of media shown inside replies | [Sessions and storage](sessions-and-storage.md) |
 | `internal/imagepreview/` | Fractional block image rendering | [Image previews](../user-guide/image-previews.md) |
@@ -161,9 +163,12 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/processidentity/` | Process creation identity for safe lifecycle cleanup on Linux, macOS and Windows | [Building and releases](../development/building-and-releases.md) |
 | `internal/lifecycle/` | Linux, Windows and macOS daemon/client update coordination and recovery | [Building and releases](../development/building-and-releases.md) |
 | `internal/sourcebuild/` | Detached `make hot-install` coordinator for rebuilding a running Solomon from a source checkout | [Building and releases](../development/building-and-releases.md#rebuild-from-inside-solomon) |
-| `internal/logging/` | File logs under `~/.solomon/logs` | [Supporting packages](supporting-packages.md) |
+| `internal/logging/` | Logs in SQLite with a file fallback, notifications and diagnostics | [Supporting packages](supporting-packages.md) |
 | `internal/fifolock/` | Context-aware mutexes that serve waiters in arrival order | [Agent turn pipeline](agent-turn-pipeline.md#tool-call-batches) |
-| `internal/support/` | Daemon-independent anonymous diagnostic report for `solomon support`; `launcher/` runs it as a separate process | [Local server](server.md#lifecycle) |
+| `internal/networkhealth/` | Finds and repairs connection failures to remote providers | [LLM layer](llm-layer.md#api-resilience) |
+| `internal/support/` | Daemon-independent anonymous diagnostic report for `solomon support` | [Local server](server.md#lifecycle) |
+| `internal/support/delivery/` | Sends anonymous reports, saves the undelivered ones and sends them later | [Report delivery](server.md#report-delivery) |
+| `internal/support/launcher/` | Runs the support report as a separate process | [Local server](server.md#lifecycle) |
 | `internal/musl/` | Tells musl systems such as Alpine from glibc ones, for the desktop asset and the browser | [Supporting packages](supporting-packages.md) |
 | `internal/memoryprofile/` | Bounded anonymous memory metrics for the daemon and verified Solomon desktop processes | [Memory diagnostics](../development/memory-diagnostics.md) |
 | `internal/profiling/` | On-demand pprof captures of the daemon: HTTP handler and client | [Profiling](../development/profiling.md) |
@@ -171,7 +176,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/termcolor/` | Lipgloss palette, usage line, `NO_COLOR` | [Supporting packages](supporting-packages.md) |
 | `internal/peercred/` | Process and user at the other end of a Unix socket | [Vault](vault.md) |
 | `internal/childproc/` | Starts ordinary child processes when the daemon is hardened: with the user token on Windows, from the readable copy on Linux | [Vault](vault.md#hardening) |
-| `internal/clipboard/` | Cross-platform image paste in REPL | [Supporting packages](supporting-packages.md) |
+| `internal/clipboard/` | Cross-platform paste of images and files in the REPL, dropped images | [Supporting packages](supporting-packages.md) |
 | `internal/programming/` | Language server command discovery, automatic server catalog, language identification, protocol message framing and suggested command line checkers and formatters | [Local server](server.md) |
 | `internal/programming/broker/` | The daemon's single pool of language servers: agent queries, editor connections, approval and sandboxed start | [Native tools](native-tools.md#language-server) |
 | `internal/programming/session/` | Persistent language server sessions shared by editors and the agent: document sync, unsaved buffers, queries, diagnostics and workspace edits | [Native tools](native-tools.md#language-server) |
@@ -179,18 +184,17 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/desktopgit/` | Machine-readable Git history and status parsing for the desktop bridge | [Supporting packages](supporting-packages.md) |
 | `internal/title/` | Chat title slug and LLM refinement | [Supporting packages](supporting-packages.md) |
 | `internal/modelsapi/` | List models from provider API | [Supporting packages](supporting-packages.md) |
-| `internal/networkhttp/` | Refresh HTTP connection pools when system routes change and before retries | [Supporting packages](supporting-packages.md) |
+| `internal/networkhttp/` | Refresh HTTP connection pools when system routes change and before retries; transport limited to public addresses | [Supporting packages](supporting-packages.md) |
 | `internal/networkpolicy/` | Persist interface selection, identify network devices, and control Solomon access through interfaces and Tailscale MagicDNS | [Interface and terminal](../user-guide/interface-and-terminal.md) |
-| `internal/modelsdev/` | Development model catalog source and normalization | [Supporting packages](supporting-packages.md) |
+| `internal/modelsdev/` | Public models.dev catalog and its normalization | [Supporting packages](supporting-packages.md) |
 | `internal/logo/` | ASCII banner | [Supporting packages](supporting-packages.md) |
-| `internal/auth/anthropic/claude/` | Claude Sub OAuth, token refresh, shared SDK client and Claude Code version lookup/cache | [LLM layer](llm-layer.md) |
+| `internal/auth/anthropic/claude/` | Anthropic SDK client, Claude Code version lookup/cache, and the older OAuth login that Claude Sub no longer uses | [LLM layer](llm-layer.md) |
 | `internal/auth/openai/codex/` | ChatGPT Sub OAuth, token refresh | [LLM layer](llm-layer.md) |
 | `internal/auth/openai/codex/chat/` | Codex chat request shaping | [LLM layer](llm-layer.md) |
 | `internal/auth/cursor/` | Cursor Sub OAuth, model catalog, direct Agent endpoint | [LLM layer](llm-layer.md#cursor-sub-direct-agent-connection) |
 | `internal/auth/oauthutil/` | Shared OAuth browser and PKCE utilities | [Supporting packages](supporting-packages.md) |
-| `internal/providersetup/` | Provider onboard during `/connect` | [Supporting packages](supporting-packages.md) |
+| `internal/providersetup/` | Provider setup for the first run, onboarding and `/connect` | [Supporting packages](supporting-packages.md) |
 | `internal/providerui/` | Provider connection bridge for the desktop UI | [Supporting packages](supporting-packages.md) |
-| `internal/webfetch/` | HTTP client for fetching web content (cookie jar, user agent) | [Supporting packages](supporting-packages.md) |
 
 ## Integration
 
@@ -199,29 +203,26 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/integrations/claude/` | Official Claude SDK sidecar process and CLI login | [LLM layer](llm-layer.md) |
 | `internal/integrations/cursor/` | Sidecar install paths, process manager, embed | [Cursor integration](cursor-integration.md) |
 | `internal/integrations/cursor/agent/` | Cursor Agent SDK runtime wrapper (Go) | [Cursor integration](cursor-integration.md) |
-| `internal/speech/` | Speech model download, transcription queue and `speech-worker` process | [LLM layer](llm-layer.md#videos) |
 | `internal/updater/` | GitHub release check, install, restart | [Supporting packages](supporting-packages.md) |
-| `internal/video/` | Video reading: frames, sound peaks, contact sheets and transcripts | [LLM layer](llm-layer.md#videos) |
-| `internal/whisper/` | Whisper speech recognition in Go, with AVX2 and NEON assembly | [LLM layer](llm-layer.md#videos) |
-| `integrations/claude/` | Node.js sidecar for the official Claude Agent SDK (not Go) | [LLM layer](llm-layer.md) |
+| `integrations/claude/` | Node.js sidecar for the official Claude Agent SDK, with a Go embed file | [LLM layer](llm-layer.md) |
 | `integrations/cursor/` | Node.js OpenAI-compatible proxy (not Go) | [Cursor integration](cursor-integration.md) |
-| `test/` | Integration and unit tests (package `test`) | [Testing](../development/testing.md) |
+| `test/` | Integration and unit tests (package `test`; platform subfolders use their own package names) | [Testing](../development/testing.md) |
 
 ## `toolenv` — tool execution context
 
-Native tools receive an [`Env`](../../internal/agent/toolenv/env.go) built by [`Runtime.toolEnv()`](../../internal/agent/runtime/exec.go). The type lives in `internal/agent/toolenv/`; `internal/agent/tools/env.go` re-exports it as `tools.Env` so handlers stay in the `tools` package without import cycles.
+Native tools receive an [`Env`](../../internal/agent/toolenv/env.go) built by [`Runtime.toolEnv(inv)`](../../internal/agent/runtime/exec.go). The type lives in `internal/agent/toolenv/`; `internal/agent/tools/env.go` re-exports it as `tools.Env` so handlers stay in the `tools` package without import cycles.
 
 | Field | Set by runtime | Used for |
 |-------|----------------|----------|
 | `ProjHex`, `ProjRoot` | session project | Path resolution, spill paths |
 | `Cfg` | loaded TOML | Web search merge, tool limits |
 | `MCP` | `InitMCP` | `dispatchExternal` MCP calls |
-| `RunNested`, `RunNestedWithSystem` | turn loop | `subagent` tool |
-| `SetMode`, `CurrentMode` | REPL / tools | Plan vs build guards |
+| `RunSubagent` | turn loop | `subagent` requests, including resume and background runs |
+| `SetMode`, `CurrentMode` | REPL / tools | Agent vs chat mode guards |
 | `CheckpointStageProjAbs`, `CheckpointBeforeProjAbs`, `CheckpointRecordEdit`, `CheckpointCpSeq` | checkpoint hooks | `editFile` staging for `/goto` |
 | `ActivateInstructionsFromAbsPath`, `ActivateInstructionsFromShellCommand`, `MergeInstructionBlock` | instructions loader | `readFile` / `shell` activating `AGENTS.md` |
 
-When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fields in `runtime/exec.go` `toolEnv()`, then read them from the handler in `internal/agent/tools/`.
+When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fields in `runtime/exec.go` `toolEnv(inv)`, then read them from the handler in `internal/agent/tools/`.
 
 ## Alphabetical quick reference
 
@@ -229,24 +230,29 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 |------|------|
 | `cmd/sandbox-worker/` | Core |
 | `cmd/solomon/` | Core |
+| `cmd/solomon/debug/` | Core |
 | `cmd/solomon/server/` | Core |
 | `cmd/solomon/server/detach/` | Core |
 | `cmd/solomonh/` | Core |
-| `cmd/solomonh/agentpermissions/` | Feature |
-| `cmd/solomonh/install/` | Integration |
-| `cmd/solomonh/wfp/` | Feature |
-| `cmd/solomonh/vaultsvc/` | Feature |
-| `cmd/solomonh/vaultsvc/machosign/` | Support |
-| `cmd/solomonh/service/` | Integration |
-| `internal/agent/` | Core |
+| `cmd/solomonh/agentpermissions/` | Core |
+| `cmd/solomonh/install/` | Core |
+| `cmd/solomonh/service/` | Core |
+| `cmd/solomonh/vaultsvc/` | Core |
+| `cmd/solomonh/vaultsvc/machosign/` | Core |
+| `cmd/solomonh/wfp/` | Core |
+| `integrations/claude/` | Integration |
+| `integrations/cursor/` | Integration |
+| `internal/acp/` | Core |
+| `internal/acp/bridge/` | Core |
 | `internal/agent/cievents/` | Feature |
 | `internal/agent/commands/` | Feature |
 | `internal/agent/commands/connect/` | Feature |
+| `internal/agent/filelocks/` | Core |
+| `internal/agent/runs/` | Core |
 | `internal/agent/runtime/` | Core |
 | `internal/agent/runtime/btw/` | Core |
 | `internal/agent/runtime/btw/input/` | Core |
 | `internal/agent/runtime/btw/listener/` | Core |
-| `internal/agent/runtime/turnloop/` | Core |
 | `internal/agent/runtime/multiline/` | Core |
 | `internal/agent/runtime/repl/` | Core |
 | `internal/agent/runtime/repl/editor/` | Core |
@@ -254,42 +260,52 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/agent/runtime/repl/shellhist/` | Core |
 | `internal/agent/runtime/repl/shelllex/` | Core |
 | `internal/agent/runtime/replcomplete/` | Core |
+| `internal/agent/runtime/toolbatch/` | Core |
+| `internal/agent/runtime/turnloop/` | Core |
+| `internal/agent/shellscope/` | Core |
 | `internal/agent/slash/` | Feature |
+| `internal/agent/subagent/` | Core |
 | `internal/agent/toolenv/` | Feature |
 | `internal/agent/tools/` | Feature |
 | `internal/approvalwait/` | Feature |
 | `internal/atmention/` | Feature |
 | `internal/auth/anthropic/claude/` | Support |
+| `internal/auth/cursor/` | Support |
+| `internal/auth/oauthutil/` | Support |
 | `internal/auth/openai/codex/` | Support |
 | `internal/auth/openai/codex/chat/` | Support |
-| `internal/bm25/` | Support |
-| `internal/compression/` | Support |
-| `internal/versionkey/` | Support |
-| `internal/vault/proxyca/` | Support |
-| `internal/vault/` | Feature |
-| `internal/vault/vaultfile/` | Support |
+| `internal/bm25/` | Feature |
+| `internal/catalog/` | Core |
 | `internal/chatquery/` | Core |
 | `internal/chatstore/` | Core |
 | `internal/checkpoint/` | Feature |
 | `internal/checkpoint/staging/` | Feature |
 | `internal/childproc/` | Support |
-| `internal/peercred/` | Support |
 | `internal/clipboard/` | Support |
+| `internal/cloak/` | Feature |
+| `internal/compression/` | Feature |
 | `internal/config/` | Core |
+| `internal/config/guisettings/` | Core |
+| `internal/daemon/` | Core |
+| `internal/daemon/console/` | Core |
+| `internal/daemon/release/` | Core |
 | `internal/database/` | Core |
 | `internal/desktopgit/` | Support |
 | `internal/docs/` | Feature |
 | `internal/fifolock/` | Support |
 | `internal/filechanges/` | Feature |
 | `internal/gitignore/` | Feature |
-| `internal/licenses/` | Support |
-| `internal/gitrun/` | Support |
+| `internal/gitrun/` | Feature |
+| `internal/guicustom/` | Core |
 | `internal/imagegen/` | Feature |
-| `internal/videogen/` | Feature |
+| `internal/imagepreview/` | Feature |
 | `internal/instructions/` | Feature |
 | `internal/integrations/claude/` | Integration |
 | `internal/integrations/cursor/` | Integration |
 | `internal/integrations/cursor/agent/` | Integration |
+| `internal/isolation/` | Feature |
+| `internal/licenses/` | Feature |
+| `internal/lifecycle/` | Support |
 | `internal/llm/` | Core |
 | `internal/llm/anthropic/` | Core |
 | `internal/llm/apitype/` | Core |
@@ -303,20 +319,31 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/logging/` | Support |
 | `internal/logo/` | Support |
 | `internal/mcp/` | Feature |
-| `internal/musl/` | Support |
+| `internal/mediaartifact/` | Feature |
 | `internal/memoryprofile/` | Support |
-| `internal/profiling/` | Support |
-| `internal/support/` | Support |
-| `internal/support/launcher/` | Support |
+| `internal/modelreasoning/` | Core |
 | `internal/modelsapi/` | Support |
 | `internal/modelsdev/` | Support |
+| `internal/musl/` | Support |
+| `internal/networkhttp/` | Support |
+| `internal/networkpolicy/` | Support |
 | `internal/pathglob/` | Feature |
-| `internal/pdfinspect/` | Feature |
-| `internal/plan/` | Feature |
 | `internal/paths/` | Core |
+| `internal/pdfinspect/` | Feature |
+| `internal/peercred/` | Support |
+| `internal/plan/` | Feature |
+| `internal/portrelay/` | Support |
+| `internal/processconsole/` | Support |
+| `internal/processidentity/` | Support |
+| `internal/profiling/` | Support |
+| `internal/programming/` | Support |
+| `internal/programming/broker/` | Support |
+| `internal/programming/session/` | Support |
+| `internal/programming/textual/` | Support |
 | `internal/project/` | Core |
 | `internal/prompt/` | Core |
 | `internal/prompt/shellutils/` | Core |
+| `internal/prompt/templates/` | Core |
 | `internal/providersetup/` | Support |
 | `internal/providerui/` | Support |
 | `internal/research/` | Feature |
@@ -324,16 +351,6 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/roles/` | Feature |
 | `internal/roles/benchmarks/` | Feature |
 | `internal/roles/scoring/` | Feature |
-| `internal/search/` | Feature |
-| `internal/server/` | Core |
-| `internal/server/editor/` | Integration |
-| `internal/server/guest/` | Core |
-| `internal/server/tcppeer/` | Core |
-| `internal/acp/bridge/` | Integration |
-| `internal/catalog/` | Core |
-| `internal/daemon/` | Core |
-| `internal/daemon/console/` | Core |
-| `internal/daemon/release/` | Core |
 | `internal/sandbox/compile/` | Feature |
 | `internal/sandbox/host/` | Feature |
 | `internal/sandbox/ipc/` | Feature |
@@ -341,29 +358,49 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/sandbox/run/` | Feature |
 | `internal/sandbox/sdk/` | Feature |
 | `internal/sandbox/worker/` | Feature |
+| `internal/search/` | Feature |
+| `internal/server/` | Core |
+| `internal/server/clone/` | Core |
+| `internal/server/customization/` | Core |
+| `internal/server/editor/` | Core |
+| `internal/server/guest/` | Core |
+| `internal/server/httpx/` | Core |
+| `internal/server/quota/` | Core |
+| `internal/server/quota/announced/` | Core |
+| `internal/server/sleepinhibitor/` | Core |
+| `internal/server/tcppeer/` | Core |
+| `internal/server/terminal/` | Core |
 | `internal/skills/` | Feature |
 | `internal/sourcebuild/` | Support |
 | `internal/speech/` | Feature |
+| `internal/support/` | Support |
+| `internal/support/delivery/` | Support |
+| `internal/support/launcher/` | Support |
 | `internal/systemlanguage/` | Support |
 | `internal/termcolor/` | Support |
+| `internal/terminalmedia/` | Feature |
 | `internal/title/` | Support |
 | `internal/tokcount/` | Core |
+| `internal/tooling/` | Feature |
+| `internal/tooloutput/` | Feature |
+| `internal/updater/` | Integration |
+| `internal/usage/` | Feature |
+| `internal/vault/` | Feature |
+| `internal/vault/proxyca/` | Feature |
+| `internal/vault/vaultfile/` | Feature |
+| `internal/versionkey/` | Feature |
+| `internal/video/` | Feature |
+| `internal/videogen/` | Feature |
+| `internal/virtualization/` | Feature |
+| `internal/virtualization/qemu/` | Feature |
 | `internal/webaccess/` | Feature |
 | `internal/webbridge/` | Feature |
 | `internal/webbridge/tunnel/` | Feature |
-| `internal/webfetch/` | Support |
-| `internal/weblimit/` | Support |
+| `internal/webfetch/` | Feature |
+| `internal/weblimit/` | Feature |
 | `internal/widgets/` | Feature |
 | `internal/widgets/pages/` | Feature |
-| `internal/tooling/` | Feature |
-| `internal/tooloutput/` | Feature |
-| `internal/virtualization/` | Feature |
-| `internal/virtualization/qemu/` | Feature |
-| `internal/updater/` | Integration |
-| `internal/video/` | Feature |
 | `internal/whisper/` | Feature |
-| `integrations/claude/` | Integration |
-| `integrations/cursor/` | Integration |
 | `test/` | Integration |
 
 ## See also

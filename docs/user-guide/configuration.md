@@ -17,13 +17,15 @@ Path: `~/.solomon/config.toml`. Schema: [`config.Root`](../../internal/config/co
 ```toml
 [agent_permissions]
 files = "workspace"
-web = "ask-new-sites"
+web = "ask"
 usage = "ask-execution"
+backend = "internal"
 ```
 
 - `files` accepts `none`, `workspace`, `user`, or `system`. The composer can request a level up to the daemon maximum for the next turn. The daemon rejects unknown levels and requests above the maximum. Files attached to a chat are always available to its tools and sandboxed commands. Your home directory and its configuration (Git, GitHub CLI, SSH) are passed to sandboxed commands only at `user` or `system`. Your Git name and email are the exception: commits can use them at every level. Tools installed there, such as Node.js in `~/.local/bin`, are also available only at those levels.
 - `web` accepts `none`, `ask`, `ask-new-links`, or `open`. The stored value `ask-new-sites` is read as `ask-new-links`.
 - `usage` accepts `read-only`, `ask`, `ask-execution`, or `full`.
+- `backend` selects `internal` (default), `docker`, or `podman`. It selects the sandbox, not the Files/Web/Usage maximums.
 
 On Linux, Files set to User or System lets GitHub CLI read its configuration. Credentials stored in the host keyring remain outside the sandbox, even if you attach the configuration file. If `gh` works in your terminal but gets HTTP 401 in Solomon, ask the agent to run the command on the host. Select **Usage → Ask for execution**, then approve the host command and any Web request to `api.github.com`. For proxy, DNS or Web errors, check the full `gh auth status` output before changing credentials.
 
@@ -53,21 +55,29 @@ Solomon Desktop uses the same helper from **Settings → Access → Permissions*
 | Field | Role |
 | ----- | ---- |
 | `current.provider`, `current.model` | Default model for new GUI and terminal chats; ACP and `exec` keep theirs in `surfaces/acp.toml` and `surfaces/exec.toml` |
+| `image_model.provider`, `image_model.model` | Default image-generation model; when unset, uses the first available image model, preferring the chat provider |
+| `video_model.provider`, `video_model.model` | Default video-generation model; when unset, a generation request must specify one |
+| `SOLOMON_SPEECH_MODEL` (environment) | Path of another multilingual Whisper model in ggml `q5_1` format, such as `ggml-small-q5_1.bin`: more accurate and about three times slower than the default |
+| `model_modes.<provider>.<model>` | Saved `reasoning_effort` and `fast_mode` for each model, restored when switching models |
 | `providers.<name>` | Named provider blocks (`base_url`, `api_key`, `api_protocol`, …) |
 | `recent_models.<name>` | Recent model ids per provider |
-| `[gui.chat]`, `[gui.models]`, `[gui.docs]` | GUI preferences grouped like the Settings page |
+| `[gui.background]`, `[gui.chat]`, `[gui.models]`, `[gui.docs]` | GUI preferences grouped like the Settings page |
+| `[programming_languages.<id>]` | Language history and LSP preferences; see [Programming Languages](programming-languages.md) |
 | `user_name` | Shown / used in-session |
-| `subagent_timeout_minutes` | Subagent slices (wizard default 20) |
+| `subagent_timeout_minutes` | Subagent time budget in minutes (default `20`; settings range `1`–`180`) |
+| `subagent_max_depth` | Nested subagent depth limit (default `4`; settings range `1`–`32`) |
 | `[api_resilience]` | LLM HTTP retry, backoff, circuit breaker, timeouts (optional; defaults in code) |
-| `SOLOMON_SPEECH_MODEL` (environment) | Path of another multilingual Whisper model in ggml `q5_1` format, such as `ggml-small-q5_1.bin`: more accurate and about three times slower than the default |
-| `reasoning_effort` | Main chat reasoning profile (`none`, `low`, `medium`, `high`, `xhigh`/Extra high, or `max`) |
+| `reasoning_effort` | Main chat reasoning profile (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`/Extra high, or `max`); unset leaves the provider default |
 | `subagent_reasoning_effort` | Default reasoning profile for nested runs; tool calls may override it |
-| `log_level`, `max_response_tokens` | Verbosity and cap |
-| `show_thinking`, `show_usage_stats` | Streams / footer |
+| `log_level`, `max_response_tokens` | Log verbosity (default `info`) and output cap (unset: provider default); settings accept `1`–`1048576` tokens |
+| `show_thinking`, `show_usage_stats` | Reasoning preview (default `false`) / usage footer (default `true`) |
+| `show_file_changes` | File-change display (default `true`) |
+| `anonymize` | Use a neutral system prompt without Solomon product identity (default `false`) |
 | `[tools].legacy`, `[tools].legacy_force` | Legacy XML tool calling (global); see below |
 | `[tools].cursor_internal_tools` | **Deprecated** — always normalized to `false`; `/cursortools off` confirms; see [Cursor integration](#cursor-integration-tool-execution) |
 | `response_language` | Reply language; when empty, follows the system language (English if it cannot be detected) |
-| `compaction_threshold_tokens` | Auto compaction threshold |
+| `compaction_threshold_tokens` | Auto compaction threshold (default `131072`; values below `32768` use the default; settings maximum `1048576`) |
+| `skill_search_min_normalized_score` | BM25 minimum for skill search (default `0.05`; range `0`–`1`, `0` disables the cutoff) |
 | `sidebar_version` | Chat sidebar of the GUI and the prototype terminal: `v2` (default) is the inbox with a shared **Completed** section, `v1` the classic list. Same as **Settings → Chat → Inbox side panel** and `/sidebar v1\|v2` in the prototype terminal |
 | `complete_chats_after_days` | Days without activity before a chat moves to **Completed** in the GUI sidebar (**Settings → Chat → Complete inactive chats**). Default `7`; `0` disables it. Pinned chats never move |
 | `sandbox.environment` | Names of extra environment variables that sandboxed commands can read, for example `["GH_TOKEN"]`. Agents can see their values. Locale, time zone, editor and toolchain directories are always passed (default empty) |
@@ -78,13 +88,14 @@ Solomon Desktop uses the same helper from **Settings → Access → Permissions*
 | `[web_fetch]` | HTTP fetch headers, blocked domains, and redirect cap (optional) |
 | `[server].dev_mode`, `[server].dev_directory` | Default server development mode and GUI source directory; editable in Advanced, applied at the next server start/restart |
 | `server_port` | Stable TCP port for the local Solomon server (default `64000`; `SOLOMON_SERVER_PORT` overrides and is persisted). The server listens on all IPv4 interfaces; `SOLOMON_SERVER_HOST=127.0.0.1` keeps it on loopback |
-| `fast_mode` | Cursor fast mode when the active provider supports it (default on; toggle with `/fast`) |
+| `fast_mode` | Provider-specific fast mode for ChatGPT Sub, Claude Sub, Cursor Sub and Cursor API (default `true`; toggle with `/fast`) |
+| `install_layout` | Update package layout: `split` (default) or `standalone`, selected in Advanced settings |
 | `helper_update` | `manual` (default) or `automatic`: how new signed `solomonh` revisions are installed. Automatic still requires administrator authorization (toggle with `/autoupdate helper`). |
 | `update_channel` | `stable` (default) or `nightly`: which releases are offered as updates (**Settings → General → Update channel**, `solomon nightly on\|off` or `/nightly on\|off`). Selecting `nightly` installs the newest nightly; going back to `stable` keeps the installed build until a newer stable release |
 | `autoupdate` | Download newer releases of the channel in the background (**Settings → General → Auto update**, or `/autoupdate`). Default `false`. A development build is never replaced automatically by the daemon; one whose commit is ahead of the latest release is not reported as needing an update either |
 | `autoupgrade` | Also install the downloaded release and restart: at REPL startup, in the same terminal, or in the background once no chat or terminal is active (**Settings → General → Auto upgrade**, or `/autoupgrade`). Default `true`; it only applies while `autoupdate` is on. A release whose automatic installation fails is not tried again on its own |
-| `doc_search_min_normalized_score` | BM25 minimum for `/docs` and `docsRetrieval` (default `0.05`) |
-| `doc_search_full_article_score` | Normalized score threshold for returning a full article on short queries (default `0.9`) |
+| `doc_search_min_normalized_score` | BM25 minimum for `/docs` and `docsRetrieval` (default `0.05`; range `0`–`1`) |
+| `doc_search_full_article_score` | Normalized score threshold for returning a full article on short queries (default `0.9`; range `0`–`1`) |
 | `[export].path` | Optional absolute directory for `/export` markdown files (default root `~/.solomon/exported/`) |
 | `[[roles.subagent]]` | Optional economical model pool for nested subagents (see below) |
 | `[prompt_templates]` | SHA256 per edited system prompt template (see below) |
@@ -92,14 +103,14 @@ Solomon Desktop uses the same helper from **Settings → Access → Permissions*
 ### GUI preferences
 
 The `gui` section belongs to the graphical interface and follows its Settings
-sections. The page lives at `/settings`; General, Chat, Models, Advanced, and Docs stay on that page.
+sections. `[gui.background].keep_awake` prevents system sleep while the daemon runs (default `false`). The page lives at `/settings`; General, Chat, Models, Advanced, and Docs stay on that page.
 The daemon reads and writes it through `GET /__solomon/gui-settings` and
 `PATCH /__solomon/gui-settings`; changes persist in this same file, including for the
 native client. Settings writes preserve unrelated backend settings and do not contact providers.
 
 General contains **User name** (`user_name`) followed by **Response language**
 (`response_language`). Advanced exposes `compaction_threshold_tokens`,
-`subagent_timeout_minutes`, `log_level`, the three `research_max_*` limits,
+`subagent_timeout_minutes`, `subagent_max_depth`, `log_level`, `research_timeout_seconds`, the three `research_max_*` limits,
 `tool_output.compress`, and `tool_output.max_bytes` / `tool_output.max_lines`. These settings remain in
 their existing runtime TOML locations; they are not duplicated under `gui`.
 General and Advanced save valid edits automatically after a short typing pause
@@ -149,6 +160,10 @@ dev_directory = "/path/to/Solomon/gui"
 [gui.chat]
 auto_close_tool_calls = false
 start_tool_calls_collapsed = false
+start_reasoning_collapsed = false
+floating_letters = false
+floating_letters_density = "medium"
+composer_quota_bars = true
 
 [gui.models.hidden_models]
 OpenAI = ["model-hidden-from-selector"]
@@ -161,6 +176,11 @@ OpenAI = ["model-hidden-from-selector"]
 to `false`. The first load migrates existing chat preferences from browser storage
 only if the corresponding config key is absent. After a successful save, the GUI
 removes those browser keys and uses the config as the source of truth.
+
+`start_reasoning_collapsed` starts reasoning sections closed (default `false`).
+`floating_letters` enables the floating-text animation (default `false`);
+`floating_letters_density` accepts `low`, `medium` (default), `high`, or `max`.
+`composer_quota_bars` shows usage bars in the composer (default `true`).
 
 Model visibility is saved under `gui.models.hidden_models`. Old root-level
 `hidden_models` and `model-visibility.json` values are migration inputs until the
@@ -214,7 +234,7 @@ Optional pool of provider/model pairs for economical nested subagents (`[[roles.
 
 Configure one to five score characteristics in `[roles.table]`, then assign each score directly under `[roles.subagent.scores]`. Scores must be integers from `0` to `100`; a missing selected score is shown as unclassified and is never filled automatically. `/add subagent` guides both table setup and score entry.
 
-Entries are validated on config load and save: each row requires non-empty `provider` and `model`, a configured `[providers.<name>]`, a live model list from that provider (reachable API; model id must appear in the list), valid manual scores, and a unique provider+model pair. **Requires network and valid provider credentials** when any `[[roles.subagent]]` row is present (including headless `config.Load` / `Save`).
+Config load and save validate local structure: each row requires non-empty `provider` and `model`, a configured `[providers.<name>]`, valid manual scores, a score table, and a unique provider+model pair. Explicit role setup also checks the provider's live model list and requires network access and valid credentials. Routine config load and save do not contact providers.
 
 | Key | Role |
 |-----|------|
@@ -336,11 +356,11 @@ You can edit the file directly, use first-run or `/onboard` (OpenAI or Anthropic
 | `/onboard` or `/connect` → OpenAI Compatible API | `openai` (default) | Any OpenAI Chat Completions-compatible `base_url` |
 | `/onboard` or `/connect` → Anthropic Compatible API | `anthropic` | Messages API (`POST …/v1/messages`); models loaded from the provider API |
 | `/connect` → ChatGPT Sub | `openai` | OAuth; Codex middleware |
-| `/connect` → Claude Sub | `anthropic` | OAuth; native Messages API |
+| `/connect` → Claude Sub | `anthropic` | Official Claude CLI login; chats run through the Claude Agent SDK |
 | `/connect` → Cursor Sub | `openai` | Browser sign-in; direct subscription Agent endpoint, no Cursor app or CLI dependency |
 | `/connect` → Cursor API | `openai` | Optional sidecar; see [Cursor integration](#cursor-integration-tool-execution) |
 
-Claude Sub opens your browser and returns automatically through a local callback. If port 53692 is occupied, Solomon selects another available local port. If the browser does not open, copy the displayed sign-in URL into a browser on the same machine. Each sign-in attempt has its own URL; complete the attempt you just started. Credentials refresh automatically during long sessions and remain in the private Solomon configuration file. This integration still needs verification with a real Claude subscription; the optional account-backed test is described in [LLM layer](../architecture/llm-layer.md#claude-sub-and-the-anthropic-sdk).
+Claude Sub uses the login of the official Claude CLI. If you are already signed in with a subscription, `/connect` uses that login; otherwise it starts the CLI's own sign-in. An installed `claude` command is preferred; without one, Solomon uses the CLI bundled with the Agent SDK. Chats need Node.js 22.18 or newer. The CLI keeps and refreshes its own credentials. See [LLM layer](../architecture/llm-layer.md#claude-sub-and-the-anthropic-sdk).
 
 Provider block fields: `base_url`, `api_key`, optional `api_protocol` (`openai` | `anthropic`). Anthropic official base: `https://api.anthropic.com` (normalized on save).
 
@@ -352,12 +372,10 @@ models in Settings also refreshes this version. If the registry is unavailable
 or takes longer than three seconds, Solomon keeps the cached version, or uses
 its built-in fallback if no version has been saved yet.
 
-Model switches in Settings are saved in the background to
-`model-visibility.json` under `SOLOMON_HOME`. Existing `hidden_models` preferences
-from `config.toml` are carried over on the first switch change. Once created,
-this file is the source of model visibility preferences, so refreshing the
-catalog, selecting a model, or refreshing authentication cannot overwrite them.
-The switches remain usable while saving; a failed save is shown as an error.
+Model visibility switches in Settings save in the background to
+`gui.models.hidden_models` in `config.toml`, using the migration described above.
+Refreshing the catalog, selecting a model, or refreshing authentication cannot
+overwrite them. The switches remain usable while saving; a failed save is shown as an error.
 
 ### REPL slash commands and config fields
 
@@ -377,7 +395,7 @@ Many slash commands write back to `config.toml` on save:
 | `/threshold` | `compaction_threshold_tokens` | Auto `/summarize` when prompt tokens exceed limit |
 | `/legacytools` | `[tools].legacy`, `[tools].legacy_force` | Global, not per session |
 | `/cursortools` | Deprecated Cursor native tools flag — always off; `/cursortools off` confirms (Cursor API configured) |
-| `/fast` | `fast_mode` | Only when active provider supports Cursor fast mode |
+| `/fast` | `fast_mode` | Only when the active provider supports fast mode |
 | `/autoupdate` | `autoupdate` | Download newer releases in the background |
 | `/autoupgrade` | `autoupgrade` | Install downloaded releases without asking |
 | `/nightly` | `update_channel` | Follow nightly or stable releases |
@@ -391,19 +409,21 @@ Overrides defaults from [`EffectiveAPIResilience`](../../internal/config/api_res
 
 | Key | Default | Role |
 |-----|---------|------|
-| `max_retries` | `3` | Maximum stream/turn attempts per provider host (clamped to 10) |
+| `max_retries` | `6` | Maximum attempts per request (clamped to 10). When omitted, failures that take long (timeouts, silence, empty answers) and local servers that do not answer stop after 3 |
 | `base_delay_ms` | `1000` | Initial backoff before retry |
 | `max_delay_ms` | `30000` | Cap on wait between retries |
 | `jitter` | `true` | Randomize delay up to half the computed wait |
-| `connect_timeout_sec` | `30` | TCP connect and response-header timeout |
-| `read_timeout_sec` | `0` (off) | Whole-request timeout for non-stream calls only |
-| `circuit_open_sec` | `60` | After exhausting retries, block the host for this duration |
+| `connect_timeout_sec` | `30` | TCP connect and response-header timeout (cap `300`) |
+| `read_timeout_sec` | `0` (off) | Whole-request timeout for non-stream calls only (cap `3600`) |
+| `circuit_open_sec` | `60` | After exhausting retries, block the host for this duration (cap `600`) |
+| `stream_idle_timeout_sec` | `300` | Longest silence allowed while an answer is arriving (cap `3600`, negative = off). When omitted, it is 30 minutes for models on this computer or the local network |
+| `offline_wait_sec` | `300` | How long a turn waits for the internet to return before failing (cap `3600`, negative = off) |
 
 Example:
 
 ```toml
 [api_resilience]
-max_retries = 3
+max_retries = 6
 base_delay_ms = 1000
 circuit_open_sec = 60
 ```
@@ -495,7 +515,8 @@ jobs are managed with `/research`; see [Usage — `/research`](usage-and-command
 | `research_max_rounds` | `8` | Maximum search/synthesis rounds |
 | `research_max_urls_per_round` | `3` | Maximum new URLs read per round; the first discovery round reads twice as many |
 | `research_max_content_chars` | `15000` | Maximum extracted Markdown sent to the LLM per URL |
-| `subagent_timeout_minutes` | `20` | Overall research time budget; the same limit used for nested subagent work |
+| `research_timeout_seconds` | `0` | Overall research time budget in seconds; `0` uses `subagent_timeout_minutes × 60` (normally `1200`). Settings range `0`–`10800` |
+| `subagent_timeout_minutes` | `20` | Research time budget fallback, in minutes |
 
 Example:
 
@@ -572,10 +593,12 @@ fast mode, thinking/usage display, anonymization, automatic updates, subagent
 timeout, response/compaction token limits and research limits. Providers,
 credentials and advanced configuration are deliberately excluded.
 
-Successful changes automatically reload the supported preferences in the active
+Server startup settings (`server_port`, `server.dev_mode`, `server.dev_directory`)
+are also supported, but require a daemon restart; the result reports `restart_required`.
+GUI chat preferences persist immediately. Other successful changes automatically reload the supported preferences in the active
 session, including the compaction threshold and the Cursor backend configuration.
 The next model request uses the new values; requests and background jobs already
-in progress retain their previous configuration. No restart is required.
+in progress retain their previous configuration. These live preferences need no restart.
 Provider, model and service configuration remain unchanged by this reload.
 If live reload fails after persistence, the tool explicitly reports
 `persisted: true`, `applied: false` and an error instead of claiming success.

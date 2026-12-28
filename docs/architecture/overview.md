@@ -4,7 +4,7 @@
 
 ## What is Solomon
 
-Solomon is a **local-first terminal agent**: one Go binary, your choice of LLM provider, project state under `~/.solomon`. It is not an IDE or a hosted service.
+Solomon is a **local-first agent**: a Go daemon and CLI, a React web GUI, and a native desktop client. You choose the LLM provider; project state lives under `~/.solomon` (or `SOLOMON_HOME`). It is not a hosted service.
 
 Interactive terminal harness for LLMs over OpenAI-compatible APIs — project-aware sessions, skills, slash commands, planning, and tooling.
 
@@ -19,13 +19,13 @@ Data (config, chats, plans, skills) lives outside your repo in `~/.solomon`, key
 
 ## Purpose
 
-Solomon is a terminal harness for OpenAI-compatible LLM APIs: project-scoped sessions, plan/build tool modes, skills, slash commands, optional MCP tools, and on-disk transcripts under `~/.solomon`.
+Solomon provides project-scoped sessions, planning, skills, slash commands and optional MCP tools across terminal, web, desktop and ACP clients. The daemon owns shared services; transcripts are stored in `~/.solomon/data.db`.
 
 ## Design tenets
 
 - **Local-first** — config, chats, plans, skills, and logs live under `~/.solomon`, keyed by canonical workspace root.
-- **Bring-your-own API** — one binary; you choose `base_url`, API key, and model via TOML or `/connect`.
-- **Explicit surfaces** — CLI modes (`exec`, `temp exec`, `add`/`remove`), REPL slash commands, separate plan vs build tooling, optional legacy XML tool calling for text-only backends.
+- **Bring-your-own API** — you choose `base_url`, credentials and model via TOML or `/connect`. The daemon moves saved secrets to the helper's vault when available.
+- **Explicit surfaces** — CLI modes (`exec`, `temp exec`, `add`/`remove`), REPL slash commands, separate agent and chat modes, optional legacy XML tool calling for text-only backends.
 - **Composable skills** — registry at global, project, and workspace scope; bound to slash or invoked as tools.
 - **Optional observability** — reasoning streams, usage footers, structured file logs.
 
@@ -35,19 +35,21 @@ Compared to IDE-hosted or vendor-locked CLIs, Solomon keeps backend and workspac
 
 | Path | Role |
 |------|------|
-| `cmd/solomon/` | Single binary entry (`main.go`, `exec.go`) |
+| `cmd/solomon/` | CLI entry and daemon clients (`main.go`, `exec.go`) |
+| `internal/daemon/` | Shared discovery, start-on-demand and client protocols |
+| `gui/` | React frontend and native desktop client |
 | `cmd/solomon/server/` | Detached local server lifecycle CLI |
 | `internal/agent/runtime/` | REPL, turns, persistence, MCP, Cursor — [Runtime hub](runtime.md) |
 | `internal/agent/commands/` | Slash command implementations and `/connect` wizard |
 | `internal/agent/tools/` | Native OpenAI tools (plan/build) |
 | `internal/agent/toolenv/` | `Env` struct — runtime callbacks passed into tools |
 | `internal/agent/slash/` | Slash parsing and dispatch (`dispatch.go`) |
-| `internal/agent/slash/dispatch.go` | Slash command dispatch |
 | `internal/agent/cievents/` | CI event schema for `exec --json` / `--jsonl` |
 | `internal/llm/` | Streaming, message params, usage, provider backends |
 | `internal/auth/openai/codex/` | ChatGPT Sub OAuth (PKCE), token refresh, Codex middleware |
 | `internal/prompt/` | System prompt templates (embedded defaults + `~/.solomon/prompts/templates/`) |
-| `internal/chatstore/` | Session JSON I/O |
+| `internal/chatstore/` | SQLite sessions, messages, file ledgers and legacy JSON import |
+| `internal/database/` | Embedded SQLite schemas, connection pools and artifacts |
 | `internal/mcp/` | MCP client manager and adapter |
 | `internal/config/`, `internal/paths/`, `internal/project/` | Config and layout |
 | `internal/server/` | Local HTTP server, health endpoint, Vite reverse proxy |
@@ -95,11 +97,11 @@ flowchart TB
   runtime --> proj_mod
   runtime --> mcp_pkg
   llm_pkg --> auth
-  llm_pkg --> prompt_pkg
+  runtime --> prompt_pkg
   commands --> cfg
 ```
 
-**Shape:** [`cmd/solomon/main.go`](../../cmd/solomon/main.go) loads config, resolves the project, builds `agentruntime.Runtime`, calls `InitMCP`, then `Run` (REPL) or `RunPromptOnce`. Runtime owns readline, slash bridge, chat turns, and session writes.
+**Shape:** [`cmd/solomon/main.go`](../../cmd/solomon/main.go) dispatches terminal clients to the daemon. `exec` runs there over the console WebSocket; interactive terminal sessions attach to a daemon-owned PTY child. That child loads config, resolves the project, builds `agentruntime.Runtime` and calls `Run`, which starts MCP asynchronously. GUI chat runs use the same runtime through `RunPromptOnce`. Runtime owns readline, slash dispatch, chat turns and session writes.
 
 ## Extension points
 

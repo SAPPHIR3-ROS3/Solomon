@@ -47,7 +47,7 @@ GOPROXY=off GOTOOLCHAIN=local GOSUMDB=off go run -mod=readonly ./scripts/build_s
 make check-docs
 ```
 
-The output directory is disposable: existing files are removed. Never choose an unrelated directory. The generator rejects overlapping source/output directories and colliding page names before cleanup. The GitHub Wiki generator uses only the Go standard library; Pages additionally requires a compatible local Go toolchain and the pinned Goldmark dependency already cached. Pages regenerates its disposable `wiki/` output, removing stale pages and assets.
+The output directory is disposable. The GitHub Wiki generator removes existing files except `.git`; the Pages builder overwrites site files and replaces its `wiki/` subtree, but does not clear unrelated files at the output root. Never choose an unrelated directory. The generators reject overlapping source/output directories and colliding page names before their cleanup. The GitHub Wiki generator uses only the Go standard library; Pages additionally requires a compatible local Go toolchain and the pinned Goldmark dependency already cached. Pages regenerates its disposable `wiki/` output, removing stale pages and assets.
 
 ## See also
 

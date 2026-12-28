@@ -2,19 +2,22 @@
 
 ## Purpose
 
-Persist chat transcripts as JSON per project, resolve storage paths from project id, and support listing, resume, images, subchat paths, and background-subagent lifecycle state.
+Persist project-scoped chat transcripts in SQLite, resolve asset paths from project id, and support listing, resume, images, subchats and background-subagent lifecycle state. `~/.solomon/data.db` is shared across projects; `SOLOMON_HOME` can override the home.
 
 ## Packages and files
 
 | Package / file | Responsibility |
 |----------------|----------------|
-| `internal/chatstore/store.go` | `Session`, `Message`, read/write, list |
+| `internal/chatstore/store.go` | Read/write, list, chat ids and legacy paths |
+| `internal/chatstore/models.go` | `Session`, `Message` and checkpoint metadata |
+| `internal/chatstore/database.go`, `agents.go` | Transactional chat and subagent persistence |
+| `internal/database/` | SQLite schema, connections and artifacts |
 | `internal/chatstore/images.go` | Image path repair and storage |
 | `internal/chatstore/subchat.go` | Subagent chat paths and image helpers |
-| `internal/chatstore/subsession.go` | Subagent records, statuses, active registry, and atomic persistence |
-| `internal/chatstore/checkpoint_sync.go` | Git OID fields on session |
+| `internal/chatstore/subsession.go` | Subagent records, statuses, active registry and persistence entry points |
+| `internal/chatstore/checkpoint_sync.go` | Load-time repairs and checkpoint reconciliation |
 | `internal/paths/paths.go` | `SolomonHome`, chats, subagents, and image dirs |
-| `internal/project/project.go` | `Resolve`, `projectsId.json` |
+| `internal/project/project.go`, `registry.go` | `Resolve`, SQLite registration and legacy `projectsId.json` import |
 
 ## Key types
 
@@ -29,9 +32,9 @@ Persist chat transcripts as JSON per project, resolve storage paths from project
 
 | Function | Behavior |
 |----------|----------|
-| `WriteSession` / `ReadSession` | Atomic JSON under `projects/<hex>/chats/<id>.json` |
+| `WriteSession` / `ReadSession` | Transactional SQLite writes; database-first reads with legacy JSON fallback |
 | `NewPlaceholderChatID` | Temporary id until title finalize |
-| `ChatIDHex` | Stable id from title slug + timestamp |
+| `ChatIDHex` | SHA-256 of the title, a zero byte and the UTC timestamp |
 | `ListRecent` / `SessionWithLatestUserMessage` | `/resume` and `/export last` helpers |
 | `ChatsDir`, `SubchatsDir`, `PlansDir`, `TempDir` | Path helpers per project |
 | `SubagentsDir`, `ScheduledSubagentPath`, `ActiveSubagentsPath` | Global scheduled-subagent records and active-run registry |
@@ -44,25 +47,27 @@ Persist chat transcripts as JSON per project, resolve storage paths from project
 - Legacy tool settings (`[tools].legacy`, `legacy_force`) are global in `config.toml`, not per-session. Deprecated `legacy_tools` fields in old session JSON are ignored.
 - User/assistant/tool append paths call persist after mutation (see [Agent turn pipeline](agent-turn-pipeline.md)).
 
-The changes made to files by a chat are kept in the `chat_file_ledger` table (schema version 15), separate from the session metadata. Listing chats, polling active agents and opening a transcript therefore never parse file contents. A session loaded without its ledger refuses to be saved. Opening an older database moves the ledgers once; older binaries refuse the upgraded database.
+`chat_session` stores metadata; `chat_message` and `chat_membership` store messages and their positions in the main, branch and pre-compaction streams. `project_registration` replaces `projectsId.json`, which is imported once. Legacy chat JSON is imported on read and by a background daemon migration; new writes do not update those JSON files.
+
+The changes made to files by a chat are kept in the `chat_file_ledger` table (schema version 15), separate from the session metadata. Sidebar lists and active-agent polling therefore avoid loading file ledgers. The GUI uses a partial transcript view when possible. A partial session loaded without its ledger refuses to be saved; a full `ReadSession` includes it. Opening an older database moves the ledgers once; older schema-aware binaries refuse the upgraded database.
 
 ## Subagent persistence and lifecycle
 
-Every non-ephemeral nested run has a stable ID derived from its parent chat, tool call, and spawn time. Its `SubSession` is written atomically as JSON before the nested stream starts and updated as messages, tool results, usage metadata, and status change.
+Every non-ephemeral nested run has a stable ID derived from its parent chat, tool call, and spawn time. Its `SubSession` is saved transactionally before the nested stream starts and updated as messages, tool results, usage metadata and status change. `agent_session`, `agent_message` and `agent_queue` hold metadata, messages, queued tasks and pending spawns. Project-origin records use scope `project/<project-id>`; scheduled-origin records use `scheduled`.
 
-Project-origin subagents are stored under:
+Legacy project-origin subagent JSON is read from:
 
 ```text
 ~/.solomon/projects/<project-id>/chats/subchats/<subchat-id>.json
 ```
 
-Scheduled-origin subagents use the global directory:
+Legacy scheduled-origin subagent JSON is read from the global directory:
 
 ```text
 ~/.solomon/subagents/<subchat-id>.json
 ```
 
-While a background run is live, `~/.solomon/subagents/activeSubagents.json` records its ID, origin, status, session path, project, and spawn time. The in-memory registry owns cancellation and completion handles; the file is coordination and recovery metadata, not a second transcript.
+While a background run is live, `~/.solomon/subagents/activeSubagents.json` records its ID, origin, status, session path, project, and spawn time. The in-memory registry owns cancellation and completion handles; the file is coordination and recovery metadata, not a second transcript. Its `session_path` retains the legacy JSON-shaped lookup path; the current transcript is in SQLite.
 
 Subsession statuses are:
 
@@ -76,7 +81,7 @@ Subsession statuses are:
 
 `/subagent stop` cancels the live context and persists `paused`; `/subagent cancel` does the same with `cancelled`; `/subagent resume` starts a background continuation. The native tool can also resume with a new task. `interrupt: true` requires `resume` and cancels the active resumed context before appending the new task. Nested subagent requests made while the parent session is unavailable are stored as pending spawn metadata and consumed when a suitable parent session becomes available.
 
-Ephemeral parent sessions do not create persistent subagent records. On process startup, stale `running` entries in the active-run registry are reconciled as paused coordination state; the transcript JSON remains the source of message and status data.
+Ephemeral parent sessions reject subagent creation and resumption. On process startup, stale `running` entries in the active-run registry are reconciled as paused coordination state; the persisted subsession remains the source of message and status data.
 
 ## On-disk layout
 
@@ -84,11 +89,30 @@ See [Data layout](../user-guide/data-layout.md) for the full `~/.solomon` tree d
 
 ## Widgets
 
-The deferred `createWidget` tool copies local files into `chats/<chat>/widgets/files/` (named by SHA-256) and records the widget in `chats/<chat>/widgets/widgets.json` with its type (inferred from the items, which must all be the same kind of media: image, video, audio, 3D or HTML page, otherwise creation fails; images make a `gallery`, videos a `video` widget and a single page an `html` widget, the other kinds are not supported yet), title, creation time and items (source path, MIME, size, dimensions, SHA-256). The widget ID is the first 8 hex digits of the SHA-256 of the widget JSON; on a collision within the chat a zero byte is appended to the hashed input until the ID is unique. Widgets belong to the root conversation, so subagents resolve to it through [`widgets.RootChat`](../../internal/widgets/root.go). They move when a placeholder chat gets its final ID and are deleted with the chat.
+The deferred `createWidget` tool copies local files into `chats/<chat>/widgets/files/` (named by SHA-256) and records the widget in `chats/<chat>/widgets/widgets.json` with its type (inferred from the items, which must all be the same kind of media: image, video, audio, 3D or HTML page, otherwise creation fails; images make a `gallery`, videos a `video` widget and a single page an `html` widget, the other kinds are not supported yet), title, intent, creation time and items (source path, MIME, size, dimensions, SHA-256). Every widget needs an intent, taken from the `intent` of the tool call and shown as a tooltip on its title; widgets created before this rule stay readable without one. The widget ID is the first 8 hex digits of the SHA-256 of the widget JSON; on a collision within the chat a zero byte is appended to the hashed input until the ID is unique. Widgets belong to the root conversation, so subagents resolve to it through [`widgets.RootChat`](../../internal/widgets/root.go). They move when a placeholder chat gets its final ID and are deleted with the chat.
 
-The agent shows a widget by writing a fenced block with language `widget` and the ID as its only line. The GUI renders it in place from `GET /chats/{chat}/widgets/{id}` and serves items from `/chats/{chat}/widgets/{id}/{index}`. Every read re-hashes the stored copy; a widget whose files changed is reported invalid and must be created again. In the terminal, [`terminalmedia.WidgetWriter`](../../internal/terminalmedia/widget_writer.go) wraps the streamed reply and replaces each top-level widget block with a thumbnail strip, and `/widget <id> [n]` opens a fullscreen carousel (see [Image previews](../user-guide/image-previews.md#widgets)).
+The agent shows a widget by writing a fenced block with language `widget` and the ID as its only line. The GUI renders it in place from `GET /__solomon/projects/{project}/chats/{chat}/widgets/{id}` and serves items from the same route with `/{index}` appended. Every read re-hashes the stored copy; a widget whose files changed is reported invalid and must be created again. In the terminal, [`terminalmedia.WidgetWriter`](../../internal/terminalmedia/widget_writer.go) wraps the streamed reply and replaces each top-level widget block with a thumbnail strip, and `/widget <id> [n]` opens a fullscreen carousel (see [Image previews](../user-guide/image-previews.md#widgets)).
 
-HTML widgets show mockups and small interactive pages. `createWidget` takes the page as text in `html` (stored as `page.html`, up to 8 MiB) or as one `.html` item. The GUI fetches it and [`page.ts`](../../gui/src/chat/widgets/page.ts) prepends a Content-Security-Policy without network access, the theme's CSS variables and a small bridge, then [`PageWidget`](../../gui/src/chat/widgets/PageWidget.tsx) runs it in an `iframe` sandboxed to scripts and forms with an opaque origin. The bridge reports the content height (the frame grows until it fills the space between the top bar and the composer, then scrolls inside), hands `http(s)` and `mailto:` links to the browser, and provides `solomon.reply(text)`, which writes text in the chat's composer without sending it. Replies and links need a recent user action. A page that navigates away is closed. The page state lives only while the widget is mounted. The server sends stored items with `Content-Security-Policy: sandbox`, so opening their URL directly runs no script. The terminal prints the path of the stored page, or of each stored video, instead of a preview.
+HTML widgets show mockups and small interactive pages. `createWidget` takes the page as text in `html` (stored as `page.html`, up to 8 MiB) or as one `.html` item. The GUI fetches it and [`page.ts`](../../gui/src/chat/widgets/page.ts) prepends a Content-Security-Policy without network access, the theme's CSS variables, a [guard](#network-and-isolation) and a small bridge, then [`PageWidget`](../../gui/src/chat/widgets/PageWidget.tsx) runs it in an `iframe` sandboxed to scripts and forms with an opaque origin. The bridge reports the content height (the frame grows until it fills the space between the top bar and the composer, then scrolls inside), hands `http(s)` and `mailto:` links to the browser, and provides `solomon.reply(text)`, which writes text in the chat's composer without sending it. Replies and links need a recent user action inside the widget and a random key that the bridge keeps private. A page that navigates away is closed. The page state lives only while the widget is mounted. The server sends stored items with `Content-Security-Policy: sandbox`, so opening their URL directly runs no script. The terminal prints the path of the stored page, or of each stored video, instead of a preview.
+
+### Network and isolation
+
+A page has one way out, `solomon.fetch(url)`, which sends a GET without credentials and resolves to a standard `Response`. The page must declare each address in the `network` list of `createWidget`, with a URL and an intent:
+
+- A URL has no query, because any query is allowed on the declared path. A final `/*` covers every path below it.
+- The bridge passes the request to the GUI, which calls `POST …/widgets/{id}/fetch`. [`widget_network.go`](../../internal/server/widget_network.go) checks the list, the blocked domains and the chat's [web permissions](../user-guide/configuration.md#agent-permissions). The approval card shows the widget title and the intent of the endpoint. Each redirect goes through the same checks.
+- [`networkhttp.NewPublicTransport`](../../internal/networkhttp/public.go) connects only to public addresses. It checks the resolved IP address, so a DNS name cannot lead to the daemon or to the local network. It ignores HTTP proxies.
+- A widget can have 4 requests in progress and make 60 a minute. A response can take 30 seconds and 5 MiB. After a denial, the widget cannot ask for the same endpoint again until it is loaded again.
+
+An approved host receives whatever the page puts in the URL, including text from the conversation that the agent wrote in the page.
+
+The GUI document has `frame-src 'none'`, so a widget cannot leave through `location` or a meta refresh. The Content-Security-Policy does not stop WebRTC or connection hints (`preconnect`, `dns-prefetch`), so [`guard.ts`](../../gui/src/chat/widgets/guard.ts) runs before the page:
+
+- It removes the WebRTC interfaces and turns DNS prefetch off.
+- It removes `iframe`, `frame` and `link` elements from markup. A script can still create an `iframe` with `srcdoc`, as the mockup and comparison pages do; the guard is added to that page too. `javascript:` frame addresses are neutralized.
+- It enforces the same rules through Trusted Types where the engine supports them.
+
+The guard is JavaScript that runs in the page it protects, so it is a second barrier and not a complete sandbox. `widgetGuard.test.mjs` lists the known ways around it.
 
 ### Ready-made pages
 
@@ -107,7 +131,7 @@ The system prompt suggests them only on the web and desktop surfaces. `createWid
 
 ## Chat media
 
-`generateImage`, `cropImage` and `generateVideo` keep their results in `chats/<chat>/media/`, next to the chat's widgets, so the project folder is not touched. Tools name these files `chat://<name>`: the scheme always resolves to the media of the current conversation (delegated chats share their main chat's folder), survives the rename of a new chat, and works at every Files access level. File tools can read such a path, `createWidget` and `cropImage` accept it, and every tool that writes refuses it; the shell does not know it.
+`generateImage`, `cropImage` and `generateVideo` keep their results in `chats/<chat>/media/`, next to the chat's widgets, so the project folder is not touched. Tools name these files `chat://<name>`: the scheme always resolves to the media of the current conversation (delegated chats share their main chat's folder), survives the rename of a new chat, and works at every Files access level. File tools can read such a path, `createWidget` and `cropImage` accept it, and file mutations reject it as a destination; the shell does not know it.
 
 The deferred `exportMedia` tool ([`export_media.go`](../../internal/agent/tools/export_media.go)) saves copies of a widget or of `chat://` files. The destination defaults to the project folder and goes through the same boundary as other writes: the project with Files `workspace`, the home directory with `user`, anywhere with `system`. Existing files are never overwritten (names in a folder get a number), and exports are tracked as file changes. A page the agent wrote as text is exported with the default theme and an inert `window.solomon.reply`, so it opens on its own in a browser; pages created from an `.html` file are exported unchanged.
 

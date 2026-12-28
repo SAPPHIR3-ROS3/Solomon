@@ -1,14 +1,16 @@
 # Programming Languages
 
-Open Settings → Programming Languages, immediately below Network. Solomon records
+Open Settings → Programming Languages, below Access. Solomon records
 languages when source files are opened or code is displayed. Restored editor tabs
 also contribute their languages. The history is shared by browser and desktop
 clients using the same Solomon host and is stored in `config.toml` under
-`[programming_languages]`. It does not scan the computer or reconstruct files that
+`[programming_languages]`. The page also lists languages whose known servers are
+installed, even if you never used them. It does not scan the computer or reconstruct files that
 were closed before this feature existed.
 
 The editor status bar shows only the language name, without icons, immediately after
-UTF-8. Click it to choose Automatic, any detected installed server, or Internal
+UTF-8. Click it to choose Automatic (only when a server is installed), any detected
+installed server, or Internal
 from the same upward-opening menu style as the branch selector. Detailed fallback
 reasons remain in the label tooltip. The selection is saved per language.
 
@@ -58,7 +60,8 @@ outside the project, such as a standard library, are named but not opened.
 
 The agent uses the same servers, commands and settings for definitions, references,
 call hierarchies, symbols, diagnostics, renames, formatting and code actions, even
-when no editor is open. The daemon runs one server per project for both. Internal
+when no editor is open. The daemon shares a server between them when project,
+command, settings and permissions are the same. Internal
 fallback also turns the server off for the agent. The completion, hover and
 diagnostics switches apply only to the editor. Starting a server
 follows the chat's Usage level, and its network access follows the Web level.
@@ -66,6 +69,7 @@ See [Language server](../architecture/native-tools.md#language-server).
 
 Without a usable server the agent still gets approximate definitions, references,
 symbols, documentation, signatures, callers and implementations from a text search.
+Coverage depends on the language: for example, implementations are not available in Go.
 A rename is then only a preview: the agent checks and edits each occurrence. For
 diagnostics and formatting it is told which installed command to run, such as
 `go vet` or `gofmt`; the command follows the chat's Usage level like any other.

@@ -2,27 +2,31 @@
 
 ## Purpose
 
-Built-in OpenAI function tools implemented in Go (plan and build sets), plus routing to skills and MCP. Invocations are parsed via `internal/tooling` and executed through `tools.Exec`.
+Built-in Go tools with agent/chat native schemas and a deferred catalog for `orchestrate`, plus routing to skills and MCP. Invocations are parsed via `internal/tooling` and executed through `tools.Exec`.
 
 ## Packages and files
 
 | File area | Tools / role |
 |-----------|----------------|
-| `create_plan.go`, `edit_plan.go`, `build_plan.go` | Plan mode |
-| `shell.go`, `read_file.go`, `edit_file.go`, `find.go`, `filewalk.go`, `search_pool.go` | Build mode filesystem/shell/search |
+| `create_plan.go`, `edit_plan.go`, `build_plan.go` | Plan tools |
+| `shell.go`, `read_file.go`, `edit_file.go`, `find.go`, `filewalk.go`, `search_pool.go` | Filesystem, shell and search |
 | `internal/pathglob`, `internal/gitignore` | Glob `**` matching and `.gitignore` (vendored matcher) |
 | `subagent.go` | Nested agent run |
 | `list_sub_agents.go` | Subagent role pool listing |
-| `load_skill.go`, `search_skill.go` | Skill tools |
+| `load_skill.go`, `search_skill.go`, `install_skill.go` | Skill tools |
 | `fetch_web.go`, `web_search.go` | Web fetch and search |
+| `cloak.go` | Native browser tool bridge |
+| `analyze_pdf.go`, `pdf_pages.go`, `pdf_edit.go`, `pdf_images.go` | PDF analysis, reading, search, extraction and editing |
+| `read_big_media.go` | Bounded large-image previews |
+| `params.go`, `search_tools.go`, `deferred.go` | Native schemas, deferred catalog and SDK execution bridge |
 | `deep_research.go`, `research_status.go` | Background deep research and job status |
 | `docs_retrieval.go` | Embedded docs BM25 search (`docsRetrieval`) |
 | `generate_image.go`, `list_image_models.go`, `crop_image.go` | Image generation (`generateImage`), image model listing (`listImageModels`) and aspect ratio cropping (`cropImage`) |
 | `generate_video.go`, `list_video_models.go` | Video generation (`generateVideo`) and video model listing with limits and prices (`listVideoModels`) |
 | `visuals.go` | Ready-made HTML widgets (`createChart`, `createForm`, `createMockup`, `createCalculator`, `createExplainer`, `createComparison`) built by [`internal/widgets/pages/`](../../internal/widgets/pages/) |
-| `create_widget.go` | Chat widgets (`createWidget`, `listWidgets`) backed by [`internal/widgets/`](../../internal/widgets/) |
-| `virtualization.go` | Containers and virtual machines (`virtualization`) through the engines of [`internal/virtualization/`](../../internal/virtualization/) |
+| `create_widget.go` | Chat widgets (`createWidget`, `listWidgets`) backed by [`internal/widgets/`](../../internal/widgets/); an HTML page declares its [network endpoints](sessions-and-storage.md#network-and-isolation) |
 | `chat_media.go`, `export_media.go` | `chat://` paths of conversation media and saving copies as files (`exportMedia`) |
+| `virtualization.go` | Containers and virtual machines (`virtualization`) through the engines of [`internal/virtualization/`](../../internal/virtualization/) |
 | `exec.go` | `Exec`, `resolveToolInvocation`, dispatch |
 | `env.go` | Type alias to [`internal/agent/toolenv/Env`](../../internal/agent/toolenv/env.go) |
 | `internal/agent/toolenv/` | Canonical `Env` definition (avoids import cycles) |
@@ -36,33 +40,41 @@ Built-in OpenAI function tools implemented in Go (plan and build sets), plus rou
 | `tools.Exec` | Entry from runtime `execTool` |
 | `resolveToolInvocation` | Internal vs skill vs MCP by name |
 | `dispatchInternal` | Mode-checked native handlers |
-| `dispatchExternal` | `loadSkill` / `searchSkill` or `MCP.CallTool` |
+| `dispatchExternal` | `loadSkill` / `searchSkill` / `installSkill` or `MCP.CallTool` |
 | `isInternalToolName` | Fixed set of native names |
 
 ## Internal tool names
 
 | Name | Mode |
 |------|------|
-| `createPlan`, `editPlan`, `buildPlan`, todos | agent when `PlanningActive` (or deferred via orchestrate) |
+| `createPlan`, `editPlan`, `buildPlan`, `addTodo`, `todoList`, `checkTodo`, `removeTodo`, `checkPlan`, `deletePlan` | deferred; only `buildPlan` is native in agent mode when `PlanningActive` |
 | `subagent` | agent (native tool_call only; not deferred / orchestrate); optional `roleProvider` + `roleModel` from `[[roles.subagent]]` |
 | `listSubAgents` | agent (lists configured subagent role pool) |
-| `shell`, `readFile`, `readVideo`, `transcribeVideo`, `editFile`, `find`, `fetchWeb`, `webSearch`, `httpRequest`, `stat`, `copyFile`, `createDir`, `fileLock`, `languageServer`, skills | deferred (orchestrate / legacy XML) |
+| `shell` | agent, only inside `orchestrate` (also when orchestrate is called through legacy XML) |
+| `readFile`, `readBigMedia`, `readVideo`, `transcribeVideo`, `editFile`, `find`, `listDir`, `tree`, `httpRequest`, `stat`, `copyFile`, `createDir`, `fileLock`, `languageServer` | deferred (orchestrate / legacy XML) |
 | `virtualization` | deferred (orchestrate / legacy XML); see [Containers and virtual machines](#containers-and-virtual-machines) |
+| `cloakBrowser` | agent, deferred through `orchestrate`; `sdk.CloakBrowser(tool, args, intent)` runs supported native browser operations |
+| `analyzePDFFast`, `analyzePDFFull`, `readPDFPage`, `readPDFPages`, `searchInPDF`, `extractPDFImages`, `annotatePDF`, `editPDFPages`, `mergePDFs`, `deletePDFPages` | deferred (orchestrate / legacy XML) |
+| `loadSkill`, `searchSkill`, `installSkill` | agent native tools; `installSkill` runs only at the user's request |
+| `docsRetrieval`, `readChat`, `searchCompaction` | native in agent and chat; also available through SDK helpers |
+| `listChats`, `searchChats`, `chatStats`, `queryChats` | chat native; agent deferred through `orchestrate` |
+| `settings` | agent and chat native; read first, then update one supported key with its expected previous value |
 | `generateImage`, `listImageModels`, `cropImage` | deferred (orchestrate / legacy XML); one image per call, default model from `image_model` in config |
 | `generateVideo`, `listVideoModels` | deferred (orchestrate / legacy XML); one video per call, waits for the job, default model from `video_model` in config |
 | `createWidget`, `listWidgets` | deferred (orchestrate / legacy XML); the agent shows a widget by writing its ```` ```widget ```` block in the reply |
 | `createChart`, `createForm`, `createMockup`, `createCalculator`, `createExplainer`, `createComparison` | deferred (orchestrate / legacy XML); build an HTML widget from data, see [Ready-made pages](sessions-and-storage.md#ready-made-pages) |
 | `exportMedia` | deferred (orchestrate / legacy XML); copies widgets or `chat://` images to the project folder, or wherever the Files access level allows |
 | `deepResearch`, `researchStatus` | chat native; deferred in agent mode (orchestrate / legacy XML) |
-| `searchTools`, `orchestrate`, `switchMode` | agent |
+| `searchTools`, `orchestrate` | agent native |
 | `activeRuns`, `runLogs` | agent; control background scripts and shell processes and read their output, see [Background runs](background-runs.md) |
 | `parallel`, `shared` (catalog entries for `sdk.Parallel` and `sdk.Shared*`) | orchestrate SDK only; see [Parallel branches](plan-vs-build.md#parallel-branches) |
-| `fetchWeb`, `webSearch`, `switchMode` | chat |
+| `fetchWeb`, `webSearch` | chat native; agent deferred (orchestrate / legacy XML) |
+| `switchMode` | agent and chat native |
 | `customizeUI` | agent and chat; prepare and switch Solomon's frontend without restarting the daemon |
 
 ### Image reads
 
-`readFile` recognizes PNG, JPEG, and WebP by their binary signatures, including files without an extension. `sdk.ReadFile(path, intent)` automatically attaches the image to the orchestrate result even when the script does not print its return value. The returned string describes the image; `sdk.ReadFileInfo` also exposes `Type`, `MIMEType`, `Width`, `Height`, and `SizeBytes`. Existing text reads and their line ranges retain their behavior. Image reads reject line ranges, malformed image headers, and files larger than 5 MiB.
+`readFile` recognizes PNG, JPEG, WebP, and GIF by their binary signatures, including files without an extension. `sdk.ReadFile(path, intent)` automatically attaches the image to the orchestrate result even when the script does not print its return value. The returned string describes the image; `sdk.ReadFileInfo` also exposes `Type`, `MIMEType`, `Width`, `Height`, and `SizeBytes`. Existing text reads and their line ranges retain their behavior. Image reads reject line ranges, malformed image headers, and files larger than 5 MiB. GIF attachments show the first frame; its PNG preview must also fit within 5 MiB. For larger images, `sdk.ReadBigMedia(path, intent)` accepts up to 32 MiB and 32 MiPixels and attaches a resized PNG within 5 MiB.
 
 `sdk.ReadVideo(path, start, end, intent)` attaches JPEG contact sheets of a video, with the time printed on each frame. It reads MP4, MOV, WebM, and MKV files with H.264, HEVC, VP8, VP9, or AV1 video, without external programs. `start` and `end` are seconds; `0, 0` covers the whole video and a short range gives closer frames. `readFile` rejects videos and names this tool.
 
@@ -86,7 +98,7 @@ Attachments bypass textual tool-output truncation and are saved as byte snapshot
 
 The tool returns `{ok, output, subchatId, status}` on success. Synchronous runs normally finish with `status=done` and include `output`; background runs return immediately with `status=running`. Timeout, cancellation, and recoverable nested errors persist the partial transcript with `status=paused` where possible. `subagent` is not exposed through `searchTools` and cannot be invoked from an `orchestrate` script.
 
-Skill tools: `loadSkill`, `searchSkill`. MCP catalog entries use stable names (`MCP.<server>.<tool>`) and are invoked from `orchestrate` through `sdk.mcp.<tool>(intent, args)`.
+Skill tools: `loadSkill`, `searchSkill`, `installSkill`. MCP catalog entries use stable names (`MCP.<server>.<tool>`) and are invoked from `orchestrate` through `sdk.mcp.<tool>(intent, args)`.
 
 Deep research follows the same surface split: chat receives native
 `deepResearch` and `researchStatus` schemas, while agent mode discovers the
@@ -98,7 +110,7 @@ in [Deep research](research.md).
 
 `sdk.CreateDir(path, intent)` creates a directory and missing parents with mode 0755 subject to the host umask. It succeeds when the directory already exists without changing its permissions, and fails if a path component is a file. Empty directories are not preserved by Git checkpoints.
 
-`sdk.HTTPRequest(sdk.HTTPRequestOptions{URL: url}, intent)` sends raw HTTP requests, including to local APIs. Options include `Method`, `Headers`, text `Body` or `BodyBase64`, `TimeoutSeconds` (default 30, maximum 120), and `MaxBytes` (default 1 MiB, maximum 2 MiB). The result contains `Status`, `Headers`, decoded `Body []byte`, `Bytes`, `URL`, and `Truncated`. Non-2xx statuses are returned normally; transport errors are Go errors. Redirects are returned without following them. The host tool transports binary content as base64; the SDK decodes it. Process the response in Go and print only necessary information. Use `FetchWeb` for page-to-Markdown extraction instead.
+`sdk.HTTPRequest(sdk.HTTPRequestOptions{URL: url}, intent)` sends raw HTTP requests, including to local APIs. Options include `Method`, `Headers`, text `Body` or `BodyBase64`, `TimeoutSeconds` (default 30, maximum 120), and `MaxBytes` (default 1 MiB, maximum 2 MiB). The result contains `Status`, `Headers`, decoded `Body []byte`, `Bytes`, `URL`, and `Truncated`. Non-2xx statuses are returned normally; transport errors are Go errors. With managed Web access, redirects are followed after checking each destination against Web permissions, blocked domains and the configured redirect limit. Without managed Web access, redirects are returned without following them. The host tool transports binary content as base64; the SDK decodes it. Process the response in Go and print only necessary information. Use `FetchWeb` for page-to-Markdown extraction instead.
 
 `sdk.Stat(path, intent)` returns existence, type, size, permission bits and UTC modification time. It inspects symlinks themselves, including broken symlinks. Missing paths return `Exists=false`; other filesystem errors remain errors.
 
@@ -132,9 +144,9 @@ Agents that work on the same project, in different chats, terminals or subagents
 
 - **Positions** are 1-based and count characters. A symbol is given as `symbol` plus `line`, as `line` plus `column`, or as `symbol` alone, which selects its declaration in the file.
 - **The daemon owns every server.** The editor, chats, `solomon exec`, ACP clients and the terminal interface use the same sessions; processes other than the daemon, such as the terminal interface, send their queries to `POST /__solomon/language-query` and start the daemon if it is off. The calling process keeps the permission checks and applies the edits.
-- **Sessions** belong to a project, server command, settings and permission set. They are reused across calls and chats, stop after 15 idle minutes, and are limited to eight. Before each query the session compares the project with the disk and reports created, changed and deleted files to the server.
+- **Sessions** belong to a project, server command, settings and permission set. They are reused across calls and chats, stop after 15 idle minutes, and evict idle sessions when the pool exceeds eight. Before each query the session compares the project with the disk and reports created, changed and deleted files to the server.
 - **Open editors**: a file open in the editor has one copy in the server. Unsaved text takes priority over the disk, for the agent too, and the result says so. Refactoring a file with unsaved changes is refused.
-- **Incomplete results** are marked with `incomplete` while the server is still indexing. `Definition` and the other slice helpers return an error in that case.
+- **Incomplete results** are marked with `incomplete` while the server is still indexing. `Definition` and the other slice helpers return an error for incomplete or truncated results.
 - **Without a server** (none is installed, starts or is allowed) the actions behave as described in [Text fallback](#text-fallback).
 - **Edits** are computed first and checked against the Files boundary. They are applied together, restored if one fails, and recorded in checkpoints and file changes. A code action that runs a server command cannot be previewed.
 - **Permissions**: starting a server is command execution. Usage read only blocks it, Ask first runs it in the sandbox after approval, Ask for execution asks once before starting it on the host, and Full starts it directly. Servers have network access only when Web is open. Full with open Web uses the editor's session. The other levels use it for queries while an editor is attached, because no new command runs; otherwise they get a session of their own.
@@ -231,30 +243,31 @@ When `[[roles.subagent]]` is configured in `config.toml`, the primary agent can 
 | Spawn nested run | `subagent` with optional `roleProvider` + `roleModel` matching a pool row |
 | Fallback | Omit both role fields → nested run uses the session provider and model |
 
-Role rows are validated on **config load and save**: provider must exist in `[providers]`, the provider API must be reachable, and the model id must appear in that provider’s model list (`ListModelsForProviderAll`, same path as `/models`). Runtime `subagent` calls also require `roleProvider` + `roleModel` to match a configured pool row (`listSubAgents`). Invalid pairs are rejected with a hint to call `listSubAgents`. Resume and deferred nested spawns restore `role_provider` / `role_model` from the subsession or pending spawn payload when omitted.
+Config load and save validate role structure, provider names, characteristics, scores and duplicate pairs without network calls. Explicit role configuration also checks that the model id appears in the provider's model catalog through `config.ValidateRoles`. Runtime `subagent` calls also require `roleProvider` + `roleModel` to match a configured pool row (`listSubAgents`). Invalid pairs are rejected with a hint to call `listSubAgents`. Resume and deferred nested spawns restore `role_provider` / `role_model` from the subsession or pending spawn payload when omitted.
 
 Config schema: [`config.Roles`](../../internal/config/roles.go). Manual table model: [`internal/roles/table.go`](../../internal/roles/table.go).
 
-## `editFile` semantics (build)
+## `editFile` semantics
 
 | Args | Behavior |
 |------|----------|
 | `oldString` non-empty, `newString` any | Replace **one** occurrence of `oldString` with `newString` |
 | `oldString` empty, `newString` non-empty, `delete` false/absent | Create or overwrite file at `path` |
-| `delete: true` | Remove file at `path` (`oldString` / `newString` ignored) |
+| `delete: true` | Remove file at `path`; `oldString` and `newString` must be empty |
 | `renameTo` non-empty | Move/rename `path` to `renameTo`; `oldString`, `newString` empty; `delete` false; destination must not exist |
-| `oldString` and `newString` both empty, `delete` false/absent, `renameTo` empty | Rejected (`editFile refuses empty overwrite`) |
+| `oldString` empty, explicit `newString: ""`, `delete` false/absent, `renameTo` empty | Create or truncate to an empty file |
+| `oldString` empty, `newString` omitted, `delete` false/absent, `renameTo` empty | Rejected (`editFile refuses empty overwrite without an explicit newString`) |
 
 All variants require non-empty `intent`. Paths are relative to the project root. With the Cursor sidecar, `Delete` maps to `editFile` with `delete: true` — see [Cursor integration](cursor-integration.md).
 
 `editFile` mutations are recorded for checkpoint file staging; `/goto` restores the workspace for staged paths (byte snapshots under the session `staging/` directory).
 
-## `find` semantics (build)
+## `find` semantics
 
 | Args | Behavior |
 |------|----------|
-| `files=true`, `pattern` | Glob listing of matching paths under `path` (default `.`), sorted by mtime descending; respects `.gitignore` |
-| `files=false`, `pattern` | Go regexp content search; optional `pathGlob`, `outputMode` (`content`, `files_with_matches`, `count`), context lines, `headLimit`, `caseInsensitive`, `multiline` |
+| `files=true`, `pattern` | Glob listing of matching paths under `path` (default `.`), newest first; `headLimit` keeps the newest, up to 2000. Respects `.gitignore` and skips `.git`, `.hg` and `.svn` |
+| `files=false`, `pattern` | Go regexp content search; optional `pathGlob`, `outputMode` (`content`, `files_with_matches`, `count`), context lines, `headLimit`, `caseInsensitive`, `multiline` (matches can span lines). Respects `.gitignore` and skips hidden and binary files |
 | `timeoutSeconds` | Optional per-call timeout (default 60s) |
 
 Cursor `Grep`, `Glob`, and `SemanticSearch` map to `find` via the sidecar bridge ([Cursor integration](cursor-integration.md#tool-name-bridge)); semantic queries today use regexp fallback.
@@ -292,8 +305,8 @@ Passed into every native tool via [`tools.Exec`](../../internal/agent/tools/exec
 | `ProjHex`, `ProjRoot` | Workspace identity and root for relative paths |
 | `Cfg` | Loaded TOML (web search, tool output limits) |
 | `MCP` | MCP manager for external tool calls |
-| `RunNested`, `RunNestedWithSystem` | `subagent` nested turn |
-| `SetMode`, `CurrentMode` | Plan vs build mode switches |
+| `RunSubagent` | `subagent` requests, including resume and background runs |
+| `SetMode`, `CurrentMode` | Agent vs chat mode switches |
 | `Checkpoint*` callbacks | File staging for `/goto` after `editFile` |
 | `ActivateInstructions*`, `MergeInstructionBlock` | `AGENTS.md` activation from `readFile` / `shell` |
 
@@ -303,8 +316,8 @@ To add a new callback: extend `toolenv.Env`, wire it in `runtime/exec.go`, use i
 
 1. Add `*OpenAI()` schema builder and exec handler.
 2. Register name in `isInternalToolName` and `dispatchInternal`.
-3. Add to `NativeToolParams` for the correct mode.
-4. Update plan or build tool dump.
+3. Register native schemas in `NativeToolParamsWithPermissions` or add deferred entries to `deferredCatalog` and an SDK helper in `internal/sandbox/sdk/`.
+4. Update the agent/chat or deferred tool dump; planning exposes only `buildPlan` natively.
 
 ## Related code
 

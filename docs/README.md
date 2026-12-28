@@ -13,7 +13,7 @@ The `docs/` tree is the single source for Solomon documentation, published indep
 | Configure providers, MCP, web search | [Configuration](user-guide/configuration.md) |
 | Run or inspect deep research | [Usage — `/research`](user-guide/usage-and-commands.md#research) · [Deep research architecture](architecture/research.md) |
 | REPL, slash commands, CLI modes | [Usage and commands](user-guide/usage-and-commands.md) |
-| Capire cosa si fa dalla GUI o dal terminale | [Interfaccia e terminale](user-guide/interface-and-terminal.md) |
+| See what the GUI and the terminal can do | [Interface and terminal](user-guide/interface-and-terminal.md) |
 | Find chats, plans, skills, exports on disk | [Data layout](user-guide/data-layout.md) |
 | Automate in CI | [Machine output](user-guide/usage-and-commands.md#machine-readable-output---json---jsonl) · [GitHub Actions example](development/ci-github-actions.example.yml) |
 | Compare capabilities | [Feature catalog](features.md) |
@@ -39,7 +39,7 @@ Development: [Testing](development/testing.md), [Cookbook](development/cookbook.
 3. [Installation and PATH — PATH setup](user-guide/installation.md#binary-location) — if `solomon` is not on PATH after `go install`
 4. [Configuration](user-guide/configuration.md)
 5. [Usage and commands](user-guide/usage-and-commands.md)
-6. [Interfaccia e terminale](user-guide/interface-and-terminal.md) — dove trovare ogni operazione
+6. [Interface and terminal](user-guide/interface-and-terminal.md) — where to find each operation
 7. [Terminal setup](user-guide/terminal-setup.md) — monospace font and colors
 8. [Data layout](user-guide/data-layout.md)
 
@@ -56,13 +56,13 @@ Start with [Contributing](development/contributing.md) for setup and the pre-PR 
 1. [Package index](architecture/package-index.md) — every `internal/` and `cmd/` package
 2. [Overview](architecture/overview.md) — design tenets and dependency graph
 3. [Startup and CLI](architecture/startup-and-cli.md)
-3. [Agent turn pipeline](architecture/agent-turn-pipeline.md)
-4. [Runtime hub](architecture/runtime.md) — debug playbook
-5. [Runtime — REPL input](architecture/runtime-repl.md) or [orchestration](architecture/runtime-orchestration.md) as needed
-6. [Cursor integration](architecture/cursor-integration.md) — if using or debugging Cursor API provider
-7. [Supporting packages](architecture/supporting-packages.md) — auth, tooloutput, updater, instructions
-8. Continue through the [architecture portal](architecture/README.md) in listed order
-9. [Testing](development/testing.md) and [Cookbook](development/cookbook.md) before landing changes
+4. [Agent turn pipeline](architecture/agent-turn-pipeline.md)
+5. [Runtime hub](architecture/runtime.md) — debug playbook
+6. [Runtime — REPL input](architecture/runtime-repl.md) or [orchestration](architecture/runtime-orchestration.md) as needed
+7. [Cursor integration](architecture/cursor-integration.md) — if using or debugging Cursor API provider
+8. [Supporting packages](architecture/supporting-packages.md) — auth, tooloutput, updater, instructions
+9. Continue through the [architecture portal](architecture/README.md) in listed order
+10. [Testing](development/testing.md) and [Cookbook](development/cookbook.md) before landing changes
 
 **CI / automation**
 
@@ -79,9 +79,9 @@ Start with [Contributing](development/contributing.md) for setup and the pre-PR 
 | Term | Meaning |
 |------|---------|
 | **Runtime** | `internal/agent/runtime.Runtime` — REPL, turns, persistence, MCP wiring |
-| **Session** | `chatstore.Session` — messages, checkpoints, images, persisted as JSON under `~/.solomon/projects/<id>/chats/` |
+| **Session** | `chatstore.Session` — messages, checkpoints and image references, persisted in the SQLite chat database under `~/.solomon/` |
 | **Project id** | 64-char hex from canonical workspace root (`project.Resolve`) |
-| **Plan / build mode** | `Runtime.Mode` — restricts native tools and system prompt (`plan` vs `build`) |
+| **Agent / chat mode** | `Runtime.Mode` — selects the native tools and the system prompt (`agent` or `chat`). Planning is session state, not a mode |
 | **Legacy tools** | Optional `[tools].legacy` / `legacy_force` in config — text `<tool_calls>` XML when native function calling is missing or unreliable |
 | **Slash command** | REPL line starting with `/` — handled by `agent.SlashDispatch` → `slash.Dispatch` → `commands` package |
 | **APIContent** | Optional `chatstore.Message` field: visible transcript text vs payload sent to the LLM (e.g. `@` expansion, forced `/skill:`) |

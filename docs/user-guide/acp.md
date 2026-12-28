@@ -18,13 +18,13 @@ Run `solomon acp` to serve stable ACP v1 over stdio. Messages use newline-delimi
 | `session/delete` | Remove a saved conversation from the session history |
 | `session/set_mode` | Select Code or Chat mode |
 | `session/set_model` | Select a provider/model without changing global configuration |
-| `session/set_config_option` | Select a model, reasoning effort, fast mode, or permission level for this conversation |
+| `session/set_config_option` | Select a mode, model, reasoning effort, fast mode, or permission level for this conversation |
 
-The initial session response includes modes and configuration selectors. The adapter discovers the catalogues of configured providers during session setup, with a five-second discovery budget. The active model and configured recent models remain available if a provider cannot be queried. Models are exposed through both `configOptions` and the legacy `models` session field; explicit model selection accepts `provider/model`. Reasoning values are `default`, `none`, `low`, `medium`, `high`, `xhigh`, and `max`; individual providers may impose narrower limits. Model finish reasons are mapped to ACP completion, token-limit, and refusal stop reasons.
+The initial session response includes modes and configuration selectors. The adapter discovers the catalogues of configured providers during session setup, with a five-second discovery budget. The active model and configured recent models remain available if a provider cannot be queried. Models are exposed through both `configOptions` and the legacy `models` session field; explicit model selection accepts `provider/model`. Reasoning values are `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, and `max`; individual providers may impose narrower limits. Model finish reasons are mapped to ACP completion, token-limit, and refusal stop reasons.
 
 ## Tools and MCP
 
-Code mode uses Solomon's agent tool set. Command execution is available through `sdk.Shell` inside `orchestrate`, with results in the orchestration result. When Web or Usage requires a decision, ACP sends `session/request_permission` to the client. A declined or unanswered request does not authorize the action. Chat mode selects Solomon's chat tool set. Mode changes require client requests.
+Code mode uses Solomon's agent tool set. Command execution is available through `sdk.Shell` inside `orchestrate`, with results in the orchestration result. When Web or Usage requires a decision, ACP sends `session/request_permission` to the client. A declined or unanswered request does not authorize the action. Chat mode selects Solomon's chat tool set. The client changes the mode with `session/set_mode` or the `mode` option; `/agent` and `/chat` also change it.
 
 Client-supplied MCP servers support stdio, streamable HTTP, and SSE. Their environment variables and headers are forwarded. Client definitions replace local definitions with the same name. Invalid definitions or client servers that fail to connect fail session creation instead of being silently ignored.
 
@@ -32,7 +32,7 @@ Filesystem access and command execution use Solomon's native tools. ACP's `fs/*`
 
 ## Persistence and boundaries
 
-Conversations, provider/model selection, reasoning settings, mode, and replay history are stored under `$SOLOMON_HOME/acp/sessions` (normally `~/.solomon/acp/sessions`). Images and binary attachments are stored under `acp/attachments`. Session files are written atomically with owner-only permissions. Authentication uses existing Solomon provider credentials; missing configuration returns ACP's authentication-required error. No separate ACP login/logout method is advertised.
+Conversations, provider/model selection, reasoning settings, mode, and replay history are stored in the database `$SOLOMON_HOME/data.db` (normally `~/.solomon/data.db`), written atomically and created with owner-only permissions. `acp/sessions` holds the session locks and any older JSON sessions, which remain readable. Images and binary attachments are stored under `acp/attachments`; the copies used for replay are under `media/chat-snapshots`. Authentication uses existing Solomon provider credentials; missing configuration returns ACP's authentication-required error. No separate ACP login/logout method is advertised.
 
 Each conversation has its own context and working directory, and different sessions can run prompts at the same time. Transport errors are reported and disconnecting cancels active work.
 
@@ -60,7 +60,7 @@ Changes apply to the conversation and update the ACP preference for the selected
 
 ## Permissions
 
-The `files`, `web`, and `usage` options set the access levels of the conversation. They use the custom `_permissions` category and list only levels up to the maximum authorized by the installed policy; higher levels are rejected. Choosing the policy default makes the conversation follow that default. The choice is saved with the session. Changing a level restarts locally configured MCP servers; servers supplied by the client keep running.
+The `files`, `web`, and `usage` options set the access levels of the conversation. They use the custom `_permissions` category and list only levels up to the maximum authorized by the installed policy; higher levels are rejected. Choosing the policy default makes the conversation follow that default. The choice is saved with the session. If the client supplied no MCP servers, changing a level restarts the locally configured ones.
 
 ## Usage and cost
 
@@ -72,9 +72,9 @@ Changes to the active plan are sent after tool calls and slash commands. Clients
 
 ## Slash commands
 
-Solomon advertises its slash commands and installed skills through `available_commands_update`; `/help` lists them. Send a command as the prompt text. Output arrives as agent messages without entering the model context, and confirmations use `session/request_permission`. `/models <provider/model>` switches only the current conversation. Commands that change saved settings update the global configuration without changing the globally selected model.
+Solomon advertises its slash commands and installed skills through `available_commands_update`; `/help` lists them. Send a command as the prompt text. Command output arrives as agent messages without entering the model context, while a skill starts a normal agent turn; confirmations use `session/request_permission`. `/models <provider/model>` switches only the current conversation. Commands that change saved settings update the global configuration without changing the globally selected model.
 
 `/btw` runs as a normal prompt, so it is available only when the session is idle. These commands are not available through ACP:
 
 - `/clear`, `/new`, `/temp`, `/resume`, `/exit`, and `/quit`: the client manages conversations.
-- `/connect`, `/disconnect`, `/onboard`, and `/upgrade`: run them in the Solomon terminal.
+- `/connect`, `/disconnect`, `/onboard`, `/upgrade`, and `/nightly`: run them in the Solomon terminal.

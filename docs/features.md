@@ -12,7 +12,7 @@ Capabilities that are rare or combined in ways other terminal agents do not matc
 
 ### Edit file in the workspace
 
-Solomon exposes an `editFile` native tool in build mode that applies search-and-replace patches to project files, creates or overwrites files when `oldString` is empty, deletes files when `delete` is true, and renames or moves files via `renameTo` (same tool, with `path` and `intent`). Optional `intent` metadata is echoed in the REPL. Mutations are recorded for checkpoint file restore on `/goto`. The same capability is the default way Claude Code, Codex, and OpenCode modify source trees, usually under names like `Edit` or `write`; delete and rename are often separate tools elsewhere. Solomon validates paths relative to the project root but does not yet enforce a strict workspace jail; see [Security (in the future)](#security-sandbox-and-path-policy-in-the-future). Details: [Native tools — `editFile`](architecture/native-tools.md#editfile-semantics-build), [Plan vs build](architecture/plan-vs-build.md).
+The `editFile` tool applies search-and-replace patches to project files, creates or overwrites files when `oldString` is empty, deletes files when `delete` is true, and renames or moves files via `renameTo` (same tool, with `path` and `intent`). Agent mode calls it from `orchestrate` scripts. The required `intent` is echoed in the REPL and shown in approval requests. Mutations are recorded for checkpoint file restore on `/goto`. The same capability is the default way Claude Code, Codex, and OpenCode modify source trees, usually under names like `Edit` or `write`; delete and rename are often separate tools elsewhere. The Files access level limits which paths it can reach; see [Permissions and sandbox](#permissions-and-sandbox). Details: [Native tools — `editFile`](architecture/native-tools.md#editfile-semantics), [Plan vs build](architecture/plan-vs-build.md).
 
 ### MCP server integration
 
@@ -26,19 +26,15 @@ Switch models and backends with `/models`, add providers with `/connect`, or rer
 
 ### Read project files
 
-The `readFile` tool returns file contents (with line ranges) from the resolved project tree. Read-before-edit is a shared convention across Claude Code, Codex, OpenCode, and Hermes-style harnesses. Plan mode restricts writes but still allows reads for research. Reading a path under the repo can activate subdirectory `AGENTS.md` instruction files. Implementation: [Native tools](architecture/native-tools.md).
+The `readFile` tool returns file contents (with line ranges) from the resolved project tree. Read-before-edit is a shared convention across Claude Code, Codex, OpenCode, and Hermes-style harnesses. Reading a path under the repo can activate subdirectory `AGENTS.md` instruction files. Implementation: [Native tools](architecture/native-tools.md).
 
 ### Search project files (find)
 
-The `find` tool lists paths by glob (`files=true`, sorted by mtime) or searches file contents with a Go regexp (`files=false`), with optional path scope, `.gitignore` respect, context lines, output modes, and timeouts. Claude Code and Codex expose the same capability as separate Grep/Glob tools; Solomon combines both in one native tool. The Cursor sidecar maps `Grep`, `Glob`, and `SemanticSearch` to `find` (semantic search is regexp fallback today — see [Semantic code search (in the future)](#semantic-code-search-in-the-future)). Details: [Native tools — `find`](architecture/native-tools.md#find-semantics-build), [Cursor integration — tool bridge](architecture/cursor-integration.md#tool-name-bridge).
+The `find` tool lists paths by glob (`files=true`, sorted by mtime) or searches file contents with a Go regexp (`files=false`), with optional path scope, `.gitignore` respect, context lines, output modes, and timeouts. Claude Code and Codex expose the same capability as separate Grep/Glob tools; Solomon combines both in one tool. The Cursor sidecar maps `Grep`, `Glob`, and `SemanticSearch` to `find` (semantic search is regexp fallback today — see [Semantic code search (in the future)](#semantic-code-search-in-the-future)). Details: [Native tools — `find`](architecture/native-tools.md#find-semantics), [Cursor integration — tool bridge](architecture/cursor-integration.md#tool-name-bridge).
 
 ### Run shell commands
 
-The `shell` tool executes real commands in the project working directory, with optional timeouts and `intent` metadata for display. Terminal agents universally rely on shell access for builds, tests, and git. Solomon also supports `!command` and shell-first REPL lines via `/terminal`. See [Usage and commands](user-guide/usage-and-commands.md) and [Runtime — REPL](architecture/runtime-repl.md).
-
-### Containers and virtual machines
-
-The agent can list, create, start, stop, inspect and remove Docker and Podman containers, and virtual machines through libvirt, QEMU, VirtualBox or VMware, including snapshots. VMs run without a window. Any other command of these engines, such as `docker compose`, is available too. Every change needs approval of the exact command unless usage is `full`. See [Native tools](architecture/native-tools.md#containers-and-virtual-machines).
+The `shell` tool executes real commands in the project working directory, with optional timeouts. Model commands run in the [sandbox](#permissions-and-sandbox) by default, and long processes can continue in the background. Terminal agents universally rely on shell access for builds, tests, and git. Solomon also supports `!command` and shell-first REPL lines via `/terminal`. See [Usage and commands](user-guide/usage-and-commands.md) and [Runtime — REPL](architecture/runtime-repl.md).
 
 ### AGENTS.md and repository instructions
 
@@ -62,7 +58,7 @@ The `webSearch` tool queries configured engines (DuckDuckGo remains the compatib
 
 ### Embedded documentation search
 
-The `docsRetrieval` build tool and `/docs <query>` slash command search the embedded Solomon docs corpus (BM25 snippets or full articles by path). The visible chat line stays `/docs …` while the expanded article text goes to the API. Thresholds: `doc_search_min_normalized_score` and `doc_search_full_article_score` in [Configuration](user-guide/configuration.md). See [Native tools — `docsRetrieval`](architecture/native-tools.md).
+The `docsRetrieval` native tool and `/docs <query>` slash command search the embedded Solomon docs corpus (BM25 snippets or full articles by path). The visible chat line stays `/docs …` while the expanded article text goes to the API. Thresholds: `doc_search_min_normalized_score` and `doc_search_full_article_score` in [Configuration](user-guide/configuration.md). See [Native tools — `docsRetrieval`](architecture/native-tools.md).
 
 ### Headless one-shot execution
 
@@ -70,7 +66,7 @@ Run `solomon exec <prompt>` or `solomon temp exec <prompt>` without entering the
 
 ### Local server (`solomon server`) **(implemented)**
 
-`solomon server` runs a detached local service for the web GUI and future local APIs (`start`/`status`/`stop`/`restart`/`logs`). It advertises its loopback, local-network and Tailscale URLs. See [Local server](architecture/server.md), [Usage — Local server](user-guide/usage-and-commands.md).
+`solomon server` runs a detached local daemon that serves the web GUI, the desktop app, terminal sessions, `solomon acp` and one-shot runs (`start`/`status`/`stop`/`restart`/`logs`). It advertises its loopback, local-network and Tailscale URLs. See [Local server](architecture/server.md), [Usage — Local server](user-guide/usage-and-commands.md).
 
 ### Interactive terminal REPL
 
@@ -90,11 +86,11 @@ During an assistant stream, press `/` to open `/btw ` and ask a temporary side q
 
 ### Agent vs chat mode
 
-**Agent** (default) uses `searchTools`, `orchestrate`, and deferred filesystem/shell tools. **Chat** exposes web, deep-research, and docs tools natively. Planning tools appear natively when `PlanningActive`. See [Plan vs build](architecture/plan-vs-build.md).
+**Agent** (default) uses `searchTools` to discover deferred tools (files, shell, web, media, plans) and `orchestrate` to call them from Go scripts. `/agent`, `/chat` and the `switchMode` tool change mode. **Chat** exposes web, deep-research, and docs tools natively. Planning tools appear natively when `PlanningActive`. See [Plan vs build](architecture/plan-vs-build.md).
 
 ### Project-scoped sessions and data
 
-The canonical workspace root yields a stable 64-char project id; chats, plans, skills, and logs live under `~/.solomon/projects/<id>/`. Multi-root awareness is standard for repo-local agents so state does not leak between trees. Layout: [Data layout](user-guide/data-layout.md), [Sessions and storage](architecture/sessions-and-storage.md).
+The canonical workspace root yields a stable 64-char project id; plans, skills, chat images and tool output live under `~/.solomon/projects/<id>/`, and chats are stored per project in SQLite databases under `~/.solomon/`. Multi-root awareness is standard for repo-local agents so state does not leak between trees. Layout: [Data layout](user-guide/data-layout.md), [Sessions and storage](architecture/sessions-and-storage.md).
 
 ### Resume and manage chat sessions
 
@@ -102,15 +98,15 @@ The canonical workspace root yields a stable 64-char project id; chats, plans, s
 
 ### Export chat to markdown
 
-`/export current | /export last | /export <id|title>` writes a readable markdown transcript under `~/.solomon/exported/{date}/` (or `[export].path` in config). Useful for archiving, sharing, or saving ephemeral `/temp` sessions outside the JSON chat store. Re-exports on the same day suffix `-1`, `-2`, …; `/export last` refuses when that chat was already exported today. See [Usage and commands — `/export`](user-guide/usage-and-commands.md#export-chat-transcript).
+`/export current | /export last | /export <id|title>` writes a readable markdown transcript under `~/.solomon/exported/{date}/` (or `[export].path` in config). Useful for archiving, sharing, or saving ephemeral `/temp` sessions outside the chat database. Re-exports on the same day suffix `-1`, `-2`, …; `/export last` refuses when that chat was already exported today. See [Usage and commands — `/export`](user-guide/usage-and-commands.md#export-chat-transcript).
 
 ### Subagent delegation
 
-The `subagent` tool spawns a nested agent turn with its own system prompt file and task string, subject to `subagent_timeout_minutes` (REPL: `/timeout`). Role scores are assigned manually in `[[roles.subagent]]`; automatic benchmark refresh and score fill are temporarily disabled. It is a **native** tool in **agent** mode and legacy **build** mode only — not in the deferred `searchTools` catalog, not callable from orchestrate WASM scripts. Runs can be synchronous or background (`run_in_background: true`); background runs are persisted and can be managed with `/agents stop|cancel|resume`. `interrupt: true` cancels an active resumed run before applying a new task. `reasoningEffort` (or `subagent_reasoning_effort`) controls the nested request independently of the main chat. Claude Code, Codex, and Cursor Task-style flows parallelize work similarly.
+The `subagent` tool spawns a nested agent turn with its own system prompt file and task string, subject to `subagent_timeout_minutes` (REPL: `/timeout`). Role scores are assigned manually in `[[roles.subagent]]`; automatic benchmark refresh and score fill are temporarily disabled. It is a **native** tool in **agent** mode only — not in the deferred `searchTools` catalog, not callable from orchestrate WASM scripts. Runs can be synchronous or background (`run_in_background: true`); background runs are persisted and can be managed with `/agents stop|cancel|resume`. `interrupt: true` cancels an active resumed run before applying a new task. `reasoningEffort` (or `subagent_reasoning_effort`) controls the nested request independently of the main chat. Claude Code, Codex, and Cursor Task-style flows parallelize work similarly.
 
 Optional **`[[roles.subagent]]`** entries in `config.toml` define an economical model pool: the primary agent calls **`listSubAgents`** to inspect `description` and the scores assigned by the user, then passes **`roleProvider`** and **`roleModel`** to **`subagent`**. Omit both role fields to keep the session model. Rows are validated against live provider model lists on config load/save (network required when roles are configured). Config: [Configuration — subagent roles](user-guide/configuration.md#subagent-roles).
 
-Subagent transcripts are persisted under the project’s `SubchatsDir` with stable IDs, messages, parent linkage, status, role selection, and reasoning effort. Background runs stay registered while active; `/agents stop` and `/agents cancel` interrupt the live context and write `paused` or `cancelled`. `/agents resume`, or the native tool with `resume`, continues the stored transcript. See [Subagent persistence and lifecycle](architecture/sessions-and-storage.md#subagent-persistence-and-lifecycle) and [Usage and commands — `/agents`](user-guide/usage-and-commands.md#agents--global-active-agent-tree).
+Subagent transcripts are persisted in the chat database with stable IDs, messages, parent linkage, status, role selection, and reasoning effort. Background runs stay registered while active; `/agents stop` and `/agents cancel` interrupt the live context and write `paused` or `cancelled`. `/agents resume`, or the native tool with `resume`, continues the stored transcript. See [Subagent persistence and lifecycle](architecture/sessions-and-storage.md#subagent-persistence-and-lifecycle) and [Usage and commands — `/agents`](user-guide/usage-and-commands.md#agents--global-active-agent-tree).
 
 ### Agent skills
 
@@ -124,13 +120,37 @@ Install skills with `/add` (skills.sh URL, `npx skills add …`, or local `SKILL
 
 `/add rule`, `/add projectrule`, `/rules`, and `/remove` maintain numbered one-liners injected into the system prompt separately from `AGENTS.md`. The split between “short habits” and architecture docs matches how Claude Code rules and OpenCode project context are often kept separate from long instruction files. See [Project instructions](user-guide/project-instructions.md).
 
+### Permissions and sandbox
+
+Separate access levels limit files (`none`, `workspace`, `user`, `system`), web (`none`, `ask`, `ask-new-links`, `open`) and usage (`read-only`, `ask`, `ask-execution`, `full`). The model's shell commands run in the operating system's sandbox by default, or in Docker or Podman on Linux; running one on the host needs approval. Change the levels with `/agent-permissions` or in the GUI settings. See [Configuration — Agent permissions](user-guide/configuration.md#agent-permissions).
+
+### Containers and virtual machines
+
+The agent can list, create, start, stop, inspect and remove Docker and Podman containers, and virtual machines through libvirt, QEMU, VirtualBox or VMware, including snapshots. VMs run without a window. Any other command of these engines, such as `docker compose`, is available too. Every change needs approval of the exact command unless usage is `full`. See [Native tools](architecture/native-tools.md#containers-and-virtual-machines).
+
 ### Machine-readable CI output
 
 `solomon exec --json` emits one JSON report; `--jsonl` streams events for pipelines, with documented exit codes and `--fail-on-tool-error`. Event schema: [`internal/agent/cievents/`](../internal/agent/cievents/). Codex `exec` and similar flags support automation without a TTY. Example workflow: [ci-github-actions.example.yml](development/ci-github-actions.example.yml).
 
 ### Reasoning and thinking display
 
-`/reasoning` sets main-chat effort (`none|low|med|medium|high|xhigh|max`; `xhigh` is shown as **Extra high**); `/thinking` toggles streamed reasoning preview (dim) and tool echo styling. Use `/reasoning subagent` to show the subagent default, `/reasoning subagent high` to save a level, and `/reasoning subagent reset` to restore the built-in default (`none`). An explicit `reasoningEffort` on a tool call takes precedence. Extended thinking blocks on Anthropic are **(in the future)** in [TODO.md](../TODO.md). Codex and Claude Code expose comparable effort controls.
+`/reasoning` sets main-chat effort (`none|low|med|medium|high|xhigh|max`; `xhigh` is shown as **Extra high**); `/thinking` toggles streamed reasoning preview (dim) and tool echo styling. Use `/reasoning subagent` to show the subagent default, `/reasoning subagent high` to save a level, and `/reasoning subagent reset` to restore the built-in default (`none`). An explicit `reasoningEffort` on a tool call takes precedence. Claude models that support it receive the level together with adaptive thinking, with an API key as well as with a subscription. Codex and Claude Code expose comparable effort controls.
+
+### LSP-backed code intelligence **(GUI and agent)**
+
+The GUI editor connects to installed language servers for document synchronization, diagnostics, completion, hover, definitions, references, and rename. **Programming Languages** settings persist per-language server selection and options in `config.toml`; the editor status bar also offers server selection. Internal syntax highlighting remains available when no server is installed or a connection fails. See [Programming Languages](user-guide/programming-languages.md).
+
+The agent uses the same servers without an open editor through the `languageServer` tool: navigation, call and type hierarchies, symbols, diagnostics, renames, formatting and code actions, over sessions kept per project. All servers run in the daemon, which shares them between the editor and the agent. Without a server, a text search gives approximate results, renames are only previewed, and diagnostics and formatting suggest the commands to run. See [Language server](architecture/native-tools.md#language-server).
+
+The editor offers go to definition, references and rename through the same daemon operations, which terminal clients can also call.
+
+### Editor integration (ACP)
+
+`solomon acp` connects Solomon to any editor that supports the Agent Client Protocol, including permissions, plans and slash commands. See [Editor integration](user-guide/acp.md).
+
+### Image, video and PDF tools
+
+With a suitable model, the agent generates and edits images and generates video. It can also crop images, and read, search, merge and annotate PDFs. Generated media stays in the conversation until it is exported. See [Native tools](architecture/native-tools.md).
 
 ### Video attachments
 
@@ -146,11 +166,11 @@ Type `@` in the prompt to cite workspace files or directories: a path picker lis
 
 ### OAuth ChatGPT subscription provider
 
-`/connect` can add **ChatGPT Sub** with browser OAuth and Codex-oriented request middleware for OpenAI’s subscription endpoint. Codex CLI’s “Sign in with ChatGPT” is the closest peer. On Windows tokens live in the encrypted [vault](architecture/vault.md); elsewhere in config TOML.
+`/connect` can add **ChatGPT Sub** with browser OAuth and Codex-oriented request middleware for OpenAI’s subscription endpoint. Codex CLI’s “Sign in with ChatGPT” is the closest peer. Tokens live in the encrypted [vault](architecture/vault.md) when the `solomonh` helper is installed, otherwise in config TOML.
 
 ### OAuth Claude subscription provider
 
-`/connect` can add **Claude Sub** with browser OAuth PKCE (`internal/auth/anthropic/claude/`), native Anthropic Messages API, and request shaping aligned with Claude Code for subscription models. On Windows tokens live in the encrypted [vault](architecture/vault.md); elsewhere in config TOML.
+`/connect` can add **Claude Sub**. You sign in through the official Claude CLI, and chats run through the official Claude Agent SDK in a local Node.js sidecar, with Solomon executing the tools. Claude Code OAuth tokens are not accepted as API keys. See [LLM layer](architecture/llm-layer.md).
 
 ### Anthropic Messages API provider
 
@@ -158,11 +178,11 @@ Providers may set `api_protocol = anthropic` for native Messages API calls inste
 
 ### Checkpoints and transcript rewind
 
-Each user message advances a checkpoint sequence; `/goto` rewinds or forks the transcript, with tags like `[#012]` in the prompt. `/checkpoint` prints the current checkpoint tag. `editFile` mutations are staged per session; `/goto` also restores workspace files touched by those edits (byte snapshots, not git). Fewer agents expose first-class checkpoint ids; Solomon’s model is documented in [Checkpoints](architecture/checkpoints.md).
+Each user message advances a checkpoint sequence; `/goto` rewinds or forks the transcript, with tags like `[#012]` in the prompt. `/checkpoint` prints the current checkpoint tag. `editFile` mutations are staged per session; `/goto` and `/rewind` also restore the files touched by those edits (byte snapshots, not git) and undo shell commands that name the files they change, such as `mv`, `rm` and `sed -i`. Fewer agents expose first-class checkpoint ids; Solomon’s model is documented in [Checkpoints](architecture/checkpoints.md).
 
 ### Ephemeral sessions
 
-`solomon temp exec` and `/temp` (empty chat only) keep the transcript in memory without writing `chatstore` JSON. Useful for throwaway experiments analogous to temporary threads in other CLIs. See [Runtime — Ephemeral session](architecture/runtime-repl.md#ephemeral-session).
+`solomon temp exec` and `/temp` (empty chat only) keep the transcript in memory without saving it to the chat database. Useful for throwaway experiments analogous to temporary threads in other CLIs. See [Runtime — Ephemeral session](architecture/runtime-repl.md#ephemeral-session).
 
 ### Legacy XML tool calling
 
@@ -175,6 +195,10 @@ Tab completes slash commands, skill names, slash arguments (including `/add` and
 ### API resilience and retries
 
 Optional `[api_resilience]` configures retries, backoff, jitter, timeouts, and circuit breaking per provider host. Most vendor CLIs hide retries inside the client; Solomon exposes knobs in TOML for self-hosted or flaky endpoints. Defaults: [Configuration — `[api_resilience]`](user-guide/configuration.md#api_resilience-optional).
+
+### Input suggestions from history
+
+The REPL shows ghost text while you type. Slash commands are completed from the command list and history, shell lines from the session and shell history, and `@` mentions from the matching paths. Normal prompts are not suggested. Disable with `SOLOMON_NO_AUTOSUGGEST=1`. See [Runtime — REPL](architecture/runtime-repl.md).
 
 ### Cursor integration sidecar
 
@@ -200,7 +224,7 @@ When the conversation passes 25, 50 and 75% of the compaction threshold, outputs
 
 ### REPL display and session preferences
 
-Persisted REPL settings map to `config.toml` and slash commands: `/name` and `/language` inject user name and reply language into the system prompt (custom rules and instruction files may use another language — the model follows their intent but replies in the configured language); `/stats` toggles token usage after assistant turns; `/max_response` caps assistant output tokens; `/timeout` sets subagent segment minutes; `/log` sets visible log verbosity; `/fast` toggles Cursor fast mode when the active provider supports it; `/cursortools` confirms deprecated Cursor native tools stay off when Cursor API is configured. See [Configuration](user-guide/configuration.md) and `/help`.
+Persisted REPL settings map to `config.toml` and slash commands: `/name` and `/language` inject user name and reply language into the system prompt (custom rules and instruction files may use another language — the model follows their intent but replies in the configured language); `/stats` toggles token usage after assistant turns; `/max_response` caps assistant output tokens; `/timeout` sets subagent segment minutes; `/log` sets visible log verbosity; `/fast` toggles fast mode for ChatGPT Sub, Claude Sub and Cursor providers; `/cursortools` confirms deprecated Cursor native tools stay off when Cursor API is configured. See [Configuration](user-guide/configuration.md) and `/help`.
 
 ### Release updates and config backup
 
@@ -218,9 +242,25 @@ These entries are **not** ranked by fame. They describe behavior that is impleme
 
 API keys, OAuth tokens, web search keys, MCP credentials and, on Windows, the proxy CA key live in an encrypted vault served by the `solomonh` helper only to the daemon it started, on Windows, Linux and macOS. Other Solomon processes see placeholders. Each secret is bound to the address it was entered for, so editing a configuration file cannot send it elsewhere. Manage it with `solomon vault` or Settings > Advanced. See [Vault](architecture/vault.md).
 
+### Go scripts instead of single tool calls
+
+In agent mode the model writes a Go script and `orchestrate` runs it in a WebAssembly sandbox. One call can read files in parallel, edit and test, and only the printed output returns to the model. Long scripts and shell processes continue in the background. See [Plan vs build](architecture/plan-vs-build.md#deferred-tools-orchestrate) and [Background runs](architecture/background-runs.md).
+
+### Search and measure saved chats
+
+The agent can list, search and read saved chats of the current project or of all projects, including subagents and messages from before compaction. It can also compute statistics and run read-only SQL on them. See [Native tools](architecture/native-tools.md#finding-and-measuring-saved-chats).
+
+### Interactive widgets in replies
+
+In the GUI, a reply can contain charts, forms, calculators, step-by-step explainers, mockups, comparisons and media galleries. See [Native tools](architecture/native-tools.md).
+
+### Self-customizable interface
+
+Ask Solomon to change its own web interface: `customizeUI` exports the matching sources, installs their dependencies and reloads the page live without stopping chats. It needs Node.js, and the original interface can be restored at any time.
+
 ### Checkpoint rewind with branch suffixes
 
-Every user turn advances a numbered checkpoint; the REPL prompt and echoed lines show tags such as `[#012]` or `[#012b]` when a branch suffix is active. `/goto` rewinds or forks the on-disk transcript to a checkpoint id instead of only starting a new chat. Optional `LastCommitOID` on the session correlates checkpoints with git state. Other agents offer “undo” or new threads, but rarely expose stable checkpoint ids in the prompt and a first-class `/goto` rewind. See [Checkpoints](architecture/checkpoints.md).
+Every user turn advances a numbered checkpoint; the REPL prompt and echoed lines show tags such as `[#012]` or `[#012b]` when a branch suffix is active. `/goto` rewinds or forks the saved transcript to a checkpoint id instead of only starting a new chat. Optional `LastCommitOID` on the session correlates checkpoints with git state. Other agents offer “undo” or new threads, but rarely expose stable checkpoint ids in the prompt and a first-class `/goto` rewind. See [Checkpoints](architecture/checkpoints.md).
 
 ### Cursor sidecar with Solomon harness
 
@@ -228,15 +268,15 @@ The optional Cursor integration runs a Node sidecar (OpenAI-compatible HTTP) whi
 
 ### Dual transcript for forced skills
 
-`/skill:<name> [request]` resolves an installed skill, expands its body for the model, and still stores the **visible** user line as `/skill:…` in the JSON transcript. The expanded payload travels in `Message.APIContent`, so resumes and logs stay readable without losing what the API actually saw. Dynamic skill slashes and `loadSkill` exist elsewhere; keeping the slash visible while sending a different API payload is Solomon-specific. See [Skills and slash — Forced skill slash](architecture/skills-and-slash.md#forced-skill-slash).
+`/skill:<name> [request]` resolves an installed skill, expands its body for the model, and still stores the **visible** user line as `/skill:…` in the saved transcript. The expanded payload travels in `Message.APIContent`, so resumes and logs stay readable without losing what the API actually saw. Dynamic skill slashes and `loadSkill` exist elsewhere; keeping the slash visible while sending a different API payload is Solomon-specific. See [Skills and slash — Forced skill slash](architecture/skills-and-slash.md#forced-skill-slash).
 
 ### Legacy XML with optional native bypass
 
-`[tools].legacy` lets models fall back to `<tool_calls>` XML while native function calling stays available; `legacy_force` removes native tool schemas entirely so only XML invocations are accepted. Persisted globally via `/legacytools` and honored in both plan and build modes. Some stacks support text tools or native tools; Solomon documents and tests a **dual** path with an explicit force switch for unreliable backends. See [Configuration — `[tools]`](user-guide/configuration.md#tools-legacy-xml-tool-calling).
+`[tools].legacy` lets models fall back to `<tool_calls>` XML while native function calling stays available; `legacy_force` removes native tool schemas entirely so only XML invocations are accepted. Persisted globally via `/legacytools` and honored in both agent and chat modes. Some stacks support text tools or native tools; Solomon documents and tests a **dual** path with an explicit force switch for unreliable backends. See [Configuration — `[tools]`](user-guide/configuration.md#tools-legacy-xml-tool-calling).
 
 ### On-disk plan artifacts and buildPlan handoff
 
-Plan mode is not only read-only exploration: `createPlan` and `editPlan` write plan files under `~/.solomon/projects/<id>/plans/`, and `buildPlan` loads a named plan, switches to build mode, and starts an implementation pass. Claude Code and OpenCode expose plan **modes**, but Solomon treats plans as durable artifacts with a native tool that promotes a plan into build work. See [Plan vs build](architecture/plan-vs-build.md).
+Planning is session state, not a separate mode. `createPlan` and `editPlan` write plan files under `~/.solomon/projects/<id>/plans/`. `buildPlan` returns the goal, design, rules and open todos of a named plan and marks it as being implemented; the agent then does the work and checks off each todo. Claude Code and OpenCode expose plan **modes**, but Solomon treats plans as durable artifacts that outlive the chat. See [Plan vs build](architecture/plan-vs-build.md).
 
 ### Shell-first REPL inversion
 
@@ -266,19 +306,7 @@ Numbered **custom rules** (`/add rule`, `/add projectrule`, `/rules`, renumber o
 
 ## Planned features (in the future)
 
-The following are listed in [`TODO.md`](../TODO.md) only. They are ordered by the same fame heuristic where applicable; all titles include **(in the future)**.
-
-### Autosuggest from session history **(in the future)**
-
-Modern shells show ghost-text suggestions from local history; coding-agent REPLs rarely do. Solomon would suggest prior prompts from session or project history without breaking slash dispatch or multiline input in the REPL editor.
-
-### Code mode (`/agent`, `/chat`, orchestrate) **(implemented)**
-
-**Agent mode** (default) exposes `searchTools`, `orchestrate`, and `switchMode`. Deferred tools (shell, readFile, editFile, plan tools, …) are discovered via `searchTools` and invoked from Go scripts run by `orchestrate`. **Chat mode** exposes web/docs tools plus `switchMode`.
-
-### Full file-operation surface **(in the future)**
-
-`readFile`, `editFile` (create/overwrite, patch, delete via `delete: true`, rename/move via `renameTo`), and `find` (glob + regexp) cover filesystem work in build mode today. What remains **(in the future)** is a unified **sandbox** (path jail, symlink/`..` policy) and optional confirmations — not a separate rename tool. See [Security sandbox and path policy (in the future)](#security-sandbox-and-path-policy-in-the-future).
+The following are not delivered yet, or only in part. [`TODO.md`](../TODO.md) tracks the main ones.
 
 ### LSP-backed code intelligence **(GUI and agent)**
 
@@ -292,37 +320,25 @@ The editor offers go to definition, references and rename through the same daemo
 
 Ctrl+V image paste works today; universal `Cmd+V` would need a macOS event-tap helper and Accessibility permission, documented as opt-in. Terminal emulators often swallow `Cmd` before the PTY sees it.
 
-### MemPalace / Obsidian memory layer **(in the future)**
+### Persistent memory **(in the future)**
 
-External memory (MemPalace or similar) plus Obsidian vault conventions would extend chat + repo context with durable notes and links. No agent standard exists yet; ranking is speculative.
+A memory layer built into Solomon, without external services: the structure follows [MemPalace](https://github.com/MemPalace/mempalace) (project, topic, original text) and the management follows Cortex from [LifeOS](https://github.com/danielmiessler/LifeOS) (typed memories, capture, recall and digestion). Project and personal memories stay separate. Obsidian integration is a separate, low-priority item.
 
 ### Semantic code search **(in the future)**
 
 Today `find` with `files=false` is deterministic regexp search; the Cursor sidecar maps `SemanticSearch` to that fallback. A dedicated semantic or embedding-backed code search tool (or MCP-backed index) would answer concept queries (“where is auth handled?”) without known symbol strings.
 
-### Reinforced image placeholder syntax **(in the future)**
-
-Replace visible `[img-n]` tokens with robust invisible Unicode delimiters to avoid collisions and ambiguous stripping, then align prompts in [Template and images (in the future)](#template-and-image-prompts-in-the-future).
-
-### Security sandbox and path policy **(in the future)**
-
-Stronger workspace path jail, command allowlists, and optional confirmations would narrow today’s full-power `shell` and permissive path resolution. `intent` on tools remains display-only until policy enforces it.
-
 ### Shell command tab completion **(partial)**
 
 [Partial tab completion](#partial-tab-completion) already completes PATH binaries, `go` subcommands (`go help`), and workspace paths on `!` / shell-first lines. **(in the future):** generic flags, arbitrary subcommands, and optional delegation to the host shell (bash/zsh/PowerShell parity).
 
-### Syntax highlighting in the terminal **(in the future)**
+### Syntax highlighting in the terminal **(partial)**
 
-Highlight code blocks in assistant output and optionally while typing, without breaking copy-paste or accessibility—aligned with `termcolor` usage today.
+The REPL already highlights slash commands and shell lines while you type. **(in the future):** highlighting code blocks in assistant output without breaking copy-paste or accessibility.
 
-### Template and image prompts **(in the future)**
+### Anthropic thinking tokens in usage statistics **(in the future)**
 
-System templates in `internal/prompt` would document image placeholders and attachment flow after reinforced image parsing lands.
-
-### Anthropic extended thinking blocks **(in the future)**
-
-Persist `ThinkingBlocks` and enable API `thinking` budgets once the Anthropic backend path is complete—beyond today’s `ReasoningText` display-only path.
+Solomon already requests adaptive thinking, shows it, and sends the saved blocks back in later requests. Usage statistics do not yet separate thinking tokens from the other output tokens on Anthropic API keys.
 
 ---
 

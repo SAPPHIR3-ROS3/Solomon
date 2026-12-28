@@ -45,7 +45,7 @@ sequenceDiagram
     Side->>Side: policy block, forceStopRun
     Side-->>LLM: solomon_proxy_correction (orchestrate-first)
     LLM-->>RT: model retries with orchestrate / searchTools / searchSkill
-    Note over RT: turn loop stops after 3 consecutive proxy corrections (circuit breaker)
+    Note over RT: turn loop stops after more than 3 consecutive proxy corrections (circuit breaker)
   end
 ```
 
@@ -108,7 +108,7 @@ Base URL: `http://127.0.0.1:8766/v1/` (port from [`DefaultPort`](../../internal/
 
 | Method | Path | Role |
 |--------|------|------|
-| `GET` | `/health`, `/v1/health` | Liveness (`{ ok: true }`) |
+| `GET` | `/health`, `/v1/health` | Liveness and runtime identity (`{ ok, identity }`, plus `proof` when the request carries a nonce) |
 | `GET` | `/v1/models`, `/models` | Model list for picker |
 | `GET` | `/v1/models?all=1` | Full model list |
 | `POST` | `/v1/chat/completions`, `/chat/completions` | Chat completion proxy |
@@ -124,7 +124,7 @@ Set by Go when starting the process ([`manager.go`](../../internal/integrations/
 | `CURSOR_API_KEY` | Cursor API key from provider config |
 | `CURSOR_API_PORT` | Listen port (default `8766`) |
 | `CURSOR_API_CWD` | Project root |
-| `CURSOR_API_ALLOW_INTERNAL_TOOLS` | Always omitted / `false` (`cursor_internal_tools` deprecated) |
+| `CURSOR_API_ALLOW_INTERNAL_TOOLS` | Always `false` (`cursor_internal_tools` deprecated) |
 | `CURSOR_API_PROXY_OBS` | `"1"` — Solomon sets this when starting the sidecar (structured proxy JSON on stderr) |
 
 Optional overrides:

@@ -32,15 +32,15 @@ The REPL does **not** use readline for the main prompt buffer. readline remains 
 
 `multilineEditor` stores the draft as `[][]rune` with row/column cursor. Arrow keys edit the draft; history navigation only from the first or last line. Modified Enter (Alt/Ctrl+Enter) inserts newlines when the terminal sends a distinct sequence.
 
-Text editing in the REPL should behave like a normal text editor wherever the terminal allows it. Do not add custom internal scrolling or hidden viewports for message text; if inline terminal editing cannot provide a standard editor-like behavior for a large draft, use an explicit fallback such as opening the configured editor instead.
+Large drafts use a terminal-height viewport that follows the cursor without changing the full buffer. On submit, the editor prints the full draft. Undo uses Ctrl+Z; redo uses Ctrl+Y or Ctrl+Shift+Z when the terminal sends that sequence (`repl/editor/undo.go`).
 
 ## REPL flow
 
 ```mermaid
 flowchart TD
-  loop[readMultilineInput]
+  loop[ReadMultilineInitial]
   editor[multilineEditor]
-  slash{starts with /}
+  slash{slash.IsCommand}
   shell{shell-first or !prefix}
   userMsg[onUserMessage]
   slashCmd[handleSlash]
@@ -79,11 +79,11 @@ Forced `/skill:<name> [request]` keeps the visible transcript line; expanded bod
 | [`replcomplete/go.go`](../../internal/agent/runtime/replcomplete/go.go) | `go` subcommands |
 | [`replcomplete/path.go`](../../internal/agent/runtime/replcomplete/path.go) | Workspace file paths |
 | [`replcomplete/atmention.go`](../../internal/agent/runtime/replcomplete/atmention.go) | Workspace index for `@` picker |
-| [`replcomplete/completer.go`](../../internal/agent/runtime/replcomplete/completer.go) | Shared completion merge |
+| [`replcomplete/completer.go`](../../internal/agent/runtime/replcomplete/completer.go) | `ReplCompleteEnv`, shared completion merge |
 | [`replcomplete/suggest.go`](../../internal/agent/runtime/replcomplete/suggest.go) | Slash suggestion at cursor (`SlashSuggestAt`, `SlashContextAt`) |
 | [`replcomplete/slash_context.go`](../../internal/agent/runtime/replcomplete/slash_context.go) | Parse slash command at cursor; enumerate slash tokens in a line |
-| [`replcomplete/env.go`](../../internal/agent/runtime/replcomplete/env.go) | `ReplCompleteEnv` struct |
-| [`replcomplete_runtime.go`](../../internal/agent/runtime/replcomplete_runtime.go) | `EnvFrom(Runtime)` wiring |
+| [`replcomplete/env.go`](../../internal/agent/runtime/replcomplete/env.go) | `SessionSource`, `EnvFrom` |
+| [`replcomplete_runtime.go`](../../internal/agent/runtime/replcomplete_runtime.go) | `SessionSource` methods used by `replcomplete.EnvFrom` |
 
 Tab inserts the suffix into the editor buffer (not readline's renderer). Slash completion resolves the `/command` under the cursor (mid-line text before the cursor is preserved). Disable: `SOLOMON_NO_COMPLETE=1`.
 
@@ -118,13 +118,13 @@ Tests: [`test/repl_highlight_test.go`](../../test/repl_highlight_test.go).
 | [`multiline/ready_unix.go`](../../internal/agent/runtime/multiline/ready_unix.go), [`multiline/ready_windows.go`](../../internal/agent/runtime/multiline/ready_windows.go) | `InputReady` polling shared by the editor and the `/btw` listener |
 | [`multiline/termios.go`](../../internal/agent/runtime/multiline/termios.go) | Raw, cbreak and cooked terminal modes on Unix |
 
-Clipboard images: **Ctrl+V** in the raw-mode editor → [`repl_run.go`](../../internal/agent/runtime/repl_run.go) `saveReplClipboardImage` → session `[img-n]` tags. See [Terminal setup — Multiline input](../user-guide/terminal-setup.md#multiline-input-interactive-repl).
+Clipboard images: **Ctrl+V** in the raw-mode editor → [`repl_run.go`](../../internal/agent/runtime/repl_run.go) `saveReplClipboardImage` → session image tags. See [Terminal setup — Multiline input](../user-guide/terminal-setup.md#multiline-input-interactive-repl).
 
 ## REPL startup
 
 | Step | Behavior |
 | ---- | -------- |
-| Update check | GitHub release compare before the banner; with `autoupdate=true`, `autoupgrade` not disabled and a newer tag, a published build installs immediately and Solomon exits to restart in the same terminal; a development build ahead of the latest release is not reported or replaced |
+| Update check | Read the daemon's settled release status before the banner, using `update_channel` (`stable` by default, or `nightly`). With `autoupdate=true`, `autoupgrade` not disabled and an offered update, a published build requests a daemon upgrade and waits for restart; development builds are not automatically replaced |
 | Welcome banner | Clamped to terminal width; omits inline update hint when autoupdate will install |
 | MCP | `InitMCP` in a background goroutine; connection summary goes to the log file, not the REPL transcript |
 | Model catalog | `PrefetchSlashModelCatalog` when onboarding is complete |
@@ -137,7 +137,7 @@ Implementation: [`repl_run.go`](../../internal/agent/runtime/repl_run.go), [`com
 | Field | Role |
 |-------|------|
 | `RL` | readline instance (writers/width) |
-| `Mode` | `plan` or `build` |
+| `Mode` | `agent` or `chat` |
 | `Cfg.Tools` | Legacy XML flags (`/legacytools`); deprecated Cursor native tools (`/cursortools`, Cursor API configured) |
 | `replInputPrefill` | Deferred slash prefill applied on next prompt read ([`repl_input.go`](../../internal/agent/runtime/repl_input.go)) |
 | `ReplShellFirst` | Invert shell vs chat default |
@@ -150,14 +150,14 @@ When `EphemeralSession` is true, `persistSession` skips disk writes ([Sessions a
 
 | Entry | Behavior |
 | ----- | -------- |
-| `solomon temp exec` | Set at startup in [`cmd/solomon/main.go`](../../cmd/solomon/main.go) |
+| `solomon temp exec` | Passed through the daemon console request to [`server/prompt_turn.go`](../../internal/server/prompt_turn.go) |
 | `/temp` | Only on empty chat — [`commands.TempChat`](../../internal/agent/commands/resume.go) |
 | `/new`, `/resume` | Return to persisted chats |
 | `/export` | Markdown transcript export — [`commands/export.go`](../../internal/agent/commands/export.go) |
 
 ## Extension points
 
-- Keys: `multilineEditor.handle` / `handleSeq` in [`read.go`](../../internal/agent/runtime/repl/editor/read.go)
+- Keys: `multilineEditor.handle` in [`undo.go`](../../internal/agent/runtime/repl/editor/undo.go), `handleKey` / `handleSeq` in [`read.go`](../../internal/agent/runtime/repl/editor/read.go)
 - Redraw: [`refresh.go`](../../internal/agent/runtime/repl/editor/refresh.go)
 - Completion source: add candidate func under [`replcomplete/`](../../internal/agent/runtime/replcomplete/)
 

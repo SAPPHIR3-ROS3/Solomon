@@ -74,9 +74,9 @@ npm --prefix gui run build
 git diff --check
 ```
 
-For Linux CI parity, also run `CGO_ENABLED=1 go test ./... -count=1 -race` with a working C compiler. If the Cursor sidecar changed, run `make cursor-proxy-test`. Browser/device suites have separate prerequisites; see [Testing](testing.md). Do not use live paid model calls as ordinary regression tests.
+For Linux CI parity, also run `CGO_ENABLED=1 go run ./scripts/test_shards -race` with a working C compiler. If the Cursor sidecar changed, run `make cursor-proxy-test`. Browser/device suites have separate prerequisites; see [Testing](testing.md). Do not use live paid model calls as ordinary regression tests.
 
-Place Go tests in top-level `test/`, GUI tests in `gui/tests/`, browser checks in `gui/e2e/`, and sidecar tests in `integrations/cursor/test/`. Prefer existing helpers, temporary directories and local HTTP fixtures. Keep files at or below 500 lines and split by responsibility when necessary.
+Place root-module Go tests under `test/` (native suites use `test/windows/` and `test/darwin/`), separate TUI-module tests in their module's `test/`, GUI tests in `gui/tests/`, browser checks in `gui/e2e/`, and sidecar tests in `integrations/cursor/test/`. Prefer existing helpers, temporary directories and local HTTP fixtures. Root-suite tests that override `SOLOMON_HOME` should use `setSolomonHome(t, home)` so database pools are released during cleanup. Keep files at or below 500 lines and split by responsibility when necessary.
 
 ## Documentation-only changes
 

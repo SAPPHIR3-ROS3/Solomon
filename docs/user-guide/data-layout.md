@@ -1,39 +1,41 @@
 # Data layout
 
-Solomon stores user data outside the repository under `~/.solomon`. Project-scoped data is keyed by the canonical working directory and grouped under a stable project id ([`project.Resolve`](../../internal/project/project.go)).
+Solomon stores user data outside the repository under `~/.solomon`. Set `SOLOMON_HOME` to use another data root. Project-scoped data is keyed by the canonical working directory and grouped under a stable project id ([`project.Resolve`](../../internal/project/project.go)).
 
 ```mermaid
 flowchart LR
   home["~/.solomon/<br/><small>Solomon user data root</small>"]
 
+  dataDB["data.db<br/><small>projects, chats, subagents,<br/>research records, ACP sessions,<br/>global instruction backup</small>"]
+  logDB["logs.db<br/><small>application and process logs</small>"]
   config["config.toml<br/><small>providers, model, user name,<br/>reasoning, language, logging,<br/>token caps, compaction,<br/>[tools] legacy XML</small>"]
   mcpConfig["mcp.json<br/><small>optional MCP servers</small>"]
   cloakDir["cloakbrowser/<br/><small>official npm wrapper + browser cache</small>"]
   speechDir["speech/<br/><small>downloaded speech model</small>"]
   vmsDir["vms/<br/><small>QEMU virtual machines and their disks</small>"]
   webUsage["websearch-usage.json<br/><small>monthly Exa/Parallel balance</small>"]
-  projectMap["projectsId.json<br/><small>canonical root -> 64-char id</small>"]
-  logs["logs/<br/><small>file logs, 7-day retention</small>"]
+  projectMap["projectsId.json<br/><small>legacy project-map import</small>"]
+  logs["logs/<br/><small>support files and legacy logs</small>"]
   exported["exported/<br/><small>/export markdown by date</small>"]
   exportFile["YYYY-MM-DD/*.md"]
   globalSkillsDir["skills/<br/><small>global skill files</small>"]
   globalAgents["AGENTS.md<br/><small>global agent instructions</small>"]
   globalRules["rules/<br/><small>rule_NN.txt custom rules</small>"]
   promptTemplates["prompts/templates/<br/><small>*.tmpl system prompts</small>"]
-  subagents["subagents/<br/><small>scheduled subagents + active registry</small>"]
-  scheduledSubagent["<subchat-id>.json"]
+  subagents["subagents/<br/><small>legacy transcripts + active registry</small>"]
+  scheduledSubagent["<subchat-id>.json (legacy)"]
   activeSubagents["activeSubagents.json"]
   skillsRegistry["skills.json<br/><small>global + per-project registry</small>"]
 
   projects["projects/<br/><small>per-project partitions</small>"]
   projectNode["&lt;project-id&gt;/"]
-  chats["chats/<br/><small>session JSON</small>"]
-  chatFile["*.json"]
-  research["research/<br/><small>deep research records and reports</small>"]
-  researchJob["&lt;slug&gt;.json"]
+  chats["chats/<br/><small>media and legacy session JSON</small>"]
+  chatFile["*.json (legacy)"]
+  research["research/<br/><small>deep research HTML reports</small>"]
+  researchJob["&lt;slug&gt;.json (legacy)"]
   researchReport["&lt;slug&gt;.html"]
   subchats["subchats/"]
-  subchatFile["*.json"]
+  subchatFile["*.json (legacy)"]
   plans["plans/<br/><small>plan markdown</small>"]
   planFile["*.md"]
   temp["temp/<br/><small>tool output spill</small>"]
@@ -48,6 +50,8 @@ flowchart LR
   localMirror["skills.json"]
   localFiles["..."]
 
+  home --> dataDB
+  home --> logDB
   home --> config
   home --> mcpConfig
   home --> cloakDir
@@ -88,21 +92,16 @@ flowchart LR
   classDef folder fill:#eef6ff,stroke:#5b8def,color:#102a43
   classDef file fill:#fff7e6,stroke:#d9822b,color:#3d2b1f
   class home,logs,exported,cloakDir,speechDir,vmsDir,globalSkillsDir,globalRules,promptTemplates,subagents,projects,projectNode,chats,research,subchats,plans,temp,projectSkills,projectRules,workspaceRoot,workspaceSkills folder
-  class config,mcpConfig,webUsage,projectMap,skillsRegistry,chatFile,researchJob,researchReport,subchatFile,scheduledSubagent,activeSubagents,planFile,exportFile,localMirror,localFiles,globalAgents,repoAgents,repoSubAgents file
+  class dataDB,logDB,config,mcpConfig,webUsage,projectMap,skillsRegistry,chatFile,researchJob,researchReport,subchatFile,scheduledSubagent,activeSubagents,planFile,exportFile,localMirror,localFiles,globalAgents,repoAgents,repoSubAgents file
 ```
 
 ## Session files
 
-Chat sessions live under `projects/<project-id>/chats/*.json`. Each file holds session id, title, timestamps, messages, tool calls, checkpoint fields, token usage, image references, and `activated_instruction_dirs` (subdirectory instruction paths active for that chat). Legacy tool settings are **not** stored per session — they live in global `config.toml` under `[tools]`. Old session JSON may still contain a deprecated `legacy_tools` field; it is ignored on load. See [Sessions and storage](../architecture/sessions-and-storage.md).
+Chat sessions are stored in `~/.solomon/data.db`, keyed by project and chat id. Records hold session id, title, timestamps, messages, tool calls, checkpoint fields, token usage, image references, and `activated_instruction_dirs` (subdirectory instruction paths active for that chat). Old `projects/<project-id>/chats/*.json` files are imported when read; new saves go to the database. Legacy tool settings are **not** stored per session — they live in global `config.toml` under `[tools]`. Old session JSON may still contain a deprecated `legacy_tools` field; it is ignored on load. See [Sessions and storage](../architecture/sessions-and-storage.md).
 
 ## Deep research files
 
-Deep research jobs live under `projects/<project-id>/research/`. Each job has a
-`<slug>.json` record containing status, phase, checkpoints, findings,
-URL-attempt metadata, provider statistics, and (when available) the HTML
-path. Completed jobs also have a matching `<slug>.html` report. The
-terminal and GUI read this same project-scoped store; there is no separate GUI
-copy. See [Deep research](../architecture/research.md).
+Deep research records live in `data.db`, keyed by project id and slug. They contain status, phase, checkpoints, findings, URL-attempt metadata, provider statistics, and (when available) the HTML path. Completed jobs write `projects/<project-id>/research/<slug>.html`. Old `<slug>.json` records are imported when read. The terminal and GUI use the same store; there is no separate GUI copy. See [Deep research](../architecture/research.md).
 
 The internal Exa/Parallel router stores its cross-process monthly scheduler
 state in `~/.solomon/websearch-usage.json` with mode `0600`; a sibling lock
@@ -119,7 +118,7 @@ Widgets created by the agent live under `projects/<project-id>/chats/<chat-id>/w
 
 Images and videos the agent generates, and images it crops, live in `projects/<project-id>/chats/<chat-id>/media/` and follow the chat in the same way, so ask the agent to export the ones you want to keep as files. By default they go to the project folder; other places need Files access `user` (home directory) or `system` (anywhere). See [Chat media](../architecture/sessions-and-storage.md#chat-media).
 
-Project subagent transcripts live under `projects/<project-id>/chats/subchats/<subchat-id>.json`. Scheduled subagents use `~/.solomon/subagents/<subchat-id>.json`. Both contain the nested messages and lifecycle metadata such as title, parent linkage, status, selected role, and reasoning effort. `~/.solomon/subagents/activeSubagents.json` is a small active-run registry used for background cancellation and startup reconciliation; it does not contain the transcript. See [Subagent persistence and lifecycle](../architecture/sessions-and-storage.md#subagent-persistence-and-lifecycle).
+Project and scheduled subagent transcripts live in `data.db`. They contain nested messages and lifecycle metadata such as title, parent linkage, status, selected role, and reasoning effort. Old `projects/<project-id>/chats/subchats/<subchat-id>.json` and `~/.solomon/subagents/<subchat-id>.json` files remain migration inputs. `~/.solomon/subagents/activeSubagents.json` is a small active-run registry used for background cancellation and startup reconciliation; it does not contain the transcript. See [Subagent persistence and lifecycle](../architecture/sessions-and-storage.md#subagent-persistence-and-lifecycle).
 
 ## Exported chats (`/export`)
 

@@ -2,22 +2,23 @@
 
 ## Purpose
 
-After a user message is recorded, Solomon loops: build system prompt and tools → stream assistant → persist → execute tool calls → repeat until the model returns without tools. Optional auto-compaction and usage footers apply.
+After a user message is recorded, Solomon loops: build system prompt and tools → stream assistant → persist → execute tool calls → repeat until the model returns without tools and pending background completions are delivered. Optional auto-compaction and usage footers apply.
 
 ## Packages and files
 
 | Package / file | Responsibility |
 |----------------|----------------|
-| `internal/agent/runtime/turns.go` | `onUserMessage`, `runAgentTurns` |
+| `internal/agent/runtime/turns.go`, `bridge.go` | `onUserMessage`, `runAgentTurns` → `turnloop.Run` |
+| `internal/agent/runtime/turnloop/` | Streaming, tool batches, compaction, interrupts and completion delivery |
 | `internal/agent/runtime/legacy.go` | `ResolveTurnInvocations`, legacy config helpers |
 | `internal/tooling/legacy_stream.go`, `legacy_xml.go` | Legacy `<tool_calls>` streaming parser |
-| `internal/tooloutput/` | Post-tool output truncation (head/tail, spill to `temp/`) |
+| `internal/tooloutput/` | Post-tool output compression, truncation notices and spill to `temp/` |
 | `internal/agent/runtime/ci_run.go` | CI `run_start` / stream events / `run_end` when `EventSink` set |
 | `internal/agent/cievents` | Event schema v1, JSONL emitter, JSON collector |
 | `internal/agent/runtime/core.go` | `systemPrompt`, `persistSession`, snapshots |
 | `internal/agent/runtime/btw/` | Transient `/btw` side questions, output mux, transcript snapshot filtering |
 | `internal/agent/runtime/exec.go` | `execTool` → `tools.Exec` |
-| `internal/llm/stream/completion.go` | `StreamAssistantTurn` |
+| `internal/llm/stream/completion.go` | OpenAI-compatible `StreamAssistantTurn`; runtime calls `CompletionBackend.StreamTurn` |
 | `internal/agent/tools/params.go` | OpenAI tool definitions per mode |
 | `internal/agent/commands/summarize.go` | Compaction when over token threshold |
 
@@ -27,13 +28,13 @@ After a user message is recorded, Solomon loops: build system prompt and tools �
 |----------|----------|
 | `onUserMessage` | Shell/`!` bypass; checkpoint bump; append user message; persist; `runAgentTurns` |
 | `runAgentTurns` | SIGINT cancel; loop stream + tools until done |
-| `systemPrompt` | Plan or build template + tool dump + MCP dump + syntax rules |
+| `systemPrompt` | Agent or chat template + tool dump + MCP catalog + syntax rules |
 | `ResolveTurnInvocations` | Native tool_calls vs legacy XML; rejects native when `[tools].legacy_force` |
-| `toolParams` | Native tools for current `Mode` plus MCP tool schemas (empty when legacy force) |
-| `llm.StreamAssistantTurn` | SSE stream, accumulator fail-closed, reasoning/content |
+| `toolParams` | Native tools for current `Mode`, plus `buildPlan` when planning in agent mode; `loadTurnInstructions` omits schemas when legacy force |
+| `CompletionBackend.StreamTurn` | Provider stream, reasoning/content and tool calls; OpenAI-compatible streams use `llm.StreamAssistantTurn` |
 | `execTool` | Parse one invocation, call `tools.Exec` with `Env` |
 | `applyToolOutput` | Truncate oversized tool JSON before persist/LLM (`internal/tooloutput`) |
-| `persistSession` | Write `chatstore` JSON when session id exists and not ephemeral |
+| `persistSession` | Write through `chatstore` to SQLite when the session is eligible for persistence and not ephemeral |
 
 ### Tool-call batches
 
@@ -41,13 +42,13 @@ When a native assistant turn contains multiple tool calls, `turnloop` prepares
 all calls and executes them concurrently through `runtime/toolbatch`. Results
 and checkpointed tool messages are then applied and persisted in the model's
 original order, so concurrency does not reorder the transcript or API events.
-The nested subagent loop follows the same rule. Legacy XML calls stay
-sequential because that protocol has no parallel-call signal. Separate
-`orchestrate` runs also use separate sandbox workers while the shared worker is
+The nested subagent loop also preserves result order, but can run adjacent
+`subagent` calls together. Other legacy XML calls stay sequential because that
+protocol has no parallel-call signal. Separate `orchestrate` runs also use separate sandbox workers while the shared worker is
 busy; calls inside one Go script follow the script's own control flow, and
 `sdk.Parallel` runs independent parts of a script as concurrent branches (see
-[Plan vs build](plan-vs-build.md#parallel-branches)). `subagent` and `switchMode` remain serialized with sibling calls because
-they mutate shared runtime state. Turns from the LLM remain sequential because
+[Plan vs build](plan-vs-build.md#parallel-branches)). `subagent`, `switchMode`, `settings` and `customizeUI` keep the main loop's
+batch sequential because they mutate shared runtime state. Turns from the LLM remain sequential because
 each later turn can depend on preceding results.
 
 Concurrent calls share these locks:
@@ -87,12 +88,14 @@ sequenceDiagram
 
   User->>RT: message
   RT->>Store: append user persist
-  loop until no tool invocations
-    RT->>RT: systemPrompt toolParams
-    RT->>LLM: StreamAssistantTurn
+  RT->>RT: systemPrompt toolParams
+  loop until no tool invocations or pending completions
+    RT->>RT: compact before request if over threshold
+    RT->>RT: reload instructions after compaction or mode switch
+    RT->>LLM: Backend.StreamTurn
     LLM-->>RT: content optional native tool_calls usage
-    RT->>RT: ResolveTurnInvocations native or legacy XML
     RT->>Store: append assistant persist
+    RT->>RT: ResolveTurnInvocations native or legacy XML
     alt invocations
       par execute independent calls
         RT->>Tools: execTool calls concurrently
@@ -103,8 +106,10 @@ sequenceDiagram
       RT->>Store: tool messages persist
     end
   end
-  RT->>RT: optional Summarize if over threshold
+  RT->>RT: cut eligible tool history
 ```
+
+The main loop checks its tool budget between batches: it stops after at least 256 tool executions or six identical invocation batches. Orchestrate compile retries stop after three failures, or when the same source produces the same compile error twice (`turnloop/hook.go`, `turnloop/compile_retry.go`).
 
 ## Interrupt handling
 
@@ -118,11 +123,11 @@ After the side stream finishes, Solomon waits `btw.CatchUpPause` seconds, unless
 
 ## Machine-readable output (`exec --json` / `--jsonl`)
 
-When `Runtime.EventSink` is set (from `solomon exec` / `temp exec` with `--json` or `--jsonl`), `runAgentTurns` emits structured events instead of ANSI transcript lines: `assistant_start`, `assistant_delta` (via `llm.StreamOpts.OnDelta`), `assistant_end`, `tool_start`, `tool_result`, then `run_end` with exit metadata. Subagent timeout in this mode returns exit code `6` without prompting on stdin. See [Usage and commands — machine output](../user-guide/usage-and-commands.md#machine-readable-output---json---jsonl) and [Startup and CLI](startup-and-cli.md).
+When `Runtime.EventSink` is set (from `solomon exec` / `temp exec` with `--json` or `--jsonl`), `runAgentTurns` emits structured events instead of ANSI transcript lines: `assistant_start`, `assistant_delta` (via `llm.StreamOpts.OnDelta`), `assistant_retry` (the request is sent again: discard the deltas of this turn), `assistant_end`, `tool_start`, `tool_result`, then `run_end` with exit metadata. Subagent timeout in this mode returns exit code `6` without prompting on stdin. See [Usage and commands — machine output](../user-guide/usage-and-commands.md#machine-readable-output---json---jsonl) and [Startup and CLI](startup-and-cli.md).
 
 ## Deferred chat title
 
-When the session id is still a placeholder after the first turn, `scheduleDeferredChatTitleFinalize` runs a background title generation pass (`deferred_chat_title.go`).
+In non-machine, persisted REPL sessions, a placeholder id after the first turn schedules `scheduleDeferredChatTitleFinalize` (`deferred_chat_title.go`). Daemon prompt turns instead call `FinalizeChatTitle` alongside the assistant request and keep the chat id stable (`internal/server/prompt_turn.go`).
 
 ## Legacy XML tool calling
 
@@ -140,13 +145,13 @@ See [Configuration — `[tools]`](../user-guide/configuration.md#tools-legacy-xm
 
 ## Nested agents
 
-The `subagent` tool calls [`nested.go`](../../internal/agent/runtime/nested.go) for an isolated nested stream. Detail: [Runtime — orchestration](runtime-orchestration.md#nested-subagent).
+The `subagent` tool enters [`subagent_run.go`](../../internal/agent/runtime/subagent_run.go), which starts the isolated loop in [`nested_persist.go`](../../internal/agent/runtime/nested_persist.go). Detail: [Runtime — orchestration](runtime-orchestration.md#nested-subagent).
 
 | Step | Behavior |
 |------|----------|
-| Entry | `tools/subagent` → `Runtime.runNested` or `runNestedWithSystem` |
-| Prompt | Build-mode template by default; optional custom `sysPromptPath` merged with inherited instructions |
-| Tools | Build tool dump + MCP dump; legacy syntax appended when `[tools].legacy` and not full build template |
+| Entry | `tools/subagent` → `Runtime.runSubagentTool` → `runNestedWithConfig` |
+| Prompt | New native calls require `sysPromptPath` and `task`; file prompt merged with inherited instructions, saved prompt reused on resume |
+| Tools | Agent-mode native schemas; legacy syntax appended for a custom prompt without an Available tools section, and deferred dump added when legacy force is on |
 | Result | Synchronous run returns consolidated text and `status=done`; background run returns `subchatId` immediately and persists the result in the subchat |
 
 Subchat persistence: [Sessions and storage](sessions-and-storage.md).
@@ -157,7 +162,7 @@ After each tool returns, `applyToolOutput` (via [`internal/tooloutput/`](../../i
 
 ## Tool output compression
 
-Unless `tool_output.compress` is `false`, `applyToolOutput` also asks `tooloutput.Service.Compress` for a shorter version. `Message.Content` keeps what the user sees; the shorter version goes to `Message.APIContent`. Compression runs before truncation, so an output above the limits can still reach the model in short form.
+Unless `tool_output.compress` is `false`, `applyToolOutput` also asks `tooloutput.Service.Compress` for a shorter version. `Message.Content` keeps what the user sees; the shorter version goes to `Message.APIContent`. Compression uses the original result, independently of display truncation, so an output above the limits can still reach the model in short form if the compressed result fits.
 
 [`internal/compression`](../../internal/compression/) recognizes three kinds of text and leaves the rest alone. Its algorithms are ported from [Headroom](https://github.com/headroomlabs-ai/headroom) (Apache-2.0); the [notice](../../internal/compression/NOTICE) lists the ported parts and the changes:
 
@@ -187,7 +192,7 @@ Tests: [`test/shown_tools_test.go`](../../test/shown_tools_test.go).
 ## Extension points
 
 - New tool: implement in `internal/agent/tools/`, register in `params.go` and `exec.go` mode guards.
-- Compaction: `compaction_threshold_tokens` in config; slash `/summarize`. Automatic compaction checks the last assistant's reported prompt tokens before the next request, including after completed tool batches. A final reply does not trigger an extra request. Pending user messages remain intact after the summary, and the original transcript is archived. A failed summary stops the request without replacing history.
+- Compaction: `compaction_threshold_tokens` in config; slash `/summarize`. Automatic compaction checks the last assistant's reported prompt tokens before the next request, including after completed tool batches. Cursor Sub uses an estimate of the system prompt, schemas and messages instead. A final reply does not trigger an extra request. Pending user messages remain intact after the summary, and the original transcript is archived. A failed summary stops the request without replacing history.
 
 ## Related code
 

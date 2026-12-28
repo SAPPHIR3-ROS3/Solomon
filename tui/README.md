@@ -10,6 +10,8 @@ Permanent, frontend-independent infrastructure for TUI personalization. This loc
 | `components` | Stable component IDs, labels and state catalog |
 | `state` | Versioned UI-state envelope and atomic private checkpoint files |
 | `dev` | Optional Go build supervisor, terminal handoff and candidate rollback |
+| `interaction` | Frontend-independent hit regions and screen coordinates |
+| `syntax` | Shared terminal token colors, formatting and wrapping |
 
 ## Runtime configuration
 
@@ -33,7 +35,7 @@ The supervisor provides `SOLOMON_TUI_STATE_PATH`, `SOLOMON_TUI_RELOAD_REQUEST` a
 
 After a successful build, the supervisor writes a random request token. The frontend reads it in its event loop, writes its presentation state with `state.Save(path, token, payload)`, verifies that the request remains current, and exits normally after restoring terminal attributes. Only then does the supervisor verify the envelope/token and start the candidate. A failed build keeps the existing frontend; a handoff timeout does not kill it. An immediately failing candidate is rolled back to the previous binary.
 
-The envelope is versioned and limited to 16 MiB. The payload belongs to the frontend. Store UI state such as draft, active chat ID, scroll anchor and expanded cards, not authentication credentials or running harness objects. The prototype includes its static messages and simulated streaming state. Production frontends must reconnect to daemon-owned sessions; this mechanism does not serialize or restart a live LLM request.
+The envelope is versioned and limited to 32 MiB. The payload belongs to the frontend. Store UI state such as draft, active chat ID, scroll anchor and expanded cards, not authentication credentials or running harness objects. The prototype saves its displayed messages and presentation state. Its live backend reconnects to the saved daemon chat separately; this mechanism does not serialize or restart a live LLM request.
 
 This is true live reload for declarative configuration and state-preserving hot restart for Go logic, not dynamic Go-code replacement. Handoff timeout is 3 seconds and immediate-failure probation is 750 ms. Filesystems are polled without external watcher dependencies.
 

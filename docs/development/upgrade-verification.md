@@ -3,6 +3,9 @@
 Audit performed on 2026-10-24 with Go 1.27.3. All runtime tests use temporary
 installations, isolated `SOLOMON_HOME` directories and fixture release servers.
 The installed application and its active daemon were not updated or restarted.
+The results and test counts below are historical, not a current suite inventory
+or a verification of today's checkout. For current CI, nightly and helper checks,
+see [Building and releases](building-and-releases.md).
 
 ## Entry points and recovery
 

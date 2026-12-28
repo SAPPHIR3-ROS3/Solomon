@@ -24,7 +24,7 @@ solomon exec "summarize the README"
 solomon exec --jsonl "run go test ./..."   # CI / automation
 ```
 
-You need network access and credentials for an **OpenAI-compatible** HTTPS API (`base_url` + API key), or configure a provider with `/connect` (Anthropic, ChatGPT Sub, Cursor).
+Configure a provider with `/connect`: OpenAI-compatible or Anthropic-compatible APIs, ChatGPT Sub, Claude Sub, Cursor API, or Cursor Sub. API endpoints can use HTTP or HTTPS, including local IP:port addresses.
 
 Install first: [Installation and PATH](installation.md). Provider and engine knobs: [Configuration](configuration.md).
 
@@ -36,19 +36,19 @@ A message sent in the GUI while the model works waits above the composer. Its ar
 
 - Interactive readline REPL plus one-shot runs: [`exec`](../../cmd/solomon/main.go), [`temp exec`](../../cmd/solomon/main.go)
 - Configuration and state under `~/.solomon`: [`config.toml`](../../internal/paths/paths.go), `mcp.json`, `projects/`, `exported/`, `logs/`, `skills.json`, project-scoped dirs
-- First-run or incomplete LLM setup via [`RunInitialSetup`](../../internal/config/onboard_setup.go); re-run with `/onboard` ([`RunOnboardWizard`](../../internal/config/onboard.go))
+- First-run or incomplete LLM setup via [`RunInitialSetup`](../../internal/providersetup/onboard.go); re-run with `/onboard` ([`RunOnboardWizard`](../../internal/config/onboard.go))
 - **Working directory ↔ project**: stable id from cwd; chats and skills partitioned per tree ([`project.Resolve`](../../internal/project/project.go))
 - **Skills**: `solomon add` / `solomon remove`; `/skills`, `/add`, dynamic skill slashes, and forced `/skill:<name> [request]` in-session (authoritative list: `/help`)
 - **Project instructions**: `AGENTS.md` (and fallbacks) plus numbered custom rules injected into the system prompt — see [Project instructions](project-instructions.md)
 - **MCP clients**: optional `mcp.json`; discovered tools exposed to the model as remote tools
 - **Deferred tools**: `readFile`, `editFile`, `find`, `shell`, `fetchWeb`, `webSearch` via orchestrate; plan tools when planning is active — see [Native tools](../architecture/native-tools.md)
-- **Local server**: detached service for the web GUI and future local APIs, reachable on local and Tailscale interfaces — see [Local server](../architecture/server.md)
+- **Local server**: detached service for the web GUI, chats, terminals and local APIs, reachable on local and Tailscale interfaces — see [Local server](../architecture/server.md)
 
 ## CLI usage modes
 
 | Mode | Command |
 | ---- | ------- |
-| Interactive REPL | `solomon` |
+| Interactive REPL (home directory by default) | `solomon` |
 | Interactive REPL in an explicit directory | `solomon [directory]`, `solomon tui [directory]`, or `solomon attach [directory]` |
 | One shot (persisted chat) | `solomon exec <prompt>` |
 | Ephemeral session (one shot) | `solomon temp exec <prompt>` |
@@ -57,23 +57,38 @@ A message sent in the GUI while the model works waits above the composer. Its ar
 | Ephemeral session (REPL) | `/temp` on an empty chat (in memory only; not written to disk) |
 | Skill install | `solomon add https://skills.sh/...` or `solomon add npx --yes skills add ...` |
 | Skill remove | `solomon remove skill <name>` |
-| Local server | `solomon server start\|status\|stop\|restart\|logs` |
+| Local server | `solomon server start\|status\|stop\|restart\|logs`; `run` stays in the foreground |
+| Live GUI customization | `solomon server customize [gui-directory]` (no daemon restart) |
+| Source rebuild | `solomon server rebuild [directory] [--now] [--follow]`; `status`, `logs [interactive]`, `history [count]` |
+| Desktop app | `solomon desktop`; `solomon desktop install [release-tag]` reinstalls it |
+| ACP over stdio | `solomon acp`; see [ACP](acp.md) |
+| Help | `solomon help`, `solomon -h`, `solomon --help` |
+| Version and updates | `solomon version` (daemon version); `solomon version --binary` (local binary); `solomon upgrade`; `solomon nightly [on\|off]` |
+| Default configuration and templates | `solomon init`; `solomon templates install` |
+| Restore global instructions | `solomon instructions restore-global` |
+| Network interfaces and devices | `solomon interface [<n> <on\|off>]`; `solomon access [<interface> <ipv4> <on\|off>]`; `solomon access host [<name> <on\|off>]` |
+| Terminal image preview | `solomon image [options] <file>`; see [Image previews](image-previews.md) |
+| Diagnostic report | `solomon support [--note <text>] [--print]` (`--print` does not send) |
+| Legacy storage verification | `solomon storage verify-legacy-projects\|verify-legacy-chats` |
+| Permission helper setup | `solomon install-permission-helper`; `--local-test` is for development |
 | Secrets vault | `solomon vault status\|lock\|unlock\|delete\|password\|export\|import`; see [Vault](../architecture/vault.md#management) |
 | Profile the daemon | `solomon debug profile`; see [Profiling](../development/profiling.md) |
 
-Exact usage strings: [`cmd/solomon/main.go`](../../cmd/solomon/main.go).
+`solomonh version` prints the helper version and revision. Global permission changes use `solomonh permission <files|web|usage|backend> <level> [default|maximum]` from an administrator terminal; prefer `/agent-permissions` for guided changes. `solomonh services restart` restarts its services. Helper service entry points are managed by Solomon, not normal chat commands.
+
+CLI entry points: [`cmd/solomon/main.go`](../../cmd/solomon/main.go); helper dispatch: [`cmd/solomonh/main.go`](../../cmd/solomonh/main.go).
 
 ## Local server
 
-The server is a manually managed background process for the web GUI and its
+The server is a background process for the web GUI and its
 project, chat, customization, model and terminal APIs. It is bound to the user,
 not the current project directory. `server_port` in `~/.solomon/config.toml`
 keeps a stable port; `SOLOMON_SERVER_PORT` overrides it and is persisted back to
 the config. `solomon server start` and `solomon server run` load a `.env` from
 the current directory (or the development GUI's parents), while explicit
 environment variables keep precedence. If neither is configured, Solomon uses
-port `64000`; it never selects a free server port. It listens on all IPv4
-interfaces. `solomon server start` and `solomon server status` show the loopback
+port `64000`; it never selects a free server port. By default it listens on all IPv4
+interfaces; `SOLOMON_SERVER_HOST` can restrict the listening IPv4 address. `solomon server start` and `solomon server status` show the loopback
 URL and the available local-network and Tailscale URLs. In `dev` mode,
 `solomon server status` also prints the GUI source directory used for Vite/HMR.
 
@@ -102,8 +117,8 @@ loads source changes through Vite.
 
 For GUI development, configure the dev switch and GUI source directory in
 Settings → Advanced, or pass the GUI project directory explicitly. Saved server
-preferences take effect at the next start or restart; `solomon server start normal`
-selects normal mode for one invocation. The server
+mode changes take effect live without interrupting chats or terminals. `solomon server start normal`
+switches a running frontend back to the bundled GUI and saves that preference. The server
 launches Vite as its child and proxies it at its advertised local URL, so browser
 and Wails desktop development use the same frontend and daemon API.
 
@@ -125,7 +140,7 @@ make desktop-dev
 
 The launcher reads the current server state and passes its advertised local URL to Wails, so it does not assume a fixed port.
 
-The development directory must contain `package.json` and `src/`. `solomon server restart` and release updates retain the current mode and development directory. In dev mode, an update installs the new backend while continuing to serve the local GUI through a restarted Vite process. Logs live at `~/.solomon/logs/server/server.log`; runtime state is `~/.solomon/run/server/state.json`. If `stop` finds a dead or unreachable process with leftover state, it force-stops the recorded server and Vite process trees when needed and clears `state.json`. Full behavior: [Local server architecture](../architecture/server.md).
+Use an existing GUI directory containing `package.json` and `src/`, or an empty folder that Solomon initializes with bundled sources. GUI customization requires Node.js and npm. `solomon server restart` and release updates retain the current mode and development directory. In dev mode, an update installs the new backend while continuing to serve the local GUI through a restarted Vite process. Logs live at `~/.solomon/logs/server/server.log`; runtime state is `~/.solomon/run/server/state.json`. `stop` first verifies a live local daemon, requests shutdown, and waits for it to finish. It does not kill a process based only on stale state. Full behavior: [Local server architecture](../architecture/server.md).
 
 Skill installation commands are intentionally restricted: Solomon accepts only install commands that resolve to the `skills` package and its `add` subcommand (`npx ... skills add ...` or `npm exec ... skills add ...`). Shell chaining, redirects, unrelated packages, and unsupported flags are rejected.
 
@@ -133,7 +148,7 @@ Skill installation commands are intentionally restricted: Solomon accepts only i
 
 ### Machine-readable output (`--json`, `--jsonl`)
 
-For pipelines and CI, pass **`--jsonl`** (one JSON object per line, streamed as the run progresses) or **`--json`** (a single JSON report on stdout when the run finishes). The two flags are mutually exclusive.
+For pipelines and CI, pass **`--jsonl`** (one JSON object per line, streamed as the run progresses) or **`--json`** (a single JSON report on stdout when the run finishes). The two flags are mutually exclusive. An `assistant_retry` event means that the answer of that `turn` starts again: discard the `assistant_delta` text received for it.
 
 Other flags (any order **before** the prompt; the prompt must be the trailing positional text):
 
@@ -150,7 +165,7 @@ Other flags (any order **before** the prompt; the prompt must be the trailing po
 
 **Configuration precedence** (only with `--json` or `--jsonl`): valid `~/.solomon/config.toml` (provider + model + API key) → environment variables → `--env-file`. No interactive wizard in this mode.
 
-**Exit codes** (exec / temp exec): `0` ok, `2` usage, `3` config, `4` LLM/API, `5` tool policy (`--fail-on-tool-error`), `6` timeout/cancel.
+**Exit codes** (exec / temp exec): `0` ok, `1` generic failure, `2` usage, `3` config, `4` LLM/API, `5` tool policy (`--fail-on-tool-error`), `6` run timeout/cancel. A client interruption can return `130`. Human-output exec requires terminal stdin; use `--json` or `--jsonl` in noninteractive pipelines.
 
 Stdout is JSON-only in machine mode; diagnostics go to stderr. Example workflow: [`docs/development/ci-github-actions.example.yml`](../development/ci-github-actions.example.yml).
 
@@ -168,8 +183,8 @@ Highlights:
 | `/resume`, `/new`, `/temp` | Session switching (`/temp` = ephemeral, empty chat only) |
 | `/export` | Export a chat transcript to markdown under `~/.solomon/exported/` (or `[export].path`) — see below |
 | `/summarize`, `/compact` | Long-context hygiene |
-| `/connect` | Add provider and models |
-| `/legacytools` | Legacy XML tool calling — see below |
+| `/connect`, `/disconnect` | Add a provider and models; remove a provider after confirmation |
+| `/legacytools`, `/legacy` | Legacy XML tool calling — see below |
 | `/btw <question>` | Temporary side question while the assistant is already streaming; not saved to the transcript |
 | `/add` | Install skills (skills.sh, npx, or local `.md`); `/add rule`, `/add projectrule` for custom rules |
 | `/skill:<name> [request]` | Force one installed skill into the next LLM turn while keeping `/skill:...` visible in the chat transcript |
@@ -177,7 +192,16 @@ Highlights:
 | `/remove rule`, `/remove projectrule`, `/remove skill` | Permanently remove the selected rule or skill |
 | `/rules` | List custom rules (global + project), marking inactive rules |
 | `/instructions` | Show global `~/.solomon/AGENTS.md` loaded into the system prompt |
-| `/goto`, `/checkpoint` | Rewind transcript to a checkpoint id; print current checkpoint tag |
+| `/goto`, `/checkpoint` | Jump to a checkpoint while keeping alternate branches; print current checkpoint tag |
+| `/rewind <checkpoint-id>` | Destructively drop later messages and alternate branches after confirmation |
+| `/changes` | Toggle the saved file-change summary preference |
+| `/threshold [n]` | Show or set the automatic compaction threshold (minimum 32768 tokens) |
+| `/anonymizeprompt [on\|off]` | Toggle a neutral system prompt without product identity (saved) |
+| `/interface [<n> <on\|off>]`, `/access [<interface> <ipv4> <on\|off>]` | Network interfaces and device access |
+| `/agent-permissions` | Show or change Files, Web and Usage defaults, maximums, approved links and isolation backend |
+| `/worktrees`, `/worktrees "<directory>"`, `/worktrees project "<directory>"` | Show the global worktree directory, or set a global or project directory |
+| `/widget <id> [n]` | Browse a widget fullscreen in the terminal; `n` starts at a one-based item number |
+| `/regenerate` | Replace the last assistant response without undoing file edits |
 | `/exec` | Send one user message and run a turn (`/exec "prompt with spaces"`) |
 | `/research` | Start or manage asynchronous deep research jobs and their HTML reports |
 | `/models`, `/onboard` | Switch model; rerun setup wizard |
@@ -194,16 +218,18 @@ Highlights:
 | `/cleansessioncache` | Drop broken pasted PNG paths; strip orphaned `[img-*]` from transcript |
 | `/terminal` | Shell-first input: plain lines = shell; `!…` = AI message |
 | `/rebuild [directory] [--now]`, `/rebuild status`, `/rebuild history` | Development builds: compile and install Solomon from a source checkout, then restart it once running chats finish ([details](../development/building-and-releases.md#rebuild-from-inside-solomon)) |
-| `/version`, `/update`, `/upgrade`, `/autoupdate`, `/autoupgrade`, `/nightly` | Version; check releases and refresh banner; install update together with an outdated `solomonh` helper, or only the newest helper revision when Solomon is current; toggle automatic downloads and installs (with both on, an update installs before the prompt and restarts in the same terminal; `/autoupdate helper on|off` sets `helper_update`); switch the nightly channel |
-| `/license list`, `/license <name>` | List the projects Solomon uses directly, or print the license of one project. The name can be partial (`/license headroom`, `/license openai-go`). In the GUI the command opens Settings → Licenses |
+| `/version`, `/update`, `/upgrade`, `/autoupdate`, `/autoupgrade`, `/nightly` | Version; check releases and refresh banner; install update together with an outdated `solomonh` helper, or only the newest helper revision when Solomon is current; toggle automatic downloads and installs (with both on, the daemon waits until chats, agents and terminal commands are idle before installing; `/autoupdate helper on|off` sets `helper_update`); switch the nightly channel |
+| `/license list`, `/license <name>` (alias `/licenses`) | List the projects Solomon uses directly, or print the license of one project. The name can be partial (`/license headroom`, `/license openai-go`). In the GUI the command opens Settings → Licenses |
 | `/configbackup` | Copy `config.toml` to `~/.solomon/backup/config.toml.<isodate>.bak` |
 | `/clear`, `/exit`, `/quit` | Clear terminal; exit REPL with resume hint |
 
 Full behaviour (rules vs `AGENTS.md`, subdirectory activation, truncation): [Project instructions](project-instructions.md).
 
+Automatic updates are off by default. `/autoupdate on` enables background downloads; installation is also enabled unless `/autoupgrade off` is saved. Use `/nightly on` to select the nightly channel and install a newer nightly when available. `/nightly off` returns to stable without downgrading the installed build. The same controls are in **Settings → General**.
+
 ### Startup connectivity notice
 
-After the welcome banner, Solomon runs a short HTTPS reachability check in the background (skipped when onboarding is required). If the network looks offline, a single system notice lists affected remote features (web search, remote MCP servers, remote providers) instead of separate catalog errors. The notice appears when the prompt is ready; typing can interrupt the wait. After an offline startup, the first `/models` refetches provider catalogs once connectivity returns.
+After the welcome banner, Solomon runs a short HTTP(S) reachability check in the background (skipped when onboarding is required). If the network looks offline, a single system notice lists affected remote features (web search, remote MCP servers, remote providers) instead of separate catalog errors. The notice appears when the prompt is ready; typing can interrupt the wait. After an offline startup, the first `/models` refetches provider catalogs once connectivity returns.
 
 Slash commands persist many settings to `config.toml` (for example `/name` → `user_name`, `/language` → `response_language`, `/stats` → `show_usage_stats`, `/fast` → `fast_mode`, `/cursortools` → forces `cursor_internal_tools = false`, `/autoupdate` → `autoupdate`, `/autoupdate helper` → `helper_update`). Field mapping: [Configuration](configuration.md#repl-slash-commands-and-config-fields). `/export` reads `[export].path` but does not write config.
 
@@ -238,7 +264,7 @@ case-insensitive title.
 | `/research <query>` | Start a new research job |
 | `/research status <id\|title>` | Show phase, rounds, source statistics, URL issues, and report path |
 | `/research stop <id\|title>` | Request cancellation of a running job (`cancel` is an alias) |
-| `/research delete <id\|title>` | Delete the job JSON and its HTML report (`remove` / `rm` are aliases) |
+| `/research delete <id\|title>` | Delete the stored job record and its HTML report (`remove` / `rm` are aliases) |
 | `/research resume <id\|title>` | Continue a paused job (`continue` is an alias) |
 
 Research is unavailable for ephemeral `/temp` sessions. A paused job keeps its
@@ -248,7 +274,7 @@ opens completed reports. Configuration: [Deep research](configuration.md#deep-re
 
 ### `/export` chat transcript
 
-Export a readable markdown copy of a chat session. The command **requires** a target; omitting arguments returns a usage error.
+Export a readable markdown copy of a chat session. The command **requires** a target; omitting arguments returns a usage error. Quote a title containing spaces: `/export "My chat title"`.
 
 | Invocation | Source session |
 |------------|----------------|
@@ -263,7 +289,7 @@ Export a readable markdown copy of a chat session. The command **requires** a ta
 | Default | `~/.solomon/exported/` |
 | `[export].path` in `config.toml` | Absolute directory; same `{date}/{basename}.md` layout underneath |
 
-Solomon always prints the **absolute path** of the written file. When the default root is used, the confirmation line notes `(default)` on the export root in the file metadata header.
+Solomon always prints the **absolute path** of the written file. When the default root is used, the file metadata header marks the export root with `(default)`. Dates use UTC.
 
 **Basename rules:**
 
@@ -303,7 +329,7 @@ Solomon copies installed skills into one of three **scopes** (optional last argu
 /add https://skills.sh/anthropics/skills/prd project
 ```
 
-`https://www.skills.sh/...` is accepted. Solomon runs `npx --yes skills add <repo> --skill <pkg> -y`, stages under `~/.agents/skills/`, then copies into the chosen scope. The npm CLI may also create `.agents/` and `skills-lock.json` in the project cwd; Solomon removes those after a successful install (local skills live under `.solomon/skills/`, which is left intact).
+`https://www.skills.sh/...` is accepted. Solomon runs `npx --yes skills add -g <repo> --skill <pkg> -y -a cursor`, stages under `~/.agents/skills/`, then copies into the chosen scope. The npm CLI may also create `.agents/` and `skills-lock.json` in the project cwd; Solomon removes newly created artifacts after a successful install, preserving an existing lock file and unrelated entries in an existing `.agents/` (local skills live under `.solomon/skills/`, which is left intact).
 
 **npx** — explicit install command (same validation as CLI `solomon add`):
 
@@ -330,7 +356,7 @@ Allowed shape:
 - `npx ... skills add <owner/repo|https://github.com/...> [--skill <pkg>] [--yes|-y]`
 - `npm exec ... skills add <owner/repo|https://github.com/...> [--skill <pkg>] [--yes|-y]`
 
-Optional npm flags `-g` / `--global` are accepted if you pass them manually; Solomon does **not** append them. Use Solomon’s `global|project|local` argument to choose where skills are stored.
+Solomon adds missing `-g`, `-y`, and `-a cursor` flags for staging under `~/.agents/skills/`. An explicit `-a` / `--agent` value is preserved. These skills CLI flags do not select Solomon's storage scope; use the final `global|project|local` argument for that.
 
 Rejected examples include:
 
@@ -366,7 +392,7 @@ Persists to `[tools]` in `config.toml` (global, not per session).
 | `/legacytools on` | `legacy tools: ON, force: OFF` — model may use `<tool_calls>` XML; native API tools stay available |
 | `/legacytools off` | Both legacy and force off |
 | `/legacytools force on` | `legacy tools: ON, force: ON` — native API tools disabled; model must use XML |
-| `/legacytools force off` | Legacy stays on; force off |
+| `/legacytools force off` | Force off; legacy setting unchanged |
 
 Useful for text-only or unreliable native function-calling backends. Details: [Configuration — `[tools]`](configuration.md#tools-legacy-xml-tool-calling), [Agent turn pipeline](../architecture/agent-turn-pipeline.md#legacy-xml-tool-calling).
 

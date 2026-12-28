@@ -11,11 +11,11 @@ Translate `chatstore` messages into provider API requests, stream assistant outp
 | `openai` (default) | `OpenAIBackend` | OpenAI Chat Completions (`openai-go`) |
 | `anthropic` | `AnthropicBackend` | Anthropic Messages API (`anthropic-sdk-go`) |
 
-Runtime holds `CompletionBackend` (`NewCompletionBackend` in [`internal/llm/factory.go`](../../internal/llm/factory.go)). OpenAI-compatible and ChatGPT Sub providers use `openai`; Anthropic Compatible API providers use `anthropic`.
+Runtime holds `CompletionBackend` (`NewCompletionBackend` in [`internal/llm/factory.go`](../../internal/llm/factory.go)). OpenAI-compatible and ChatGPT Sub providers use `openai`; Anthropic Compatible API providers use `anthropic`. Claude Sub uses the OpenAI adapter to talk to its local sidecar.
 
 ## Model discovery
 
-Model selection uses live provider catalogs. OpenAI-compatible providers use the standard models endpoint; Anthropic providers use the Anthropic models endpoint; ChatGPT Sub uses the Codex subscription models endpoint; Claude Sub uses its authenticated Anthropic endpoint; Cursor Sub queries the Cursor subscription catalog; and Cursor API uses the sidecar catalog. The daemon discovers and caches the catalogs ([`internal/catalog/`](../../internal/catalog/)) for the GUI, `/models`, ACP and role validation. `/models` loads them during startup, refreshes a provider when it is selected, and keeps successful provider results available when another provider cannot be reached.
+Model selection uses live provider catalogs. OpenAI-compatible providers use the standard models endpoint; Anthropic providers use the Anthropic models endpoint; ChatGPT Sub uses the Codex subscription models endpoint; Claude Sub asks the official Agent SDK through its sidecar; Cursor Sub queries the Cursor subscription catalog; and Cursor API uses the sidecar catalog. The daemon discovers and caches the catalogs ([`internal/catalog/`](../../internal/catalog/)) for the GUI, `/models`, ACP and role validation. `/models` loads them during startup, refreshes a provider when it is selected, and keeps successful provider results available when another provider cannot be reached.
 
 Provider-specific filtering and ordering are applied before the ids reach the picker. Role validation uses the same provider listing path, so configured `[[roles.subagent]]` models must still be present in the provider’s current catalog.
 
@@ -35,23 +35,19 @@ Tokens are stored in the encrypted [vault](vault.md), or in `config.toml` where 
 
 ## Claude Sub and the Anthropic SDK
 
-Both Anthropic API keys and Claude Sub use the official Go SDK (`github.com/anthropics/anthropic-sdk-go`, pinned in `go.mod`) for messages, SSE decoding and model discovery. [`internal/auth/anthropic/claude/client.go`](../../internal/auth/anthropic/claude/client.go) configures explicit credentials, API bases and HTTP error conversion. SDK environment credential defaults and SDK retries are disabled; Solomon supplies the credentials and owns retries. API key requests send `x-api-key`; subscription requests send Bearer auth and Claude Code compatibility headers. The existing OAuth system-prefix/billing shaping remains in the Anthropic mapper, and tool casing is mapped reversibly in requests, history and responses.
+Claude Sub runs through the official Claude Agent SDK. [`internal/integrations/claude/`](../../internal/integrations/claude/) starts a local Node.js sidecar ([`integrations/claude/`](../../integrations/claude/)) that exposes an OpenAI-compatible endpoint with a random token, and Solomon executes the tools. An installed `claude` CLI is preferred to the one bundled with the SDK.
 
-The login in [`internal/auth/anthropic/claude/`](../../internal/auth/anthropic/claude/) is independent of the SDK. It opens the browser, uses authorization-code PKCE with an independent state, and receives the browser redirect on a loopback listener. Port 53692 is preferred; an available port is used if it is occupied. Each attempt closes its own listener after completion or cancellation. The browser reports success only after token exchange succeeds. An unavailable browser launcher leaves a URL to open manually.
+Anthropic API keys use the official Go SDK (`github.com/anthropics/anthropic-sdk-go`, pinned in `go.mod`) for messages, SSE decoding and model discovery. [`internal/auth/anthropic/claude/client.go`](../../internal/auth/anthropic/claude/client.go) configures explicit credentials, API bases and HTTP error conversion. SDK environment credential defaults and SDK retries are disabled; Solomon supplies the credentials, sent as `x-api-key`, and owns retries.
 
-ChatGPT Sub uses its own OpenAI endpoints, client ID, scopes and fixed callback on port 1455. Its browser success page also waits for token exchange, validates state before errors, and closes the listener when the attempt ends. Both subscription setup flows save authenticated credentials before model discovery; catalog failures report that the connection was saved. Browser and TUI connections merge the provider into the latest config so settings changed during login survive.
+The official CLI owns the Claude Sub login. `/connect` reuses an existing subscription login (`claude auth status`) or starts `claude auth login --claudeai`. Solomon removes Anthropic API credentials from the environment of the CLI and the sidecar, so they always use the subscription. Solomon never refreshes the CLI's tokens; it only reads the current one for the usage bars. The older browser login in `internal/auth/anthropic/claude/login.go` is called only by tests.
 
-Claude Sub tokens are resolved before each inference/catalog request, including in a long-lived backend. Both ChatGPT Sub and Claude Sub use the shared subscription refresh coordinator. Refresh holds the shared config lock across rereading, rotating and saving the token, adopting credentials another process already renewed. Writes preserve the latest config rather than an old runtime snapshot. A rotation whose config write fails is retained in process memory for a persistence retry; restarting after such a failure may require `/connect` again. Credentials remain in the existing private `config.toml`; Solomon does not borrow or modify Claude Code's credential store.
+ChatGPT Sub uses its own OpenAI endpoints, client ID, scopes and fixed callback on port 1455. Its browser success page also waits for token exchange, validates state before errors, and closes the listener when the attempt ends. Both subscription setup flows save the provider before model discovery; catalog failures report that the connection was saved. Browser and TUI connections merge the provider into the latest config so settings changed during login survive.
 
-Thinking and redacted-thinking blocks are stored as opaque provider JSON in `Message.AnthropicThinking`, separately from display text. Signatures and original thinking text survive persistence and are replayed before tool calls. Stream errors, malformed events and missing `message_stop` abort the turn; legacy XML early-stop remains intentional. Cache usage from `message_start` is retained when later deltas omit those fields.
+ChatGPT Sub tokens are resolved before each inference/catalog request, including in a long-lived backend, by the shared subscription refresh coordinator. Refresh holds the shared config lock across rereading, rotating and saving the token, adopting credentials another process already renewed. Writes preserve the latest config rather than an old runtime snapshot. A rotation whose config write fails is retained in process memory for a persistence retry; restarting after such a failure may require `/connect` again.
 
-Deterministic tests cover browser redirects, PKCE/state validation, token exchange failures, cancellation, port conflicts, refresh coordination and failed persistence, signed-thinking tool continuation, credential isolation, retry headers and stream failures. A real subscription has **not** been used to validate this implementation. Once available, run the opt-in browser/catalog/inference smoke test:
+With an API key, thinking and redacted-thinking blocks are stored as opaque provider JSON in `Message.AnthropicThinking`, separately from display text. Signatures and original thinking text survive persistence and are replayed before tool calls. Stream errors, malformed events and missing `message_stop` abort the turn; legacy XML early-stop remains intentional. Cache usage from `message_start` is retained when later deltas omit those fields.
 
-```sh
-SOLOMON_CLAUDE_LOGIN_LIVE=1 go test ./test -run '^TestClaudeBrowserLoginLive$' -v -timeout 12m
-```
-
-This explicitly opens a browser and makes one short model request, without overwriting saved credentials. The OAuth client ID and request compatibility behavior follow the implementations inspected in [Pi](https://github.com/earendil-works/pi/blob/main/packages/ai/src/auth/oauth/anthropic.ts) and [Hermes](https://github.com/NousResearch/hermes-agent/blob/main/agent/anthropic_credentials.py); server acceptance still needs that account-backed verification.
+Tests: [`test/claude_sidecar_test.go`](../../test/claude_sidecar_test.go). The sidecar's behavior and limits are described in [Claude sidecar](../../integrations/claude/README.md).
 
 ## Cursor Sub direct Agent connection
 
@@ -89,7 +85,9 @@ Deterministic request, stream, tool, image, and auth tests run with `go test ./.
 | `internal/llm/stream_api.go` | `llm` package facade over `stream` |
 | `internal/llm/params.go` | `MessageParams`, images `[img-N]`, token display |
 | `internal/llm/reasoning.go` | `MessagesForAPI` (reasoning only on last assistant) |
-| `internal/llm/httpresilience.go` | Error classification, backoff, circuit breaker, HTTP client |
+| `internal/llm/classify.go` | Error classification: retryable, permanent, HTTP status |
+| `internal/llm/httpresilience.go` | Backoff, circuit breaker, HTTP client |
+| `internal/llm/stream/integrity.go` | Detects answers that are cut, malformed or not a stream |
 | `internal/llm/resilient_backend.go` | `ResilientBackend` decorator (retry full turn) |
 | `internal/modelsapi/` | Provider model-list HTTP helpers and Anthropic model ordering |
 
@@ -97,13 +95,19 @@ Runtime wraps every `CompletionBackend` from `NewCompletionBackend` in `Resilien
 
 ## API resilience
 
-- **Retry:** Configurable attempts (default 3) for retryable HTTP codes (429, 5xx, 408) and transient network errors. Full stream turn is retried; the REPL prints an explicit line via `StreamOpts.OnRetry` before each wait.
+- **Retry:** Configurable attempts (default 6) for HTTP 408, 409, 425, 429 and 5xx (except 501 and 505) and for transient network errors. The full stream turn is retried. Without a configured `max_retries`, timeouts, silent streams, empty answers and local servers that refuse the connection stop after 3 attempts.
+- **Partial answers:** Each retry calls `StreamOpts.OnRetry`: the REPL prints a line, machine mode emits `assistant_retry`, and the GUI discards the partial text and shows "reconnecting 2/6". Writers with a `RestartStream` method forget the interrupted attempt. Cursor Sub runs can have side effects, so they are retried only if nothing was delivered yet (`KeepOutput`).
+- **Broken answers:** With the OpenAI protocol, an answer is complete only with a finish reason, usage or `[DONE]`. A connection closed earlier, a malformed chunk, an HTML page or an empty body with status 200, an error event and an empty completion are retried; error events that name a permanent cause are not.
+- **Silence:** `stream_idle_timeout_sec` ends a response that sends no data (`networkhttp.IdleTransport`). The default is 5 minutes, or 30 for local hosts, which can read a long prompt in silence. Cursor Sub applies the same limit to its events and checks silent HTTP/2 connections with pings.
+- **Slow first byte:** After a response-header timeout the next attempt gets twice the time, up to two minutes.
+- **Offline:** If the attempts end and the computer has no internet, the turn waits up to `offline_wait_sec` for it to return, then gets a new set of attempts.
 - **Backoff:** Exponential delay from `base_delay_ms` to `max_delay_ms`, optional jitter, honors `Retry-After` when present.
 - **Circuit breaker:** After all retries fail for a request, the provider host (`base_url` host) is opened for `circuit_open_sec` (default 60s). The next turn still probes the API (half-open); a successful turn clears the open state immediately. Failed probes while open keep the circuit tripped until expiry or success.
-- **Timeouts:** `connect_timeout_sec` on dial and response headers; `read_timeout_sec` optional for non-stream calls (`CompleteText`, `ListModels`). Streams keep body read unlimited.
-- **Not retried:** `ErrStreamAccumulatorRejected`, 401/403/404/422, and other permanent errors. A usage limit whose reset falls beyond the whole retry window (`max_retries` × `max_delay_ms`) also fails at once and leaves the circuit closed.
+- **Network diagnosis:** When the last attempt fails to find or reach a remote provider, [`internal/networkhealth/`](../../internal/networkhealth/) checks the internet connection with a TLS handshake to public DNS addresses, clears the DNS cache of the system, or queries its DNS servers without the cache where clearing needs administrator rights, and looks for the cause: hosts file, blocked name, DNS server down, proxy or refused connection. If the provider can be reached again, the turn gets one more attempt. If the DNS server does not answer at all, the addresses of well-known providers come from Cloudflare or Google over HTTPS and are used for ten minutes, only by Solomon. A name that is blocked while others resolve is never bypassed. Local hosts are not diagnosed. The Claude CLI resolves names by itself, so for Claude Sub the replacement addresses are not used, and its sidecar ends a request at the third connection retry of the CLI instead of waiting for all ten. Without a repair, an online computer records a notification with the `report` action, which the GUI shows as "Something went wrong" with **Send report** and **Cancel**. The cause and the checks are logged, so the report contains them. A result is reused for 30 seconds.
+- **Timeouts:** `connect_timeout_sec` on dial and response headers; `read_timeout_sec` optional for non-stream calls (`CompleteText`, `ListModels`). Streams have no total limit.
+- **Not retried:** `ErrStreamAccumulatorRejected`, 401/403/404/422, exhausted credit (`insufficient_quota`), and other permanent errors. A usage limit whose reset falls beyond the whole retry window (`max_retries` × `max_delay_ms`) also fails at once and leaves the circuit closed.
 
-Tests: [`test/api_resilience_test.go`](../../test/api_resilience_test.go), [`test/resilient_backend_test.go`](../../test/resilient_backend_test.go), [`test/api_resilience_anthropic_test.go`](../../test/api_resilience_anthropic_test.go), [`test/api_resilience_openai_test.go`](../../test/api_resilience_openai_test.go).
+Tests: [`test/provider_faults_test.go`](../../test/provider_faults_test.go), [`test/api_resilience_test.go`](../../test/api_resilience_test.go), [`test/resilient_backend_test.go`](../../test/resilient_backend_test.go), [`test/api_resilience_anthropic_test.go`](../../test/api_resilience_anthropic_test.go), [`test/api_resilience_openai_test.go`](../../test/api_resilience_openai_test.go), [`test/networkhealth_test.go`](../../test/networkhealth_test.go).
 
 ## Key functions
 
@@ -111,7 +115,7 @@ Tests: [`test/api_resilience_test.go`](../../test/api_resilience_test.go), [`tes
 |----------|----------|
 | `CompletionBackend.StreamTurn` | Stream assistant turn (content, tools, usage) |
 | `MessageParams` | Map session messages to OpenAI chat params |
-| `buildAnthropicMessages` | Map session messages to Anthropic message blocks |
+| `buildMessages` (`internal/llm/anthropic/map.go`) | Map session messages to Anthropic message blocks |
 | `MessagesForAPI` | Strip `ReasoningText` from all but the last assistant message |
 | `AggregateConsecutiveTurnUsage` | Footer stats across tool sub-turns |
 | `ErrStreamAccumulatorRejected` | OpenAI stream chunk rejected — turn aborted |

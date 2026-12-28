@@ -14,7 +14,7 @@ Map of `internal/` packages that support the REPL, tools, auth, and UX but are n
 | `webfetch` | `internal/webfetch/` | Legacy HTTP fetcher plus MCP Exa/Parallel fetchers, native CloakBrowser fallback, and shared routing metadata for `fetchWeb` |
 | `research` | `internal/research/` | Asynchronous multi-round web research, evidence extraction, checkpointing, and HTML reports — see [Deep research](research.md) |
 | `cloak` | `internal/cloak/` | Go-owned lifecycle, JSON-lines process boundary, and DOM snapshot link extraction for the official CloakBrowser wrapper |
-| `logging` | `internal/logging/` | Level parsing, file rotation under `~/.solomon/logs` |
+| `logging` | `internal/logging/` | Level parsing, SQLite log storage in `~/.solomon/logs.db`, and legacy file fallback |
 | `termcolor` | `internal/termcolor/` | Terminal styling via lipgloss/termenv: dark palette, usage line, image tag colorization, `NO_COLOR` / pipe policy |
 | `clipboard` | `internal/clipboard/` | Cross-platform image paste for REPL |
 | `title` | `internal/title/` | Chat title slug and LLM title refinement |
@@ -25,7 +25,7 @@ Map of `internal/` packages that support the REPL, tools, auth, and UX but are n
 | `auth/openai/codex` | `internal/auth/openai/codex/` | ChatGPT Sub OAuth (PKCE), token refresh, JWT, Codex HTTP middleware |
 | `providersetup` | `internal/providersetup/` | Provider-specific setup during `/connect` and onboard wizard |
 | `integrations/cursor` | `internal/integrations/cursor/` | Cursor sidecar install dir, health, ensure configured |
-| `updater` | `internal/updater/` | GitHub release check, download/install, in-process restart |
+| `updater` | `internal/updater/` | Stable/nightly release checks, verified downloads, and coordinated installation/restart |
 | `pathglob`, `gitignore` | `internal/pathglob/`, `internal/gitignore/` | Glob `**` matching and `.gitignore` for `find` |
 | `licenses` | `internal/licenses/` | Embedded catalog of third-party licenses |
 | `prompt` (shellutils) | `internal/prompt/shellutils/` | Platform-specific shell hints in templates |
@@ -35,7 +35,7 @@ Map of `internal/` packages that support the REPL, tools, auth, and UX but are n
 | Symbol | Package | Use |
 |--------|---------|-----|
 | `tooling.ExtractToolInvocations`, `LegacyStreamWriter` | `tooling` | Legacy XML tool blocks; early stop at `</tool_calls>` |
-| `tooloutput.Service`, `applyToolOutput` | `tooloutput` | Truncation and spill from agent turn pipeline |
+| `tooloutput.Service`, `Runtime.applyToolOutput` | `tooloutput`, `agent/runtime` | Truncation and spill from agent turn pipeline |
 | `compression.Compress`, `compression.Segments` | `compression` | Shorter JSON, log and search results for the model, ported from [Headroom](../../internal/compression/NOTICE) |
 | `search.Engine` implementations | `search` | Called from `web_search.go`; `internal` resolves to the runtime MCP router |
 | `webfetch.Fetcher` implementations | `webfetch` | Called from `fetch_web.go`; `internal` resolves to the runtime MCP fetch router |
@@ -46,10 +46,10 @@ Map of `internal/` packages that support the REPL, tools, auth, and UX but are n
 | `modelsapi` list helpers | `modelsapi` | `/connect` / wizard model pick |
 | `atmention.ShortTag`, `MatchQuery` | `atmention` | `@` picker and tag expansion |
 | `instructions.Loader` | `instructions` | System prompt instruction files |
-| `codex.OAuth`, `codex.Refresh` | `auth/openai/codex` | ChatGPT Sub login and token rotation |
+| `codex.LoginWithBrowser`, `codex.Refresh` | `auth/openai/codex` | ChatGPT Sub login and token rotation |
 | `providersetup.RunProviderSetupByKind` | `providersetup` | `/connect` provider flows |
-| `cursor.InstallDir`, `EnsureConfigured` | `integrations/cursor` | Sidecar paths and install |
-| `updater.Check`, `updater.Install` | `updater` | `/update`, `/upgrade`, `/autoupdate` |
+| `cursor.InstallDir`, `EnsureSidecarIfConfigured` | `integrations/cursor` | Sidecar paths and install |
+| `updater.Check`, `updater.PrepareInstall`, `updater.ExecInstallRestart` | `updater` | Release checks and coordinated updates; user commands use the daemon's update APIs |
 
 ## Tool output spill
 
@@ -63,7 +63,7 @@ After adding or removing a dependency, install the npm dependencies of the GUI a
 
 ## ChatGPT Sub auth
 
-Providers with ChatGPT subscription OAuth store tokens in `config.toml` today. Flow: browser PKCE via [`oauth.go`](../../internal/auth/openai/codex/oauth.go) → refresh via [`Refresh`](../../internal/auth/openai/codex/oauth.go) → request shaping in [`chatgpt_middleware.go`](../../internal/auth/openai/codex/chatgpt_middleware.go). Wired from `/connect` through `providersetup` and `config`. Tests: [`test/provider_auth_test.go`](../../test/provider_auth_test.go), [`test/codex_chat_request_test.go`](../../test/codex_chat_request_test.go).
+Providers with ChatGPT subscription OAuth store tokens in the solomonh vault when it is installed. `config.toml` keeps placeholders; without the vault service it remains the credential store. See [Vault](vault.md). Flow: browser PKCE via [`LoginWithBrowser`](../../internal/auth/openai/codex/oauth_server.go) → refresh via [`Refresh`](../../internal/auth/openai/codex/oauth.go) → request shaping in [`chatgpt_middleware.go`](../../internal/auth/openai/codex/chatgpt_middleware.go). Wired from `/connect` through `providersetup` and `config`. Tests: [`test/provider_auth_test.go`](../../test/provider_auth_test.go), [`test/codex_chat_request_test.go`](../../test/codex_chat_request_test.go).
 
 ## Cursor sidecar (Go side)
 

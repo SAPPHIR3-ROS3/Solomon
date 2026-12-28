@@ -7,15 +7,11 @@ From the repository root:
 ```bash
 go vet ./...
 go test ./... -count=1
-CGO_ENABLED=1 go test ./... -count=1 -race -timeout 20m  # Linux CI parity
+CGO_ENABLED=1 go run ./scripts/test_shards -race       # Linux CI parity
 go build ./cmd/solomon
 ```
 
-Same checks as [.github/workflows/release.yml](../../.github/workflows/release.yml), including `make check-docs`. The Linux matrix job enables CGO and the race detector; macOS and Windows run the non-race suite:
-
-```bash
-CGO_ENABLED=1 go test ./... -count=1 -race -timeout 20m
-```
+[.github/workflows/release.yml](../../.github/workflows/release.yml) runs checks beside parallel test parts, including the two checks in `make check-docs`. Linux enables CGO and the race detector; macOS and Windows run non-race tests. Linux and Windows use three parts; macOS uses two. Each test process has a ten-minute timeout; each CI job has a thirty-minute limit. See [CI parts](testing.md#ci-parts) for the shard runner and its race exclusions.
 
 The workflow also runs:
 
@@ -26,11 +22,11 @@ Strategy, helpers, and when to mock: **[Testing](testing.md)**. Feature recipes:
 
 ## Tests (quick reference)
 
-All tests live in [`test/`](../../test/), package `test`. Full guide: [Testing](testing.md).
+Root-module Go tests live under [`test/`](../../test/); platform suites use `test/windows/` and `test/darwin/`. The separate TUI modules have their own `test/` folders. Full guide: [Testing](testing.md).
 
 ```bash
 go test ./... -count=1
-CGO_ENABLED=1 go test ./... -count=1 -race -timeout 20m  # Linux CI parity
+CGO_ENABLED=1 go run ./scripts/test_shards -race       # Linux CI parity
 go test ./test -run TestSlashDispatch -count=1
 ```
 
@@ -86,8 +82,8 @@ compilation and version stamping. The update check displays the release tag only
 when both the full current commit and this input tree match the release's source
 commit. Uncommitted source changes retain `-dirty`; a newer commit retains `-dev`.
 Generated outputs ignored by Git do not change this source fingerprint. The
-release workflow creates a tag on the source commit, so that commit is the
-pre-release baseline; its parent would omit the last actual code change.
+release workflow tags a generated-assets commit on top of the tested source
+commit. Source matching uses the tagged commit and tree, not its parent.
 Executable checksums still verify downloads, but do not determine development
 status. Builds made directly with `go build` lack this source snapshot and cannot
 be promoted to a release by the source-tree comparison.
@@ -158,7 +154,7 @@ When the calendar year advances, create a new major module path (e.g. `.../Solom
 |-------|--------|
 | Push, pull request | vet, tests and build |
 | Push to `main` that changed `solomonh` or the vault | the same, then a [helper revision](#helper-revisions) |
-| First push of the day to `main` that passes | the same, then the [nightly](#nightly-builds) |
+| First `main` push to finish tests and helper jobs that day | the same, then the [nightly](#nightly-builds) |
 | **Run workflow**, `Full release` | a new release |
 | **Run workflow**, `Helper revision` or `Withdraw helper revision` | publishes or withdraws a helper revision |
 | **Run workflow** with `smoke_release_tag` | checks a published release again |
@@ -229,7 +225,7 @@ The desktop client embeds the production React UI. It connects to the same
 Solomon daemon used by the web client and starts that daemon when needed.
 Closing the window leaves daemon-owned chats and terminals running.
 
-Install the GTK 3 and WebKitGTK 4.1 development packages first. On Debian:
+Native source builds need GTK 3 and WebKitGTK 4.1 development packages and Bubblewrap. `make desktop-build` checks them and installs missing packages through a supported package manager, using `sudo` or `doas` when needed. To prepare the development libraries manually on Debian:
 
 ```bash
 sudo apt install libgtk-3-dev libwebkit2gtk-4.1-dev
@@ -258,15 +254,14 @@ closes the running native clients, then restarts the daemon in its previous mode
 and reopens those clients using the installed binaries. The command verifies the
 daemon's build and waits for each reopened client to register before reporting
 success. Chat history and settings remain saved. It builds the native client before
-stopping the daemon; missing GTK/WebKit development packages abort the command
-while the existing daemon keeps running. `make desktop-install` uses the same coordinated restart rather than preserving
+stopping the daemon; failure to install or detect GTK/WebKit development packages
+or Bubblewrap aborts the command while the existing daemon keeps running. `make desktop-install` uses the same coordinated restart rather than preserving
 the running daemon process.
 
-The progress output retains the original nine numbered steps, reordered so
-compilation and dependency preparation finish before shutdown. Staged CLI
-compilation, Cursor dependency preparation, and restart with verification are
-shown as unnumbered status messages. An already installed CloakBrowser still
-appears as a skipped step.
+The progress output uses ten numbered steps, ordered so compilation and
+dependency preparation finish before shutdown. Claude Sub dependency preparation,
+CLI and standalone compilation, and restart verification also have status messages.
+An already installed CloakBrowser still appears as a skipped step.
 
 ### Rebuild from inside Solomon
 
@@ -327,3 +322,6 @@ make desktop-build   # build gui/desktop/build/bin/solomon-desktop
 `make build` and `make install` also compile the web frontend. Direct `go build`
 uses the last staged frontend; run `make gui-build` first to refresh it.
 `SOLOMON_BINARY` can point the desktop client at a CLI outside its own directory.
+Standalone builds enable CGO and use the `desktop,production` tags, plus
+`webkit2_41` on Linux. The split Linux desktop uses `production,webkit2_41`;
+the ordinary CLI build keeps CGO disabled.

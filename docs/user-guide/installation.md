@@ -9,7 +9,7 @@ How to install Solomon and ensure `solomon` is on your shell `PATH`.
 - Network access for `go install` or the install script
 - Desktop runtime: WebView2 on Windows; GTK3 and WebKit2GTK 4.1 on Linux.
   macOS uses the system WebKit runtime. The Linux installers automatically install
-  missing desktop libraries on Ubuntu/Debian (including Mint and Pop!_OS),
+  missing desktop libraries and Bubblewrap on Ubuntu/Debian (including Mint and Pop!_OS),
   Fedora, Arch/Manjaro, openSUSE and Alpine, provided the enabled repositories offer
   WebKitGTK 4.1. Source builds also install the development packages. Installing
   system packages may require `sudo` or `doas` authorization. Manual `go install` does
@@ -20,14 +20,15 @@ its public browser build under `~/.solomon/cloakbrowser` (roughly a few hundred
 megabytes), adds the no-key Exa and Parallel internal entries to
 `~/.solomon/mcp.json`, and defaults `web_search_engine` to `internal`. It also
 persists the stable server port in `config.toml`, taking
-`SOLOMON_SERVER_PORT` (or a project `.env` value) when provided. No API key is
+`SOLOMON_SERVER_PORT` (or, on macOS and Linux, a `.env` value in the current
+directory) when provided, then the port already configured, then `64000`. No API key is
 required. A manual `go install` only installs
 Solomon; run the following separately if you want the `internal` web backend:
 
 ```bash
 mkdir -p "$HOME/.solomon/cloakbrowser"
 cd "$HOME/.solomon/cloakbrowser"
-npm install --ignore-scripts --no-audit --no-fund cloakbrowser playwright-core
+npm install --ignore-scripts --no-audit --no-fund cloakbrowser@0.6.5 playwright-core
 CLOAKBROWSER_CACHE_DIR="$PWD/cache" npx --no-install cloakbrowser install
 ```
 
@@ -41,7 +42,7 @@ drives the Chromium of the system, because the CloakBrowser build needs glibc.
 
 Installs Go **1.27.3+** and Node.js **22+** if needed, ensures `make` is available, configures your shell `PATH`, installs Solomon, and provisions the official CloakBrowser fallback.
 
-On macOS, missing Node.js/npm and `make` are installed through Homebrew. At the start of every macOS installation, the installer detects Homebrew in the standard Apple Silicon and Intel locations, or runs its official installer if missing, even when the other dependencies are already available. Homebrew may require administrator credentials and Xcode Command Line Tools; if its setup fails, resolve the reported error and rerun the Solomon installer. The installed Node runtime is added to the current and future shell PATH without forcing links or using MacPorts.
+On macOS, missing Node.js/npm and `make` are installed through Homebrew. On Apple Silicon, the installer starts by detecting Homebrew, or runs its official installer if missing, even when the other dependencies are already available. On Intel Macs it does this only when Node.js/npm or `make` is missing. Homebrew may require administrator credentials and Xcode Command Line Tools; if its setup fails, resolve the reported error and rerun the Solomon installer. The installed Node runtime is added to the current and future shell PATH without forcing links or using MacPorts.
 
 **macOS / Linux:**
 
@@ -83,11 +84,15 @@ are reported separately. Keep the output immediately before the final
 Reload the terminal, then run `solomon version`.
 
 All installation methods produce the same CLI and native desktop application.
-The first normal CLI launch (including `solomon version`, `solomon init`, or
-`solomon desktop`) downloads the desktop asset for the CLI's release and CPU,
+The first normal CLI launch (including `solomon init` or `solomon desktop`, but
+not `solomon version`) downloads the desktop asset for the CLI's release and CPU,
 checks its checksum, and registers it with the OS. Standard installers perform
 this step automatically through `solomon init`; `go install` users need only
 run Solomon normally. No separate GUI installation command is required.
+
+The standard installers finish by trying to install the signed `solomonh` helper
+for Agent Permissions, which requires administrator authorization. If this step
+fails, Solomon stays installed and Agent Permissions are unchanged.
 
 Windows gets a Start menu entry and an **Installed apps** registration. Linux
 gets an application menu entry and icon. macOS gets `~/Applications/Solomon.app`
@@ -126,7 +131,10 @@ Produces `./solomon` (Unix/macOS) or `./solomon.exe` (Windows). Release workflow
 For GUI development from a clone, `make hot-install` verifies the locked npm
 dependencies for `gui` and installs them when they are missing or incomplete.
 It prepares the CLI, native desktop and dependencies before stopping the server,
-then verifies the replacement and reopens native clients. It preserves the prior
+then verifies the replacement and reopens native clients. On Windows, if the
+development server uses this checkout and its npm dependencies are not ready, it
+stops the server first. The handoff waits up to 30 minutes for running chats to finish;
+`make hot-install NOW=1` skips the wait. It preserves the prior
 server mode and port on all platforms, or uses development mode for a first
 installation. Failed deployment restores the previous installation. To run only that
 dependency check, use `make gui-deps`.
@@ -135,7 +143,7 @@ Use `solomon upgrade` to update an active release installation. Standalone relea
 installers require Solomon to be closed; they do not replace files underneath
 active clients. Downloads require a matching release checksum.
 
-Updates from the app, `solomon upgrade`, `/upgrade`, and startup autoupdate use
+Updates from the app, `solomon upgrade`, `/upgrade`, and automatic updates use
 precompiled release binaries; they do not need Go to be installed or upgraded.
 For split installations, the coordinator verifies both CLI and desktop before
 stopping clients, then restores both if deployment or restart fails. The Go
@@ -180,7 +188,7 @@ echo 'export PATH="$PATH:$(go env GOPATH)/bin"' >> ~/.zshrc
 source ~/.zshrc
 ```
 
-**bash** — add to `~/.bashrc`:
+**bash** — add to `~/.bashrc` (`~/.bash_profile` on macOS):
 
 ```bash
 export PATH="$PATH:$(go env GOPATH)/bin"
@@ -218,7 +226,7 @@ $env:Path += ";$(go env GOPATH)\bin"
 **Permanent user PATH** (PowerShell, no profile file):
 
 ```powershell
-[Environment]::SetEnvironmentVariable("Path", $env:Path + ";$(go env GOPATH)\bin", "User")
+[Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path", "User") + ";$(go env GOPATH)\bin", "User")
 ```
 
 Restart the terminal, then run `solomon version`.

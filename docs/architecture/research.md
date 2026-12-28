@@ -50,13 +50,15 @@ project partition in which to store its checkpoint and report.
 | Chat native tools | `deepResearch`, `researchStatus` | Start a background job and inspect it by `jobId` |
 | Agent / Code Mode | deferred research entries | Discover with `searchTools`, then execute through `orchestrate` |
 | Terminal REPL | `/research` | Start, list, inspect, cancel, delete, and resume jobs |
-| GUI | Deep research tab in the right panel | List project jobs and open a completed HTML report |
+| GUI | Deep research tab in the right panel | List project jobs, open a completed HTML report, and delete a job from its context menu |
 | Local server | `GET /__solomon/projects/<project>/research` | Return persisted job metadata |
 | Local server | `GET /__solomon/projects/<project>/research/<id>/report` | Return the persisted report HTML |
+| Local server | `DELETE /__solomon/projects/<project>/research/<id>` | Delete the job record and its report |
 
 The GUI reads the same files as the terminal and does not create a second
-research store. Starting or controlling a job remains available through chat
-tools or `/research`; selecting a job in the GUI opens its report view.
+research store. Selecting a job opens its report view, and its context menu
+deletes it. Starting, stopping, and resuming a job remain available through
+chat tools or `/research`.
 
 ## Job state and controls
 

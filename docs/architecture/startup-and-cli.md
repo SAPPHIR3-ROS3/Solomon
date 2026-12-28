@@ -15,12 +15,12 @@ Documents how the `solomon` binary boots, branches on subcommands, and construct
 | `cmd/solomon/server/` | Detached local server lifecycle (`start`/`status`/`stop`/`restart`/`logs`) |
 | `internal/server/` | Local HTTP host: health, Vite proxy, process lifecycle |
 | `internal/agent/cievents` | CI event schema, JSONL/collector sinks, exit codes |
-| `internal/config/exec_resolve.go` | TOML → env → env-file for machine exec |
+| `internal/config/exec_resolve.go` | Saved config first; caller env/env-file provider fallback for machine exec |
 | `internal/prompt` | Embedded `.tmpl` defaults, disk store, startup SHA review |
 | `internal/paths` | `SolomonHome()` → `~/.solomon`, `PromptTemplatesDir()` |
 | `internal/config` | Load/save TOML, onboard setup, provider resolve, model pick |
 | `internal/project` | `Resolve(wd)` → canonical root + 64-char hex id |
-| `internal/logging` | File logs under `~/.solomon/logs` |
+| `internal/logging` | Structured logs in `~/.solomon/logs.db`; detached output under `logs/` |
 | `internal/chatstore` | Empty or loaded `Session` passed into runtime |
 | `internal/agent/runtime` | `NewRuntime`, `InitMCP`, `Run`, `RunPromptOnce` |
 
@@ -28,15 +28,15 @@ Documents how the `solomon` binary boots, branches on subcommands, and construct
 
 | Function | File | Behavior |
 |----------|------|----------|
-| `main` | `cmd/solomon/main.go` | Init logging; maintenance commands; early `exec` path; daemon-backed interactive TUI |
+| `main` | `cmd/solomon/main.go` | Early command dispatch; daemon-backed TUI; logging and setup in the PTY child |
 | `runExecCLI` | `cmd/solomon/exec.go` | Send the prompt to the daemon and print its events |
-| `daemon.Ensure` | `internal/daemon/client.go` | Find the running daemon or start it |
-| `config.ResolveExecConfig` | `internal/config/exec_resolve.go` | Headless credentials for `--json`/`--jsonl` |
+| `daemon.Ensure` | `internal/daemon/client.go` | Start callback set to `server.EnsureDaemon` by the CLI |
+| `config.ReadExecProvider` / `config.ExecConfig` | `internal/config/exec_resolve.go` | Read caller credentials; prefer complete saved daemon config for `--json`/`--jsonl` |
 | `prompt.InstallTemplates` | `internal/prompt/install.go` | SHA review + sync before writing `prompts/templates/` (`make install`) |
 | `paths.PromptTemplatesDir` | `internal/paths/paths.go` | `~/.solomon/prompts/templates/` |
-| `config.RunInitialSetup` | `internal/config/onboard_setup.go` | First-run / incomplete LLM setup (required provider) |
-| `config.RunOnboardWizard` | `internal/config/onboard.go` | Interactive `/onboard` wizard: OpenAI or Anthropic Compatible API (optional skips on re-run) |
-| `config.NeedsOnboard` | `internal/config/onboard.go` | True when provider, API key, or model is missing |
+| `providersetup.RunInitialSetup` | `internal/providersetup/onboard.go` | First-run / incomplete LLM setup (required provider) |
+| `providersetup.RunOnboardWizard` | `internal/providersetup/onboard.go` | General preferences plus provider-specific setup (optional skips on re-run) |
+| `config.NeedsOnboard` | `internal/config/onboard.go` | True when the selected provider, base URL, credentials or model is missing |
 | `config.ResolveProvider` | `internal/config/config.go` | Active provider from `current.*` |
 | `project.Resolve` | `internal/project/project.go` | Map cwd → `(root, hex)` |
 | `agentruntime.NewRuntime` | `runtime/core.go` | OpenAI client, default `Mode: "agent"` |
@@ -49,35 +49,35 @@ Documents how the `solomon` binary boots, branches on subcommands, and construct
 ```mermaid
 flowchart LR
   start[Run solomon]
-  load[Load config]
-  ok{LLM setup complete}
-  setup[RunInitialSetup / onboard]
-  tpl[prompt.StartupTemplates]
-  warn[Warn if still incomplete]
-  proj[Resolve cwd]
   mode{CLI mode}
   client[daemon TUI client]
-  repl[daemon PTY child / REPL]
-  execOnce[exec]
-  start --> load --> ok
-  ok -->|no| setup --> ok
-  ok -->|yes| warn
-  setup --> tpl --> warn
-  warn --> proj --> mode
-  mode -->|default| client --> repl
-  mode -->|exec args| execOnce
+  child[daemon PTY child]
+  load[Load config and initialize readline]
+  setup[RunInitialSetup if needed]
+  tpl[prompt.StartupTemplates]
+  proj[Resolve directory and restore terminal chat]
+  repl[NewRuntime / Run]
+  execOnce[daemon console / exec]
+  other[Other CLI command]
+  start --> mode
+  mode -->|default or tui or attach| client --> child --> load
+  load --> setup --> tpl --> proj --> repl
+  mode -->|exec or temp exec| execOnce
+  mode -->|maintenance| other
 ```
 
 ## CLI branches (early exit)
 
 Before initial setup, `main` handles:
 
-- `solomon server ...` → detached local server lifecycle; does not load provider configuration
+- `solomon server ...` → detached local server lifecycle; bypasses interactive provider setup
 - `solomon debug profile` → captures daemon profiles; see [Profiling](../development/profiling.md)
 - `solomon add ...`, `solomon remove skill <name>` → run in the daemon over the `/__solomon/console` WebSocket; questions appear in the terminal
 - `solomon exec` / `solomon temp exec` → `runExecCLI`, same WebSocket (human or `--json` / `--jsonl`; readline skipped in machine mode; **no** `StartupTemplates` — use interactive REPL to accept template edits)
 - `solomon acp` → relays stdio to the ACP server in the daemon
 - `solomon upgrade` → the daemon checks for the release and reserves the update; the command starts the coordinator, which stops the daemon
+- `solomon nightly [on|off]` → select or inspect the update channel through the daemon
+- `solomon support ...`, `solomon vault ...`, `solomon storage verify-legacy-projects|verify-legacy-chats` → diagnostics, vault management and legacy-storage verification
 
 After initial setup on the **interactive REPL path** (the daemon-launched
 `--daemon-tui` child), `prompt.StartupTemplates` runs before the session loop:
@@ -86,7 +86,7 @@ from a saved `[prompt_templates]` SHA (tampering after accept). Template
 upgrades from a new binary are synced during `make install` via `solomon
 templates install` (SHA check before writing files). See [Configuration](../user-guide/configuration.md#prompt_templates-system-prompt-templates).
 
-After runtime construction (REPL path only):
+Interactive entry points:
 
 - default — `solomon` attaches to a daemon-owned PTY running `Runtime.Run`
 - `solomon tui [directory]` / `solomon attach [directory]` — explicit aliases for the same client
@@ -94,7 +94,7 @@ After runtime construction (REPL path only):
 
 ## Session construction at boot
 
-`main` allocates an empty `chatstore.Session` (placeholder checkpoint fields, empty messages). The REPL or `/resume` loads or assigns ids; see [Sessions and storage](sessions-and-storage.md).
+The daemon-launched PTY child allocates an empty `chatstore.Session` (placeholder checkpoint fields, empty messages), then tries to restore the chat linked to `SOLOMON_TERMINAL_ID` for that project. The REPL or `/resume` otherwise loads or assigns ids; see [Sessions and storage](sessions-and-storage.md).
 
 ## Extension points
 

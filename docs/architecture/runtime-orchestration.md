@@ -8,24 +8,26 @@ LLM turns, tool execution, persistence, MCP, checkpoints, nested subagents, and 
 
 ```mermaid
 sequenceDiagram
-  participant Main as cmd/main
+  participant Main as cmd or daemon
   participant RT as Runtime
   participant REPL as repl.Loop
-  participant Turns as turns.go
+  participant Turns as turnloop.Run
   participant LLM as llm
   participant Tools as tools.Exec
 
-  Main->>RT: NewRuntime InitMCP
+  Main->>RT: NewRuntime
   alt interactive
     Main->>RT: Run
+    RT->>RT: InitMCP (background)
     RT->>REPL: repl.Run
     REPL->>Turns: onUserMessage
-  else exec
+  else exec or GUI/API
+    Main->>RT: InitMCP
     Main->>RT: RunPromptOnce
     RT->>Turns: onUserMessage
   end
-  loop until no tools
-    Turns->>LLM: StreamAssistantTurn
+  loop until no tools or pending completions
+    Turns->>LLM: Backend.StreamTurn
     Turns->>Tools: execute tool batch (parallel where applicable)
     Turns->>RT: persistSession
   end
@@ -38,13 +40,15 @@ sequenceDiagram
 | [`core.go`](../../internal/agent/runtime/core.go) | `NewRuntime`, `RunPromptOnce`, `systemPrompt`, `persistSession`, `mutateSession` |
 | [`deferred_chat_title.go`](../../internal/agent/runtime/deferred_chat_title.go) | `scheduleDeferredChatTitleFinalize` after first turn with placeholder chat id |
 
-`systemPrompt` chooses plan vs build templates, injects instructions, rules, tool dumps, MCP dump, legacy syntax. See [Plan vs build](plan-vs-build.md).
+`systemPrompt` chooses agent vs chat templates, injects instructions, rules, tool dumps, MCP dump, legacy syntax. See [Plan vs build](plan-vs-build.md).
 
 ## Turn pipeline
 
 | File | Key symbols |
 |------|-------------|
-| [`turns.go`](../../internal/agent/runtime/turns.go) | `onUserMessage`, `onUserMessageWithAPIContent`, `runAgentTurns` |
+| [`turns.go`](../../internal/agent/runtime/turns.go) | `onUserMessage`, `onUserMessageWithAPIContent` |
+| [`bridge.go`](../../internal/agent/runtime/bridge.go) | `runAgentTurns` → `turnloop.Run` |
+| [`turnloop/loop.go`](../../internal/agent/runtime/turnloop/loop.go) | Stream + tool loop, ordered results, pending completions |
 | [`legacy.go`](../../internal/agent/runtime/legacy.go) | `ResolveTurnInvocations`, legacy enable/force helpers |
 | [`tool_print.go`](../../internal/agent/runtime/tool_print.go) | Tool intent lines, legacy stream writer, model correction messages |
 | [`exec.go`](../../internal/agent/runtime/exec.go) | `execTool`, `toolEnv` |
@@ -53,15 +57,16 @@ Deep sequence: [Agent turn pipeline](agent-turn-pipeline.md).
 
 ### Nested subagent
 
-[`nested.go`](../../internal/agent/runtime/nested.go) runs an isolated stream for the `subagent` tool:
+[`subagent_run.go`](../../internal/agent/runtime/subagent_run.go) starts or resumes the `subagent` tool's isolated stream in [`nested_persist.go`](../../internal/agent/runtime/nested_persist.go):
 
 | Function | Behavior |
 |----------|----------|
-| `runNested` | Build-mode system prompt + task string |
-| `runNestedWithSystem` | Custom `sysPromptPath` merged with inherited instructions |
-| `buildNestedToolDump` | Build tools + MCP dump for nested context |
+| `runSubagentTool` | Validate depth and route new, resumed or background runs |
+| `runNestedWithConfig` | Custom `sysPromptPath` merged with inherited instructions; reuse the saved prompt on resume |
+| `streamNestedAssistant` | Agent-mode native tools, or legacy XML when forced |
+| `buildNestedToolDump` | Deferred tools and permissions for a custom legacy-force prompt without an Available tools section |
 
-Returns consolidated text to the parent tool result. Background runs persist their subchat and can be stopped, cancelled, interrupted-and-resumed, or resumed later; see [Sessions and storage](sessions-and-storage.md). Wired from [`tools/subagent.go`](../../internal/agent/tools/subagent.go).
+Returns consolidated text to the parent tool result. New native calls require `sysPromptPath` and `task`; ephemeral parents cannot start persistent subagents. Background runs persist their subchat and can be stopped, cancelled, interrupted-and-resumed, or resumed later; see [Sessions and storage](sessions-and-storage.md). Wired from [`tools/subagent.go`](../../internal/agent/tools/subagent.go).
 
 Optional **`roleProvider`** / **`roleModel`** select a row from `[[roles.subagent]]` (discovered via `listSubAgents`); the nested stream uses that provider’s backend and model instead of the session defaults. Background subagents validate the role **before** persisting the subsession. See [Native tools — subagent roles](native-tools.md#subagent-roles).
 
@@ -83,7 +88,7 @@ research](research.md).
 |------|-------------|
 | [`mcp.go`](../../internal/agent/runtime/mcp.go) | `InitMCP`, project-root roots, expose the MCP catalog to `searchTools` and `orchestrate` |
 
-Started asynchronously from `Run`. Detail: [MCP integration](mcp-integration.md).
+Started asynchronously from `Run`; daemon prompt turns call `InitMCP` before `RunPromptOnce`. Native schemas do not include MCP tools: `searchTools` discovers them for invocation through `orchestrate`. Detail: [MCP integration](mcp-integration.md).
 
 ## Checkpoints and instructions
 
@@ -115,10 +120,10 @@ Full design, HTTP API, bridge table, debug playbook: **[Cursor integration](curs
 
 | File | Role |
 |------|------|
-| [`update.go`](../../internal/agent/runtime/update.go) | `refreshUpdateCheck`, `tryAutoUpdateInstall` (startup install + restart), `/update` |
-| [`restart.go`](../../internal/agent/runtime/restart.go) | `ErrRestartSolomon` — `/upgrade` triggers re-exec in `cmd` |
+| [`update.go`](../../internal/agent/runtime/update.go) | `refreshUpdateCheck`, `tryAutoUpdateInstall` (daemon upgrade request + restart wait), `/update` |
+| [`restart.go`](../../internal/agent/runtime/restart.go) | Compatibility `ErrRestartSolomon` sentinel; slash restart uses `slash.ErrRestartSolomon` in `repl_run.go` |
 
-Backend: [`internal/updater/`](../../internal/updater/).
+Runtime requests use [`internal/daemon/release/`](../../internal/daemon/release/); the daemon owns checks and installation through [`internal/updater/`](../../internal/updater/).
 
 ## `onUserMessage` vs visible text
 
@@ -134,7 +139,7 @@ Both paths bump checkpoint, append user message, persist, then `runAgentTurns`.
 | Change | Files |
 |--------|-------|
 | New native tool | `internal/agent/tools/` + [`exec.go`](../../internal/agent/runtime/exec.go) env |
-| Turn behavior | [`turns.go`](../../internal/agent/runtime/turns.go) |
+| Turn behavior | [`turnloop/loop.go`](../../internal/agent/runtime/turnloop/loop.go) |
 | Persist rules | [`core.go`](../../internal/agent/runtime/core.go) `persistSession` |
 | MCP wiring | [`mcp.go`](../../internal/agent/runtime/mcp.go) |
 

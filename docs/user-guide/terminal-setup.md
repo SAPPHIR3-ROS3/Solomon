@@ -76,11 +76,11 @@ Colors are disabled when any of the following applies:
 | Condition | Effect |
 | --------- | ------ |
 | stdout is **not** a TTY (pipe, redirect, capture) | Plain text only |
-| `NO_COLOR` is set to any value | Plain |
+| `NO_COLOR` is set to a non-empty value | Plain |
 | `CLICOLOR=0` | Plain |
-| `solomon exec --no-color …` | Plain (also sets `NO_COLOR` for child tools) |
+| `solomon exec --no-color …` | Plain |
 
-Piping overrides `FORCE_COLOR`: redirected stdout never receives color codes from Solomon.
+Solomon does not read `FORCE_COLOR`: it cannot enable colors on redirected stdout.
 
 Interactive REPL on a real terminal uses colors when none of the disable rules above apply.
 
@@ -90,7 +90,7 @@ With `solomon exec --json` or `--jsonl`, stdout is JSON. Use a pipe or `--no-col
 
 ### Logo and REPL input
 
-The Braille welcome logo uses the same color policy as the rest of the UI (including downgrade on limited terminals). In the interactive REPL, Solomon owns the multiline editor and redraws the prompt block directly with ANSI cursor movement.
+The Braille welcome logo uses the same color policy as the rest of the UI (colors are converted to the 256-color palette). In the interactive REPL, Solomon owns the multiline editor and redraws the prompt block directly with ANSI cursor movement.
 
 ## Multiline input (interactive REPL)
 
@@ -99,9 +99,9 @@ The REPL prompt uses a Solomon-owned raw-mode editor instead of delegating the m
 | Key / action | Behavior |
 | ------------ | -------- |
 | **Enter** | Submit the current message. |
-| **Alt+Enter / Ctrl+Enter** | Insert a newline when the terminal sends a distinguishable modified-Enter sequence. Some terminals send the same bytes as Enter, so this is terminal-dependent. |
+| **Alt+Enter / Ctrl+Enter / Shift+Enter** | Insert a newline when the terminal sends a distinguishable modified-Enter sequence. Some terminals send the same bytes as Enter, so this is terminal-dependent. |
 | **Arrow Up / Arrow Down** | Move between lines inside the current message. On the first line, Up loads previous history; on the last line, Down advances history. |
-| **Arrow Left / Arrow Right** | Move horizontally; image tags are treated as a single logical unit. |
+| **Arrow Left / Arrow Right** | Move horizontally; image tags are treated as a single logical unit. At the end of the message, Right accepts the inline suggestion. |
 | **Backspace / Delete** | Edit the current buffer; Backspace at the start of a line joins it with the previous line. |
 | **Paste text** | Bracketed paste inserts multiline text into the current message without submitting it. |
 | **Paste image** | **Ctrl+V** when the clipboard holds an image (raw-mode editor; Windows banner also hints this). Inserts an `[img-N]` tag. |
@@ -116,19 +116,19 @@ While the REPL prompt is active, Solomon runs its own line editor in **raw mode*
 | Key / action | Behavior |
 | ------------ | -------- |
 | **Tab** | Complete `/` slash names and skill tokens; slash arguments (e.g. `/reasoning`, `/log`, `/add`, `/remove`, `/resume`, `/goto`); **`@` workspace paths** (files and directories under the project root, shortest unique tag on full select); on shell lines (`!…` or shell-first): **PATH binaries** on command tokens (including after `\|`, `\|\|`, `&&`, `;`), **`go` subcommands** (from `go help`) as the second token after `go`, and **workspace paths** (relative under the project, `~/…` home, or other absolute paths; quoted paths, `\ ` escapes, `\` or `/` separators) on file-like tokens. |
-| **Tab** again | Cycle or list candidates when more than one match remains. |
-| **Ctrl+C** | Cancel an open completion menu (same as canceling other readline modes). |
+| **Tab** again | Cycle through the candidates when more than one match remains. |
+| **Ctrl+C** | End the interactive session, even while completing. |
 
-Set `SOLOMON_NO_COMPLETE=1` to disable REPL tab completion (Tab then does nothing useful beyond readline’s default bell).
+Set `SOLOMON_NO_COMPLETE=1` to disable REPL tab completion.
 
 On **Windows**, prefer **Windows Terminal** (`WT_SESSION`) for reliable input; legacy `conhost` may still work but Quick Edit and mouse selection can interfere with the line editor.
 
 ### Manual QA checklist (after changes to completion)
 
 1. `/mo` + Tab → completes toward `/models`.
-2. Double Tab on a partial `/` command shows a candidate list.
+2. Repeated Tab on a partial `/` command cycles through the candidates.
 3. `/reasoning l` + Tab → completes toward `low`. `/reasoning su` completes to `subagent`; `/reasoning subagent re` completes to `reset`.
-4. `!go te` + Tab → completes toward `test`.
+4. `!go tes` + Tab → completes toward `test`.
 5. `!g` + Tab → offers PATH matches (e.g. `go`, `git` when on PATH).
 6. Buffer containing `[img-1]` + Tab does not corrupt the tag display.
 7. Smoke-test on at least: macOS Terminal or Ghostty, one Linux terminal, Windows Terminal.

@@ -6,7 +6,7 @@ How Solomon tests are organized, which style to use, and shared helpers. Command
 
 | Rule | Detail |
 |------|--------|
-| Location | All Go tests in top-level [`test/`](../../test/), package name `test` |
+| Location | Root-module Go tests under [`test/`](../../test/); main suite package `test`, native suites in `test/windows/` and `test/darwin/`. Separate TUI modules use their own `test/` folders |
 | Colocation | Do **not** add `*_test.go` next to `internal/` sources |
 | Enforcement | [`test/test_layout_test.go`](../../test/test_layout_test.go) checks Go's `go list -test ./...` metadata and fails when Go detects tests outside `test/` |
 | Init | [`test/init_test.go`](../../test/init_test.go) — `TestMain` sets logging for the suite |
@@ -19,6 +19,8 @@ go test ./... -count=1
 go run ./scripts/test_shards                             # the same tests in parallel processes
 CGO_ENABLED=1 go run ./scripts/test_shards -race         # Linux CI parity
 ```
+
+On Linux, `test_shards` keeps the temporary files of all tests in one `/tmp/st*` folder and removes it at the end, including what killed test processes leave behind. The name is short because Unix socket paths have a length limit.
 
 Focused:
 
@@ -33,11 +35,11 @@ go test ./test -run TestRepl -count=1
 On each platform one `checks` job ([`checks`](../../.github/actions/checks/action.yml)) runs beside the test jobs ([`tests`](../../.github/actions/tests/action.yml)). A test job runs one part of the suite with [`scripts/test_shards`](../../scripts/test_shards/main.go):
 
 - It builds each test package once and divides `test/` into groups of whole files. `-part 2/3` takes every third group, so the parts never overlap and together hold every test that the binary lists. A listed test that did not run is an error.
-- `-workers` processes take the groups from one queue. Most tests wait more than they compute, so a runner takes as many as it has cores. A test must therefore not depend on the state of the computer: use temporary folders and free ports, and wait for a condition instead of a fixed time.
+- `-workers` processes take the groups from one queue. The local default is the number of CPU cores; CI uses four workers on Linux and three on Windows and macOS. A test must therefore not depend on the state of the computer: use temporary folders and free ports, and wait for a condition instead of a fixed time.
 - `test/windows` and `test/darwin` change settings of the computer. Each runs whole, in one process of the first part.
 - The log ends with the slowest tests. To change the number of parts, edit the matrix in `release.yml`.
 
-With `-race`, two packages of the WASM compiler (`wazero`) are built without the race detector, which makes them ten times slower. They only compute; everything else, including Solomon and the rest of `wazero`, stays instrumented.
+Race instrumentation makes the WASM compiler's `wazevo/backend/...` packages and `wazevo/ssa` much slower, so `-race` builds those paths without it. They only compute; everything else, including Solomon and the rest of `wazero`, stays instrumented.
 
 ## Test pyramid (Solomon)
 
@@ -83,6 +85,7 @@ There is **no** project-wide mock framework. Prefer real temp dirs and small str
 | `NewInputHistoryForTest` | same | Input/shell history |
 | `ReplCompleteResetGoCacheForTest` | [`replcomplete/go.go`](../../internal/agent/runtime/replcomplete/go.go) | Reset `go` subcommand cache between tests |
 | `testToolOutputService` | [`tooloutput_test.go`](../../test/tooloutput_test.go) | Tool spill limits |
+| `setSolomonHome(t, home)` | [`init_test.go`](../../test/init_test.go) | Override `SOLOMON_HOME` and release data/log database pools during cleanup |
 
 When REPL behavior needs new assertions, add **`ForTest` exports** in `editor/editorhistory.go` rather than exporting production APIs.
 
@@ -145,7 +148,7 @@ and Android browsers on physical phones.
 
 When testing turn/cancel behavior:
 
-- User stop uses `context.WithCancelCause` and `errUserStopGeneration` ([`turns.go`](../../internal/agent/runtime/turns.go)) — assert on `errors.Is(context.Cause(ctx), ...)` if you add cancel tests
+- User stop uses `context.WithCancelCause` and `errUserStopGeneration` ([`turnloop/loop.go`](../../internal/agent/runtime/turnloop/loop.go), [`core.go`](../../internal/agent/runtime/core.go)) — assert on `errors.Is(context.Cause(ctx), ...)` if you add cancel tests
 - Stream integrity rejection must **not** persist partial assistant content ([`stream_integrity_test.go`](../../test/stream_integrity_test.go))
 - Session mutation should go through runtime helpers / `mutateSession`, not raw races on `Session` in production code
 - Research status may be polled while its background engine is running; `JobRecord` values must be updated and returned as independent snapshots. Keep the regression covered by `TestDeepResearchRuntimeUsesInternalWebAdapters` and run it under `-race`.

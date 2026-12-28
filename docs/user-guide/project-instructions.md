@@ -39,14 +39,16 @@ Use these files for **project-level and architectural** context: languages and f
 
 Subdirectory files are **not** scanned upfront. They enter the prompt when a tool touches a path under that folder:
 
-- `readFile` / `editFile` — from the resolved file path, Solomon walks up to the repo root and activates any `AGENTS.md` (or fallback) found on the way. Use `editFile` with `delete: true` to remove a file (do not use `shell` for file deletion).
+- File tools such as `readFile`, `editFile`, `stat`, `createDir` and `copyFile`, matching files from text searches, and language-server requests activate instructions from their resolved paths. Solomon walks up to the repo root and activates any `AGENTS.md` (or fallback) found on the way. Use `deleteFile` to remove a file.
 - `shell` — path-like tokens in the command (for example `./src/lib/...`) trigger the same activation.
 
-Once activated for a chat session, a subdirectory stays in the prompt for later turns (stored in the session file).
+Once activated for a chat session, a subdirectory stays in the prompt for later turns (stored in the session).
+
+Instruction files can include text files with `@path`, resolved relative to the instruction file. Includes can nest up to four levels; cycles, binary files and Git-ignored paths are skipped. A directory include adds its path, not its contents.
 
 ### Truncation
 
-Each instruction file is capped at **32 KB** in the system prompt. Larger files are truncated with a footer noting how many bytes were omitted. Edit the file on disk to reduce size.
+Instruction files have no default size cap. Their full contents enter the system prompt, so keep them focused to avoid using unnecessary context.
 
 ### Subagents
 
@@ -75,6 +77,8 @@ Avoid putting in rules what belongs in `AGENTS.md`: stack choices, folder layout
 - `/remove rule <N>` — delete a global rule and **renumber** remaining files (`3` and `03` both work).
 - `/remove projectrule <N>` — same for project scope.
 
+Deactivated rules use `rule_NN.disabled.txt` and remain listed by `/rules`. They are omitted from the prompt until reactivated. Removing a rule renumbers the remaining files and preserves their active or inactive state.
+
 Global and project rules appear together in one **Custom rules** section in the system prompt (global first, then project).
 
 Custom rules and instruction files may be written in any language. `/language` sets the assistant reply language (`response_language`); the model follows rule and instruction intent regardless, but natural-language assistant output stays in the configured language.
@@ -102,7 +106,7 @@ Repository and subdirectory `AGENTS.md` files are edited and read on disk; only 
 
 **What activates subdirectory instructions**
 
-- `readFile` / `editFile` on a path under a subtree
+- File reads and edits, file operations, text-search matches, PDF/media reads and language-server requests on a path under a subtree
 - `shell` when the command contains path-like tokens (for example `./packages/foo/...`)
 
 Mentioning a path in a user message **without** a tool touching that path does **not** activate subdirectory instructions.
@@ -113,12 +117,12 @@ Activation is silent: there is no REPL message when a subdirectory `AGENTS.md` e
 
 **Size limits**
 
-- Each instruction **file** is capped at **32 KB** in the system prompt (truncated with a footer if larger).
+- Instruction **files** have no default size cap.
 - Custom **rules** have no separate per-rule cap; keep them short. There is no global budget across all rules — avoid dozens of long rules.
 
 **Reload**
 
-Instruction files are re-read when their modification time changes (no `/reload` command). Edit `AGENTS.md` on disk and the next assistant turn picks up changes.
+Repository instruction files are re-read when their modification time changes (no `/reload` command). Global instructions and custom rules are read each turn. Edit `AGENTS.md` on disk and the next assistant turn picks up changes.
 
 **Not loaded**
 
