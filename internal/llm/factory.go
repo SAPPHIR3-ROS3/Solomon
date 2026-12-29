@@ -131,7 +131,7 @@ func NewVideoGenerator(ctx context.Context, cfg *config.Root, p *config.Provider
 func newOpenAIClient(ctx context.Context, cfg *config.Root, p *config.Provider, httpClient *http.Client) (openai.Client, error) {
 	config.EnsureChatGPTSubBaseURL(p)
 	if p.IsChatGPTSub() && cfg != nil {
-		if ep := config.ProviderByName(cfg, p.Name); ep != nil {
+		if ep := config.ProviderByName(cfg, p.Name); ep != nil && ep.BaseURL != p.BaseURL {
 			ep.BaseURL = p.BaseURL
 		}
 	}
