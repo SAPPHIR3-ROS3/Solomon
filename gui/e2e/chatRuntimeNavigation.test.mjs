@@ -54,6 +54,7 @@ function Fixture() {
   window.seedRunning = id => saveChat({id,title:id,projectID:project.id,source:'daemon',status:'running',messages:[{id:'message',role:'assistant',content:'Streaming answer'}]});
   window.sendMessage = runtime.sendMessage;
   window.deleteMessage = runtime.deleteMessage;
+  window.stopChat = runtime.stopChat;
   window.removeQueuedMessage = runtime.removeQueuedMessage;
   window.runtimeState = {error:runtime.error,queues:Object.fromEntries(runtime.queuedMessages),chats:runtime.chats};
   window.navigationState = { id: runtime.selectedChatID, loading: runtime.isLoading, error: runtime.error, branch: runtime.selectedChat?.branch };
@@ -340,6 +341,114 @@ test("a queued prompt can end the turn and be sent before the others", async t =
   await waitForRequest(page,'/chats/queue/messages');
   assert.deepEqual(await order(),['a']);
   assert.equal(await page.evaluate(() => window.runtimeState.error),'');
+});
+
+async function runningQueue(page, ids) {
+  await page.evaluate(ids => {
+    window.seedRunning('queue');
+    window.openChat('queue');
+    for (const id of ids) window.sendMessage('queue',{id,role:'user',content:id});
+  }, ids);
+  await reply(page,'/chats/queue',{...snapshot('queue','Working'),status:'running'});
+  await waitForRequest(page,'/chats/queue/events');
+  await page.evaluate(() => window.openStream('/chats/queue/events'));
+}
+const queueState = page => page.evaluate(() => ({
+  queue: (window.runtimeState.queues.queue ?? []).map(message => message.id),
+  sends: window.pending.filter(request => request.path.endsWith('/chats/queue/messages')).length,
+  shown: window.runtimeState.chats.find(chat => chat.id === 'queue').messages.map(message => message.content),
+  status: window.runtimeState.chats.find(chat => chat.id === 'queue').status,
+}));
+
+test("stopping a run sends the next queued prompt once the server has stopped", async t => {
+  const page = await fixture(t);
+  await runningQueue(page,['a','b']);
+  await page.evaluate(() => window.stopChat('queue'));
+  await reply(page,'/stop',{stopping:true});
+  await reply(page,'/chats/queue',{...snapshot('queue','Working'),status:'running'});
+  await waitForRequest(page,'/chats/queue');
+  assert.deepEqual(await queueState(page),{queue:['a','b'],sends:0,shown:['Working'],status:'interrupted'});
+  await reply(page,'/chats/queue',{...snapshot('queue','Working'),status:''});
+  await waitForRequest(page,'/chats/queue/messages');
+  assert.deepEqual(await queueState(page),{queue:['b'],sends:1,shown:['Working','a'],status:'running'});
+
+  await page.evaluate(() => window.stopChat('queue'));
+  await reply(page,'/stop',{stopping:true});
+  await reply(page,'/chats/queue',{...snapshot('queue','Working'),status:''});
+  await page.waitForFunction(() => !window.runtimeState.queues.queue);
+  assert.equal((await queueState(page)).shown.at(-1),'b');
+});
+
+test("a prompt delivered just before the stop is not sent again", async t => {
+  const page = await fixture(t);
+  await runningQueue(page,['a','b']);
+  await page.evaluate(() => window.stopChat('queue'));
+  await reply(page,'/stop',{stopping:true});
+  const stopped = snapshot('queue','Working');
+  await reply(page,'/chats/queue',{...stopped,messages:[...stopped.messages,{id:'saved',requestId:'a',role:'user',content:'a'}]});
+  await waitForRequest(page,'/chats/queue/messages');
+  assert.deepEqual(await queueState(page),{queue:[],sends:1,shown:['Working','a','b'],status:'running'});
+});
+
+test("a failed run holds the queue but not a prompt sent now", async t => {
+  const page = await fixture(t);
+  await runningQueue(page,['a','b']);
+  const arrow = page.getByRole("button", { name: "Send queued message 2 now" });
+  const fail = async seq => {
+    await page.evaluate(seq => { window.streamEvent({type:'error',error:'boom',seq}); window.closeStream(); },seq);
+    await reply(page,'/chats/queue',snapshot('queue','Working'));
+  };
+  await arrow.click();
+  await reply(page,'/posted-messages',{accepted:false});
+  await reply(page,'/posted-messages/b',{accepted:true});
+  await fail(1);
+  await waitForRequest(page,'/chats/queue/messages');
+  assert.deepEqual((await queueState(page)).queue,['a']);
+
+  await page.evaluate(() => window.openStream('/chats/queue/messages'));
+  await fail(1);
+  await page.waitForFunction(() => window.runtimeState.chats.find(chat => chat.id === 'queue').status === 'error');
+  await page.waitForTimeout(200);
+  assert.deepEqual((({queue,sends}) => ({queue,sends}))(await queueState(page)),{queue:['a'],sends:0});
+  await page.getByRole("button", { name: "Send queued message 1 now" }).click();
+  await waitForRequest(page,'/chats/queue/messages');
+  assert.deepEqual((await queueState(page)).queue,[]);
+});
+
+test("a late reply to send now never ends the turn that answers the prompt", async t => {
+  const page = await fixture(t);
+  await runningQueue(page,['a']);
+  await page.getByRole("button", { name: "Send queued message 1 now" }).click();
+  await waitForRequest(page,'/posted-messages');
+  await page.evaluate(() => window.stopChat('queue'));
+  await reply(page,'/stop',{stopping:true});
+  await reply(page,'/chats/queue',snapshot('queue','Working'));
+  await waitForRequest(page,'/chats/queue/messages');
+  await reply(page,'/posted-messages',{accepted:false});
+  await page.waitForTimeout(200);
+  assert.equal(await page.evaluate(() => window.pending.some(request => request.path.endsWith('/posted-messages/a'))),false);
+});
+
+test("a prompt removed while it is being handed over is taken back afterwards", async t => {
+  const page = await fixture(t);
+  await runningQueue(page,['a']);
+  await page.getByRole("button", { name: "Send queued message 1 now" }).click();
+  await waitForRequest(page,'/posted-messages');
+  await page.evaluate(() => window.removeQueuedMessage('queue','a'));
+  await reply(page,'/posted-messages/a',{withdrawn:false});
+  await reply(page,'/posted-messages',{accepted:true});
+  await waitForRequest(page,'/posted-messages/a');
+  assert.equal(await page.evaluate(() => window.pending.find(request => request.path.endsWith('/posted-messages/a')).method),'DELETE');
+});
+
+test("the queue waits when the server goes away during a run", async t => {
+  const page = await fixture(t);
+  await runningQueue(page,['a']);
+  await page.evaluate(() => { window.streamEvent({type:'chat_interrupted'}); window.closeStream(); });
+  await reply(page,'/chats/queue',{error:'shutting down'},503);
+  await page.waitForFunction(() => window.runtimeState.error !== '');
+  await page.waitForTimeout(200);
+  assert.deepEqual((({queue,sends}) => ({queue,sends}))(await queueState(page)),{queue:['a'],sends:0});
 });
 
 test("streaming deletion waits for shutdown before deleting or sending the queue", async t => {

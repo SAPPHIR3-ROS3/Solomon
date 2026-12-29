@@ -24,6 +24,13 @@ export function nextPostedMessage(chat: Chat, queue: readonly ChatMessage[], att
   return undefined;
 }
 
+// A failed run holds the queue, so that one error does not use up every message.
+// A message the user asked to send now goes out anyway.
+export function startsNextTurn(chat: Chat, queue: readonly ChatMessage[]): boolean {
+  if (chat.status === "running") return false;
+  return chat.status !== "error" || Boolean(queue[0]?.sendNow);
+}
+
 export function isPostable(message: ChatMessage): boolean {
   const content = message.content.trim();
   return Boolean(content) && !isSlashCommand(content) && !content.startsWith("!") && !message.images?.length && !message.clips?.length;

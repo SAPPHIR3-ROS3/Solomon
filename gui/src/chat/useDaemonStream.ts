@@ -124,6 +124,8 @@ export function useDaemonStream({ streams, streamRetryTimers, streamRetryAttempt
         batch.flush();
         if (controller.signal.aborted || isAbortError(reason)) return;
         setError(reason instanceof Error ? reason.message : "Chat stream failed");
+        // The server interrupted the run and went away: hold the queued messages instead of losing them.
+        updateChat(chat.id, (current) => current.status === "interrupted" ? { ...current, status: "error" } : current);
         retryWhenDetached = true;
       })
       .finally(() => {

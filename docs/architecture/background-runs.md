@@ -42,7 +42,9 @@ Messages with attachments, slash commands, `!` commands and messages with other 
 
 ### Sending a queued message now
 
-The arrow beside the `×` of a queued message moves it to the front and sends it without waiting for the model to finish. While a background script or a subagent runs, a text message reaches the open turn as above and the work continues. Otherwise the GUI calls `PUT …/posted-messages/{requestId}`: the turn ends well as soon as the current tool call returns, and the message starts the next turn. Calls that the model started together all finish; those that wait in a sequence are not executed. Ending the turn also ends its background scripts, for example when the message has attachments. Removing the message takes the request back.
+The arrow beside the `×` of a queued message moves it to the front and sends it without waiting for the model to finish. While a background script or a subagent runs, a text message reaches the open turn as above and the work continues. Otherwise the GUI calls `PUT …/posted-messages/{requestId}`: the turn ends well as soon as the current tool call returns, and the message starts the next turn. Calls that the model started together all finish; those that wait in a sequence are not executed. Ending the turn also ends its background scripts, for example when the message has attachments. Removing the message takes the request back. A message that was handed to a turn that ends before it could answer stays in the queue.
+
+The next queued message starts by itself when a turn ends or is stopped. After an error the queue waits, except for a message that was sent with the arrow.
 
 ### File locks
 

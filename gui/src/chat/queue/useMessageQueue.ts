@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getChat } from "../chatStore";
 import type { Chat, ChatMessage } from "../chatTypes";
 import { removeQueuedMessage } from "../messageDeletion";
-import { moveToFront, withoutSendNow } from "./posting";
+import { moveToFront, startsNextTurn, withoutSendNow } from "./posting";
 import { usePostedMessages } from "./usePostedMessages";
 
 type Options = {
@@ -43,11 +43,11 @@ export function useMessageQueue({ chats, streamingChatIDs, isSettling, send, set
   const { withdraw, deliverNow } = usePostedMessages({ chats, queues, queuedMessages, publish });
 
   useEffect(() => {
-    for (const chatID of queues.current.keys()) {
+    for (const [chatID, queue] of [...queues.current]) {
       const chat = getChat(chatID);
       // Wait for the stream and its final snapshot before starting the next turn.
       // A requested stop must finish on the server before the next turn starts.
-      if (!chat?.projectID || isSettling(chatID) || (chat.status !== "success" && chat.status !== undefined)) continue;
+      if (!chat?.projectID || isSettling(chatID) || !startsNextTurn(chat, queue)) continue;
       sendNext(chat);
     }
   }, [chats, streamingChatIDs, queuedMessages, isSettling, sendNext]);

@@ -15,6 +15,16 @@ type Options = {
 export function usePostedMessages({ chats, queues, queuedMessages, publish }: Options) {
   const attempts = useRef(new Map<string, string>());
 
+  // The message can be removed or sent as a new turn while a request is under way.
+  // Take the request back then, or it would act on a turn it was not meant for.
+  const request = useCallback(async (chat: Chat, message: ChatMessage, send: typeof postLiveChatMessage): Promise<boolean> => {
+    const isQueued = () => queues.current.get(chat.id)?.some((candidate) => candidate.id === message.id) ?? false;
+    if (!chat.projectID || !isQueued() || !await send(chat.projectID, chat.id, message)) return false;
+    if (isQueued()) return true;
+    await withdrawLiveChatMessage(chat.projectID, chat.id, message.id);
+    return false;
+  }, [queues]);
+
   useEffect(() => {
     let changed = false;
     for (const [chatID, queue] of [...queues.current]) {
@@ -29,11 +39,11 @@ export function usePostedMessages({ chats, queues, queuedMessages, publish }: Op
       const message = nextPostedMessage(chat, remaining, attempts.current);
       if (!message || !chat.projectID) continue;
       attempts.current.set(message.id, runningScripts(chat));
-      void postLiveChatMessage(chat.projectID, chatID, message)
+      void request(chat, message, postLiveChatMessage)
         .catch((reason: unknown) => reportGUIError(reason, "background-refresh"));
     }
     if (changed) publish();
-  }, [chats, queuedMessages, queues, publish]);
+  }, [chats, queuedMessages, queues, publish, request]);
 
   const withdraw = useCallback((chatID: string, messageID: string) => {
     const projectID = getChat(chatID)?.projectID;
@@ -43,11 +53,10 @@ export function usePostedMessages({ chats, queues, queuedMessages, publish }: Op
   }, []);
 
   const deliverNow = useCallback(async (chat: Chat, message: ChatMessage): Promise<boolean> => {
-    if (!chat.projectID) return false;
     attempts.current.set(message.id, runningScripts(chat));
-    if (isPostable(message) && await postLiveChatMessage(chat.projectID, chat.id, message)) return true;
-    return attempts.current.has(message.id) && endLiveChatTurn(chat.projectID, chat.id, message.id);
-  }, []);
+    if (isPostable(message) && await request(chat, message, postLiveChatMessage)) return true;
+    return request(chat, message, (projectID, chatID) => endLiveChatTurn(projectID, chatID, message.id));
+  }, [request]);
 
   return { withdraw, deliverNow };
 }

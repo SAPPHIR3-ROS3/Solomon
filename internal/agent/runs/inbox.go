@@ -118,8 +118,7 @@ func (q *Inbox) Take(ctx context.Context, wait bool) ([]Message, error) {
 		}
 		q.mu.Lock()
 		if len(q.pending) > 0 || !wait || q.active == 0 || q.endFor != "" {
-			messages := q.pending
-			q.pending = nil
+			messages := q.takePending()
 			q.mu.Unlock()
 			return messages, nil
 		}
@@ -131,6 +130,26 @@ func (q *Inbox) Take(ctx context.Context, wait bool) ([]Message, error) {
 			return nil, ctx.Err()
 		}
 	}
+}
+
+func (q *Inbox) takePending() []Message {
+	if q.endFor == "" {
+		messages := q.pending
+		q.pending = nil
+		return messages
+	}
+	// The turn ends without another reply. A posted message stays here, so its
+	// sender sends it as a new turn.
+	var messages, posted []Message
+	for _, message := range q.pending {
+		if message.RequestID != "" {
+			posted = append(posted, message)
+		} else {
+			messages = append(messages, message)
+		}
+	}
+	q.pending = posted
+	return messages
 }
 
 func (q *Inbox) Discard() {
