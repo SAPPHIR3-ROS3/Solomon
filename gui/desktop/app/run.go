@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"log"
+	"os"
 	"os/signal"
 	"syscall"
 
@@ -38,6 +39,7 @@ func Run() {
 	defer closeProxy()
 	var stopSignals context.CancelFunc
 	var cleanupClient func()
+	stopped := make(chan struct{})
 	if err := wails.Run(&options.App{
 		Title:                    "Solomon",
 		Width:                    1280,
@@ -63,13 +65,17 @@ func Run() {
 			go func() {
 				select {
 				case <-request:
-					wailsruntime.Quit(ctx)
-				case <-ctx.Done():
+				case <-shutdown.Done():
 				}
+				quitUntilStopped(stopped, quitRetry, quitLimit, func() { wailsruntime.Quit(ctx) }, func() {
+					logging.Diagnostic("desktop ignored quit requests; forcing exit", nil)
+					cleanup()
+					os.Exit(0)
+				})
 			}()
-			go func() { <-shutdown.Done(); wailsruntime.Quit(ctx) }()
 		},
 		OnShutdown: func(context.Context) {
+			close(stopped)
 			if cleanupClient != nil {
 				cleanupClient()
 			}
