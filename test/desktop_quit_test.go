@@ -1,17 +1,19 @@
-package app
+package test
 
 import (
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/lifecycle"
 )
 
 func TestQuitRepeatsUntilTheAppStops(t *testing.T) {
 	stopped := make(chan struct{})
 	var requests atomic.Int32
 	var once sync.Once
-	quitUntilStopped(stopped, time.Millisecond, time.Minute, func() {
+	lifecycle.QuitUntilStopped(stopped, time.Millisecond, time.Minute, func() {
 		if requests.Add(1) >= 3 {
 			once.Do(func() { close(stopped) })
 		}
@@ -24,7 +26,7 @@ func TestQuitRepeatsUntilTheAppStops(t *testing.T) {
 func TestQuitForcesAnAppThatIgnoresRequests(t *testing.T) {
 	var requests atomic.Int32
 	forced := false
-	quitUntilStopped(make(chan struct{}), time.Millisecond, 50*time.Millisecond, func() { requests.Add(1) }, func() { forced = true })
+	lifecycle.QuitUntilStopped(make(chan struct{}), time.Millisecond, 50*time.Millisecond, func() { requests.Add(1) }, func() { forced = true })
 	if !forced || requests.Load() == 0 {
 		t.Fatalf("forced = %t after %d requests", forced, requests.Load())
 	}
@@ -34,5 +36,5 @@ func TestQuitDoesNothingOnceStopped(t *testing.T) {
 	stopped := make(chan struct{})
 	close(stopped)
 	fail := func() { t.Error("acted on a stopped app") }
-	quitUntilStopped(stopped, time.Millisecond, time.Millisecond, fail, fail)
+	lifecycle.QuitUntilStopped(stopped, time.Millisecond, time.Millisecond, fail, fail)
 }

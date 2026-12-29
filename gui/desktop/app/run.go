@@ -67,7 +67,7 @@ func Run() {
 				case <-request:
 				case <-shutdown.Done():
 				}
-				quitUntilStopped(stopped, quitRetry, quitLimit, func() { wailsruntime.Quit(ctx) }, func() {
+				lifecycle.QuitUntilStopped(stopped, lifecycle.QuitRetry, lifecycle.QuitLimit, func() { wailsruntime.Quit(ctx) }, func() {
 					logging.Diagnostic("desktop ignored quit requests; forcing exit", nil)
 					cleanup()
 					os.Exit(0)
