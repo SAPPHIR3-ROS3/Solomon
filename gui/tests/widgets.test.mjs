@@ -53,6 +53,7 @@ test("widget pages are wrapped with the policy, theme and bridge before their ow
   const html = widgetDocument("<!doctype html><html><head><title>Mine</title></head></html>", name => name === "--color-accent" ? " #123456" : "");
   assert.match(html, /^<!doctype html>/);
   assert.match(html, /default-src 'none'/);
+  assert.match(html, /webrtc 'block'/);
   assert.match(html, /--color-accent:#123456/);
   assert.match(html, /:root,:root body\{scrollbar-width:none!important\}/);
   assert.ok(html.indexOf("Content-Security-Policy") < html.indexOf("solomonWidget"));

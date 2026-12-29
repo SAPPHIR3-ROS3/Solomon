@@ -114,6 +114,17 @@ The GUI document has `frame-src 'none'`, so a widget cannot leave through `locat
 - It removes `iframe`, `frame` and `link` elements from markup. A script can still create an `iframe` with `srcdoc`, as the mockup and comparison pages do; the guard is added to that page too. `javascript:` frame addresses are neutralized.
 - It enforces the same rules through Trusted Types where the engine supports them.
 
+WebRTC is also turned off outside the page, where the engine allows it:
+
+| Engine | Block |
+|--------|-------|
+| Chrome, Edge and WebView2 152 or later | `Connection-Allowlist` header of the GUI document, inherited by the widgets ([`frontend.go`](../../internal/server/frontend.go)) |
+| macOS desktop app | private WebKit preference ([`webrtc_darwin.go`](../../gui/desktop/app/webrtc_darwin.go)) |
+| Linux desktop app | WebKitGTK has no WebRTC |
+| Firefox and Safari | only the guard |
+
+The header allows every address, because a shorter list would also stop remote images, external links and reports. The widget policy contains `webrtc 'block'` for the engines that will support it.
+
 The guard is JavaScript that runs in the page it protects, so it is a second barrier and not a complete sandbox. `widgetGuard.test.mjs` lists the known ways around it.
 
 ### Ready-made pages

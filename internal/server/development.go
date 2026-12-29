@@ -54,6 +54,7 @@ func (d *developmentFrontend) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 		http.NotFound(w, r)
 		return
 	}
+	w.Header().Set("Connection-Allowlist", connectionAllowlist)
 	handler.ServeHTTP(w, r)
 }
 

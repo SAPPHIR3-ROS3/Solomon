@@ -11,11 +11,16 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 )
 
+// The pattern allows every address: the header only turns WebRTC off, also in
+// the widgets, which inherit it. A malformed pattern would block the interface.
+const connectionAllowlist = `("*://*:*/*");webrtc=block;redirects=allow`
+
 // productionFrontend serves built assets and lets React handle client-side routes.
 func productionFrontend() http.Handler {
 	assets := guibundle.Assets()
 	files := http.FileServer(http.FS(assets))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Connection-Allowlist", connectionAllowlist)
 		path := strings.TrimPrefix(r.URL.Path, "/")
 		if path == "" {
 			path = "index.html"

@@ -22,6 +22,7 @@ const POLICY = [
   "media-src data: blob:",
   "form-action 'none'",
   "base-uri 'none'",
+  "webrtc 'block'",
   ...GUARD_POLICY,
 ].join("; ");
 

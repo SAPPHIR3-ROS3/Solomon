@@ -48,6 +48,9 @@ func Run() {
 		},
 		OnStartup: func(ctx context.Context) {
 			bridge.ctx = ctx
+			if !disableWebRTC() {
+				logging.Diagnostic("desktop WebRTC could not be disabled", nil)
+			}
 			shutdown, stop := signal.NotifyContext(ctx, syscall.SIGTERM, syscall.SIGINT)
 			stopSignals = stop
 			request, cleanup, err := lifecycle.RegisterClient(ctx, "desktop", desktopRestartArgs())
