@@ -60,6 +60,7 @@ function StoredChat({id}){
 window.showStoredChat=(id,model)=>{saveChat({...initial,id,model});root.render(<StoredChat id={id}/>);};
 root.render(<Fixture/>);
 `;
+export const nextPrompt={text:''};
 const widgetFrame=readFileSync(new URL('../../../internal/server/widgetframe/frame.html',import.meta.url));
 const desktopUI=process.env.SOLOMON_TEST_DESKTOP_UI==='1';
 const cacheDir=desktopUI?undefined:await mkdtemp(join(tmpdir(),'solomon-composer-tests-'));
@@ -69,6 +70,7 @@ const server=desktopUI?undefined:await createServer({root:fileURLToPath(new URL(
  configureServer(server){server.middlewares.use((req,res,next)=>{
   if(req.url==='/__interactions'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><div id="root" class="app-shell"></div><script type="module" src="/__interactions.tsx"></script>');return;}
   if(req.url==='/__solomon/widget-frame'){res.setHeader('Content-Type','text/html');res.setHeader('Connection-Allowlist','();webrtc=block');res.setHeader('Content-Security-Policy','sandbox allow-scripts allow-forms');res.end(widgetFrame);return;}
+  if(req.url?.endsWith('/suggestion')){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({suggestion:nextPrompt.text}));return;}
   if(req.url?.startsWith('/__solomon/')){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({chat:{floatingLetters:false},projects:[],commands:[],suggestions:[],providers:[],recent:[],current:{provider:'',model:''}}));return;}next();
  });}
 }]});

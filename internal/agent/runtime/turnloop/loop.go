@@ -171,6 +171,7 @@ func Run(ctx context.Context, h Host) error {
 			ForceDisableReasoning: false,
 			CacheKey:              cacheKey,
 			Ephemeral:             h.EphemeralSession(),
+			SuggestNext:           suggestsNextPrompt(h),
 		}
 		if h.Config().ReasoningEffortIsNone() {
 			turnReq.ForceDisableReasoning = true

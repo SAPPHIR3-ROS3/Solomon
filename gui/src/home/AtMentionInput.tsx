@@ -31,6 +31,7 @@ type AtMentionInputProps = {
   onClipsChange?: (clips: ComposerTerminalClip[]) => void;
   onImagesChange?: (images: ComposerImageAttachment[]) => void;
   projectID?: string;
+  suggestion?: string;
   value: string;
 };
 
@@ -40,7 +41,7 @@ const nativeFieldSizing = typeof CSS !== "undefined" && CSS.supports("field-sizi
 
 const opensPreview = (image: ComposerImageAttachment) => image.kind !== "file" && image.kind !== "video";
 
-export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips = [], images = [], onChange, onClipsChange, onImagesChange, onKeyDown, placeholder, projectID, value }: AtMentionInputProps) {
+export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips = [], images = [], onChange, onClipsChange, onImagesChange, onKeyDown, placeholder, projectID, suggestion = "", value }: AtMentionInputProps) {
   const pickerID = useId();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const textHistory = useTextHistory({ inputRef, value, images, clips, onChange, onImagesChange, onClipsChange });
@@ -62,6 +63,8 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
   const lightboxTools = useLightboxTools();
   const { isColorPaletteOpen, selectedTool, selectedSketchTool, selectedEraserTool, selectedSelectionTool, textSize, selectedToolColor } = lightboxTools;
   const contextRef = useRef<SuggestionContext | null>(null);
+  const [dismissedPrompt, setDismissedPrompt] = useState("");
+  const offeredPrompt = value || suggestion === dismissedPrompt ? "" : suggestion;
   const selectedImage = images.find((image) => image.id === selectedImageID);
   const previewAttachments = images.filter(image => !image.hidePreview);
   const previewImages = previewAttachments.filter(opensPreview);
@@ -210,6 +213,18 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
     requestAnimationFrame(() => {
       input.focus();
       input.setSelectionRange(nextCursor, nextCursor);
+    });
+  }
+
+  function acceptPrompt() {
+    const input = inputRef.current;
+    if (!input) return;
+    textHistory.capture();
+    textHistory.record(offeredPrompt, input, "insertReplacementText");
+    onChange(offeredPrompt);
+    requestAnimationFrame(() => {
+      input.focus();
+      input.setSelectionRange(offeredPrompt.length, offeredPrompt.length);
     });
   }
 
@@ -372,6 +387,10 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
               }
               if (event.key === "Escape") { event.preventDefault(); requestRef.current += 1; setSuggestions([]); contextRef.current = null; return; }
             }
+            if (offeredPrompt && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
+              if (event.key === "Tab" || event.key === "ArrowRight") { event.preventDefault(); acceptPrompt(); return; }
+              if (event.key === "Escape") { event.preventDefault(); setDismissedPrompt(offeredPrompt); return; }
+            }
             const input = event.currentTarget;
             if (input.selectionStart === input.selectionEnd) {
               const cursor = input.selectionStart;
@@ -405,11 +424,17 @@ export function AtMentionInput({ "aria-label": ariaLabel, className = "", clips 
             snapSelectionOutsideImageTag(event.currentTarget, value, overlayTags(images, clips));
           }}
           onBlur={() => { requestRef.current += 1; setSuggestions([]); contextRef.current = null; }}
-          placeholder={placeholder}
+          placeholder={offeredPrompt || placeholder}
           ref={inputRef}
           rows={1}
           value={value}
         />
+        {offeredPrompt ? (
+          <div className={`${className} composer-suggested-prompt`}>
+            <span aria-hidden="true">{offeredPrompt}</span>{" "}
+            <button aria-label="Use suggestion" className="composer-accept-prompt" onClick={acceptPrompt} onMouseDown={(event) => event.preventDefault()} tabIndex={-1} title="Use suggestion" type="button">Tab</button>
+          </div>
+        ) : null}
         <div aria-hidden="true" className="composer-image-tag-layer">
           {imageTagPositions.map((position) => {
             const image = overlayTags(images, clips).find((candidate) => candidate.id === position.id);

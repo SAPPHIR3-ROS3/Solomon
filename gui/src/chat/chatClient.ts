@@ -132,6 +132,11 @@ export async function renameLiveChat(projectID: string, chatID: string, title: s
   return liveChatFromPayload(payload, projectID, assetOrigin(endpoint));
 }
 
+export async function fetchNextPrompt(projectID: string, chatID: string, signal: AbortSignal): Promise<string> {
+  const response = await fetch(await serverEndpoint(`${chatPath(projectID, chatID)}/suggestion`), { cache: "no-store", signal });
+  return response.ok ? stringValue(objectValue(await response.json()).suggestion) : "";
+}
+
 export async function deleteLiveChat(projectID: string, chatID: string): Promise<void> {
   const endpoint = await serverEndpoint(chatPath(projectID, chatID));
   await readResponsePayload(await chatRequest("Unable to delete chat", endpoint, { method: "DELETE" }), "Unable to delete chat");

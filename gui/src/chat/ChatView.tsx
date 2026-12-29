@@ -7,6 +7,7 @@ import { DiagramUnitContext, useDiagramUnit } from "./diagramSizing";
 import { WidgetScopeContext, type WidgetScope } from "./widgets/scope";
 import { mergeReply } from "./widgets/reply";
 import "./subagents/style.css";
+import { useNextPrompt } from "./useNextPrompt";
 import { useChatModel } from "./useChatModel";
 import { ProviderQuotaControl } from "../home/ProviderQuotaControl";
 import { usePacedChatMessages } from "./usePacedChatMessages";
@@ -109,6 +110,8 @@ export function ChatView({ bottomInset = 0, branch, chat, isStreaming = false, l
   const { messages: displayedMessages, animationMessageID } = usePacedChatMessages(composerDraftKey(chat.projectID, chat.id), chat.messages, chatPreferences.floatingLetters);
   const lastMessageContent = displayedMessages.at(-1)?.content ?? "";
   const animatedMessage = displayedMessages.find(message => message.id === animationMessageID) ?? displayedMessages.at(-1);
+  const lastMessage = chat.messages.at(-1);
+  const nextPrompt = useNextPrompt(chat.projectID, chat.id, lastMessage?.role === "assistant" ? lastMessage.id : undefined, !isChatWorking && !isStreaming);
   const lastMessageReasoning = chat.messages.at(-1)?.reasoning ?? "";
   const lastMessageStatus = chat.messages.at(-1)?.status ?? "";
   const lastMessageThoughtFor = chat.messages.at(-1)?.thoughtFor ?? null;
@@ -368,6 +371,7 @@ export function ChatView({ bottomInset = 0, branch, chat, isStreaming = false, l
             projectID={chat.projectID}
             draftKey={composerDraftKey(chat.projectID, chat.id)}
             resetKey={chat.id}
+            suggestion={nextPrompt}
             isStreaming={isStreaming || chat.status === "running" || activeSubagents.length > 0}
           />
         </div>

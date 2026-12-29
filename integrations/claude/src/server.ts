@@ -14,11 +14,12 @@ export type Runner = {
   models(): Promise<string[]>;
   modelCatalog?(): Promise<Array<{ id: string; supported_reasoning_levels?: string[] }>>;
   planUsage?(): Promise<PlanUsage>;
-  complete(input: { conversation?: string; session?: string; model: string; messages: ChatMessage[]; tools: ToolDefinition[]; reasoningEffort?: string; maxOutputTokens?: number }, onDelta: (text: string) => void, signal: AbortSignal, onQueue?: (status: QueueStatus) => void): Promise<Completion>;
+  complete(input: { conversation?: string; session?: string; model: string; messages: ChatMessage[]; tools: ToolDefinition[]; reasoningEffort?: string; maxOutputTokens?: number; suggest?: boolean }, onDelta: (text: string) => void, signal: AbortSignal, onQueue?: (status: QueueStatus) => void): Promise<Completion>;
   endTurn?(conversation: string, reason: string): void;
+  suggestion?(conversation: string): Promise<string>;
 };
 
-type CompletionRequest = { prompt_cache_key?: string; solomon_session?: string; reasoning_effort?: string; model?: string; messages?: ChatMessage[]; tools?: ToolDefinition[]; stream?: boolean; stream_options?: { include_usage?: boolean }; max_completion_tokens?: number };
+type CompletionRequest = { prompt_cache_key?: string; solomon_session?: string; solomon_suggestions?: boolean; reasoning_effort?: string; model?: string; messages?: ChatMessage[]; tools?: ToolDefinition[]; stream?: boolean; stream_options?: { include_usage?: boolean }; max_completion_tokens?: number };
 
 function authorized(header: string | undefined, token: string): boolean {
   const value = Buffer.from(header || "");
@@ -74,6 +75,11 @@ async function handle(req: IncomingMessage, res: ServerResponse, token: string, 
       return send(res, 200, { object: "list", data: runner.modelCatalog ? await runner.modelCatalog() : ids.map((id) => ({ id, object: "model" })) });
     }
     if (req.method === "GET" && url.pathname === "/v1/usage" && runner.planUsage) return send(res, 200, await runner.planUsage());
+    if (req.method === "GET" && url.pathname === "/v1/conversations/suggestion" && runner.suggestion) {
+      const conversation = url.searchParams.get("conversation");
+      if (!conversation) return send(res, 400, { error: { message: "missing conversation" } });
+      return send(res, 200, { suggestion: await runner.suggestion(conversation) });
+    }
     if (req.method === "POST" && url.pathname === "/v1/conversations/end" && runner.endTurn) {
       const { conversation, reason } = JSON.parse(await readBody(req)) as { conversation?: string; reason?: string };
       if (!conversation) return send(res, 400, { error: { message: "missing conversation" } });
@@ -104,7 +110,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, token: string, 
       };
       keepalive = setTimeout(tick, keepaliveMs);
     }
-    const completion = await runner.complete({ conversation: request.prompt_cache_key, session: request.solomon_session, model: request.model || "", reasoningEffort: request.reasoning_effort, maxOutputTokens, messages: normalizeMessages(request.messages || []), tools: request.tools || [] }, (text) => {
+    const completion = await runner.complete({ conversation: request.prompt_cache_key, session: request.solomon_session, model: request.model || "", reasoningEffort: request.reasoning_effort, maxOutputTokens, suggest: request.solomon_suggestions === true, messages: normalizeMessages(request.messages || []), tools: request.tools || [] }, (text) => {
       if (controller.signal.aborted || !request.stream || !text) return;
       open();
       writeDelta(res, request.model || "claude", { content: text }, null);

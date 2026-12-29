@@ -48,14 +48,20 @@ func EndTurn(ctx context.Context, err error, conversation string, backends ...Co
 		reason = TurnFailed
 	}
 	for _, backend := range backends {
-		if resilient, ok := backend.(*ResilientBackend); ok && resilient != nil {
-			backend = resilient.Inner
-		}
-		if inner, ok := backend.(*OpenAIBackend); ok && inner != nil && inner.EndTurn != nil {
+		if inner := DirectOpenAIBackend(backend); inner != nil && inner.EndTurn != nil {
 			inner.EndTurn(conversation, reason)
 			return
 		}
 	}
+}
+
+// DirectOpenAIBackend returns the backend below the retries, or nil for another protocol.
+func DirectOpenAIBackend(backend CompletionBackend) *OpenAIBackend {
+	if resilient, ok := backend.(*ResilientBackend); ok && resilient != nil {
+		backend = resilient.Inner
+	}
+	inner, _ := backend.(*OpenAIBackend)
+	return inner
 }
 
 const maxTemporarySessions = 32
@@ -99,6 +105,9 @@ func (b *OpenAIBackend) streamWithSession(ctx context.Context, req TurnRequest, 
 	}
 	params := b.buildParams(req, nil)
 	setExtraField(&params, "solomon_session", previous)
+	if req.SuggestNext {
+		setExtraField(&params, "solomon_suggestions", true)
+	}
 	var next *string
 	opts.OnSession = func(session string) { next = &session }
 	result, err := StreamAssistantTurn(ctx, b.Client, params, contentOut, opts)

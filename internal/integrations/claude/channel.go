@@ -129,6 +129,34 @@ func (s *sidecar) endTurn(conversation, reason string) error {
 	return nil
 }
 
+// Suggestion waits for the prompt that Claude expects next in an idle conversation.
+func Suggestion(ctx context.Context, conversation string) (string, error) {
+	mu.Lock()
+	current := running
+	mu.Unlock()
+	if current == nil {
+		return "", nil
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, current.base+"/conversations/suggestion?conversation="+url.QueryEscape(conversation), nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Authorization", "Bearer "+current.token)
+	resp, err := networkhttp.DefaultClient.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("Claude sidecar suggestion: status %d", resp.StatusCode)
+	}
+	var body struct {
+		Suggestion string `json:"suggestion"`
+	}
+	err = json.NewDecoder(resp.Body).Decode(&body)
+	return body.Suggestion, err
+}
+
 // stop closes stdin, so the sidecar ends its Claude processes and removes their transcripts.
 func (s *sidecar) stop() {
 	_ = s.stdin.Close()

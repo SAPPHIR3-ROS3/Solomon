@@ -6,7 +6,7 @@ import { decodeSnapshot, encodeSnapshot, type Snapshot } from "./snapshot.ts";
 
 export const idleMs = 60_000;
 
-export type CompletionInput = { conversation?: string; session?: string; model: string; messages: ChatMessage[]; tools: ToolDefinition[]; reasoningEffort?: string; maxOutputTokens?: number };
+export type CompletionInput = { conversation?: string; session?: string; model: string; messages: ChatMessage[]; tools: ToolDefinition[]; reasoningEffort?: string; maxOutputTokens?: number; suggest?: boolean };
 
 type State = "answering" | "waiting for tools" | "idle" | "reserved" | "closed";
 type Chat = { id?: string; setup: string; session: Session; state: State; openedAt: number; mark?: Mark; timer?: ReturnType<typeof setTimeout>; closed?: Promise<void> };
@@ -73,6 +73,11 @@ export class Chats {
     if (chat?.state === "waiting for tools") this.rest(chat);
   }
 
+  async suggestion(conversation: string): Promise<string> {
+    const chat = this.chats.get(conversation);
+    return chat?.state === "idle" ? chat.session.suggestion() : "";
+  }
+
   evict() {
     for (const chat of this.chats.values()) if (chat.state === "idle") void this.retire(chat, "CPU or memory above 80%");
   }
@@ -94,7 +99,7 @@ export class Chats {
 
   private start(input: CompletionInput, saved: Snapshot | null, source: string): Chat {
     const save = input.session !== undefined && Boolean(input.conversation);
-    const setup = { model: input.model, effort: input.reasoningEffort, maxOutputTokens: input.maxOutputTokens, system: systemPrompt(input.messages), tools: input.tools, saved, save };
+    const setup = { model: input.model, effort: input.reasoningEffort, maxOutputTokens: input.maxOutputTokens, system: systemPrompt(input.messages), tools: input.tools, saved, save, suggest: save && input.suggest };
     const session = this.open(setup, (error) => void this.retire(chat, "Claude process failed", error));
     const chat: Chat = { id: save ? input.conversation : undefined, setup: setupOf(input), session, state: "answering", openedAt: Date.now() };
     const previous = this.held(input);

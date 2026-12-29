@@ -35,6 +35,7 @@ across projects.
 | `POST /__solomon/projects/<project>/chats/<chat>/posted-messages` | Hand a message to the active run while a background script is running, see [Background runs](background-runs.md#messages-while-a-script-runs). |
 | `PUT /__solomon/projects/<project>/chats/<chat>/posted-messages/<request>` | End the active run after its current tool call, so that this queued message can start the next turn. |
 | `DELETE /__solomon/projects/<project>/chats/<chat>/posted-messages/<request>` | Take back a message that was not delivered yet, or its request to end the run. |
+| `GET /__solomon/projects/<project>/chats/<chat>/suggestion` | Wait for the predicted next message of an idle chat. The text is empty when there is none. |
 | `GET /__solomon/projects/<project>/chats/<chat>/history` | Load earlier messages, including pre-compaction history. |
 | `PATCH /__solomon/projects/<project>/chats/<chat>/permissions` | Save per-chat Files, Web and Usage choices within the protected maximums. |
 | `POST /__solomon/projects/<project>/{chat-pins,chat-completion}` | Change pinned or completed chats; project listings return their saved state. |

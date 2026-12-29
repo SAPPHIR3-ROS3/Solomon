@@ -19,6 +19,7 @@ type OpenAIBackend struct {
 	VideoKey                 string
 	Sessions                 SessionStore
 	EndTurn                  func(conversation, reason string)
+	Suggestion               func(ctx context.Context, conversation string) (string, error)
 	temporary                temporarySessions
 }
 

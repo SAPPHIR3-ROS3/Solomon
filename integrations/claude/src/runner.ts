@@ -76,6 +76,9 @@ export class ClaudeRunner {
   endTurn(conversation: string, reason: string) {
     this.chats.endTurn(conversation, reason);
   }
+  suggestion(conversation: string) {
+    return this.chats.suggestion(conversation);
+  }
   refresh() {
     return this.gate.refresh();
   }

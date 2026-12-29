@@ -15,6 +15,11 @@ func turnEnding(h Host) bool {
 	return ok && host.TurnEnding()
 }
 
+func suggestsNextPrompt(h Host) bool {
+	host, ok := h.(interface{ SuggestsNextPrompt() bool })
+	return ok && host.SuggestsNextPrompt()
+}
+
 func executeTools(ctx context.Context, h Host, invs []tooling.Invocation, native bool) []toolbatch.Result {
 	if len(invs) > 1 && native && toolbatch.CanRunConcurrently(invs) {
 		// Multiple calls returned in one assistant turn are independent

@@ -34,6 +34,7 @@ function harness(opts: { gated?: boolean; broken?: boolean } = {}) {
           const tools = prompt.endsWith("tool");
           return { content: tools ? "" : "done", toolCalls: tools ? [{ id: "call-" + index, name: "search", arguments: "{}" }] : [], finishReason: tools ? "tool_calls" : "stop" };
         },
+        async suggestion() { return setup.suggest ? "run the tests" : ""; },
         async snapshot() { return { id: "session", transcript: "process " + index }; },
         async close() {
           opened.closed = true;
@@ -263,4 +264,15 @@ test("closing stops running and queued requests", async () => {
   await runner.close();
   await Promise.all([running, queued]);
   assert.equal(sessions[0].closed, true);
+});
+
+test("a suggestion comes only from an idle chat that asked for it", async () => {
+  const { runner, sessions } = harness();
+  const complete = (conversation: string, suggest: boolean, content: string) => runner.complete({ model: "m", messages: [user(content)], tools: [], session: "", conversation, suggest }, () => {}, signal);
+  await complete("asked", true, "hello");
+  await complete("silent", false, "hello");
+  await complete("busy", true, "use a tool");
+  assert.deepEqual(sessions.map((session) => session.setup.suggest), [true, false, true]);
+  assert.deepEqual(await Promise.all(["asked", "silent", "busy", "unknown"].map((id) => runner.suggestion(id))), ["run the tests", "", "", ""]);
+  await runner.close();
 });

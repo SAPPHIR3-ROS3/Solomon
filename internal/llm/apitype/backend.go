@@ -44,6 +44,8 @@ type TurnRequest struct {
 	ReasoningEffort       string
 	CacheKey              string
 	Ephemeral             bool
+	// SuggestNext asks a provider that predicts the next user message to prepare one.
+	SuggestNext bool
 }
 
 type SimpleCompletionRequest struct {

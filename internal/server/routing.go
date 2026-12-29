@@ -176,6 +176,11 @@ func (a *chatAPI) handleProjectRoute(w http.ResponseWriter, r *http.Request) {
 			a.handleChatHistory(w, r, projectID, chatID)
 			return
 		}
+	case "suggestion":
+		if len(parts) == 4 && r.Method == http.MethodGet {
+			a.handleChatSuggestion(w, r, projectID, chatID)
+			return
+		}
 	case "messages":
 		if len(parts) == 4 && r.Method == http.MethodPost {
 			a.handleSendChatMessage(w, r, projectID, root, chatID)

@@ -18,10 +18,13 @@ export type SessionSetup = {
   tools: ToolDefinition[];
   saved: SavedSession | null;
   save: boolean;
+  suggest?: boolean;
 };
 export type Session = {
   ask(step: Step, onDelta: (text: string) => void, started: () => void): Promise<Completion>;
   snapshot(): Promise<SavedSession | null>;
+  // Resolves with the prompt that Claude expects next, or "" once none can arrive.
+  suggestion(): Promise<string>;
   close(): Promise<void>;
 };
 export type OpenSession = (setup: SessionSetup, onExit: (error: Error) => void) => Session;
@@ -50,6 +53,7 @@ export class ClaudeSession implements Session {
   private idle = false;
   private closing: Promise<void> | undefined;
   private failure: Error | undefined;
+  private predicted = Promise.withResolvers<string>();
   private pump: Promise<void>;
   constructor(executable: string, setup: SessionSetup, onExit: (error: Error) => void) {
     this.setup = setup;
@@ -62,6 +66,8 @@ export class ClaudeSession implements Session {
     if (this.closing) throw new Error("Claude sidecar request cancelled");
     if (this.failure) throw this.failure;
     this.idle = false;
+    this.predicted.resolve("");
+    this.predicted = Promise.withResolvers<string>();
     const reader = new RoundReader(this.names, onDelta);
     const completion = new Promise<Completion>((resolve, reject) => { this.round = { reader, started, resolve, reject }; });
     completion.catch(() => undefined);
@@ -79,7 +85,12 @@ export class ClaudeSession implements Session {
     return this.answerID && transcript.includes(this.answerID) ? { id: this.id, transcript } : null;
   }
 
+  suggestion(): Promise<string> {
+    return this.predicted.promise;
+  }
+
   close(): Promise<void> {
+    this.predicted.resolve("");
     this.closing ??= this.shutdown();
     return this.closing;
   }
@@ -130,6 +141,7 @@ export class ClaudeSession implements Session {
         maxTurns: setup.save ? undefined : 1,
         mcpServers: { solomon: server },
         persistSession: this.file !== null,
+        promptSuggestions: setup.suggest,
         ...(setup.saved ? { resume: this.id } : { sessionId: this.id }),
         spawnClaudeCodeProcess: (request) => this.spawn(request),
       },
@@ -139,6 +151,7 @@ export class ClaudeSession implements Session {
 
   private receive(message: Record<string, any>) {
     if (this.idle) {
+      if (message.type === "prompt_suggestion") this.predicted.resolve(String(message.suggestion ?? ""));
       if (message.event?.type === "message_start") this.onExit(new Error("Claude continued without a request"));
       return;
     }
@@ -203,6 +216,7 @@ export class ClaudeSession implements Session {
   private ended(error: Error) {
     if (this.closing) return;
     this.failure = error;
+    this.predicted.resolve("");
     this.input.end();
     if (this.round) this.fail(error);
     else this.onExit(error);

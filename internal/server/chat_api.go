@@ -29,6 +29,7 @@ type chatAPI struct {
 	active               map[string]*chatRun
 	rateLimitSchedules   map[string]*rateLimitSchedule
 	stoppedRequests      map[string]struct{}
+	suggestions          map[string]*promptSuggestion
 	atMentionIndex       *atmention.IndexCache
 	browsers             *cloak.Sessions
 	webAccess            webaccess.Broker
@@ -44,6 +45,7 @@ func newChatAPI(daemonCtx context.Context) *chatAPI {
 		active:             make(map[string]*chatRun),
 		rateLimitSchedules: make(map[string]*rateLimitSchedule),
 		stoppedRequests:    make(map[string]struct{}),
+		suggestions:        make(map[string]*promptSuggestion),
 		atMentionIndex:     atmention.NewIndexCache(),
 	}
 }
@@ -56,6 +58,7 @@ func (a *chatAPI) beginRun(ctx context.Context, key, requestID string) (*chatRun
 		return nil, false
 	}
 	a.cancelRateLimitScheduleLocked(key)
+	a.dropSuggestionLocked(key)
 	run := newChatRun(a.daemonCtx)
 	logging.Diagnostic("chat run started", map[string]any{"run_id": fmt.Sprintf("%x", sha256.Sum256([]byte(key)))[:16], "chat": runChat(key)})
 	a.active[key] = run

@@ -173,6 +173,7 @@ func (a *chatAPI) handleDeleteChat(w http.ResponseWriter, _ *http.Request, proje
 		writeAPIError(w, http.StatusGatewayTimeout, err)
 		return
 	}
+	a.dropSuggestion(projectID + "\x00" + chatID)
 	chatIDs, err := chatstore.DeleteChat(projectID, chatID)
 	if err != nil {
 		writeAPIError(w, http.StatusInternalServerError, err)
@@ -225,6 +226,7 @@ func (a *chatAPI) handleDeleteChatMessage(w http.ResponseWriter, _ *http.Request
 	for end < len(sess.Messages) && sess.Messages[end].Role != "user" {
 		end++
 	}
+	a.dropSuggestion(projectID + "\x00" + chatID)
 	sess.Messages = append(sess.Messages[:idx], sess.Messages[end:]...)
 	if len(sess.Messages) == 0 {
 		sess.LastUserMessageAt = time.Time{}

@@ -196,6 +196,13 @@ Tab completes slash commands, skill names, slash arguments (including `/add` and
 
 Optional `[api_resilience]` configures retries, backoff, jitter, timeouts, and circuit breaking per provider host. Most vendor CLIs hide retries inside the client; Solomon exposes knobs in TOML for self-hosted or flaky endpoints. Defaults: [Configuration — `[api_resilience]`](user-guide/configuration.md#api_resilience-optional).
 
+### Suggested next message
+
+In the web and desktop GUI, after an answer, the empty composer of a chat shows the message that you are likely to send next. Tab, Right or a click on **Tab** inserts it, and Escape hides it. It is never sent without you.
+
+- **Claude Sub:** Claude Code predicts the message itself, reusing the prompt cache of the chat. It makes no prediction after the first answer or near the plan limit.
+- **ChatGPT Sub:** the newest Luna model of the account reads the last messages of the chat, without tools and with low reasoning. Without a Luna model there is no suggestion.
+
 ### Input suggestions from history
 
 The REPL shows ghost text while you type. Slash commands are completed from the command list and history, shell lines from the session and shell history, and `@` mentions from the matching paths. Normal prompts are not suggested. Disable with `SOLOMON_NO_AUTOSUGGEST=1`. See [Runtime — REPL](architecture/runtime-repl.md).

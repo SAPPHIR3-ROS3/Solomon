@@ -45,12 +45,13 @@ export type ChatComposerProps = {
   onReasoningChange?: (effort: ReasoningEffort) => void;
   projectID?: string;
   resetKey?: unknown;
+  suggestion?: string;
   draftKey?: string;
 };
 
 export type ChatComposerMenu = "model" | "reasoning" | "permissions" | "notifications" | "quota" | null;
 
-function ComposerDraftInput({ draftKey, ...props }: Pick<ComponentProps<typeof AtMentionInput>, "aria-label" | "onKeyDown" | "projectID"> & { draftKey: string }) {
+function ComposerDraftInput({ draftKey, ...props }: Pick<ComponentProps<typeof AtMentionInput>, "aria-label" | "onKeyDown" | "projectID" | "suggestion"> & { draftKey: string }) {
   const { text, images, clips } = useComposerDraft(draftKey);
   const { setDraft, setImages, setClips } = useComposerDraftActions(draftKey);
   return <AtMentionInput
@@ -92,6 +93,7 @@ export function ChatComposer({
   onStopStreaming,
   projectID,
   resetKey,
+  suggestion,
   draftKey,
 }: ChatComposerProps) {
   const composerRef = useRef<HTMLFormElement>(null);
@@ -319,6 +321,7 @@ export function ChatComposer({
           void submit();
         }}
         projectID={projectID}
+        suggestion={suggestion}
       />
       <div className="welcome-toolbar">
         <div className="welcome-toolbar-left">

@@ -59,7 +59,7 @@ func NewCompletionBackend(ctx context.Context, cfg *config.Root, p *config.Provi
 			return nil, err
 		}
 		client := openai.NewClient(option.WithAPIKey(token), option.WithBaseURL(base), option.WithHTTPClient(httpClient), option.WithMaxRetries(0), option.WithMiddleware(claudeint.Reach(cwd)))
-		inner = &OpenAIBackend{Client: client, Sessions: claudeint.SessionStore{}, EndTurn: claudeint.EndTurn}
+		inner = &OpenAIBackend{Client: client, Sessions: claudeint.SessionStore{}, EndTurn: claudeint.EndTurn, Suggestion: claudeint.Suggestion}
 	case p.EffectiveAPIProtocol() == config.APIProtocolAnthropic:
 		bearer, err := config.ResolveProviderBearer(ctx, cfg, p)
 		if err != nil {

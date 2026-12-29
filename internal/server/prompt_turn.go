@@ -110,6 +110,9 @@ func (a *chatAPI) runPromptTurn(turn promptTurn) error {
 	}
 	close(assistantDone)
 	<-titleDone
+	if promptErr == nil && run.ctx.Err() == nil {
+		a.startSuggestion(turn.key, rt.NextPrompt())
+	}
 	_ = rt.Close()
 	if latest, readErr := chatstore.ReadSession(turn.projectID, chatID); readErr == nil {
 		if turn.resumeRateLimit {
