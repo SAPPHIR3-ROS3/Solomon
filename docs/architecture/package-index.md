@@ -46,6 +46,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/server/sleepinhibitor/` | Platform sleep inhibition during active runs | [Local server](server.md) |
 | `internal/server/tcppeer/` | Finds the process on the client end of a local TCP connection | [Local server](server.md#connections-from-virtual-machines-and-containers) |
 | `internal/server/terminal/` | Terminal sessions, process adapters, and HTTP endpoints | [Local server](server.md) |
+| `internal/server/widgetframe/` | Empty page, closed to the network, that receives an HTML widget | [Network and isolation](sessions-and-storage.md#network-and-isolation) |
 | `internal/server/clone/` | Git repository cloning and discovery of GitHub, Git credential helper, and SSH identities | [Local server](server.md) |
 | `internal/guicustom/` | Local daemon client for chat-driven GUI customization without restarting sessions | [Local server](server.md#development-frontend) |
 | `internal/agent/runtime/` | REPL, turns, session I/O, MCP init, Cursor hooks | [Runtime hub](runtime.md) |
@@ -371,6 +372,7 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/server/sleepinhibitor/` | Core |
 | `internal/server/tcppeer/` | Core |
 | `internal/server/terminal/` | Core |
+| `internal/server/widgetframe/` | Core |
 | `internal/skills/` | Feature |
 | `internal/sourcebuild/` | Support |
 | `internal/speech/` | Feature |
