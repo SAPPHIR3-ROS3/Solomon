@@ -194,3 +194,49 @@ test("sidecar serves plan usage only to authorized callers", async () => {
     await once(server, "close");
   }
 });
+
+test("a stream reports its queue position and carries the saved session", async () => {
+  let received: string | undefined;
+  const server = createSidecar("secret", {
+    async models() { return []; },
+    async complete(input, _onDelta, _signal, onQueue) {
+      received = input.session;
+      onQueue?.({ position: 2, reasons: ["memory"] });
+      onQueue?.({ position: 0, reasons: [] });
+      return { content: "ok", toolCalls: [], finishReason: "stop", session: input.session === undefined ? undefined : "next" };
+    },
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const address = server.address();
+    assert.ok(address && typeof address === "object");
+    const stream = (body: object) => fetch(`http://127.0.0.1:${address.port}/v1/chat/completions`, { method: "POST", headers: { authorization: "Bearer secret" }, body: JSON.stringify({ model: "m", stream: true, messages: [{ role: "user", content: "hi" }], ...body }) }).then((response) => response.text());
+    const text = await stream({ prompt_cache_key: "chat", solomon_session: "previous" });
+    assert.equal(received, "previous");
+    const chunks = text.split("\n\n").filter((line) => line.startsWith("data: {")).map((line) => JSON.parse(line.slice(6)));
+    assert.deepEqual(chunks.filter((chunk) => chunk.solomon_queue).map((chunk) => chunk.solomon_queue.position), [2, 0]);
+    assert.deepEqual(chunks.filter((chunk) => "solomon_session" in chunk).map((chunk) => [chunk.solomon_session, chunk.choices[0].finish_reason]), [["next", "stop"]]);
+    assert.doesNotMatch(await stream({}), /solomon_session/);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test("Solomon announces the end of a turn", async () => {
+  const ended: string[][] = [];
+  const server = createSidecar("secret", { ...runner(), endTurn(conversation, reason) { ended.push([conversation, reason]); } });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  try {
+    const address = server.address();
+    assert.ok(address && typeof address === "object");
+    const end = (token: string, body: object) => request(address.port, token, "/v1/conversations/end", body);
+    assert.equal((await end("wrong", { conversation: "chat", reason: "stopped" })).status, 401);
+    assert.equal((await end("secret", {})).status, 400);
+    assert.equal((await end("secret", { conversation: "chat", reason: "stopped" })).status, 200);
+    assert.deepEqual(ended, [["chat", "stopped"]]);
+  } finally {
+    server.close();
+    await once(server, "close");
+  }
+});

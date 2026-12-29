@@ -10,6 +10,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/cloak"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"strings"
 	"sync"
 	"time"
 )
@@ -56,19 +57,24 @@ func (a *chatAPI) beginRun(ctx context.Context, key, requestID string) (*chatRun
 	}
 	a.cancelRateLimitScheduleLocked(key)
 	run := newChatRun(a.daemonCtx)
-	logging.Diagnostic("chat run started", map[string]any{"run_id": fmt.Sprintf("%x", sha256.Sum256([]byte(key)))[:16]})
+	logging.Diagnostic("chat run started", map[string]any{"run_id": fmt.Sprintf("%x", sha256.Sum256([]byte(key)))[:16], "chat": runChat(key)})
 	a.active[key] = run
 	return run, true
 }
 
 func (a *chatAPI) finishRun(key string, run *chatRun) {
-	logging.Diagnostic("chat run finished", map[string]any{"run_id": fmt.Sprintf("%x", sha256.Sum256([]byte(key)))[:16], "duration_ms": time.Since(run.startedAt).Milliseconds(), "canceled": run.ctx.Err() != nil})
+	logging.Diagnostic("chat run finished", map[string]any{"run_id": fmt.Sprintf("%x", sha256.Sum256([]byte(key)))[:16], "chat": runChat(key), "duration_ms": time.Since(run.startedAt).Milliseconds(), "canceled": run.ctx.Err() != nil})
 	a.activeMu.Lock()
 	if a.active[key] == run {
 		delete(a.active, key)
 	}
 	run.finish()
 	a.activeMu.Unlock()
+}
+
+func runChat(key string) string {
+	_, chatID, _ := strings.Cut(key, "\x00")
+	return logging.ShortID(chatID)
 }
 
 func (a *chatAPI) runActive(key string) bool {
@@ -107,7 +113,7 @@ func (a *chatAPI) cancelRun(key, requestID string) bool {
 	if !ok {
 		return scheduled
 	}
-	logging.Diagnostic("chat run cancellation requested", map[string]any{"run_id": fmt.Sprintf("%x", sha256.Sum256([]byte(key)))[:16]})
+	logging.Diagnostic("chat run cancellation requested", map[string]any{"run_id": fmt.Sprintf("%x", sha256.Sum256([]byte(key)))[:16], "chat": runChat(key)})
 	return true
 }
 

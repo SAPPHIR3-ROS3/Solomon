@@ -165,6 +165,7 @@ func StreamAssistantTurn(ctx context.Context, client openai.Client, params opena
 		if corr := parseProxyCorrectionFromChunkRawJSON(ch.RawJSON()); corr != "" {
 			proxyToolCorrection = corr
 		}
+		reportSidecar(ch.RawJSON(), opts)
 		if ev := parseCursorToolEventFromChunkRawJSON(ch.RawJSON()); ev != "" && opts.OnDelta != nil {
 			opts.OnDelta("cursor_tool", ev)
 		}

@@ -49,8 +49,14 @@ test("an interrupted answer shows the reconnection and is replaced", async () =>
     await emit({ type: "assistant_start" });
     await emit({ type: "assistant_delta", channel: "content", delta: "Interrupted text" });
     await page.getByText("Interrupted text").waitFor();
-    await emit({ type: "assistant_retry", attempt: 2, max_attempts: 6, offline: false });
+    await emit({ type: "assistant_queued", position: 2, reasons: ["cpu", "memory"] });
+    await page.getByText("in queue 2").waitFor();
+    await page.getByText("CPU and memory above 80%").waitFor();
+    if (process.env.SOLOMON_TEST_SCREENSHOT) await page.screenshot({ path: process.env.SOLOMON_TEST_SCREENSHOT.replace(".png", "-queue.png") });
+    await emit({ type: "assistant_retry", attempt: 2, max_attempts: 6, offline: false, reason: "Claude sidecar is shutting down" });
     await page.getByText("reconnecting 2/6").waitFor();
+    await page.getByText("Claude sidecar is shutting down").waitFor();
+    assert.equal(await page.getByText("in queue").count(), 0);
     assert.equal(await page.getByText("Interrupted text").count(), 0);
     if (process.env.SOLOMON_TEST_SCREENSHOT) await page.screenshot({ path: process.env.SOLOMON_TEST_SCREENSHOT });
     await emit({ type: "assistant_retry", attempt: 6, max_attempts: 12, offline: true });

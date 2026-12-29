@@ -14,6 +14,7 @@ import (
 
 type apiHTTPTrace struct {
 	requestID string
+	chat      string
 	duration  time.Duration
 	start     time.Time
 	mu        sync.Mutex
@@ -22,7 +23,7 @@ type apiHTTPTrace struct {
 }
 
 func traceAPIAttempt(ctx context.Context) (context.Context, *apiHTTPTrace) {
-	trace := &apiHTTPTrace{start: time.Now(), requestID: logging.RequestID(ctx)}
+	trace := &apiHTTPTrace{start: time.Now(), requestID: logging.RequestID(ctx), chat: conversationFrom(ctx)}
 	hooks := &httptrace.ClientTrace{
 		GetConn:           func(string) { trace.record("get_connection", nil) },
 		DNSStart:          func(httptrace.DNSStartInfo) { trace.record("dns_start", nil) },
@@ -59,6 +60,9 @@ func (t *apiHTTPTrace) addFields(params map[string]any) {
 	params["attempt_duration_ms"] = t.duration.Milliseconds()
 	if t.requestID != "" {
 		params["request_id"] = t.requestID
+	}
+	if t.chat != "" {
+		params["chat"] = t.chat
 	}
 	if len(t.events) > 0 {
 		params["http_trace"] = strings.Join(t.events, " ")

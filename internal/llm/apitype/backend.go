@@ -43,6 +43,7 @@ type TurnRequest struct {
 	ForceDisableReasoning bool
 	ReasoningEffort       string
 	CacheKey              string
+	Ephemeral             bool
 }
 
 type SimpleCompletionRequest struct {
@@ -101,6 +102,13 @@ type StreamOpts struct {
 	ReasoningSink io.Writer
 	OnDelta       func(channel, text string)
 	OnRetry       func(attempt int, max int, err error, wait time.Duration)
+	OnQueue       func(QueueStatus)
+	OnSession     func(session string)
+}
+
+type QueueStatus struct {
+	Position int      `json:"position"`
+	Reasons  []string `json:"reasons"`
 }
 
 type CompletionBackend interface {

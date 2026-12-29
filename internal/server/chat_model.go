@@ -62,7 +62,7 @@ func chatModelErrorStatus(err error) int {
 }
 
 func logChatModel(chatID string, sess *chatstore.Session, cfg *config.Root) {
-	params := map[string]any{"chat_id": chatID, "provider": cfg.Current.Provider, "model": cfg.Current.Model, "source": "default"}
+	params := map[string]any{"chat_id": logging.ShortID(chatID), "provider": cfg.Current.Provider, "model": cfg.Current.Model, "source": "default"}
 	if sess.ModelProvider != "" {
 		params["source"] = "chat"
 	}
@@ -80,7 +80,7 @@ func setChatModel(projectID string, sess *chatstore.Session, choice chatModelReq
 		return err
 	}
 	logging.Diagnostic("chat model changed", map[string]any{
-		"chat_id": sess.ID, "provider": choice.Provider, "model": choice.Model,
+		"chat_id": logging.ShortID(sess.ID), "provider": choice.Provider, "model": choice.Model,
 		"previous_provider": sess.ModelProvider, "previous_model": sess.ModelID,
 	})
 	sess.ModelProvider, sess.ModelID = choice.Provider, choice.Model

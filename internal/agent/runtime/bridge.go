@@ -25,11 +25,21 @@ import (
 
 type turnHost struct{ *Runtime }
 
-func (r *Runtime) runAgentTurns(ctx context.Context) error {
+func (r *Runtime) runAgentTurns(ctx context.Context) (err error) {
 	agent := r.agentIdentity(ctx)
 	defer releaseFileLocks(agent)
 	defer r.stopOwnRuns(agent)
 	r.resumeProcessWatch()
+	if err := r.waitProviderReady(ctx); err != nil {
+		return err
+	}
+	backend, conversation := r.Backend, r.currentSessionID()
+	defer func() {
+		llm.EndTurn(ctx, err, conversation, backend, r.Backend)
+		if current := r.currentSessionID(); current != conversation {
+			llm.EndTurn(ctx, err, current, backend, r.Backend)
+		}
+	}()
 	return turnloop.Run(ctx, turnHost{r})
 }
 

@@ -94,6 +94,7 @@ export function applyLiveStreamEvent(chat: LiveChat, event: ChatStreamEvent, ima
     if (channel === "reasoning") {
       return updateLastAssistant(chat, (message) => ({
         ...message,
+        queue: undefined,
         retry: undefined,
         reasoning: `${message.reasoning ?? ""}${delta}`,
         reasoningStartedAt: message.reasoningStartedAt ?? (delta.trim() && !message.content.trim() ? timestamp : undefined),
@@ -101,6 +102,7 @@ export function applyLiveStreamEvent(chat: LiveChat, event: ChatStreamEvent, ima
     }
     return updateLastAssistant(chat, (message) => ({
       ...message,
+      queue: undefined,
       retry: undefined,
       ...(channel === "content" && delta.trim() ? finishReasoning(message, timestamp) : {}),
       content: `${message.content}${delta}`,
@@ -108,8 +110,14 @@ export function applyLiveStreamEvent(chat: LiveChat, event: ChatStreamEvent, ima
   }
 
   if (type === "assistant_retry") {
-    const retry = { attempt: numberValue(event.attempt, undefined) ?? 1, maxAttempts: numberValue(event.max_attempts, undefined) ?? 1, offline: event.offline === true };
-    return updateLastAssistant(chat, (message) => ({ ...message, content: "", reasoning: "", reasoningStartedAt: undefined, thoughtFor: undefined, retry }), streamTurn);
+    const retry = { attempt: numberValue(event.attempt, undefined) ?? 1, maxAttempts: numberValue(event.max_attempts, undefined) ?? 1, offline: event.offline === true, ...(stringValue(event.reason) ? { reason: stringValue(event.reason) } : {}) };
+    return updateLastAssistant(chat, (message) => ({ ...message, content: "", reasoning: "", reasoningStartedAt: undefined, thoughtFor: undefined, queue: undefined, retry }), streamTurn);
+  }
+
+  if (type === "assistant_queued") {
+    const position = numberValue(event.position, undefined) ?? 0;
+    const reasons = Array.isArray(event.reasons) ? event.reasons.filter((reason): reason is string => typeof reason === "string") : [];
+    return updateLastAssistant(chat, (message) => ({ ...message, retry: undefined, queue: position > 0 ? { position, reasons } : undefined }), streamTurn);
   }
 
   if (type === "assistant_end") {
@@ -117,6 +125,7 @@ export function applyLiveStreamEvent(chat: LiveChat, event: ChatStreamEvent, ima
     return updateLastAssistant(chat, (message) => ({
       ...message,
       ...finishReasoning(message, eventTimeMilliseconds(event)),
+      queue: undefined,
       retry: undefined,
       content: stringValue(event.content) || message.content,
       reasoning: stringValue(event.reasoning) || message.reasoning,

@@ -137,7 +137,10 @@ func (r *Runtime) streamOptsCI(turn int) llm.StreamOpts {
 	logRetry := opts.OnRetry
 	opts.OnRetry = func(attempt, max int, err error, wait time.Duration) {
 		logRetry(attempt, max, err, wait)
-		r.ciEmit(cievents.AssistantRetry(turnCopy, min(attempt+1, max), max, llm.WaitingForNetwork(err), wait, llm.RetryMessage(attempt, max, err, wait)))
+		r.ciEmit(cievents.AssistantRetry(turnCopy, min(attempt+1, max), max, llm.WaitingForNetwork(err), wait, llm.RetryMessage(attempt, max, err, wait), llm.RetryReason(err)))
+	}
+	opts.OnQueue = func(status llm.QueueStatus) {
+		r.ciEmit(cievents.AssistantQueued(turnCopy, status.Position, status.Reasons, llm.QueueMessage(status)))
 	}
 	return opts
 }

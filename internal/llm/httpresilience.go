@@ -169,13 +169,7 @@ func RetryMessage(attempt, max int, err error, wait time.Duration) string {
 	if WaitingForNetwork(err) {
 		return "No internet connection, continuing as soon as it returns..."
 	}
-	detail := "request failed"
-	if err != nil {
-		detail = err.Error()
-		if len(detail) > 120 {
-			detail = detail[:120] + "..."
-		}
-	}
+	detail := RetryReason(err)
 	next := attempt + 1
 	if next > max {
 		next = max

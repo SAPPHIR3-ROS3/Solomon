@@ -21,4 +21,5 @@ type AssistantToolCall = apitype.AssistantToolCall
 type UsageStats = apitype.UsageStats
 type AssistantTurnResult = apitype.AssistantTurnResult
 type StreamOpts = apitype.StreamOpts
+type QueueStatus = apitype.QueueStatus
 type CompletionBackend = apitype.CompletionBackend

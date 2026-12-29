@@ -44,11 +44,12 @@ func (r *Runtime) beginNestedRun(ctx context.Context, cfg NestedRunConfig) (Nest
 	return cfg, sess, id, nil
 }
 
-func (r *Runtime) runNestedWithConfig(ctx context.Context, cfg NestedRunConfig) (NestedRunResult, error) {
+func (r *Runtime) runNestedWithConfig(ctx context.Context, cfg NestedRunConfig) (result NestedRunResult, err error) {
 	cfg, sess, id, err := r.beginNestedRun(ctx, cfg)
 	if err != nil {
 		return NestedRunResult{}, err
 	}
+	defer func(turn context.Context) { r.endNestedTurn(turn, cfg, id, err) }(ctx)
 	if !cfg.RunInBackground {
 		runCtx, cancel := context.WithCancel(ctx)
 		defer cancel()

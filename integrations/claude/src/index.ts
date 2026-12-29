@@ -7,7 +7,10 @@ const port = Number(process.env.SOLOMON_CLAUDE_PORT || "0");
 const runner = new ClaudeRunner(process.env.SOLOMON_CLAUDE_EXECUTABLE || "");
 const server = createSidecar(token, runner);
 // Solomon holds stdin open; it closes when Solomon exits, so the sidecar and its CLI sessions go too.
-process.stdin.on("end", () => void runner.close().finally(() => process.exit(0)));
+const stop = () => void runner.close().finally(() => process.exit(0));
+process.stdin.on("end", stop);
+process.on("SIGTERM", stop);
+process.stdout.on("error", () => undefined);
 process.stdin.resume();
 server.listen(port, "127.0.0.1", () => {
   const address = server.address();

@@ -6,7 +6,7 @@ import (
 	"fmt"
 )
 
-const dataSchemaVersion = 16
+const dataSchemaVersion = 17
 
 const dataSchema = `
 CREATE TABLE IF NOT EXISTS project_registration (
@@ -123,6 +123,21 @@ CREATE TABLE IF NOT EXISTS agent_queue (
     operation TEXT NOT NULL,
     PRIMARY KEY (session_id, kind, position)
 ) STRICT;
+CREATE TABLE IF NOT EXISTS claude_session (
+    conversation TEXT PRIMARY KEY,
+    epoch_ns INTEGER NOT NULL,
+    content BLOB NOT NULL
+) STRICT;
+CREATE INDEX IF NOT EXISTS claude_session_epoch ON claude_session (epoch_ns);
+CREATE TRIGGER IF NOT EXISTS chat_session_claude AFTER DELETE ON chat_session BEGIN
+    DELETE FROM claude_session WHERE conversation = OLD.chat_id;
+END;
+CREATE TRIGGER IF NOT EXISTS chat_rename_claude AFTER UPDATE OF chat_id ON chat_session BEGIN
+    UPDATE OR REPLACE claude_session SET conversation = NEW.chat_id WHERE conversation = OLD.chat_id;
+END;
+CREATE TRIGGER IF NOT EXISTS agent_session_claude AFTER DELETE ON agent_session BEGIN
+    DELETE FROM claude_session WHERE conversation = OLD.agent_id;
+END;
 CREATE TABLE IF NOT EXISTS terminal_chat (
     terminal_id TEXT PRIMARY KEY,
     project_id TEXT NOT NULL,

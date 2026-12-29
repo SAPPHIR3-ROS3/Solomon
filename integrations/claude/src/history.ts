@@ -13,20 +13,19 @@ export type ChatMessage = {
   tool_call_id?: string;
 };
 
-export type Produced = {
-  content: string;
-  tools: ToolCall[];
+export type Mark = {
+  count: number;
+  digest: string;
+  calls: string[];
 };
 
 export type Block =
   | { type: "text"; text: string }
   | { type: "image"; source: { type: "base64"; media_type: string; data: string } };
 
-export type Action =
-  | { type: "start"; system: string; prompt: Block[] }
-  | { type: "user"; prompt: Block[] }
-  | { type: "tools"; results: Array<{ id: string; output: Block[] }> }
-  | { type: "reject"; reason: string };
+export type ToolResult = { id: string; output: Block[] };
+
+export type Step = { results: ToolResult[]; prompt: Block[] };
 
 const imageTypes = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 
@@ -83,53 +82,77 @@ function canonical(message: ChatMessage): string {
   });
 }
 
-function same(left: ChatMessage[], right: ChatMessage[]): boolean {
-  if (left.length !== right.length) return false;
-  return left.every((message, index) => canonical(message) === canonical(right[index]));
+function digest(messages: ChatMessage[]): string {
+  const hash = createHash("sha256");
+  for (const message of messages) hash.update(canonical(message) + "\n");
+  return hash.digest("hex");
+}
+
+function conversation(messages: ChatMessage[]): ChatMessage[] {
+  return messages.filter((message) => message.role !== "system");
+}
+
+export function markOf(messages: ChatMessage[], answer: { content: string; toolCalls: ToolCall[] }): Mark {
+  const accepted = conversation(messages).concat([{ role: "assistant", content: answer.content, tool_calls: answer.toolCalls }]);
+  return { count: accepted.length, digest: digest(accepted), calls: answer.toolCalls.map((call) => call.id) };
+}
+
+function following(mark: Mark, incoming: ChatMessage[]): ChatMessage[] {
+  const messages = conversation(incoming);
+  return messages.length > mark.count && digest(messages.slice(0, mark.count)) === mark.digest ? messages.slice(mark.count) : [];
 }
 
 function content(message: ChatMessage): Block[] {
   return blocks(message.content) || [];
 }
 
-const diverged: Action = { type: "reject", reason: "Claude sidecar history diverged from the live official session" };
+function join(messages: ChatMessage[]): Block[] {
+  if (!messages.length) return [];
+  return messages.map(content).reduce((prompt, part) => [...prompt, { type: "text", text: "\n\n" }, ...part]);
+}
 
 // Chat Completions cannot put images in tool messages, so Solomon sends the images tools read
 // as one user message right after the tool results. They are folded into the last tool result,
 // where Claude expects them, instead of becoming a separate user turn.
-function toolResults(produced: Produced, results: ChatMessage[]): Action {
-  const count = produced.tools.length;
-  const images = results.length === count + 1 ? results[count] : undefined;
-  if (results.length !== count && !(images && images.role === "user" && hasImages(content(images)))) return diverged;
-  if (!produced.tools.every((call, index) => results[index].role === "tool" && results[index].tool_call_id === call.id)) return diverged;
-  const outputs = produced.tools.map((call, index) => ({ id: call.id, output: content(results[index]) }));
-  if (images) outputs[count - 1].output = outputs[count - 1].output.concat(content(images));
-  return { type: "tools", results: outputs };
+function toolResults(calls: string[], next: ChatMessage[]): Step | null {
+  const answers = new Map(next.slice(0, calls.length).filter((message) => message.role === "tool").map((message) => [message.tool_call_id, message]));
+  if (!calls.every((id) => answers.has(id))) return null;
+  const results = calls.map((id) => ({ id, output: content(answers.get(id)!) }));
+  let rest = next.slice(calls.length);
+  if (!rest.every((message) => message.role === "user")) return null;
+  if (rest.length && hasImages(content(rest[0]))) {
+    results[results.length - 1].output = results[results.length - 1].output.concat(content(rest[0]));
+    rest = rest.slice(1);
+  }
+  return { results, prompt: join(rest) };
 }
 
-export function nextAction(accepted: ChatMessage[], produced: Produced | null, incoming: ChatMessage[]): Action {
+export function continuation(mark: Mark, incoming: ChatMessage[]): Step | null {
+  const next = following(mark, incoming);
+  if (!next.length) return null;
+  if (mark.calls.length) return toolResults(mark.calls, next);
+  return next.every((message) => message.role === "user") ? { results: [], prompt: join(next) } : null;
+}
+
+export function resumption(mark: Mark, incoming: ChatMessage[]): Block[] | null {
+  const next = following(mark, incoming);
+  if (!next.length) return null;
+  return next.every((message) => message.role === "user") ? join(next) : transcript(next, "The messages that followed your last answer are listed below as text.");
+}
+
+export function systemPrompt(messages: ChatMessage[]): string {
+  return messages.filter((message) => message.role === "system").map((message) => plainText(content(message))).join("\n");
+}
+
+export function replay(incoming: ChatMessage[]): Block[] {
+  const messages = conversation(incoming);
+  return messages.length === 1 && messages[0].role === "user" ? content(messages[0]) : transcript(messages, "The conversation so far is replayed below as text.");
+}
+
+export function assertSupported(incoming: ChatMessage[]) {
   if (incoming.some((message) => blocks(message.content) == null)) {
-    return { type: "reject", reason: "Claude sidecar only accepts text and base64 PNG, JPEG, GIF or WebP images; unsupported content is not imported" };
+    throw new Error("Claude sidecar only accepts text and base64 PNG, JPEG, GIF or WebP images; unsupported content is not imported");
   }
-  if (!produced) {
-    if (accepted.length === 0) {
-      const body = incoming.filter((message) => message.role !== "system");
-      const system = incoming.filter((message) => message.role === "system").map((message) => plainText(content(message))).join("\n");
-      if (body.length !== 1 || body[0].role !== "user") return { type: "start", system, prompt: transcript(body) };
-      return { type: "start", system, prompt: content(body[0]) };
-    }
-    if (incoming.length !== accepted.length + 1 || !same(incoming.slice(0, accepted.length), accepted) || incoming[incoming.length - 1].role !== "user") return diverged;
-    return { type: "user", prompt: content(incoming[incoming.length - 1]) };
-  }
-  const assistant: ChatMessage = { role: "assistant", content: produced.content, tool_calls: produced.tools };
-  if (produced.tools.length === 0) {
-    const expected = accepted.concat([assistant]);
-    if (incoming.length !== expected.length + 1 || !same(incoming.slice(0, expected.length), expected) || incoming[incoming.length - 1].role !== "user") return diverged;
-    return { type: "user", prompt: content(incoming[incoming.length - 1]) };
-  }
-  const head = incoming[accepted.length];
-  if (!head || canonical(head) !== canonical(assistant)) return diverged;
-  return toolResults(produced, incoming.slice(accepted.length + 1));
 }
 
 function append(out: Block[], block: Block) {
@@ -138,11 +161,11 @@ function append(out: Block[], block: Block) {
   else out.push(block);
 }
 
-// transcript replays a history no live session holds as one prompt, as the Cursor sidecar does
-// for every request, so a restarted, edited or re-modelled chat continues instead of failing.
+// transcript turns messages that no Claude session holds into one prompt, as the Cursor sidecar
+// does for every request, so an edited or branched chat continues instead of failing.
 // Images stay in place between the text of the turn that carried them.
-export function transcript(messages: ChatMessage[]): Block[] {
-  const out: Block[] = [{ type: "text", text: "The conversation so far is replayed below as text. Continue from its last message, calling tools only through the tools you are given." }];
+function transcript(messages: ChatMessage[], lead: string): Block[] {
+  const out: Block[] = [{ type: "text", text: lead + " Continue from the last message, calling tools only through the tools you are given." }];
   for (const message of messages) {
     const header = message.role === "tool" ? "[tool result " + (message.tool_call_id || "") + "]" : "[" + message.role + "]";
     append(out, { type: "text", text: "\n\n" + header });

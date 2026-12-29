@@ -103,6 +103,7 @@ func (r *Runtime) streamNestedAssistant(ctx context.Context, out io.Writer, syst
 		ForceDisableReasoning: forceDisableReasoning,
 		ReasoningEffort:       effort,
 		CacheKey:              strings.TrimSpace(cacheKey),
+		Ephemeral:             r.EphemeralSession,
 	}
 	fmt.Fprintf(out, "%s ", termcolor.WrapAssistant(label+":"))
 	var legacySW *tooling.LegacyStreamWriter
@@ -124,6 +125,12 @@ func (r *Runtime) streamNestedAssistant(ctx context.Context, out io.Writer, syst
 	r.noteUsage(turn.Usage, false)
 	fmt.Fprintln(out)
 	return turn, legacySW, nil
+}
+
+func (r *Runtime) endNestedTurn(ctx context.Context, cfg NestedRunConfig, conversation string, err error) {
+	if _, backend, _, targetErr := r.nestedLLMTarget(context.WithoutCancel(ctx), cfg); targetErr == nil {
+		llm.EndTurn(ctx, err, conversation, backend)
+	}
 }
 
 func (r *Runtime) summarizeNested(ctx context.Context, msgs []chatstore.Message) (string, error) {

@@ -321,3 +321,19 @@ test("a repeated request replaces the interrupted answer", () => {
   assert.equal(message.content, "HELLO WORLD");
   assert.equal(message.retry, undefined);
 });
+
+test("a queued request shows its position until the answer starts", () => {
+  let chat = { id: "chat", projectID: "project", messages: [], source: "daemon" };
+  const apply = event => { chat = applyLiveStreamEvent(chat, { ts: "2026-10-20T13:00:00Z", turn: 0, ...event }); };
+  apply({ type: "assistant_start" });
+  apply({ type: "assistant_retry", attempt: 2, max_attempts: 6, offline: false, reason: "sidecar stopped" });
+  assert.deepEqual(chat.messages[0].retry, { attempt: 2, maxAttempts: 6, offline: false, reason: "sidecar stopped" });
+  apply({ type: "assistant_queued", position: 2, reasons: ["cpu"] });
+  assert.deepEqual(chat.messages[0].queue, { position: 2, reasons: ["cpu"] });
+  assert.equal(chat.messages[0].retry, undefined);
+  apply({ type: "assistant_queued", position: 0, reasons: [] });
+  assert.equal(chat.messages[0].queue, undefined);
+  apply({ type: "assistant_queued", position: 1, reasons: ["memory"] });
+  apply({ type: "assistant_delta", channel: "content", delta: "Hi" });
+  assert.equal(chat.messages[0].queue, undefined);
+});

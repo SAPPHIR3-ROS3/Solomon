@@ -2,6 +2,7 @@ package editor
 
 import (
 	"encoding/json"
+	"fmt"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/acp"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
@@ -42,6 +43,10 @@ func (s *sink) Emit(e cievents.Event) {
 			kind = "agent_thought_chunk"
 		}
 		s.emit(acp.Update{"sessionUpdate": kind, "content": map[string]any{"type": "text", "text": e["delta"]}})
+	case cievents.TypeAssistantQueued:
+		if position, _ := e["position"].(int); position > 0 {
+			s.emit(acp.Update{"sessionUpdate": "agent_thought_chunk", "content": map[string]any{"type": "text", "text": fmt.Sprintf("%v\n\n", e["message"])}})
+		}
 	case cievents.TypeAssistantRetry:
 		if s.content {
 			s.emit(acp.Update{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": "\n\n*Connection interrupted, the answer starts again.*\n\n"}})

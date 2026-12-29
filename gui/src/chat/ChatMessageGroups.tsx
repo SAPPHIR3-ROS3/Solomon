@@ -6,7 +6,7 @@ import type { ChatMessage, ChatToolCall } from "./chatTypes";
 import type { CheckpointMetadata, IndexedChatMessage } from "./chatViewTypes";
 import { ChatAttachments, CheckpointLabel, CompactionCard, InterruptedGenerationMarker } from "./ChatMessageParts";
 import { assistantFooterMessage, groupChatTurns, isEmptyAssistantPlaceholder, parseChatBannerError, toolActivityCollapsed, toolCheckpoint } from "./chatMessageUtils";
-import { BriefThought, LiveThoughtSummary, MessageFooter, ReasoningBlock, RetryNotice, WorkedForCounter } from "./ChatMessageFooter";
+import { BriefThought, LiveThoughtSummary, MessageFooter, QueueNotice, ReasoningBlock, RetryNotice, WorkedForCounter } from "./ChatMessageFooter";
 import { isArchivedMessage } from "./archive";
 import { MarkdownContent } from "./MarkdownContent";
 import { chatPresentationKey } from "./chatPresentationKey";
@@ -217,6 +217,7 @@ const AssistantTurn = memo(function AssistantTurn({
       ))}
       {!isWorking ? entries.flatMap(({ message }) => message.fileChanges?.length ? [<FileChangesCard key={chatPresentationKey(message)} changes={message.fileChanges} />] : []) : null}
       <div className="chat-assistant-footer">
+        {isWorking && lastMessage?.queue ? <QueueNotice queue={lastMessage.queue} /> : null}
         {isWorking && lastMessage?.retry ? <RetryNotice retry={lastMessage.retry} /> : null}
         {liveReasoningStart !== undefined ? <LiveThoughtSummary startedAt={liveReasoningStart} /> : null}
         {(activeWorkedFor !== undefined || footerMessage.workedFor !== undefined) ? (

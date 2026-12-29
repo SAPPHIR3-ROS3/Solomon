@@ -51,6 +51,8 @@ Persist project-scoped chat transcripts in SQLite, resolve asset paths from proj
 
 The changes made to files by a chat are kept in the `chat_file_ledger` table (schema version 15), separate from the session metadata. Sidebar lists and active-agent polling therefore avoid loading file ledgers. The GUI uses a partial transcript view when possible. A partial session loaded without its ledger refuses to be saved; a full `ReadSession` includes it. Opening an older database moves the ledgers once; older schema-aware binaries refuse the upgraded database.
 
+`claude_session` (schema version 17) holds the compressed Claude session of each Claude Sub chat and subagent, so that Claude continues with its prompt cache and reasoning after its process closed. Triggers rename and delete the row with its chat or agent, and saving a session removes those older than 30 days. A missing row is not an error: the chat is replayed from its messages. Temporary chats never write one.
+
 ## Subagent persistence and lifecycle
 
 Every non-ephemeral nested run has a stable ID derived from its parent chat, tool call, and spawn time. Its `SubSession` is saved transactionally before the nested stream starts and updated as messages, tool results, usage metadata and status change. `agent_session`, `agent_message` and `agent_queue` hold metadata, messages, queued tasks and pending spawns. Project-origin records use scope `project/<project-id>`; scheduled-origin records use `scheduled`.

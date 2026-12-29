@@ -27,25 +27,16 @@ func RequestID(ctx context.Context) string {
 	return id
 }
 
+func ShortID(id string) string {
+	id = strings.TrimSpace(id)
+	return id[:min(len(id), 12)]
+}
+
 func Diagnostic(event string, params map[string]any) {
-	logMu.Lock()
-	ready := globalLogLevelInitialized
-	logMu.Unlock()
-	if !ready {
+	if !initialized() {
 		return
 	}
-	clean := make(map[string]any, len(params)+2)
-	clean["source_pid"] = os.Getpid()
-	for key, value := range params {
-		if text, ok := value.(string); ok {
-			text = strings.ReplaceAll(strings.ReplaceAll(text, "\n", "\\n"), "\r", "\\r")
-			if len(text) > 2048 {
-				text = text[:2048] + "..."
-			}
-			value = diagnosticSecret.ReplaceAllString(RedactReport(text), "${1}${2}<secret>")
-		}
-		clean[key] = value
-	}
+	clean := cleanParams(params)
 	level := INFO_LOG_LEVEL
 	for _, key := range []string{"error", "error_type", "error_name", "write_error", "panic_type"} {
 		if _, ok := clean[key]; ok {
@@ -64,9 +55,42 @@ func Diagnostic(event string, params map[string]any) {
 	if clean["outcome"] == "canceled" {
 		level = INFO_LOG_LEVEL
 	}
+	writeDiagnostic(level, event, clean)
+}
+
+// Report records a diagnostic whose severity its source already decided.
+func Report(level int, event string, params map[string]any) {
+	if initialized() {
+		writeDiagnostic(level, event, cleanParams(params))
+	}
+}
+
+func initialized() bool {
+	logMu.Lock()
+	defer logMu.Unlock()
+	return globalLogLevelInitialized
+}
+
+func writeDiagnostic(level int, event string, clean map[string]any) {
 	clean["severity"] = LevelLabel(level)
 	console := false
-	Log(level, event, LogOptions{Params: clean, WriteConsole: &console, Diagnostic: true, CallerSkip: 1})
+	Log(level, event, LogOptions{Params: clean, WriteConsole: &console, Diagnostic: true, CallerSkip: 2})
+}
+
+func cleanParams(params map[string]any) map[string]any {
+	clean := make(map[string]any, len(params)+2)
+	clean["source_pid"] = os.Getpid()
+	for key, value := range params {
+		if text, ok := value.(string); ok {
+			text = strings.ReplaceAll(strings.ReplaceAll(text, "\n", "\\n"), "\r", "\\r")
+			if len(text) > 2048 {
+				text = text[:2048] + "..."
+			}
+			value = diagnosticSecret.ReplaceAllString(RedactReport(text), "${1}${2}<secret>")
+		}
+		clean[key] = value
+	}
+	return clean
 }
 
 func ProcessFinished(ctx context.Context, cmd *exec.Cmd, operation string, started time.Time, err error) {

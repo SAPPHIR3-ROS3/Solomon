@@ -3,6 +3,7 @@ package llm
 import (
 	"context"
 	"io"
+	"strings"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/stream"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
@@ -16,6 +17,9 @@ type OpenAIBackend struct {
 	ReplayEncryptedReasoning bool
 	VideoInput               func(ctx context.Context, model string) (VideoInput, bool)
 	VideoKey                 string
+	Sessions                 SessionStore
+	EndTurn                  func(conversation, reason string)
+	temporary                temporarySessions
 }
 
 func (b *OpenAIBackend) Protocol() Protocol { return ProtocolOpenAI }
@@ -34,6 +38,9 @@ func (b *OpenAIBackend) buildParams(req TurnRequest, videos *VideoInput) openai.
 }
 
 func (b *OpenAIBackend) StreamTurn(ctx context.Context, req TurnRequest, contentOut io.Writer, opts StreamOpts) (AssistantTurnResult, error) {
+	if b.Sessions != nil && strings.TrimSpace(req.CacheKey) != "" {
+		return b.streamWithSession(ctx, req, contentOut, opts)
+	}
 	videos := b.videoInput(ctx, req)
 	result, err := StreamAssistantTurn(ctx, b.Client, b.buildParams(req, videos), contentOut, opts)
 	if videos == nil || !videos.sent || !videoRefused(err) {

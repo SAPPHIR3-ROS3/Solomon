@@ -37,6 +37,10 @@ Tokens are stored in the encrypted [vault](vault.md), or in `config.toml` where 
 
 Claude Sub runs through the official Claude Agent SDK. [`internal/integrations/claude/`](../../internal/integrations/claude/) starts a local Node.js sidecar ([`integrations/claude/`](../../integrations/claude/)) that exposes an OpenAI-compatible endpoint with a random token, and Solomon executes the tools. An installed `claude` CLI is preferred to the one bundled with the SDK.
 
+Each chat and subagent has its own Claude process, which closes after 60 seconds without activity; a running tool counts as activity. [`conversation.go`](../../internal/llm/conversation.go) sends the saved Claude session of the chat in `solomon_session` and stores the one that comes back in the `claude_session` table, or in memory for temporary chats. A closed process resumes from it.
+
+Solomon and the sidecar tell each other what happens. The sidecar sends its events and errors on stdout, and [`channel.go`](../../internal/integrations/claude/channel.go) writes them to the daemon's log. At the end of every turn, also of subagents, `llm.EndTurn` tells the sidecar whether it finished, stopped or failed. Each request goes to the running sidecar, and starts another one if it exited.
+
 Anthropic API keys use the official Go SDK (`github.com/anthropics/anthropic-sdk-go`, pinned in `go.mod`) for messages, SSE decoding and model discovery. [`internal/auth/anthropic/claude/client.go`](../../internal/auth/anthropic/claude/client.go) configures explicit credentials, API bases and HTTP error conversion. SDK environment credential defaults and SDK retries are disabled; Solomon supplies the credentials, sent as `x-api-key`, and owns retries.
 
 The official CLI owns the Claude Sub login. `/connect` reuses an existing subscription login (`claude auth status`) or starts `claude auth login --claudeai`. Solomon removes Anthropic API credentials from the environment of the CLI and the sidecar, so they always use the subscription. Solomon never refreshes the CLI's tokens; it only reads the current one for the usage bars. The older browser login in `internal/auth/anthropic/claude/login.go` is called only by tests.
@@ -47,7 +51,7 @@ ChatGPT Sub tokens are resolved before each inference/catalog request, including
 
 With an API key, thinking and redacted-thinking blocks are stored as opaque provider JSON in `Message.AnthropicThinking`, separately from display text. Signatures and original thinking text survive persistence and are replayed before tool calls. Stream errors, malformed events and missing `message_stop` abort the turn; legacy XML early-stop remains intentional. Cache usage from `message_start` is retained when later deltas omit those fields.
 
-Tests: [`test/claude_sidecar_test.go`](../../test/claude_sidecar_test.go). The sidecar's behavior and limits are described in [Claude sidecar](../../integrations/claude/README.md).
+Tests: [`test/claude_sidecar_test.go`](../../test/claude_sidecar_test.go), [`test/claude_session_test.go`](../../test/claude_session_test.go), [`test/claude_channel_test.go`](../../test/claude_channel_test.go). The sidecar's behavior and limits are described in [Claude sidecar](../../integrations/claude/README.md).
 
 ## Cursor Sub direct Agent connection
 
@@ -96,7 +100,9 @@ Runtime wraps every `CompletionBackend` from `NewCompletionBackend` in `Resilien
 ## API resilience
 
 - **Retry:** Configurable attempts (default 6) for HTTP 408, 409, 425, 429 and 5xx (except 501 and 505) and for transient network errors. The full stream turn is retried. Without a configured `max_retries`, timeouts, silent streams, empty answers and local servers that refuse the connection stop after 3 attempts.
-- **Partial answers:** Each retry calls `StreamOpts.OnRetry`: the REPL prints a line, machine mode emits `assistant_retry`, and the GUI discards the partial text and shows "reconnecting 2/6". Writers with a `RestartStream` method forget the interrupted attempt. Cursor Sub runs can have side effects, so they are retried only if nothing was delivered yet (`KeepOutput`).
+- **Partial answers:** Each retry calls `StreamOpts.OnRetry`: the REPL prints a line, machine mode emits `assistant_retry`, and the GUI discards the partial text and shows "reconnecting 2/6" with the reason. Writers with a `RestartStream` method forget the interrupted attempt. Cursor Sub runs can have side effects, so they are retried only if nothing was delivered yet (`KeepOutput`).
+- **Queue:** When the CPU or memory is at 80% or more, the Claude sidecar queues every request, tool results included ([Claude sidecar](../../integrations/claude/README.md#limit-and-queue)). `StreamOpts.OnQueue` reports the position: the REPL prints it, machine mode emits `assistant_queued`, and the GUI shows "in queue 2".
+- **Logs:** Retry and failure entries carry `chat`, the first 12 characters of the chat ID; chat run entries and the messages of the Claude sidecar use the same value.
 - **Broken answers:** With the OpenAI protocol, an answer is complete only with a finish reason, usage or `[DONE]`. A connection closed earlier, a malformed chunk, an HTML page or an empty body with status 200, an error event and an empty completion are retried; error events that name a permanent cause are not.
 - **Silence:** `stream_idle_timeout_sec` ends a response that sends no data (`networkhttp.IdleTransport`). The default is 5 minutes, or 30 for local hosts, which can read a long prompt in silence. Cursor Sub applies the same limit to its events and checks silent HTTP/2 connections with pings.
 - **Slow first byte:** After a response-header timeout the next attempt gets twice the time, up to two minutes.

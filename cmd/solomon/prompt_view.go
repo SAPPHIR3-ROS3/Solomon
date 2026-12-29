@@ -47,6 +47,11 @@ func (v *promptView) event(event cievents.Event) {
 		if v.text != nil {
 			_, _ = io.WriteString(v.text, text)
 		}
+	case cievents.TypeAssistantQueued:
+		if position, _ := event["position"].(int); position > 0 {
+			message, _ := event["message"].(string)
+			fmt.Fprintf(v.out, "\n%s\n", termcolor.WrapThinking(message))
+		}
 	case cievents.TypeAssistantRetry:
 		message, _ := event["message"].(string)
 		fmt.Fprintf(v.out, "\n%s\n", termcolor.WrapRed(message))

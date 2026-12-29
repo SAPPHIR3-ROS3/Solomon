@@ -5,18 +5,20 @@ import { ClaudeRateLimitError } from "./rateLimit.ts";
 
 import type { Usage } from "./usage.ts";
 import { failureStatus } from "./failure.ts";
+import type { QueueStatus } from "./gate.ts";
 
 export type ToolDefinition = { type?: string; function?: { name?: string; description?: string; parameters?: unknown } };
-export type Completion = { content: string; toolCalls: Array<{ id: string; name: string; arguments: string }>; finishReason: string; usage?: Usage };
+export type Completion = { content: string; toolCalls: Array<{ id: string; name: string; arguments: string }>; finishReason: string; usage?: Usage; session?: string };
 export type PlanUsage = { subscription_type: string | null; rate_limits_available: boolean; rate_limits: Record<string, unknown> | null };
 export type Runner = {
   models(): Promise<string[]>;
   modelCatalog?(): Promise<Array<{ id: string; supported_reasoning_levels?: string[] }>>;
   planUsage?(): Promise<PlanUsage>;
-  complete(input: { model: string; messages: ChatMessage[]; tools: ToolDefinition[]; reasoningEffort?: string; maxOutputTokens?: number }, onDelta: (text: string) => void, signal: AbortSignal): Promise<Completion>;
+  complete(input: { conversation?: string; session?: string; model: string; messages: ChatMessage[]; tools: ToolDefinition[]; reasoningEffort?: string; maxOutputTokens?: number }, onDelta: (text: string) => void, signal: AbortSignal, onQueue?: (status: QueueStatus) => void): Promise<Completion>;
+  endTurn?(conversation: string, reason: string): void;
 };
 
-type CompletionRequest = { reasoning_effort?: string; model?: string; messages?: ChatMessage[]; tools?: ToolDefinition[]; stream?: boolean; stream_options?: { include_usage?: boolean }; max_completion_tokens?: number };
+type CompletionRequest = { prompt_cache_key?: string; solomon_session?: string; reasoning_effort?: string; model?: string; messages?: ChatMessage[]; tools?: ToolDefinition[]; stream?: boolean; stream_options?: { include_usage?: boolean }; max_completion_tokens?: number };
 
 function authorized(header: string | undefined, token: string): boolean {
   const value = Buffer.from(header || "");
@@ -30,8 +32,8 @@ function send(res: ServerResponse, status: number, body: unknown) {
   res.end(payload);
 }
 
-function writeDelta(res: ServerResponse, model: string, delta: unknown, finish: string | null) {
-  res.write("data: " + JSON.stringify({ id: "chatcmpl-claude", object: "chat.completion.chunk", created: Math.floor(Date.now() / 1000), model, choices: [{ index: 0, delta, finish_reason: finish }] }) + "\n\n");
+function writeDelta(res: ServerResponse, model: string, delta: unknown, finish: string | null, extra: Record<string, unknown> = {}) {
+  res.write("data: " + JSON.stringify({ id: "chatcmpl-claude", object: "chat.completion.chunk", created: Math.floor(Date.now() / 1000), model, choices: [{ index: 0, delta, finish_reason: finish }], ...extra }) + "\n\n");
 }
 
 async function readBody(req: IncomingMessage): Promise<string> {
@@ -52,8 +54,8 @@ export type SidecarOptions = { keepaliveMs?: number };
 // streaming requests open early and send empty chunks to stay within client header and idle timeouts.
 const defaultKeepaliveMs = 10_000;
 
-// Requests run concurrently: the runner gives each conversation its own session, so a title or
-// subagent request never waits behind, or replaces, a chat that is mid tool call.
+// Requests run concurrently: each chat has its own Claude process, so a title or a subagent
+// never disturbs a chat that is waiting for Solomon's tool results.
 export function createSidecar(token: string, runner: Runner, opts: SidecarOptions = {}) {
   const keepaliveMs = opts.keepaliveMs ?? defaultKeepaliveMs;
   return createServer((req, res) => {
@@ -72,6 +74,12 @@ async function handle(req: IncomingMessage, res: ServerResponse, token: string, 
       return send(res, 200, { object: "list", data: runner.modelCatalog ? await runner.modelCatalog() : ids.map((id) => ({ id, object: "model" })) });
     }
     if (req.method === "GET" && url.pathname === "/v1/usage" && runner.planUsage) return send(res, 200, await runner.planUsage());
+    if (req.method === "POST" && url.pathname === "/v1/conversations/end" && runner.endTurn) {
+      const { conversation, reason } = JSON.parse(await readBody(req)) as { conversation?: string; reason?: string };
+      if (!conversation) return send(res, 400, { error: { message: "missing conversation" } });
+      runner.endTurn(conversation, reason || "finished");
+      return send(res, 200, { ok: true });
+    }
     if (req.method !== "POST" || (url.pathname !== "/v1/chat/completions" && url.pathname !== "/chat/completions")) return send(res, 404, { error: { message: "not found" } });
     const request = JSON.parse(await readBody(req)) as CompletionRequest;
     const controller = new AbortController();
@@ -96,13 +104,18 @@ async function handle(req: IncomingMessage, res: ServerResponse, token: string, 
       };
       keepalive = setTimeout(tick, keepaliveMs);
     }
-    const completion = await runner.complete({ model: request.model || "", reasoningEffort: request.reasoning_effort, maxOutputTokens, messages: normalizeMessages(request.messages || []), tools: request.tools || [] }, (text) => {
+    const completion = await runner.complete({ conversation: request.prompt_cache_key, session: request.solomon_session, model: request.model || "", reasoningEffort: request.reasoning_effort, maxOutputTokens, messages: normalizeMessages(request.messages || []), tools: request.tools || [] }, (text) => {
       if (controller.signal.aborted || !request.stream || !text) return;
       open();
       writeDelta(res, request.model || "claude", { content: text }, null);
-    }, controller.signal);
+    }, controller.signal, (status) => {
+      if (controller.signal.aborted || !request.stream) return;
+      open();
+      writeDelta(res, request.model || "claude", {}, null, { solomon_queue: status });
+    });
     clearTimeout(keepalive);
     if (controller.signal.aborted) return;
+    const session = completion.session === undefined ? {} : { solomon_session: completion.session };
     const message = { role: "assistant", content: completion.content, tool_calls: completion.toolCalls.map((call) => ({ id: call.id, type: "function", function: { name: call.name, arguments: call.arguments } })) };
     const usage = completion.usage && {
       prompt_tokens: completion.usage.promptTokens,
@@ -111,10 +124,10 @@ async function handle(req: IncomingMessage, res: ServerResponse, token: string, 
       prompt_tokens_details: { cached_tokens: completion.usage.cachedTokens, cache_write_tokens: completion.usage.cacheWriteTokens },
       reference_cost_usd: completion.usage.referenceCostUSD,
     };
-    if (!request.stream) return send(res, 200, { id: "chatcmpl-claude", object: "chat.completion", model: request.model || "claude", choices: [{ index: 0, message, finish_reason: completion.finishReason }], usage });
+    if (!request.stream) return send(res, 200, { id: "chatcmpl-claude", object: "chat.completion", model: request.model || "claude", choices: [{ index: 0, message, finish_reason: completion.finishReason }], usage, ...session });
     if (!streamed) res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
     if (completion.toolCalls.length) writeDelta(res, request.model || "claude", { tool_calls: completion.toolCalls.map((call, index) => ({ index, id: call.id, type: "function", function: { name: call.name, arguments: call.arguments } })) }, null);
-    writeDelta(res, request.model || "claude", {}, completion.finishReason);
+    writeDelta(res, request.model || "claude", {}, completion.finishReason, session);
     if (request.stream_options?.include_usage && usage) {
       res.write("data: " + JSON.stringify({ id: "chatcmpl-claude", object: "chat.completion.chunk", created: Math.floor(Date.now() / 1000), model: request.model || "claude", choices: [], usage }) + "\n\n");
     }

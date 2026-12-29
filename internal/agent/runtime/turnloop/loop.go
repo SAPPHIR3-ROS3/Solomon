@@ -170,6 +170,7 @@ func Run(ctx context.Context, h Host) error {
 			ParallelToolCalls:     true,
 			ForceDisableReasoning: false,
 			CacheKey:              cacheKey,
+			Ephemeral:             h.EphemeralSession(),
 		}
 		if h.Config().ReasoningEffortIsNone() {
 			turnReq.ForceDisableReasoning = true

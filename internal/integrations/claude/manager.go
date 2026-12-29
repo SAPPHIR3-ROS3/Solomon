@@ -1,7 +1,6 @@
 package claude
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"crypto/rand"
@@ -37,6 +36,7 @@ type sidecar struct {
 	base  string
 	token string
 	cwd   string
+	done  chan struct{}
 }
 
 type readyLine struct {
@@ -134,7 +134,7 @@ func startLocked(ctx context.Context, cwd string) (baseURL, token string, err er
 	}
 	readyCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	base, err := readReady(readyCtx, stdout)
+	base, relayed, err := readReady(readyCtx, stdout)
 	if err != nil {
 		_ = killProcess(cmd)
 		_ = cmd.Wait()
@@ -151,20 +151,23 @@ func startLocked(ctx context.Context, cwd string) (baseURL, token string, err er
 		}
 		return "", "", err
 	}
-	running = &sidecar{cmd: cmd, stdin: stdin, base: base, token: token, cwd: cwd}
-	go func(cmd *exec.Cmd) {
-		started := time.Now()
+	started := time.Now()
+	current := &sidecar{cmd: cmd, stdin: stdin, base: base, token: token, cwd: cwd, done: make(chan struct{})}
+	running = current
+	go func() {
+		<-relayed
 		err := cmd.Wait()
 		if logFile != nil {
 			_ = logFile.Close()
 		}
 		logging.ProcessFinished(context.Background(), cmd, "claude.sidecar.wait", started, err)
+		close(current.done)
 		mu.Lock()
-		if running != nil && running.cmd == cmd {
+		if running == current {
 			running = nil
 		}
 		mu.Unlock()
-	}(cmd)
+	}()
 	return base, token, nil
 }
 
@@ -273,34 +276,8 @@ func stopLocked() {
 	if running == nil {
 		return
 	}
-	_ = killProcess(running.cmd)
+	running.stop()
 	running = nil
-}
-
-func readReady(ctx context.Context, r io.Reader) (string, error) {
-	ch := make(chan string, 1)
-	errCh := make(chan error, 1)
-	go func() {
-		line, err := bufio.NewReader(r).ReadString('\n')
-		if err != nil {
-			errCh <- err
-			return
-		}
-		var ready readyLine
-		if err := json.Unmarshal([]byte(strings.TrimSpace(line)), &ready); err != nil || ready.BaseURL == "" {
-			errCh <- fmt.Errorf("Claude sidecar ready line: %s", strings.TrimSpace(line))
-			return
-		}
-		ch <- ready.BaseURL
-	}()
-	select {
-	case <-ctx.Done():
-		return "", fmt.Errorf("Claude sidecar did not become ready: %w", ctx.Err())
-	case err := <-errCh:
-		return "", fmt.Errorf("Claude sidecar did not become ready: %w", err)
-	case base := <-ch:
-		return base, nil
-	}
 }
 
 func health(ctx context.Context, base, token string) error {

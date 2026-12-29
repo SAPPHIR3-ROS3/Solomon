@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { ChatMessage, ChatRetry, ChatStats } from "./chatTypes";
+import type { ChatMessage, ChatQueue, ChatRetry, ChatStats } from "./chatTypes";
 import { CheckIcon, CloseIcon, CopyIcon, InfoIcon } from "./ChatIcons";
 import { copyText } from "./chatClipboard";
 
@@ -188,7 +188,13 @@ export function LiveThoughtSummary({ startedAt }: { startedAt?: number }) {
 }
 
 export function RetryNotice({ retry }: { retry: ChatRetry }) {
-  return <div className="chat-retry" role="status">{retry.offline ? "no internet, waiting" : `reconnecting ${retry.attempt}/${retry.maxAttempts}`}</div>;
+  if (retry.offline) return <div className="chat-retry" role="status">no internet, waiting</div>;
+  return <div className="chat-retry" role="status">{`reconnecting ${retry.attempt}/${retry.maxAttempts}${retry.reason ? ` · ${retry.reason}` : ""}`}</div>;
+}
+
+export function QueueNotice({ queue }: { queue: ChatQueue }) {
+  const busy = [["cpu", "CPU"], ["memory", "memory"]].flatMap(([key, label]) => queue.reasons.includes(key) ? [label] : []);
+  return <div className="chat-retry" role="status">{`in queue ${queue.position}${busy.length ? ` · ${busy.join(" and ")} above 80%` : ""}`}</div>;
 }
 
 export function BriefThought() {

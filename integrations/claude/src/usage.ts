@@ -8,62 +8,36 @@ export type Usage = {
 
 type Counters = { input: number; output: number; read: number; write: number };
 
-function counters(raw: any): Counters | undefined {
-  if (!raw || !Number.isSafeInteger(raw.input_tokens) || !Number.isSafeInteger(raw.output_tokens)) return;
-  return { input: raw.input_tokens, output: raw.output_tokens, read: raw.cache_read_input_tokens ?? 0, write: raw.cache_creation_input_tokens ?? 0 };
+function counters(raw: any): Counters {
+  const count = (value: unknown) => Number.isSafeInteger(value) ? value as number : 0;
+  return { input: count(raw?.input_tokens), output: count(raw?.output_tokens), read: count(raw?.cache_read_input_tokens), write: count(raw?.cache_creation_input_tokens) };
 }
 
-export class TurnUsage {
-  private messages = new Map<string, Counters>();
-  private previousCost = 0;
-  private sessionID?: string;
-  private sent: Counters = { input: 0, output: 0, read: 0, write: 0 };
+export class RequestUsage {
+  private done: Counters[] = [];
+  private raw: Record<string, unknown> | undefined;
 
-  assistant(id: unknown, raw: unknown) {
-    const usage = counters(raw);
-    if (typeof id === "string" && usage) this.messages.set(id, usage);
+  update(usage: Record<string, unknown> | undefined) {
+    const known = Object.entries(usage ?? {}).filter(([, value]) => value != null);
+    if (known.length) this.raw = { ...this.raw, ...Object.fromEntries(known) };
   }
 
-  take(result?: { usage?: unknown; total_cost_usd?: unknown; session_id?: string }): Usage | undefined {
-    const total = result ? counters(result.usage) : (this.messages.size ? this.sumMessages() : undefined);
-    if (result?.session_id && result.session_id !== this.sessionID) {
-      this.previousCost = 0;
-      this.sessionID = result.session_id;
-    }
-    const cost = result?.total_cost_usd;
-    let referenceCostUSD: number | undefined;
-    if (typeof cost === "number" && Number.isFinite(cost) && cost >= this.previousCost) {
-      referenceCostUSD = cost - this.previousCost;
-      this.previousCost = cost;
-    }
-    let usage: Usage | undefined;
-    if (total) {
-      const read = Math.max(0, total.read - this.sent.read);
-      const write = Math.max(0, total.write - this.sent.write);
-      usage = {
-        promptTokens: Math.max(0, total.input - this.sent.input) + read + write,
-        completionTokens: result ? total.output : undefined,
-        cachedTokens: read,
-        cacheWriteTokens: write,
-        referenceCostUSD,
-      };
-      this.sent = total;
-    }
-    if (result) {
-      this.messages.clear();
-      this.sent = { input: 0, output: 0, read: 0, write: 0 };
-    }
-    return usage;
+  finishMessage() {
+    if (this.raw) this.done.push(counters(this.raw));
+    this.raw = undefined;
   }
 
-  private sumMessages(): Counters {
-    const total = { input: 0, output: 0, read: 0, write: 0 };
-    for (const usage of this.messages.values()) {
-      total.input += usage.input;
-      total.output += usage.output;
-      total.read += usage.read;
-      total.write += usage.write;
-    }
-    return total;
+  total(result?: { usage?: unknown }): Usage | undefined {
+    if (!this.done.length && result?.usage) this.done.push(counters(result.usage));
+    if (!this.done.length) return;
+    const sum = (key: keyof Counters) => this.done.reduce((total, message) => total + message[key], 0);
+    const read = sum("read");
+    const write = sum("write");
+    return { promptTokens: sum("input") + read + write, completionTokens: sum("output"), cachedTokens: read, cacheWriteTokens: write };
   }
+}
+
+export function totalCost(result: { total_cost_usd?: unknown }): number | undefined {
+  const cost = result.total_cost_usd;
+  return typeof cost === "number" && Number.isFinite(cost) ? cost : undefined;
 }

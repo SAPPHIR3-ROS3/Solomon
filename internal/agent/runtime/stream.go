@@ -51,4 +51,10 @@ func (r *Runtime) bindAPIRetryTo(opts *llm.StreamOpts, out io.Writer) {
 			"wait_ms": wait.Milliseconds(),
 		}})
 	}
+	opts.OnQueue = func(status llm.QueueStatus) {
+		if status.Position > 0 && out != nil && out != io.Discard && !r.machineMode() {
+			fmt.Fprintf(out, "\n%s\n", termcolor.WrapThinking(llm.QueueMessage(status)))
+			flushWriter(out)
+		}
+	}
 }

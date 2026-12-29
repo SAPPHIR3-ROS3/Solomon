@@ -148,7 +148,7 @@ Skill installation commands are intentionally restricted: Solomon accepts only i
 
 ### Machine-readable output (`--json`, `--jsonl`)
 
-For pipelines and CI, pass **`--jsonl`** (one JSON object per line, streamed as the run progresses) or **`--json`** (a single JSON report on stdout when the run finishes). The two flags are mutually exclusive. An `assistant_retry` event means that the answer of that `turn` starts again: discard the `assistant_delta` text received for it.
+For pipelines and CI, pass **`--jsonl`** (one JSON object per line, streamed as the run progresses) or **`--json`** (a single JSON report on stdout when the run finishes). The two flags are mutually exclusive. An `assistant_retry` event means that the answer of that `turn` starts again: discard the `assistant_delta` text received for it. An `assistant_queued` event means that the request waits because the CPU or memory is at 80% or more; position 0 means that it was admitted.
 
 Other flags (any order **before** the prompt; the prompt must be the trailing positional text):
 

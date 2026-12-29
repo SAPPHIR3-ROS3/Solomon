@@ -191,7 +191,7 @@ func (b *ResilientBackend) ctxWithReadTimeout(ctx context.Context) (context.Cont
 
 func (b *ResilientBackend) StreamTurn(ctx context.Context, req TurnRequest, contentOut io.Writer, opts StreamOpts) (AssistantTurnResult, error) {
 	var result AssistantTurnResult
-	err := b.runWithRetry(ctx, opts, func(attemptCtx context.Context) error {
+	err := b.runWithRetry(withConversation(ctx, req.CacheKey), opts, func(attemptCtx context.Context) error {
 		startAttempt(contentOut)
 		var reasoningStarted, reasoningEnded time.Time
 		delivered := false

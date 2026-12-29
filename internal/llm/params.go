@@ -3,6 +3,7 @@ package llm
 import (
 	"encoding/base64"
 	"fmt"
+	"maps"
 	"os"
 	"strings"
 
@@ -171,17 +172,13 @@ func ApplyPromptCache(p *openai.ChatCompletionNewParams, key string) {
 	if p == nil || key == "" {
 		return
 	}
-	extras := p.ExtraFields()
-	if extras == nil {
-		extras = map[string]any{}
-	} else {
-		copied := make(map[string]any, len(extras)+1)
-		for k, v := range extras {
-			copied[k] = v
-		}
-		extras = copied
-	}
-	extras["prompt_cache_key"] = key
+	setExtraField(p, "prompt_cache_key", key)
+}
+
+func setExtraField(p *openai.ChatCompletionNewParams, name string, value any) {
+	extras := make(map[string]any, len(p.ExtraFields())+1)
+	maps.Copy(extras, p.ExtraFields())
+	extras[name] = value
 	p.SetExtraFields(extras)
 }
 
