@@ -102,7 +102,6 @@ export function SidePanel({
   const [projectRemovalError, setProjectRemovalError] = useState("");
   const [projectRemovalInfo, setProjectRemovalInfo] = useState<ProjectRemovalInfo | null>(null);
   const [isRemovingProject, setIsRemovingProject] = useState(false);
-  const [isTemporaryWorkspaceOpen, setIsTemporaryWorkspaceOpen] = useState(true);
   const openProjectIds = useMemo(() => new Set(projects.filter((project) => !(chatFolderOverrides.get(project.id) ?? project.chatsCollapsed)).map((project) => project.id)), [projects]);
   const { projectsListRef, projectScrollThumb, projectScrollShadowOpacity, projectBottomScrollShadowOpacity, startProjectScrollThumbDrag } = useProjectScroll({ bottomInset, listLayout: `${version}:${[...visibleChatCounts.values()]}`, openProjectIds, projects, temporaryWorkspace });
   const [userName, setUserName] = useState(() => getCachedUserName() ?? "");
@@ -161,10 +160,6 @@ export function SidePanel({
       window.removeEventListener(PROJECTS_CHANGED_EVENT, loadProjects);
     };
   }, []);
-
-  useEffect(() => {
-    if (temporaryWorkspace) setIsTemporaryWorkspaceOpen(true);
-  }, [temporaryWorkspace?.id]);
 
   useEffect(() => {
     if (preferredVersion && preferredVersion !== version) void completion.reload().catch(() => undefined);
@@ -304,24 +299,20 @@ export function SidePanel({
           <section className="side-panel-project side-panel-temporary-project">
             <div className="side-panel-project-head">
               <button
-                aria-expanded={isTemporaryWorkspaceOpen}
                 className="side-panel-project-trigger"
-                onClick={() => {
-                  setIsTemporaryWorkspaceOpen((isOpen) => !isOpen);
-                  onOpenTemporaryWorkspace();
-                }}
+                onClick={onOpenTemporaryWorkspace}
                 title={temporaryWorkspace.displayPath}
                 type="button"
               >
-                <FolderIcon isOpen={isTemporaryWorkspaceOpen} />
+                <FolderIcon isOpen={false} />
                 <span>{temporaryWorkspace.name}</span>
               </button>
             </div>
           </section>
         ) : null}
         {projects.map((project) => {
-          const isProjectOpen = openProjectIds.has(project.id);
           const projectChats = chats.active.get(project.id) ?? [];
+          const isProjectOpen = projectChats.length > 0 && openProjectIds.has(project.id);
           const visibleChats = visibleProjectChats({ ...pinDrag.ordered(project), chats: projectChats }, isInbox ? undefined : visibleChatCounts.get(project.id) ?? LIST_CHAT_LIMIT);
           const hasMoreChats = projectChats.length > visibleChats.length;
           const markers = awaitingInputMarkers({ awaitingInput, focusedChatID, hasMoreChats, isProjectOpen, projectID: project.id, visibleChatIDs: visibleChats.map((chat) => chat.id) });
@@ -334,6 +325,7 @@ export function SidePanel({
                   aria-expanded={isProjectOpen}
                   className="side-panel-project-trigger"
                   onClick={() => {
+                    if (projectChats.length === 0) return;
                     chatFolderOverrides.set(project.id, isProjectOpen);
                     setProjects((items) => items.map((item) => item.id === project.id ? { ...item, chatsCollapsed: isProjectOpen } : item));
                     void saveFolderState(project.id, "chats", { expanded: [], rootCollapsed: isProjectOpen }).catch(() => undefined);
