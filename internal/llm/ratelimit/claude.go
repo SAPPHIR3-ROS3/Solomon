@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	_ "time/tzdata"
 )
 
 var claudeResetClock = regexp.MustCompile(`(?i)^you['’]ve hit your (?:(?:\d+-hour|weekly)(?: [\w-]+)? )?limit\s*·\s*resets\s+(\d{1,2}(?::\d{2})?)\s*(am|pm)\s*\(([a-z0-9_+/-]+)\)$`)
