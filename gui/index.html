@@ -2,7 +2,17 @@
 <html lang="en" spellcheck="false">
   <head>
     <meta charset="UTF-8" />
-    <meta http-equiv="Content-Security-Policy" content="frame-src 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="frame-src 'self'" />
+    <script>
+      (() => {
+        // A policy cannot name an IPv6 address: there 'self' is the narrowest rule.
+        if (location.host.startsWith("[")) return;
+        const policy = document.createElement("meta");
+        policy.httpEquiv = "Content-Security-Policy";
+        policy.content = `frame-src ${location.protocol}//${location.host}/__solomon/widget-frame`;
+        document.head.append(policy);
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />

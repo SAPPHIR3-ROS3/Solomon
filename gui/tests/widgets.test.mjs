@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
 import { createServer } from "./support/vite.mjs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
@@ -58,6 +60,18 @@ test("widget pages are wrapped with the policy, theme and bridge before their ow
   assert.match(html, /:root,:root body\{scrollbar-width:none!important\}/);
   assert.ok(html.indexOf("Content-Security-Policy") < html.indexOf("solomonWidget"));
   assert.ok(html.indexOf("solomonWidget") < html.indexOf("<title>Mine"));
+});
+
+test("the interface limits frames to the widget frame where the policy can name the address", () => {
+  const script = readFileSync(new URL("../index.html", import.meta.url), "utf8").match(/<script>([^<]*frame-src [^<]*)<\/script>/)[1];
+  const policies = (protocol, host) => {
+    const added = [];
+    runInNewContext(script, { location: { protocol, host }, document: { createElement: () => ({}), head: { append: node => added.push(node.content) } } });
+    return added;
+  };
+  assert.deepEqual(policies("http:", "127.0.0.1:64000"), ["frame-src http://127.0.0.1:64000/__solomon/widget-frame"]);
+  assert.deepEqual(policies("wails:", "wails"), ["frame-src wails://wails/__solomon/widget-frame"]);
+  assert.deepEqual(policies("http:", "[::1]:64000"), []);
 });
 
 test("widget page messages are validated", () => {

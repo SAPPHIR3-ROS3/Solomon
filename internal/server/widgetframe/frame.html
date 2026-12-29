@@ -1,0 +1,10 @@
+<!doctype html>
+<script>
+addEventListener("message", function receive(event) {
+  if (event.source !== parent || self.origin !== "null" || typeof event.data !== "string") return;
+  removeEventListener("message", receive);
+  document.open();
+  document.write(event.data);
+  document.close();
+});
+</script>

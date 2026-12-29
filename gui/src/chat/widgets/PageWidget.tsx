@@ -8,6 +8,7 @@ import { WidgetScopeContext } from "./scope";
 
 const DEFAULT_HEIGHT = 320;
 const HEADER_HEIGHT = 32;
+const FRAME_PATH = "/__solomon/widget-frame";
 const heights = new Map<string, number>();
 // Pages sized from their viewport have no height of their own: they fill the visible chat.
 const fluidPages = new Set<string>();
@@ -131,7 +132,9 @@ export function PageWidget({ widget }: { widget: Widget }) {
 
   function handleLoad() {
     loadsRef.current += 1;
-    if (loadsRef.current > 1) setFailed(`Widget ${widget.id} was closed because it tried to open another page.`);
+    // The first load is the empty frame, the second is the page written in it.
+    if (loadsRef.current === 1) frameRef.current?.contentWindow?.postMessage(source, "*");
+    if (loadsRef.current > 2) setFailed(`Widget ${widget.id} was closed because it tried to open another page.`);
   }
 
   if (failed) return <WidgetNotice text={failed} />;
@@ -150,7 +153,7 @@ export function PageWidget({ widget }: { widget: Widget }) {
         </button>
       </header>
       <div className="chat-widget-page" style={isExpanded ? undefined : { height: isFluid ? visibleHeight : height }}>
-        {source === undefined ? null : <iframe onLoad={handleLoad} ref={frameRef} sandbox="allow-scripts allow-forms" srcDoc={source} title={widget.title ?? `Widget ${widget.id}`} />}
+        {source === undefined ? null : <iframe onLoad={handleLoad} ref={frameRef} sandbox="allow-scripts allow-forms" src={FRAME_PATH} title={widget.title ?? `Widget ${widget.id}`} />}
       </div>
     </section>
   );

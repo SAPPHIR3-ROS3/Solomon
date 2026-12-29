@@ -98,7 +98,7 @@ const bridge = (key: string) => `(() => {
     if (!expanded && !fluid) setTimeout(() => { paused = root.hasAttribute("data-expanded"); viewport = innerHeight; last = 0; measure(); }, 100);
   });
   addEventListener("click", event => {
-    const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
+    const anchor = event.composedPath().find(node => node instanceof Element && node.matches("a[href],area[href]"));
     if (!anchor || event.defaultPrevented) return;
     event.preventDefault();
     const href = anchor.getAttribute("href");
@@ -134,7 +134,7 @@ export function widgetKey(): string {
 export function widgetDocument(page: string, token: (name: string) => string, key: string): string {
   const variables = TOKENS.map(name => [`--color-${name}`, token(`--color-${name}`).trim()]).filter(([, value]) => value).map(([name, value]) => `${name}:${value}`).join(";");
   const style = `:root{color-scheme:dark;${variables}}body{margin:0;background:transparent;color:var(--color-text,#e8e5df);font:14px/1.5 Geist,system-ui,sans-serif}${SCROLLBARS}`;
-  return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${POLICY}"><meta http-equiv="x-dns-prefetch-control" content="off"><meta name="viewport" content="width=device-width"><base target="_blank"><style>${style}</style><script>${GUARD}</script><script>${bridge(key)}</script>${withoutEscapes(page)}`;
+  return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${POLICY}"><meta http-equiv="x-dns-prefetch-control" content="off"><meta name="viewport" content="width=device-width"><base target="_blank"><style>${style}</style><script>${bridge(key)}</script><script>${GUARD}</script>${withoutEscapes(page)}`;
 }
 
 export function pageMessage(data: unknown, key: string): PageMessage | null {

@@ -1,10 +1,14 @@
+import { LINK_GUARD } from "./links";
+
 const BLOCKED = /<(\/?(?:[^\s<>\/:]*:)?)(i?frame|link)(?=[\s\/>]|$)/gi;
 const SCRIPT_URL = new RegExp(`^[\\x00-\\x20]*${[..."javascript:"].join("[\\t\\n\\r]*")}`, "gi");
+const SHADOW_MODE = /shadowrootmode/gi;
+const OPEN_SHADOW = "shadowrootmode=open x-mode";
 
 export const GUARD_POLICY = ["require-trusted-types-for 'script'", "trusted-types default"];
 
 export function withoutEscapes(page: string): string {
-  return page.replace(BLOCKED, "<$1x-$2");
+  return page.replace(BLOCKED, "<$1x-$2").replace(SHADOW_MODE, OPEN_SHADOW);
 }
 
 export const GUARD = `(() => {
@@ -16,10 +20,11 @@ export const GUARD = `(() => {
   const { indexOf, replace, slice, startsWith, toLowerCase } = String.prototype;
   const blocked = ${BLOCKED};
   const scriptURL = ${SCRIPT_URL};
-  for (const pattern of [blocked, scriptURL]) {
+  const shadowMode = ${SHADOW_MODE};
+  for (const pattern of [blocked, scriptURL, shadowMode]) {
     for (const [name, value] of [["exec", pattern.exec], ["flags", "gi"], ["global", true], ["unicode", false], [Symbol.replace, pattern[Symbol.replace]]]) define(pattern, name, { value });
   }
-  const clean = html => apply(replace, "" + html, [blocked, "<$1x-$2"]);
+  const clean = html => apply(replace, apply(replace, "" + html, [blocked, "<$1x-$2"]), [shadowMode, "${OPEN_SHADOW}"]);
   const opening = "<!doctype html><scr" + "ipt>" + source + "</scr" + "ipt>";
   const guarded = html => {
     const text = "" + html;
@@ -111,6 +116,7 @@ export const GUARD = `(() => {
     }
   }
 
+${LINK_GUARD}
   window.trustedTypes?.createPolicy("default", {
     createHTML: (html, type, sink) => apply(indexOf, "" + sink, ["srcdoc"]) >= 0 ? guarded(html) : clean(html),
     createScript: script => script,

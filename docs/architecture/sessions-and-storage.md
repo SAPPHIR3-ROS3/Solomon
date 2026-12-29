@@ -95,7 +95,7 @@ The deferred `createWidget` tool copies local files into `chats/<chat>/widgets/f
 
 The agent shows a widget by writing a fenced block with language `widget` and the ID as its only line. The GUI renders it in place from `GET /__solomon/projects/{project}/chats/{chat}/widgets/{id}` and serves items from the same route with `/{index}` appended. Every read re-hashes the stored copy; a widget whose files changed is reported invalid and must be created again. In the terminal, [`terminalmedia.WidgetWriter`](../../internal/terminalmedia/widget_writer.go) wraps the streamed reply and replaces each top-level widget block with a thumbnail strip, and `/widget <id> [n]` opens a fullscreen carousel (see [Image previews](../user-guide/image-previews.md#widgets)).
 
-HTML widgets show mockups and small interactive pages. `createWidget` takes the page as text in `html` (stored as `page.html`, up to 8 MiB) or as one `.html` item. The GUI fetches it and [`page.ts`](../../gui/src/chat/widgets/page.ts) prepends a Content-Security-Policy without network access, the theme's CSS variables, a [guard](#network-and-isolation) and a small bridge, then [`PageWidget`](../../gui/src/chat/widgets/PageWidget.tsx) runs it in an `iframe` sandboxed to scripts and forms with an opaque origin. The bridge reports the content height (the frame grows until it fills the space between the top bar and the composer, then scrolls inside), hands `http(s)` and `mailto:` links to the browser, and provides `solomon.reply(text)`, which writes text in the chat's composer without sending it. Replies and links need a recent user action inside the widget and a random key that the bridge keeps private. A page that navigates away is closed. The page state lives only while the widget is mounted. The server sends stored items with `Content-Security-Policy: sandbox`, so opening their URL directly runs no script. The terminal prints the path of the stored page, or of each stored video, instead of a preview.
+HTML widgets show mockups and small interactive pages. `createWidget` takes the page as text in `html` (stored as `page.html`, up to 8 MiB) or as one `.html` item. The GUI fetches it and [`page.ts`](../../gui/src/chat/widgets/page.ts) prepends a Content-Security-Policy without network access, the theme's CSS variables, a [guard](#network-and-isolation) and a small bridge, then [`PageWidget`](../../gui/src/chat/widgets/PageWidget.tsx) runs it in an `iframe` sandboxed to scripts and forms with an opaque origin. The `iframe` loads an empty page from `GET /__solomon/widget-frame` ([`widgetframe`](../../internal/server/widgetframe/frame.go)), which writes in itself the first page that the GUI sends to it. The bridge reports the content height (the frame grows until it fills the space between the top bar and the composer, then scrolls inside), hands `http(s)` and `mailto:` links to the browser, and provides `solomon.reply(text)`, which writes text in the chat's composer without sending it. Replies and links need a recent user action inside the widget and a random key that the bridge keeps private. A page that navigates away is closed. The page state lives only while the widget is mounted. The server sends stored items with `Content-Security-Policy: sandbox`, so opening their URL directly runs no script. The terminal prints the path of the stored page, or of each stored video, instead of a preview.
 
 ### Network and isolation
 
@@ -108,24 +108,27 @@ A page has one way out, `solomon.fetch(url)`, which sends a GET without credenti
 
 An approved host receives whatever the page puts in the URL, including text from the conversation that the agent wrote in the page.
 
-The GUI document has `frame-src 'none'`, so a widget cannot leave through `location` or a meta refresh. The Content-Security-Policy does not stop WebRTC or connection hints (`preconnect`, `dns-prefetch`), so [`guard.ts`](../../gui/src/chat/widgets/guard.ts) runs before the page:
+The `frame-src` of the GUI document allows only the widget frame, so a widget cannot load another page through `location`, a form or a meta refresh. When the GUI is open at an IPv6 address, which a policy cannot name, the rule allows every page of the daemon. Chromium still connects to the address before it applies the rule. The widget frame therefore has its own `Connection-Allowlist` header, which allows no address and which the widget inherits.
+
+The Content-Security-Policy does not stop WebRTC or connection hints (`preconnect`, `dns-prefetch`), and WebKit connects to the address of a link that it then refuses to open. So [`guard.ts`](../../gui/src/chat/widgets/guard.ts) runs before the page:
 
 - It removes the WebRTC interfaces and turns DNS prefetch off.
 - It removes `iframe`, `frame` and `link` elements from markup. A script can still create an `iframe` with `srcdoc`, as the mockup and comparison pages do; the guard is added to that page too. `javascript:` frame addresses are neutralized.
+- It cancels the default action of every click on a link, also when the page stops the event ([`links.ts`](../../gui/src/chat/widgets/links.ts)). The bridge then hands the address to the browser. Shadow roots are always open, so that the guard sees the links in them.
 - It enforces the same rules through Trusted Types where the engine supports them.
 
 WebRTC is also turned off outside the page, where the engine allows it:
 
 | Engine | Block |
 |--------|-------|
-| Chrome, Edge and WebView2 152 or later | `Connection-Allowlist` header of the GUI document, inherited by the widgets ([`frontend.go`](../../internal/server/frontend.go)) |
+| Chrome, Edge and WebView2 152 or later | `Connection-Allowlist` header of the widget frame, and of the GUI document ([`frontend.go`](../../internal/server/frontend.go)) for the other frames |
 | macOS desktop app | private WebKit preference ([`webrtc_darwin.go`](../../gui/desktop/app/webrtc_darwin.go)) |
 | Linux desktop app | WebKitGTK has no WebRTC |
 | Firefox and Safari | only the guard |
 
-The header allows every address, because a shorter list would also stop remote images, external links and reports. The widget policy contains `webrtc 'block'` for the engines that will support it.
+The header of the GUI document allows every address, because a shorter list would also stop remote images, external links and reports. The widget policy contains `webrtc 'block'` for the engines that will support it.
 
-The guard is JavaScript that runs in the page it protects, so it is a second barrier and not a complete sandbox. `widgetGuard.test.mjs` lists the known ways around it.
+The guard is JavaScript that runs in the page it protects, so it is a second barrier and not a complete sandbox. `widgetGuard.test.mjs` and `widgetConnections.test.mjs` list the known ways around it.
 
 ### Ready-made pages
 

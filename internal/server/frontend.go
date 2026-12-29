@@ -12,7 +12,7 @@ import (
 )
 
 // The pattern allows every address: the header only turns WebRTC off, also in
-// the widgets, which inherit it. A malformed pattern would block the interface.
+// the frames that inherit it. A malformed pattern would block the interface.
 const connectionAllowlist = `("*://*:*/*");webrtc=block;redirects=allow`
 
 // productionFrontend serves built assets and lets React handle client-side routes.

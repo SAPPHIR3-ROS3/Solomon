@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, afterEach, test } from 'node:test';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -60,6 +60,7 @@ function StoredChat({id}){
 window.showStoredChat=(id,model)=>{saveChat({...initial,id,model});root.render(<StoredChat id={id}/>);};
 root.render(<Fixture/>);
 `;
+const widgetFrame=readFileSync(new URL('../../../internal/server/widgetframe/frame.html',import.meta.url));
 const desktopUI=process.env.SOLOMON_TEST_DESKTOP_UI==='1';
 const cacheDir=desktopUI?undefined:await mkdtemp(join(tmpdir(),'solomon-composer-tests-'));
 if(cacheDir) after(()=>rm(cacheDir,{recursive:true,force:true}));
@@ -67,6 +68,7 @@ const server=desktopUI?undefined:await createServer({root:fileURLToPath(new URL(
  name:'composer-interactions',resolveId:id=>id==='/__interactions.tsx'?id:undefined,load:id=>id==='/__interactions.tsx'?fixture:undefined,
  configureServer(server){server.middlewares.use((req,res,next)=>{
   if(req.url==='/__interactions'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><div id="root" class="app-shell"></div><script type="module" src="/__interactions.tsx"></script>');return;}
+  if(req.url==='/__solomon/widget-frame'){res.setHeader('Content-Type','text/html');res.setHeader('Connection-Allowlist','();webrtc=block');res.setHeader('Content-Security-Policy','sandbox allow-scripts allow-forms');res.end(widgetFrame);return;}
   if(req.url?.startsWith('/__solomon/')){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({chat:{floatingLetters:false},projects:[],commands:[],suggestions:[],providers:[],recent:[],current:{provider:'',model:''}}));return;}next();
  });}
 }]});

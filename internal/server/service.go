@@ -24,6 +24,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/guest"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/quota"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/terminal"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/widgetframe"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/support/delivery"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooloutput"
 	"github.com/gofrs/flock"
@@ -261,6 +262,7 @@ func Run(ctx context.Context, options Options) error {
 	mux.HandleFunc("PATCH /__solomon/worktree-directory", handleWorktreeDirectory)
 	mux.HandleFunc("/__solomon/network-interfaces", handleNetworkInterfaces)
 	mux.HandleFunc("GET /__solomon/licenses", handleLicenses)
+	mux.HandleFunc("GET "+widgetframe.Path, widgetframe.Handle)
 	removeWebApprovalToken, err := chatAPI.registerWebAccess(mux)
 	if err != nil {
 		_ = listener.Close()
