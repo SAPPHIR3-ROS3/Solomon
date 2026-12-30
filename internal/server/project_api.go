@@ -1,11 +1,13 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/desktopgit"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/gitrun"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming/broker"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/project"
@@ -398,6 +400,9 @@ func removeRegisteredProject(projectID string, removeData bool) error {
 		}
 		if err := os.RemoveAll(projectRoot); err != nil {
 			return fmt.Errorf("remove project data: %w", err)
+		}
+		if err := memory.ForgetProject(context.Background(), projectID); err != nil {
+			return fmt.Errorf("remove project memories: %w", err)
 		}
 	}
 	return project.UnregisterProject(mapPath, projectID, removeData)

@@ -1,0 +1,274 @@
+package memory
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"slices"
+	"strings"
+	"unicode"
+)
+
+const (
+	defaultLimit = 10
+	maximumLimit = 50
+	maximumDepth = 3
+	maximumTerms = 64
+	roomSample   = 3
+	matchStart   = "\x02"
+	matchEnd     = "\x03"
+)
+
+const commonWords = " a ad ai al alla alle allo anche che chi ci col come con cosa cui da dal dalla dei del della delle di dove e ed era fa gli ha ho i il in io è la le lo ma mi ne nei nel nella no noi non o per perché più poi qual quale quando quello questa questo se sei si sia sono su sul sulla ti tra tu un una uno vi " +
+	"an and are as at be but by can did do does for from had has have how if is it its me my not of on or our so that the their them then there these they this to us was we were what when where which who why will with you your "
+
+type Query struct {
+	Text  string
+	Room  string
+	Kind  string
+	Depth int
+	Limit int
+}
+
+type Room struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Project  string `json:"project"`
+	Memories int    `json:"memories"`
+}
+
+type Recollection struct {
+	Memories []Drawer `json:"memories"`
+	Links    []Link   `json:"links,omitempty"`
+	Rooms    []Room   `json:"rooms,omitempty"`
+}
+
+func Recall(ctx context.Context, scope Scope, query Query) (*Recollection, error) {
+	if query.Limit <= 0 {
+		query.Limit = defaultLimit
+	}
+	query.Limit = min(query.Limit, maximumLimit)
+	query.Depth = min(max(query.Depth, 1), maximumDepth)
+	if query.Kind != "" && !slices.Contains(Kinds, query.Kind) {
+		return nil, fmt.Errorf("invalid kind %q; use one of %s", query.Kind, strings.Join(Kinds, ", "))
+	}
+	terms := searchTerms(query.Text)
+	if len(terms) == 0 && strings.TrimSpace(query.Text) != "" {
+		return nil, fmt.Errorf("the query %q has no words to search", query.Text)
+	}
+	result := &Recollection{}
+	err := read(ctx, func(tx *sql.Tx) (err error) {
+		if len(terms) == 0 {
+			if result.Memories, err = latest(tx, scope, query); err != nil {
+				return err
+			}
+			result.Rooms, err = rooms(tx, scope)
+			return err
+		}
+		if result.Memories, err = matching(tx, scope, query, terms); err != nil {
+			return err
+		}
+		return follow(tx, result, query.Depth, query.Limit)
+	})
+	if result.Memories == nil {
+		result.Memories = []Drawer{}
+	}
+	return result, err
+}
+
+const visible = " (?2 OR r.wing IN ('', ?3)) AND (?4 = '' OR r.name = ?4) AND (?5 = '' OR d.kind = ?5) "
+
+func latest(tx *sql.Tx, scope Scope, query Query) ([]Drawer, error) {
+	return queryDrawers(tx, "WHERE"+visible+"ORDER BY d.updated_ns DESC, d.id DESC LIMIT ?1",
+		query.Limit, scope.AllProjects, scope.Project, strings.TrimSpace(query.Room), query.Kind)
+}
+
+func rooms(tx *sql.Tx, scope Scope) ([]Room, error) {
+	rows, err := tx.Query(`
+SELECT r.id, r.name, r.wing, count(*) FROM room r JOIN drawer d ON d.room_id = r.id
+WHERE ?1 OR r.wing IN ('', ?2) GROUP BY r.id ORDER BY max(d.updated_ns) DESC LIMIT ?3`, scope.AllProjects, scope.Project, maximumLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var found []Room
+	for rows.Next() {
+		var room Room
+		var id int64
+		if err := rows.Scan(&id, &room.Name, &room.Project, &room.Memories); err != nil {
+			return nil, err
+		}
+		room.ID = formatID('r', id)
+		found = append(found, room)
+	}
+	return found, rows.Err()
+}
+
+func matching(tx *sql.Tx, scope Scope, query Query, terms []string) ([]Drawer, error) {
+	marked := make([]string, 4)
+	for column := range marked {
+		marked[column] = fmt.Sprintf("highlight(drawer_index, %d, char(2), char(3))", column)
+	}
+	rows, err := tx.Query("SELECT d.id, "+strings.Join(marked, " || ' ' || ")+`
+FROM drawer_index JOIN drawer d ON d.id = drawer_index.rowid JOIN room r ON r.id = d.room_id
+WHERE drawer_index MATCH ?6 AND`+visible+"ORDER BY bm25(drawer_index, 3.0, 1.0, 2.0, 2.0), d.updated_ns DESC LIMIT ?1",
+		query.Limit, scope.AllProjects, scope.Project, strings.TrimSpace(query.Room), query.Kind, matchExpression(terms))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	type hit struct {
+		id    int64
+		words string
+	}
+	var hits []hit
+	for rows.Next() {
+		var id int64
+		var text string
+		if err := rows.Scan(&id, &text); err != nil {
+			return nil, err
+		}
+		hits = append(hits, hit{id, markedWords(text)})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	var drawers []Drawer
+	for _, hit := range hits {
+		drawer, err := loadDrawer(tx, hit.id)
+		if err != nil {
+			return nil, err
+		}
+		drawer.Why = "matches " + hit.words
+		drawers = append(drawers, drawer)
+	}
+	return drawers, nil
+}
+
+func follow(tx *sql.Tx, result *Recollection, depth, limit int) error {
+	seen := map[string]bool{}
+	for _, drawer := range result.Memories {
+		seen[drawer.ID] = true
+	}
+	known := map[string]bool{}
+	frontier := result.Memories
+	remaining := limit
+	for range depth {
+		var next []Drawer
+		for _, drawer := range frontier {
+			links, err := linksOf(tx, drawer)
+			if err != nil {
+				return err
+			}
+			for _, link := range links {
+				if known[link.ID] {
+					continue
+				}
+				known[link.ID] = true
+				result.Links = append(result.Links, link)
+				target := link.To
+				if target == drawer.ID || target == drawer.RoomID {
+					target = link.From
+				}
+				reached, err := drawersAt(tx, target)
+				if err != nil {
+					return err
+				}
+				for _, other := range reached {
+					if seen[other.ID] || remaining == 0 {
+						continue
+					}
+					seen[other.ID] = true
+					remaining--
+					other.Why = fmt.Sprintf("linked to %s by %s: %s", drawer.ID, link.ID, link.Text)
+					next = append(next, other)
+				}
+			}
+		}
+		result.Memories = append(result.Memories, next...)
+		frontier = next
+	}
+	return nil
+}
+
+func linksOf(tx *sql.Tx, drawer Drawer) ([]Link, error) {
+	rows, err := tx.Query(`
+SELECT id, ifnull('d' || from_drawer, 'r' || from_room), ifnull('d' || to_drawer, 'r' || to_room), text FROM link
+WHERE ?1 IN ('d' || from_drawer, 'd' || to_drawer) OR ?2 IN ('r' || from_room, 'r' || to_room)
+ORDER BY id`, drawer.ID, drawer.RoomID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var links []Link
+	for rows.Next() {
+		var link Link
+		var id int64
+		if err := rows.Scan(&id, &link.From, &link.To, &link.Text); err != nil {
+			return nil, err
+		}
+		link.ID = formatID('l', id)
+		links = append(links, link)
+	}
+	return links, rows.Err()
+}
+
+func drawersAt(tx *sql.Tx, id string) ([]Drawer, error) {
+	kind, number, err := parseID(id)
+	if err != nil {
+		return nil, err
+	}
+	if kind == 'd' {
+		return queryDrawers(tx, "WHERE d.id = ?", number)
+	}
+	return queryDrawers(tx, "WHERE r.id = ? ORDER BY d.updated_ns DESC, d.id DESC LIMIT ?", number, roomSample)
+}
+
+func searchTerms(text string) []string {
+	words := strings.FieldsFunc(strings.ToLower(text), func(char rune) bool {
+		return !unicode.IsLetter(char) && !unicode.IsDigit(char) && !unicode.IsMark(char)
+	})
+	useful := slices.DeleteFunc(slices.Clone(words), func(word string) bool {
+		return strings.Contains(commonWords, " "+word+" ")
+	})
+	if len(useful) == 0 {
+		useful = words
+	}
+	var terms []string
+	for _, word := range useful {
+		if term := stem(word); !slices.Contains(terms, term) && len(terms) < maximumTerms {
+			terms = append(terms, term)
+		}
+	}
+	return terms
+}
+
+func stem(word string) string {
+	letters := []rune(word)
+	if len(letters) >= 5 && strings.ContainsRune("aeious", letters[len(letters)-1]) {
+		return string(letters[:len(letters)-1])
+	}
+	return word
+}
+
+func matchExpression(terms []string) string {
+	quoted := make([]string, len(terms))
+	for index, term := range terms {
+		quoted[index] = "\"" + term + "\""
+		if len([]rune(term)) >= 4 {
+			quoted[index] += "*"
+		}
+	}
+	return strings.Join(quoted, " OR ")
+}
+
+func markedWords(text string) string {
+	var words []string
+	for _, part := range strings.Split(text, matchStart)[1:] {
+		word, _, _ := strings.Cut(part, matchEnd)
+		if word = strings.ToLower(word); !slices.Contains(words, word) {
+			words = append(words, word)
+		}
+	}
+	return strings.Join(words, ", ")
+}

@@ -61,7 +61,7 @@ export function WebGrants() {
           }} />
         {result?.matches.map((grant) => (
           <div className="settings-web-grant" key={`${grant.section}:${grant.url}:${grant.command ?? ""}:${grant.host ?? false}:${grant.allChats ?? false}`}>
-            <div><small>{grant.allChats ? "Saved chats" : grant.url ? `${grant.section ? "Section" : "Link"}${grant.command ? " · command" : ""}` : "Command"}{grant.command ? (grant.host ? " · host" : " · sandbox") : ""}</small>{grant.allChats && <div>Read the chats of all projects</div>}{grant.url && <div title={grant.url}>{grant.url}</div>}{grant.command && <code title={grant.command}>{grant.command}</code>}</div>
+            <div><small>{grant.allChats ? "Saved chats" : grant.url ? `${grant.section ? "Section" : "Link"}${grant.command ? " · command" : ""}` : "Command"}{grant.command ? (grant.host ? " · host" : " · sandbox") : ""}</small>{grant.allChats && <div>Read the chats and memories of all projects</div>}{grant.url && <div title={grant.url}>{grant.url}</div>}{grant.command && <code title={grant.command}>{grant.command}</code>}</div>
             <button type="button" disabled={updating} onClick={() => void revoke(grant)}>Revoke</button>
           </div>
         ))}

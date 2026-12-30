@@ -284,9 +284,9 @@ test('the permission to read the chats of all projects can be revoked', async ()
   await load();
   await page.evaluate(() => window.showWebGrants());
   await page.getByRole('button', {name: '0 approved domains'}).click();
-  await page.getByText('Read the chats of all projects').waitFor();
+  await page.getByText('Read the chats and memories of all projects').waitFor();
   await page.getByRole('button', {name: 'Revoke'}).click();
-  await page.getByText('Read the chats of all projects').waitFor({state: 'detached'});
+  await page.getByText('Read the chats and memories of all projects').waitFor({state: 'detached'});
   assert.deepEqual(removed, grant);
  } finally {await page.unroute(endpoint);}
 });

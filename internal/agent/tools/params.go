@@ -21,7 +21,7 @@ func NativeToolParamsWithPermissions(ctx context.Context, mode string) ([]openai
 			switchModeOpenAI(),
 			settingsOpenAI(),
 			customizeUIOpenAI(),
-		}, savedChatsOpenAI()...)
+		}, append(savedChatsOpenAI(), memoryOpenAI()...)...)
 	default:
 		tools = []openai.ChatCompletionToolUnionParam{
 			searchSkillOpenAI(),

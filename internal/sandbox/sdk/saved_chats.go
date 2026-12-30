@@ -81,22 +81,22 @@ type ChatRows struct {
 }
 
 func ListChats(options ChatListOptions, intent string) (ChatList, error) {
-	return savedChats[ChatList]("listChats", options, intent)
+	return callStructured[ChatList]("listChats", options, intent)
 }
 
 func SearchChats(options ChatSearchOptions, intent string) (ChatMatches, error) {
-	return savedChats[ChatMatches]("searchChats", options, intent)
+	return callStructured[ChatMatches]("searchChats", options, intent)
 }
 
 func ChatStats(options ChatStatsOptions, intent string) (ChatRows, error) {
-	return savedChats[ChatRows]("chatStats", options, intent)
+	return callStructured[ChatRows]("chatStats", options, intent)
 }
 
 func QueryChats(sql string, allProjects bool, limit int, intent string) (ChatRows, error) {
-	return savedChats[ChatRows]("queryChats", map[string]any{"sql": sql, "allProjects": allProjects, "limit": limit}, intent)
+	return callStructured[ChatRows]("queryChats", map[string]any{"sql": sql, "allProjects": allProjects, "limit": limit}, intent)
 }
 
-func savedChats[T any](tool string, options any, intent string) (T, error) {
+func callStructured[T any](tool string, options any, intent string) (T, error) {
 	var result T
 	data, err := json.Marshal(options)
 	if err != nil {

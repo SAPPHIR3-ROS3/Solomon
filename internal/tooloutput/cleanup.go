@@ -1,16 +1,18 @@
 package tooloutput
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory"
 )
 
 func RemoveDeletedChat(projectHex string, chatIDs []string) error {
-	if err := removeSpills(projectHex, chatIDs); err != nil {
+	if err := errors.Join(removeSpills(projectHex, chatIDs), memory.ForgetChats(context.Background(), projectHex, chatIDs)); err != nil {
 		return err
 	}
 	return chatstore.FinishChatDeletion(projectHex, chatIDs)
@@ -24,7 +26,7 @@ func RetryPendingDeletions() {
 	}
 	for _, deletion := range pending {
 		if err := RemoveDeletedChat(deletion.ProjectID, []string{deletion.ChatID}); err != nil {
-			logging.Log(logging.WARNING_LOG_LEVEL, "retry chat tool output removal failed", logging.LogOptions{Params: map[string]any{"project": deletion.ProjectID, "chat": deletion.ChatID, "err": err.Error()}})
+			logging.Log(logging.WARNING_LOG_LEVEL, "retry chat data removal failed", logging.LogOptions{Params: map[string]any{"project": deletion.ProjectID, "chat": deletion.ChatID, "err": err.Error()}})
 		}
 	}
 }

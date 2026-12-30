@@ -178,6 +178,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/support/delivery/` | Sends anonymous reports, saves the undelivered ones and sends them later | [Report delivery](server.md#report-delivery) |
 | `internal/support/launcher/` | Runs the support report as a separate process | [Local server](server.md#lifecycle) |
 | `internal/musl/` | Tells musl systems such as Alpine from glibc ones, for the desktop asset and the browser | [Supporting packages](supporting-packages.md) |
+| `internal/memory/` | Lasting memories: rooms, links, versions, sources and word search | [Native tools](native-tools.md#memory) |
 | `internal/memoryprofile/` | Bounded anonymous memory metrics for the daemon and verified Solomon desktop processes | [Memory diagnostics](../development/memory-diagnostics.md) |
 | `internal/profiling/` | On-demand pprof captures of the daemon: HTTP handler and client | [Profiling](../development/profiling.md) |
 | `internal/systemlanguage/` | Detects the operating system language used as the default reply language | [Configuration](../user-guide/configuration.md) |
@@ -333,6 +334,7 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/logo/` | Support |
 | `internal/mcp/` | Feature |
 | `internal/mediaartifact/` | Feature |
+| `internal/memory/` | Core |
 | `internal/memoryprofile/` | Support |
 | `internal/modelreasoning/` | Core |
 | `internal/modelsapi/` | Support |

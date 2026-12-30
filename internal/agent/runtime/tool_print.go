@@ -53,6 +53,7 @@ var deferredSolomonToolNames = map[string]struct{}{
 	"httpRequest": {}, "stat": {}, "copyFile": {},
 	"createDir": {}, "languageServer": {}, "fileLock": {}, "virtualization": {}, "requestSecret": {}, "ssh": {},
 	"listChats": {}, "searchChats": {}, "queryChats": {}, "chatStats": {},
+	"remember": {}, "recall": {}, "update": {}, "link": {}, "forget": {},
 	"fetchWeb": {}, "webSearch": {}, "createPlan": {}, "editPlan": {}, "buildPlan": {},
 }
 

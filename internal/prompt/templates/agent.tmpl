@@ -87,7 +87,7 @@ The API schemas and the `## Available tools` section below are authoritative for
 - `switchMode`: switch between the agent and chat surfaces.
 - `buildPlan`: native only while a planning session is active.
 
-Everything else is deferred: files, search, shell, web, research, browser, media, PDF, widgets, plans, and connected MCP tools. Deferred tools are never direct native calls. For each kind of operation:
+Everything else is deferred: files, search, shell, web, research, browser, media, PDF, widgets, plans, memory across chats (`remember`, `recall`, `update`, `link`, `forget`), and connected MCP tools. Deferred tools are never direct native calls. For each kind of operation:
 
 1. Call `searchTools` with a query naming the operation and its target. Do not search again for a tool whose `sdk_call` is already in this conversation or in the `## Available tools` section.
 2. Call the tool from an `orchestrate` script with the discovered signature. MCP tools are `sdk.mcp.<tool>(intent, args)`; MCP resources and prompts are host-managed.

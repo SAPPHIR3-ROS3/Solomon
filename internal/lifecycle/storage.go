@@ -34,7 +34,7 @@ func preserveStorage(ctx context.Context) (*databaseSnapshot, error) {
 		return nil, err
 	}
 	snapshot := &databaseSnapshot{home: home, directory: directory, saved: make(map[database.Kind]string)}
-	for _, kind := range []database.Kind{database.Data, database.Logs} {
+	for _, kind := range []database.Kind{database.Data, database.Logs, database.Memory} {
 		if err := snapshot.preserveDatabase(ctx, kind); err != nil {
 			snapshot.close()
 			return nil, fmt.Errorf("back up %s database: %w", kind, err)
@@ -77,7 +77,7 @@ func (s *databaseSnapshot) restore(ctx context.Context) error {
 	}
 	defer release()
 	var failures []error
-	for _, kind := range []database.Kind{database.Data, database.Logs} {
+	for _, kind := range []database.Kind{database.Data, database.Logs, database.Memory} {
 		path, err := database.Path(s.home, kind)
 		if err == nil {
 			if source := s.saved[kind]; source != "" {

@@ -77,7 +77,7 @@ function ApprovalPrompt({ request, onDecision }: { request: WebRequest; onDecisi
   const [section, setSection] = useState(sections[0] ?? "");
   const redirectLabel = (hop: NonNullable<WebRequest["redirects"]>[number]) =>
     hop.status || (hop.kind === "scriptInitiated" ? "JavaScript" : "Page refresh");
-  const actions = isUsage && request.allChats
+  const actions = isUsage && request.allChats && request.reusable
     ? [["once", "Allow once"], ["all-chats-here", "Allow for this chat"], ["all-chats", "Always allow"]]
     : isUsage
     ? [["once", "Allow once"], ...(request.command && request.reusable ? [request.url ? ["command-link", "Allow command for link"] : ["command", "Allow command"]] : [])]

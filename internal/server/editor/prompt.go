@@ -36,15 +36,17 @@ func (r *runner) Prompt(ctx context.Context, text string, emit func(acp.Update))
 		}, []acp.PermissionOption{allow, {ID: "deny", Name: "Deny", Kind: "reject_once"}})
 	})
 	chatsOfAllProjects := r.host.Web.UsageApproverWithPrompt(r.runtime.ProjHex+"\x00"+r.runtime.Session.ID, func(ctx context.Context, pending webaccess.Pending) (string, error) {
+		kind, options := "other", []acp.PermissionOption{{ID: "once", Name: "Allow once", Kind: "allow_once"}}
+		if pending.Reusable {
+			kind = "read"
+			options = append(options,
+				acp.PermissionOption{ID: "all-chats-here", Name: "Allow for this chat", Kind: "allow_always"},
+				acp.PermissionOption{ID: "all-chats", Name: "Always allow", Kind: "allow_always"})
+		}
 		return acp.RequestPermission(ctx, acp.Update{
 			"toolCallId": pending.ToolCallID, "title": pending.Intent + "\n" + pending.Summary,
-			"kind": "read", "status": "pending", "rawInput": pending.Arguments,
-		}, []acp.PermissionOption{
-			{ID: "once", Name: "Allow once", Kind: "allow_once"},
-			{ID: "all-chats-here", Name: "Allow for this chat", Kind: "allow_always"},
-			{ID: "all-chats", Name: "Always allow", Kind: "allow_always"},
-			{ID: "deny", Name: "Deny", Kind: "reject_once"},
-		})
+			"kind": kind, "status": "pending", "rawInput": pending.Arguments,
+		}, append(options, acp.PermissionOption{ID: "deny", Name: "Deny", Kind: "reject_once"}))
 	})
 	r.runtime.ApproveUsage = func(ctx context.Context, req usage.Request) error {
 		if req.AllChats {

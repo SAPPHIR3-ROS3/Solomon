@@ -13,7 +13,9 @@ Unknown external tools are treated as potentially mutating. Read-only inspection
 
 ## Chats of other projects
 
-Reading the chats of the current project never needs an approval. `listChats`, `searchChats`, `chatStats` and `queryChats` ask for one when called with `allProjects=true`, because text from another project would reach the model in use. Unlike host execution, this is only a read, so Read only and Ask first ask too instead of refusing. Full access does not ask. The approval offers "Allow once", "Allow for this chat" and "Always allow": the last two cover all four tools, whatever the query. "Always allow" can be revoked in the approved destinations of Settings or with `/approved revoke chats of all projects`. Without a surface that can show the request, such as an unattended run, the call fails. `readChat` with an exact chat ID works across projects without approval.
+Reading the chats of the current project never needs an approval. `listChats`, `searchChats`, `chatStats` and `queryChats` ask for one when called with `allProjects=true`, because text from another project would reach the model in use. Unlike host execution, this is only a read, so Read only and Ask first ask too instead of refusing. Full access does not ask. The approval offers "Allow once", "Allow for this chat" and "Always allow": the last two cover all four tools, whatever the query. "Always allow" can be revoked in the approved destinations of Settings or with `/approved revoke chats and memories of all projects`. Without a surface that can show the request, such as an unattended run, the call fails. `readChat` with an exact chat ID works across projects without approval.
+
+Memories follow the same rule: `recall` with `allProjects=true` asks, and a permission to read all chats also covers it. `update`, `link` and `forget` with `allProjects=true` can only be allowed once, so a permission to read never allows a change. Read only refuses every change to memories.
 
 ## Containers and virtual machines
 

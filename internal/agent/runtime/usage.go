@@ -35,20 +35,18 @@ var allChats webaccess.Broker
 
 func (r *Runtime) terminalChatsPrompt(_ context.Context, pending webaccess.Pending) (string, error) {
 	fmt.Fprintf(r.Out, "%s\nUsage approval · %s\n%s\n", pending.Intent, pending.Tool, pending.Summary)
-	answer, err := repl.Prompt(r.RL, "Allow? [yes/chat/always/no] ")
+	question, actions := "Allow? [yes/no] ", map[string]string{"yes": "once"}
+	if pending.Reusable {
+		question, actions = "Allow? [yes/chat/always/no] ", map[string]string{"yes": "once", "chat": "all-chats-here", "always": "all-chats"}
+	}
+	answer, err := repl.Prompt(r.RL, question)
 	if err != nil {
 		return "", err
 	}
-	switch strings.TrimSpace(answer) {
-	case "yes":
-		return "once", nil
-	case "chat":
-		return "all-chats-here", nil
-	case "always":
-		return "all-chats", nil
-	default:
-		return "deny", nil
+	if action, ok := actions[strings.TrimSpace(answer)]; ok {
+		return action, nil
 	}
+	return "deny", nil
 }
 
 func approvalDetail(req usage.Request) (string, error) {

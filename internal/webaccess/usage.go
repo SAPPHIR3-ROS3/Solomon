@@ -20,7 +20,7 @@ func (b *Broker) UsageApproverWithPrompt(chat string, prompt func(context.Contex
 		base := Request{Kind: "usage", Tool: req.Tool, Arguments: req.Arguments, ToolCallID: req.ToolCallID, ParentTool: req.ParentTool, Host: req.Host}
 		base.Intent, base.Command, base.Summary = usageDisplay(req.Tool, req.Arguments)
 		if req.AllChats {
-			base.AllChats, base.Reusable, base.Summary = true, true, allChatsSummary(req.Arguments)
+			base.AllChats, base.Reusable, base.Summary = true, !changesMemories(req.Tool), allChatsSummary(req.Tool, req.Arguments)
 			return b.approve(ctx, chat, base, "usage", prompt)
 		}
 		if req.Tool == "ssh" {
@@ -97,13 +97,22 @@ func backgroundNote(raw json.RawMessage) string {
 	return note
 }
 
-func allChatsSummary(raw json.RawMessage) string {
+func changesMemories(tool string) bool {
+	return tool == "update" || tool == "link" || tool == "forget"
+}
+
+func allChatsSummary(tool string, raw json.RawMessage) string {
 	lines := []string{"Read the chats of all projects"}
+	if tool == "recall" {
+		lines[0] = "Read the memories of all projects"
+	} else if changesMemories(tool) {
+		lines[0] = "Change memories, also of other projects: " + tool
+	}
 	var args map[string]any
 	if json.Unmarshal(raw, &args) != nil {
 		return lines[0]
 	}
-	for _, field := range [][2]string{{"sql", ""}, {"report", "report"}, {"groupBy", "by"}, {"query", "text"}, {"title", "title"}, {"chatId", "chat"}, {"since", "from"}, {"until", "to"}} {
+	for _, field := range [][2]string{{"sql", ""}, {"report", "report"}, {"groupBy", "by"}, {"query", "text"}, {"title", "title"}, {"chatId", "chat"}, {"since", "from"}, {"until", "to"}, {"id", "memory"}, {"from", "from"}, {"to", "to"}, {"text", "text"}} {
 		value := ""
 		switch content := args[field[0]].(type) {
 		case string:

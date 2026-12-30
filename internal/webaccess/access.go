@@ -222,7 +222,7 @@ type Grant struct {
 
 func (grant Grant) Label() string {
 	if grant.AllChats {
-		return "chats of all projects"
+		return "chats and memories of all projects"
 	}
 	return strings.TrimSpace(grant.URL + " " + grant.Command)
 }

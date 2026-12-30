@@ -60,6 +60,7 @@ func BuildDeferredToolDump() (string, error) {
 		return "", err
 	}
 	appendSavedChatsDump(b)
+	appendMemoryDump(b)
 	return b.String(), nil
 }
 

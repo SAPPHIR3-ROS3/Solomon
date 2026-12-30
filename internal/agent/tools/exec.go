@@ -94,6 +94,7 @@ func resolveToolInvocation(ctx context.Context, env *Env, mode string, inv tooli
 func isInternalToolName(name string) bool {
 	switch name {
 	case "docsRetrieval", "readChat", "searchCompaction", "listChats", "searchChats", "queryChats", "chatStats",
+		"remember", "recall", "update", "link", "forget",
 		"createPlan", "editPlan", "buildPlan", "addTodo", "todoList", "checkTodo", "removeTodo", "checkPlan", "deletePlan",
 		"shell", "readFile", "readBigMedia", "readVideo", "transcribeVideo", "generateImage", "listImageModels", "generateVideo", "listVideoModels", "cropImage", "createWidget", "listWidgets", "exportMedia", "analyzePDFFast", "analyzePDFFull", "readPDFPage", "readPDFPages", "searchInPDF", "extractPDFImages", "annotatePDF", "editPDFPages", "mergePDFs", "deletePDFPages", "editFile", "find", "listDir", "tree", "subagent", "fetchWeb", "webSearch",
 		"deepResearch", "researchStatus", "cloakBrowser", "httpRequest", "stat", "copyFile", "createDir", "languageServer", "fileLock", "virtualization", "requestSecret", "ssh",
@@ -147,7 +148,7 @@ func modeAllowed(env *Env, mode, tool string) bool {
 		case "fetchWeb", "webSearch", "settings", "customizeUI", "switchMode", "deepResearch", "researchStatus":
 			return true
 		default:
-			return isSavedChatsTool(tool)
+			return isSavedChatsTool(tool) || isMemoryTool(tool)
 		}
 	default:
 		return false
@@ -156,7 +157,7 @@ func modeAllowed(env *Env, mode, tool string) bool {
 
 func rejectMode(tool, mode string) error {
 	err := fmt.Errorf("tool %s not available in %s mode", tool, normalizeMode(mode))
-	if isSavedChatsTool(tool) {
+	if isSavedChatsTool(tool) || isMemoryTool(tool) {
 		err = fmt.Errorf("%w outside orchestrate: call sdk.%s in a script", err, strings.ToUpper(tool[:1])+tool[1:])
 	}
 	logging.Log(logging.WARNING_LOG_LEVEL, "tool rejected: wrong session mode", logging.LogOptions{Params: map[string]any{"tool": tool, "mode": mode}})
@@ -176,6 +177,8 @@ func dispatchInternal(ctx context.Context, env *Env, mode string, inv tooling.In
 		return execSearchCompaction(ctx, env, inv.Args)
 	case "listChats", "searchChats", "queryChats", "chatStats":
 		return execSavedChats(ctx, env, inv)
+	case "remember", "recall", "update", "link", "forget":
+		return execMemory(ctx, env, inv)
 	case "createPlan":
 		return execCreatePlan(env, inv.Args)
 	case "editPlan":

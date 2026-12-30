@@ -186,8 +186,11 @@ CREATE TABLE IF NOT EXISTS log_event (
 
 func initialize(ctx context.Context, db *sql.DB, home string, kind Kind) error {
 	schema, id, current := dataSchema, 1397705796, dataSchemaVersion
-	if kind == Logs {
+	switch kind {
+	case Logs:
 		schema, id, current = logSchema, 1397705804, 7
+	case Memory:
+		schema, id, current = memorySchema, 1397705805, 1
 	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {

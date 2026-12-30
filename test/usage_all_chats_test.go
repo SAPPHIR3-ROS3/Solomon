@@ -69,6 +69,14 @@ func TestAllChatsApprovalPersists(t *testing.T) {
 			if approvedWithoutAsking(t, &restarted, "chat", shellUsage("echo hi")) {
 				t.Error("the grant approves shell commands")
 			}
+			if got := approvedWithoutAsking(t, &restarted, "chat", allChatsUsage("recall", `{"allProjects":true}`)); got != tc.sameChat {
+				t.Errorf("recall approved = %v", got)
+			}
+			for _, tool := range []string{"update", "link", "forget"} {
+				if approvedWithoutAsking(t, &restarted, "chat", allChatsUsage(tool, `{"allProjects":true}`)) {
+					t.Errorf("the grant to read approves %s", tool)
+				}
+			}
 			grants, err := restarted.Grants()
 			if err != nil || (len(grants) == 1) != tc.another {
 				t.Fatalf("grants = %+v, %v", grants, err)

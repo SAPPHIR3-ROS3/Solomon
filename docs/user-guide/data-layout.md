@@ -7,6 +7,7 @@ flowchart LR
   home["~/.solomon/<br/><small>Solomon user data root</small>"]
 
   dataDB["data.db<br/><small>projects, chats, subagents,<br/>research records, ACP sessions,<br/>global instruction backup</small>"]
+  memoryDB["memory.db<br/><small>memories from earlier chats</small>"]
   logDB["logs.db<br/><small>application and process logs</small>"]
   config["config.toml<br/><small>providers, model, user name,<br/>reasoning, language, logging,<br/>token caps, compaction,<br/>[tools] legacy XML</small>"]
   mcpConfig["mcp.json<br/><small>optional MCP servers</small>"]
@@ -51,6 +52,7 @@ flowchart LR
   localFiles["..."]
 
   home --> dataDB
+  home --> memoryDB
   home --> logDB
   home --> config
   home --> mcpConfig
@@ -92,7 +94,7 @@ flowchart LR
   classDef folder fill:#eef6ff,stroke:#5b8def,color:#102a43
   classDef file fill:#fff7e6,stroke:#d9822b,color:#3d2b1f
   class home,logs,exported,cloakDir,speechDir,vmsDir,globalSkillsDir,globalRules,promptTemplates,subagents,projects,projectNode,chats,research,subchats,plans,temp,projectSkills,projectRules,workspaceRoot,workspaceSkills folder
-  class dataDB,logDB,config,mcpConfig,webUsage,projectMap,skillsRegistry,chatFile,researchJob,researchReport,subchatFile,scheduledSubagent,activeSubagents,planFile,exportFile,localMirror,localFiles,globalAgents,repoAgents,repoSubAgents file
+  class dataDB,memoryDB,logDB,config,mcpConfig,webUsage,projectMap,skillsRegistry,chatFile,researchJob,researchReport,subchatFile,scheduledSubagent,activeSubagents,planFile,exportFile,localMirror,localFiles,globalAgents,repoAgents,repoSubAgents file
 ```
 
 ## Session files

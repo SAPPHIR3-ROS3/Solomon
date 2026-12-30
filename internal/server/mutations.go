@@ -181,7 +181,7 @@ func (a *chatAPI) handleDeleteChat(w http.ResponseWriter, _ *http.Request, proje
 		return
 	}
 	if err := tooloutput.RemoveDeletedChat(projectID, chatIDs); err != nil {
-		logging.Diagnostic("could not remove chat tool output", map[string]any{"error": err.Error()})
+		logging.Diagnostic("could not remove chat tool output and memories", map[string]any{"error": err.Error()})
 	}
 	if err := a.webAccess.ForgetChat(projectID + "\x00" + chatID); err != nil {
 		logging.Diagnostic("could not remove chat web approvals", map[string]any{"error": err.Error()})

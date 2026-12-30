@@ -135,7 +135,7 @@ type approvalChoice struct{ word, action, label string }
 func approvalChoices(pending webaccess.Pending) []approvalChoice {
 	once := approvalChoice{"yes", "once", "allow once"}
 	switch {
-	case pending.AllChats:
+	case pending.AllChats && pending.Reusable:
 		return []approvalChoice{once, {"chat", "all-chats-here", "allow for this chat"}, {"always", "all-chats", "always allow"}}
 	case pending.Mode == "ask-new-links" && pending.Reusable:
 		return []approvalChoice{{"yes", "link", "allow this URL"}}

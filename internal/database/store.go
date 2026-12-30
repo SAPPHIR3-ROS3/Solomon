@@ -12,17 +12,19 @@ import (
 
 	"github.com/ncruces/go-sqlite3"
 	"github.com/ncruces/go-sqlite3/driver"
+	"github.com/ncruces/go-sqlite3/ext/fts5"
 )
 
 type Kind string
 
 const (
-	Data Kind = "data"
-	Logs Kind = "logs"
+	Data   Kind = "data"
+	Logs   Kind = "logs"
+	Memory Kind = "memory"
 )
 
 func Path(home string, kind Kind) (string, error) {
-	if home == "" || (kind != Data && kind != Logs) {
+	if home == "" || (kind != Data && kind != Logs && kind != Memory) {
 		return "", fmt.Errorf("invalid database location")
 	}
 	return filepath.Join(home, string(kind)+".db"), nil
@@ -44,6 +46,9 @@ func Open(ctx context.Context, home string, kind Kind) (*sql.DB, error) {
 		}
 		defer release()
 		hooks = dataConnectionHooks(home)
+	}
+	if kind == Memory {
+		hooks = append(hooks, fts5.Register)
 	}
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
