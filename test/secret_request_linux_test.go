@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
-	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -20,6 +20,19 @@ import (
 )
 
 const secretRequestChildEnv = "SOLOMON_TEST_SECRET_REQUEST_CHILD"
+
+type secretNoticeWriter struct {
+	io.Writer
+	pending    func() bool
+	answerable chan bool
+}
+
+func (w secretNoticeWriter) Write(data []byte) (int, error) {
+	if strings.Contains(string(data), "to enter it.") {
+		w.answerable <- w.pending()
+	}
+	return w.Writer.Write(data)
+}
 
 func TestTerminalChatAsksForASecret(t *testing.T) {
 	master, terminal := openTestTerminal(t)
@@ -84,14 +97,16 @@ func TestSecretRequestChild(t *testing.T) {
 			t.Fatalf("%s: %v", how, err)
 		}
 	}
+	notice := secretNoticeWriter{os.Stdout, rt.SecretPending, make(chan bool, 1)}
+	rt.Out = notice
 	background := webaccess.WithBackground(t.Context(), func() bool { return true })
 	waiting := make(chan error, 1)
 	go func() {
 		_, err := agenttools.Exec(background, env, "agent", call)
 		waiting <- err
 	}()
-	for !rt.SecretPending() {
-		runtime.Gosched()
+	if !<-notice.answerable {
+		t.Fatal("the notice was shown before /password could answer it")
 	}
 	if err := rt.HandleSlashForTest(t.Context(), "/password"); err != nil {
 		t.Fatal(err)

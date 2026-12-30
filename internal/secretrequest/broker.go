@@ -25,7 +25,9 @@ type Broker struct {
 	pending map[string][]Pending
 }
 
-func (b *Broker) Asker(chat string) Asker {
+func (b *Broker) Asker(chat string) Asker { return b.AnnouncedAsker(chat, nil) }
+
+func (b *Broker) AnnouncedAsker(chat string, announce func(Request)) Asker {
 	return func(ctx context.Context, request Request) (*secureinput.Secret, error) {
 		pending := Pending{Request: request, ID: rand.Text(), reply: make(chan *secureinput.Secret, 1), ctx: ctx}
 		defer approvalwait.Begin(ctx)()
@@ -35,6 +37,9 @@ func (b *Broker) Asker(chat string) Asker {
 		}
 		b.pending[chat] = append(b.pending[chat], pending)
 		b.mu.Unlock()
+		if announce != nil {
+			announce(request)
+		}
 		select {
 		case <-ctx.Done():
 			if b.take(chat, pending.ID) == nil {

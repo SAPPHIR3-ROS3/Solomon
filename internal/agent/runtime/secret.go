@@ -50,8 +50,8 @@ func (r *Runtime) useSecret(reference string, use func([]byte) error) error {
 
 func (r *Runtime) terminalSecret(ctx context.Context, request secretrequest.Request) (*secureinput.Secret, error) {
 	if request.Background {
-		termcolor.WriteSystem(r.Out, request.Notice())
-		return terminalSecrets.Asker(terminalSecretChat)(ctx, request)
+		announce := func(request secretrequest.Request) { termcolor.WriteSystem(r.Out, request.Notice()) }
+		return terminalSecrets.AnnouncedAsker(terminalSecretChat, announce)(ctx, request)
 	}
 	defer approvalwait.Begin(ctx)()
 	fmt.Fprintln(r.Out)
