@@ -251,7 +251,7 @@ func Run(ctx context.Context, h Host) error {
 				continue
 			}
 			flushUsageStats()
-			logging.Log(logging.ERROR_LOG_LEVEL, "assistant stream failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
+			llm.LogRequestFailure("assistant stream failed", err, nil)
 			if h.MachineMode() {
 				return h.WrapLLMErr(err)
 			}

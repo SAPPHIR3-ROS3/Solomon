@@ -153,7 +153,6 @@ func logAPIFailure(hostKey, protocol string, attempt, max int, status int, err e
 		"max_retries":   max,
 		"status_code":   status,
 		"retryable":     false,
-		"err":           err.Error(),
 	}
 	var diagnostic interface{ DiagnosticFields() map[string]any }
 	if errors.As(err, &diagnostic) {
@@ -162,7 +161,20 @@ func logAPIFailure(hostKey, protocol string, attempt, max int, status int, err e
 		}
 	}
 	trace.addFields(params)
-	logging.Log(logging.ERROR_LOG_LEVEL, "LLM API request failed", logging.LogOptions{Params: params})
+	LogRequestFailure("LLM API request failed", err, params)
+}
+
+func LogRequestFailure(event string, err error, params map[string]any) {
+	if params == nil {
+		params = make(map[string]any)
+	}
+	params["err"] = err.Error()
+	if _, reset, limited := RateLimitDetails(err, time.Now()); limited && !reset.IsZero() {
+		params["reset_at"] = reset
+		logging.Diagnostic(event, params)
+		return
+	}
+	logging.Log(logging.ERROR_LOG_LEVEL, event, logging.LogOptions{Params: params, CallerSkip: 1})
 }
 
 func RetryMessage(attempt, max int, err error, wait time.Duration) string {

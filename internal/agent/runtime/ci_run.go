@@ -102,7 +102,7 @@ func (r *Runtime) runCIWithPrompt(line string, run func() error) (err error) {
 		}
 		if err != nil {
 			code, msg := cievents.ClassifyExit(err)
-			logging.Log(logging.ERROR_LOG_LEVEL, "CI run failed", logging.LogOptions{Params: map[string]any{"code": code, "reason": msg, "err": err.Error()}})
+			llm.LogRequestFailure("CI run failed", err, map[string]any{"code": code, "reason": msg})
 			detail := err.Error()
 			if facing := llm.UserFacingAPIError(err); facing != "" {
 				detail = facing

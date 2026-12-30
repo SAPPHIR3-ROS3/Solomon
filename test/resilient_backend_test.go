@@ -33,7 +33,7 @@ func (m *notificationFailureBackend) StreamTurn(context.Context, llm.TurnRequest
 	return llm.AssistantTurnResult{}, m.err
 }
 
-func TestResilientBackend_CancellationDoesNotCreateErrorNotification(t *testing.T) {
+func TestResilientBackend_FailureNotifications(t *testing.T) {
 	t.Cleanup(logging.IsolateNotificationsForTest(t.TempDir()))
 	for _, tc := range []struct {
 		name      string
@@ -41,6 +41,7 @@ func TestResilientBackend_CancellationDoesNotCreateErrorNotification(t *testing.
 		wantCount int
 	}{
 		{"canceled", fmt.Errorf("request stopped: %w", context.Canceled), 0},
+		{"Claude quota reset", errors.New(`POST "http://127.0.0.1:32775/v1/chat/completions": 429 Too Many Requests {"type":"rate_limit_error","message":"You've hit your 5-hour limit · resets 6:10pm (Europe/Rome)","resets_at":1798650600}`), 0},
 		{"real failure", errors.New("authentication rejected"), 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

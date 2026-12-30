@@ -211,7 +211,7 @@ func (r *Runtime) runNestedWithConfig(ctx context.Context, cfg NestedRunConfig) 
 				continue
 			}
 			if !errors.Is(err, context.Canceled) {
-				logging.Log(logging.ERROR_LOG_LEVEL, "subagent assistant stream failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
+				llm.LogRequestFailure("subagent assistant stream failed", err, nil)
 			}
 			sess.Status = chatstore.SubStatusPaused
 			sess.Messages = msgs
