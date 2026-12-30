@@ -137,13 +137,15 @@ func TestServerRuntime_GUISlashCommands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var notifications []struct {
-		Message string `json:"message"`
+	var notifications struct {
+		Entries []struct {
+			Message string `json:"message"`
+		} `json:"entries"`
 	}
 	decodeServerTestJSON(t, response, &notifications)
 	for _, expected := range []string{"/help", "unknown command", "requires the terminal"} {
 		found := false
-		for _, notice := range notifications {
+		for _, notice := range notifications.Entries {
 			if strings.Contains(notice.Message, expected) {
 				found = true
 			}

@@ -42,7 +42,7 @@ test("an unrepaired problem offers to send a report or cancel", async () => {
         await route.fulfill({ status: reportStatus, json: reportStatus === 200 ? { ok: true, saved } : { error: "Report failed at /home/someone/secret/file" } });
         return;
       }
-      await route.fulfill({ json: notifications });
+      await route.fulfill({ json: { entries: notifications, weekCount: notifications.length, next: "" } });
     });
     await page.route("https://solomon-reports.sapphir3ros3.workers.dev/**", async (route) => {
       if (!directWorks) return route.abort();

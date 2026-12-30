@@ -1,7 +1,7 @@
 import { CheckIcon, CopyIcon } from "../chat/ChatIcons";
 import { copyText as copyToClipboard } from "../chat/chatClipboard";
-import { useEffect, useRef, useState } from "react";
-import { dismissToast, notifyNotification, groupNotifications, useNotifications, type Notification, type NotificationGroup, type Toast } from "./store";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { dismissToast, notifyNotification, groupNotifications, loadOlderNotifications, useNotifications, type Notification, type NotificationGroup, type Toast } from "./store";
 import { ProblemDialog } from "./ProblemDialog";
 import { resendReports, sendReport } from "./report";
 import "./notifications.css";
@@ -36,22 +36,46 @@ function RelatedNotifications({ entry }: { entry: NotificationGroup }) {
   const label = entry.level === "warning" ? "warning" : "error";
   return <details className="notification-related"><summary>{entry.children.length} related {label}{entry.children.length === 1 ? "" : "s"}</summary><div>{entry.children.map(child => <article className={`notification-child is-${child.level}`} key={child.id}><NotificationBody entry={child} /></article>)}</div></details>;
 }
+const pageSize = 50;
+function NotificationHistory() {
+  const notifications = useNotifications();
+  const { history, hasOlder } = notifications;
+  const groups = useMemo(() => groupNotifications(history), [history]);
+  const [visible, setVisible] = useState(pageSize);
+  const list = useRef<HTMLDivElement>(null);
+  const end = useRef<HTMLDivElement>(null);
+  const hasHidden = groups.length > visible;
+  useEffect(() => {
+    if (!end.current) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      if (hasHidden) setVisible((count) => count + pageSize);
+      else void loadOlderNotifications().then(() => setVisible((count) => count + pageSize), () => { /* The next update tries again. */ });
+    }, { root: list.current, rootMargin: "200px" });
+    observer.observe(end.current);
+    return () => observer.disconnect();
+  }, [notifications, visible, hasHidden]);
+  return <div className="notification-history" ref={list} tabIndex={0}>
+    {groups.length ? groups.slice(0, visible).map((entry) => <article className={`notification-entry is-${entry.level}`} key={entry.id}><NotificationBody entry={entry} /><RelatedNotifications entry={entry} /></article>) : <p className="notification-empty">No notifications yet.</p>}
+    {hasHidden || hasOlder ? <div aria-hidden="true" className="notification-history-end" ref={end} /> : null}
+  </div>;
+}
 export function NotificationControl({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { history } = useNotifications();
+  const { weekCount, received } = useNotifications();
   const ref = useRef<HTMLDivElement>(null);
-  const [readCount, setReadCount] = useState(history.length);
+  const [readCount, setReadCount] = useState(received);
   useEffect(() => {
     if (!open) return;
-    setReadCount(history.length);
+    setReadCount(received);
     function outside(event: PointerEvent) { if (!ref.current?.contains(event.target as Node)) onOpenChange(false); }
     function escape(event: KeyboardEvent) { if (event.key === "Escape") { onOpenChange(false); ref.current?.querySelector("button")?.focus(); } }
     document.addEventListener("pointerdown", outside);
     document.addEventListener("keydown", escape);
     return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
-  }, [open, history.length, onOpenChange]);
+  }, [open, received, onOpenChange]);
   return <div className="notification-control" ref={ref}>
-    <button aria-label="Notifications" aria-expanded={open} aria-haspopup="dialog" className="notification-bell" title="Notifications" type="button" onClick={() => onOpenChange(!open)}><BellIcon />{history.length > readCount ? <span className="notification-unread" /> : null}</button>
-    {open ? <section aria-label="Notification history" className="notification-menu" role="dialog"><header><span>Notifications</span><span className="notification-header-actions"><span>{history.length}</span><ReportButton placement="menu" /></span></header><div className="notification-history" tabIndex={0}>{history.length ? groupNotifications(history).map((entry) => <article className={`notification-entry is-${entry.level}`} key={entry.id}><NotificationBody entry={entry} /><RelatedNotifications entry={entry} /></article>) : <p className="notification-empty">No notifications yet.</p>}</div></section> : null}
+    <button aria-label="Notifications" aria-expanded={open} aria-haspopup="dialog" className="notification-bell" title="Notifications" type="button" onClick={() => onOpenChange(!open)}><BellIcon />{received > readCount ? <span className="notification-unread" /> : null}</button>
+    {open ? <section aria-label="Notification history" className="notification-menu" role="dialog"><header><span>Notifications</span><span className="notification-header-actions"><span title="Last 7 days">{weekCount}</span><ReportButton placement="menu" /></span></header><NotificationHistory /></section> : null}
   </div>;
 }
 function NotificationToast({ entry }: { entry: Toast }) {

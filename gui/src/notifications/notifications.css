@@ -19,6 +19,7 @@
 .report-actions button { border: 1px solid var(--color-border); border-radius: 8px; background: transparent; color: var(--color-text); cursor: pointer; padding: 7px 10px; }
 .report-actions button:last-child { background: var(--color-accent); border-color: transparent; color: var(--color-text-on-accent, #fff); }
 .notification-history { max-height: min(440px, 55dvh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: var(--app-scrollbar-width, thin); }
+.notification-history-end { height: 1px; }
 .notification-entry { padding: 7px 12px; min-height: 0; box-sizing: border-box; border-bottom: 1px solid var(--color-border); }
 .notification-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; }
 .notification-meta time { color: var(--color-text-muted); font-size: 10px; }

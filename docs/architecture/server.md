@@ -50,6 +50,7 @@ across projects.
 | `GET /__solomon/filesystem-directories?path=...` | Browse the local filesystem for the new-project folder picker. |
 | `GET /__solomon/widget-frame` | Return the empty page, closed to the network, that receives an HTML widget. |
 | `GET /__solomon/licenses` | Return the embedded license catalog of the direct dependencies. |
+| `GET /__solomon/notifications?before=<cursor>` | Return up to 50 notifications, newest first, as `{entries, weekCount, next}`. `weekCount` covers the last seven days; `next` is the cursor of the older page, empty at the end. |
 
 Customization, model and terminal routes are also daemon-owned:
 

@@ -50,7 +50,7 @@ test("composer history scrolls and new notifications expire after ten seconds", 
     await page.route("**/__solomon/**", async (route) => {
       const url = route.request().url();
       if (route.request().method() === "POST") commandRequests.push({ path: new URL(url).pathname, body: route.request().postDataJSON() });
-      const data = url.endsWith("/notifications") ? notifications : url.endsWith("/slash-commands") ? [] : url.includes("models") ? { current: { provider: "", model: "" }, providers: [], recent: [] } : { projects: [], reasoningEffort: "none", fastMode: false };
+      const data = url.endsWith("/notifications") ? { entries: notifications, weekCount: notifications.length, next: "" } : url.endsWith("/slash-commands") ? [] : url.includes("models") ? { current: { provider: "", model: "" }, providers: [], recent: [] } : { projects: [], reasoningEffort: "none", fastMode: false };
       await route.fulfill({ json: data });
     });
     await page.route("**/notification-fixture", (route) => route.fulfill({ contentType: "text/html", body: `<html><body><div id="root"></div><script type="module">
