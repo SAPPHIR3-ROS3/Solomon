@@ -401,7 +401,7 @@ test("general fields autosave in order, survive reload, and retry failures", asy
   const name = page.getByRole("textbox", { name: "User name", exact: true });
   const language = page.getByRole("combobox", { name: "Response language", exact: true });
   await page.waitForFunction(() => document.getElementById("response-language")?.value === "English");
-  assert.deepEqual(await general.locator('label').allTextContents(), ["User name", "Response language"]);
+  assert.deepEqual(await general.locator('label').allTextContents(), ["User name", "Response language", "Update channel"]);
   assert.equal(await page.getByRole("button", { name: "Save", exact: true }).count(), 0);
   await name.fill("New name");
   await language.fill("Italian");

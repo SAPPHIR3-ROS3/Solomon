@@ -228,21 +228,22 @@ test('real GTK file drag outside the composer keeps the app open and attaches th
  assert.equal(await page.evaluate(()=>document.querySelectorAll('.composer-image-lightbox').length),0);
 });
 
-test('sending a new user turn does not start a timer above it',async()=>{
+test('sending a new user turn starts one timer below it',async()=>{
  await load();
  await page.evaluate(()=>window.setComposer('Next question'));
  await page.evaluate(()=>window.submitComposer());
- await page.waitForFunction(()=>[...document.querySelectorAll('.is-user')].some(node=>node.textContent.includes('Next question')));
- assert.equal(await page.evaluate(()=>document.querySelectorAll('.chat-worked-for.is-live').length),0);
- assert.equal(await page.evaluate(()=>document.querySelector('.chat-worked-for')?.textContent),'worked for 14s');
- await page.waitForTimeout(600);
- assert.equal(await page.evaluate(()=>document.querySelectorAll('.chat-worked-for.is-live').length),0);
- await page.evaluate(()=>window.startAssistant());
- await page.waitForFunction(()=>!!document.querySelector('.chat-worked-for.is-live'));
- assert.ok(await page.evaluate(()=>{
+ const timerFollowsQuestion=()=>page.evaluate(()=>{
   const user=[...document.querySelectorAll('.is-user')].at(-1);
-  return Boolean(user.compareDocumentPosition(document.querySelector('.chat-worked-for.is-live')) & Node.DOCUMENT_POSITION_FOLLOWING);
- }));
+  const live=[...document.querySelectorAll('.chat-worked-for.is-live')];
+  return user.textContent.includes('Next question') && live.length===1 && Boolean(user.compareDocumentPosition(live[0]) & Node.DOCUMENT_POSITION_FOLLOWING);
+ });
+ await page.waitForFunction(()=>!!document.querySelector('.chat-worked-for.is-live'));
+ assert.ok(await timerFollowsQuestion());
+ assert.equal(await page.evaluate(()=>document.querySelector('.chat-worked-for')?.textContent),'worked for 14s');
+ await page.evaluate(()=>window.startAssistant());
+ await page.evaluate(()=>window.streamReasoning('Working on it'));
+ await page.waitForFunction(()=>document.querySelector('.chat-reasoning-copy')?.textContent==='Working on it');
+ assert.ok(await timerFollowsQuestion());
 });
 
 test('composer uses the native caret for wrapped text, selection and Unicode',async()=>{
@@ -296,14 +297,14 @@ test('composer wraps complete words and resizes without horizontal scrolling',as
   const input=document.querySelector('textarea');
   const style=getComputedStyle(input);
   const width=input.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
-  const ctx=document.createElement('canvas').getContext('2d');ctx.font=style.font;
+  const ctx=document.createElement('canvas').getContext('2d');ctx.font=[style.fontStyle,style.fontWeight,style.fontSize,style.fontFamily].join(' ');
   const word='interfaccia';
   let prefix='Una ';
   while(ctx.measureText(prefix+'test '+word.slice(0,-1)).width < width) prefix+='test ';
   // Set the available width to a boundary between the penultimate and final character.
   const target=ctx.measureText(prefix+word.slice(0,-1)).width+ctx.measureText('a').width/2;
   const composer=document.querySelector('.welcome-composer');
-  composer.style.width=(target+parseFloat(getComputedStyle(composer).paddingLeft)+parseFloat(getComputedStyle(composer).paddingRight)+2+(input.getBoundingClientRect().width-input.clientWidth))+'px';
+  composer.style.width=parseFloat(getComputedStyle(composer).width)+target-width+'px';
   return {prefix,word};
  });
  const text=sample.prefix+sample.word;
@@ -317,7 +318,7 @@ test('composer wraps complete words and resizes without horizontal scrolling',as
   return page.evaluate(({text,cursor})=>{
    const input=document.querySelector('textarea'), style=getComputedStyle(input);
    const mirror=document.createElement('div');
-   for(const property of ['boxSizing','font','letterSpacing','lineHeight','padding','whiteSpace','wordBreak','overflowWrap','wordSpacing','tabSize'])mirror.style[property]=style[property];
+   for(const property of ['boxSizing','fontFamily','fontSize','fontStyle','fontWeight','letterSpacing','lineHeight','padding','whiteSpace','wordBreak','overflowWrap','wordSpacing','tabSize'])mirror.style[property]=style[property];
    mirror.style.position='fixed';mirror.style.width=input.clientWidth+'px';mirror.style.visibility='hidden';
    mirror.textContent=text;document.body.append(mirror);
    const wordStart=text.lastIndexOf(' ')+1;
@@ -372,6 +373,7 @@ test('reasoning is available exactly when its text exists, including streamed an
  }
  for(const [index,thoughtFor] of [undefined,3].entries()){
   await page.evaluate(({index,thoughtFor})=>window.setTranscript([{id:'real-'+index,role:'assistant',content:'Answer with reasoning',reasoning:'Available reasoning text',thoughtFor}]),{index,thoughtFor});
+  await page.waitForFunction(index=>!!document.querySelector('[data-message-id="real-'+index+'"]'),index);
   await page.waitForFunction(()=>document.querySelector('.chat-reasoning-copy')?.textContent==='Available reasoning text');
   await page.evaluate(()=>document.querySelector('.chat-reasoning').click());
   await page.waitForFunction(()=>document.querySelector('.chat-reasoning')?.getAttribute('aria-expanded')==='false');
@@ -408,9 +410,8 @@ test('reasoning is available exactly when its text exists, including streamed an
   await page.waitForFunction(available=>!!document.querySelector('[data-message-id="tool-answer-'+available+'"]'),available);
   await page.evaluate(()=>document.querySelector('.chat-tool-collapse-all').click());
   await page.waitForFunction(()=>document.querySelector('.chat-tool-collapse-all')?.getAttribute('aria-expanded')==='false');
-  assert.equal(await page.evaluate(()=>document.querySelectorAll('.chat-reasoning-summary').length),available?1:0);
   if(!available) assert.equal(await page.evaluate(()=>document.querySelector('.chat-tool-collapsed-summary .chat-reasoning-brief')?.textContent),'thought briefly');
-  if(available) assert.equal(await page.evaluate(()=>document.querySelector('.chat-reasoning-summary').textContent),'thought for 2s','aggregate only durations belonging to available reasoning');
+  if(available) assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('.chat-reasoning:not(.chat-reasoning-brief) .chat-thought-for')].map(node=>node.textContent)),['thought for 2s'],'only available reasoning may show its duration');
   await page.evaluate(()=>document.querySelector('.chat-tool-collapse-all').click());
   await page.waitForFunction(()=>document.querySelector('.chat-tool-collapse-all')?.getAttribute('aria-expanded')==='true');
   assert.equal(await page.evaluate(()=>document.querySelector('.chat-reasoning-copy')?.textContent??''),available?'Actual tool reasoning':'');

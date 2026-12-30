@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import { createInput } from "./webkit-driver/input.mjs";
 
 // An isolated GTK window under Xvfb: the same WebKitGTK engine as Wails on
 // Linux, without attaching to or restarting the user's desktop application.
@@ -44,12 +45,15 @@ export async function launchDesktopWebKit() {
   });
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   let timeout = 60000;
-  const evaluate = (fn, arg) => request("evaluate", { script: `JSON.parse(JSON.stringify(((${fn.toString()})(${JSON.stringify(arg) ?? "undefined"})) ?? null))` });
-  const waitForFunction = async (fn, arg) => {
+  const run = expression => request("evaluate", { script: `JSON.parse(JSON.stringify((${expression}) ?? null))` });
+  const waitFor = async expression => {
     const deadline = Date.now() + timeout;
-    while (Date.now() < deadline) { if (await evaluate(fn, arg)) return; await pause(20); }
-    throw new Error(`WebKitGTK condition timed out: ${fn.toString()}`);
+    while (Date.now() < deadline) { if (await run(`Boolean(${expression})`)) return; await pause(20); }
+    throw new Error(`WebKitGTK condition timed out: ${expression}`);
   };
+  const call = (fn, arg) => `(${fn.toString()})(${JSON.stringify(arg) ?? "undefined"})`;
+  const evaluate = (fn, arg) => run(call(fn, arg));
+  const waitForFunction = (fn, arg) => waitFor(call(fn, arg));
   const version = await request("version");
   return {
     version: () => version,
@@ -62,6 +66,11 @@ export async function launchDesktopWebKit() {
         while (!await request("loaded")) { if (Date.now() > deadline) throw new Error("WebKitGTK load timed out"); await pause(20); }
       },
       evaluate, waitForFunction, waitForTimeout: pause,
+      setViewportSize: async ({ width, height }) => {
+        await request("resize", { x: width, y: height });
+        await waitFor(`innerWidth === ${width} && innerHeight === ${height}`);
+      },
+      ...createInput({ request, run, waitFor }),
       nativeDrop: (paths, x, y) => request("nativeDrop", {paths, x, y}),
     }),
     close: async () => {

@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {createServer} from '../tests/support/vite.mjs';
 import react from '@vitejs/plugin-react';
 import {chromium} from 'playwright-core';
+import {dropImage} from './composer/dropImage.mjs';
 const fixture=`import React from 'react'; import {createRoot} from 'react-dom/client';
 import {ChatView} from '/src/chat/ChatView.tsx';
 import {ChatListButton} from '/src/shell/sidebar/elements.tsx';
@@ -110,7 +111,8 @@ test('chat reading positions survive Editor and chat switches without following 
 
 test('draft image URLs and terminal clips remain usable after navigation',async t=>{
  const page=await openPage(t);
- await page.getByLabel('Choose images').setInputFiles({name:'draft.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64')});
+ await dropImage(page,'draft.png');
+ await page.waitForFunction(()=>document.querySelectorAll('.composer-image-preview img').length===1);
  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('solomon-terminal-clip',{detail:{start:1,end:2,tag:'[terminal-L1-L2]',text:'Keep terminal output'}})));
  const text=await input(page).inputValue();
  const imageURL=await page.locator('.composer-image-preview img').first().getAttribute('src');
@@ -120,9 +122,10 @@ test('draft image URLs and terminal clips remain usable after navigation',async 
  assert.equal(await input(page).inputValue(),text);
  assert.equal(await page.locator('.composer-image-preview img').first().getAttribute('src'),imageURL);
  assert.ok(await page.evaluate(async url=>(await fetch(url)).ok,imageURL));
- await page.getByLabel('Choose images').setInputFiles({name:'second.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64')});
+ await dropImage(page,'second.png');
+ await page.waitForFunction(()=>document.querySelectorAll('.composer-image-preview img').length===2);
  assert.equal(await page.locator('.composer-image-preview img').count(),2);
- assert.ok((await input(page).inputValue()).includes('[img-1]'));
+ assert.ok((await input(page).inputValue()).includes('[img-1: second.png]'));
  await page.getByRole('button',{name:'Send',exact:true}).click();
  await page.waitForFunction(()=>window.sent.length===1);
  const sent=await page.evaluate(()=>window.sent[0].text);

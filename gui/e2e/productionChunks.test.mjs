@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, createLogger, preview } from "vite";
 import { chromium } from "playwright-core";
+import { largeVendorGroups } from "../bundleBudgets.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const warnings = [], errors = [], requests = [];
@@ -45,9 +46,10 @@ after(async () => {
 });
 
 test("production JavaScript stays below the unchanged Vite warning threshold", () => {
-  assert.equal(warnings.some(message => /chunks are larger|chunkSizeWarningLimit/.test(message)), false);
+  assert.equal(warnings.some(message => /chunks are larger|chunkSizeWarningLimit|bundle budget/.test(message)), false);
   for (const file of output.filter(file => file.type === "chunk")) {
-    assert.ok(Buffer.byteLength(file.code) <= 500_000, `${file.fileName} exceeds 500 kB`);
+    const budgeted = largeVendorGroups.some(({ name }) => file.name.startsWith(name));
+    assert.ok(budgeted || Buffer.byteLength(file.code) <= 500_000, `${file.fileName} exceeds 500 kB`);
   }
   assert.ok(output.some(file => file.type === "asset" && file.fileName.endsWith(".wasm")));
   assert.ok(output.some(file => file.type === "asset" && /syntax-.*\.json$/.test(file.fileName)));

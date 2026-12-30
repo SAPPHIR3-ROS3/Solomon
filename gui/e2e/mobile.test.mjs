@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
+import { dropImage } from "./composer/dropImage.mjs";
 
 // These checks always use a temporary Solomon home and workspace. Model
 // responses are fixtures; project/file APIs and terminal PTYs use the daemon.
@@ -104,7 +105,7 @@ async function openChat(page) {
   await chatButton.tap(); await page.locator(".chat-view").waitFor({ state: "visible" });
 }
 
-test("startup stays on home after opening a thread in the previous session", async () => {
+test("a reload reopens the thread of the previous session", async () => {
   const { page, errors } = await mobilePage(390);
   let chatLoads = 0;
   page.on("request", (request) => {
@@ -114,12 +115,9 @@ test("startup stays on home after opening a thread in the previous session", asy
     await openChat(page);
     assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("solomon.active-chat"))), { chatID: chat.id, projectID: project.id });
     const previousChatLoads = chatLoads;
-    await page.reload({ waitUntil: "networkidle" });
-    assert.ok(await page.locator(".welcome-stage .welcome-composer").isVisible());
-    assert.equal(await page.locator(".chat-view").count(), 0);
-    assert.equal(chatLoads, previousChatLoads);
-    await openChat(page);
-    assert.ok(await page.locator(".chat-view").isVisible());
+    await page.reload();
+    await page.locator(".chat-view").getByText("Mobile response", { exact: false }).waitFor();
+    assert.ok(chatLoads > previousChatLoads);
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
@@ -203,8 +201,9 @@ test("mobile chat, IME, photo attachments and streamed replies", async () => {
     });
     await input.evaluate((element) => element.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, isComposing: true })));
     await wait(100); assert.equal(sends, 0); assert.equal(await input.inputValue(), "日本語");
-    await page.locator(".chat-view input[aria-label='Choose images']").setInputFiles({ name: "phone.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lS8AAAAASUVORK5CYII=", "base64") });
-    assert.match(await input.inputValue(), /\[img-\d+\]/);
+    await dropImage(page, "phone.png");
+    await page.locator(".chat-view .composer-image-preview img").waitFor();
+    assert.match(await input.inputValue(), /\[img-\d+: phone\.png\]/);
     await page.getByRole("button", { name: "Send", exact: true }).tap();
     await page.getByText("Mobile stream delivered", { exact: true }).waitFor();
     assert.equal(sends, 1); assert.deepEqual(errors, []);

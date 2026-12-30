@@ -89,6 +89,8 @@ test("the last reasoning level wins and reaches every composer", async () => {
   await expectShown("#active-composer", ["A", "Low"]);
   await expectShown("#inactive-composer", ["A", "Low"]);
   assert.equal(levels.A, "low");
+  await slider.press("Escape");
+  await slider.waitFor({ state: "detached" });
 });
 
 test("a failed save returns to the saved model", async () => {

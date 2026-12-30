@@ -36,6 +36,7 @@ int driver_init(void) {
 void driver_run(void) { gtk_main(); }
 void driver_quit(void) { gtk_main_quit(); }
 void driver_goto(const char *uri) { webkit_web_view_load_uri(view, uri); }
+void driver_resize(int width, int height) { gtk_window_resize(GTK_WINDOW(window), width, height); }
 
 static gboolean input_ready(gpointer data) {
     handleInput();
@@ -57,6 +58,29 @@ static void evaluated(GObject *object, GAsyncResult *result, gpointer data) {
 void driver_evaluate(const char *script, gssize length, guint token) {
     webkit_web_view_evaluate_javascript(view, script, length, NULL, NULL, NULL,
         token ? evaluated : NULL, GUINT_TO_POINTER(token));
+}
+
+int driver_key(guint keyval, guint state) {
+    GdkDisplay *gdk = gtk_widget_get_display(GTK_WIDGET(view));
+    GdkKeymapKey *keys = NULL;
+    gint count = 0;
+    if (!gdk_keymap_get_entries_for_keyval(gdk_keymap_get_for_display(gdk), keyval, &keys, &count) || !count) return 0;
+    gtk_widget_grab_focus(GTK_WIDGET(view));
+    GdkEventType types[] = {GDK_KEY_PRESS, GDK_KEY_RELEASE};
+    for (int i = 0; i < 2; i++) {
+        GdkEvent *event = gdk_event_new(types[i]);
+        event->key.window = g_object_ref(gtk_widget_get_window(GTK_WIDGET(view)));
+        event->key.time = GDK_CURRENT_TIME;
+        event->key.state = state;
+        event->key.keyval = keyval;
+        event->key.hardware_keycode = keys[0].keycode;
+        event->key.group = keys[0].group;
+        gdk_event_set_device(event, gdk_seat_get_keyboard(gdk_display_get_default_seat(gdk)));
+        gtk_widget_event(GTK_WIDGET(view), event);
+        gdk_event_free(event);
+    }
+    g_free(keys);
+    return 1;
 }
 
 static void data_get(GtkWidget *widget, GdkDragContext *context, GtkSelectionData *selection,

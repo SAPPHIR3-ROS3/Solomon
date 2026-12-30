@@ -47,7 +47,7 @@ test("markdown and CODE snippets use Cursor tokens and copy the original source"
   await page.waitForFunction(() => [...document.querySelectorAll('.chat-line-content span')].some(node => node.textContent === 'raise'));
   const snippets = await page.locator('.chat-code-block').evaluateAll(blocks => blocks.map(block => {
     const line = block.querySelector('.chat-line-content');
-    const tokens = [...line.querySelectorAll('span')];
+    const tokens = [...line.querySelectorAll('.chat-line-body span')];
     return {text: line.textContent, numbers: [...block.querySelectorAll('.chat-line-number')].map(node => node.textContent), tokens: tokens.map(node => {
       const style = getComputedStyle(node);
       return {display: style.display, transform: style.textTransform, fontSize: style.fontSize, fontFamily: style.fontFamily, marginBottom: style.marginBottom, top: node.getBoundingClientRect().top};
@@ -56,6 +56,7 @@ test("markdown and CODE snippets use Cursor tokens and copy the original source"
   assert.equal(snippets[1].text, pythonSource);
   for (const snippet of snippets) {
     assert.deepEqual(snippet.numbers, ['1']);
+    assert.ok(snippet.tokens.length > 1);
     for (const token of snippet.tokens) {
       assert.equal(token.display, 'inline');
       assert.equal(token.transform, 'none');
@@ -67,6 +68,7 @@ test("markdown and CODE snippets use Cursor tokens and copy the original source"
   }
   await page.getByRole('button',{name:'Copy code',exact:true}).nth(1).click();
   assert.deepEqual(await page.evaluate(()=>window.copied), ['const answer = 42; // comment\n', pythonSource + '\n']);
+  await page.locator('.chat-code-mode-summary').click();
   await page.getByRole('button',{name:'Show source',exact:true}).click();
   await page.waitForFunction(() => [...document.querySelectorAll('.chat-code-mode-source .cm-cursor-token')].some(node => node.textContent==='func' && getComputedStyle(node).color==='rgb(130, 210, 206)'));
   assert.deepEqual(errors,[]);

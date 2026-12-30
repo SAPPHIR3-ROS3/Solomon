@@ -106,6 +106,7 @@ function Fixture() {
     }
   };
   window.report = navigationReport;
+  window.transcript = () => runtime.selectedChat.messages;
   return <><nav style={{position:'fixed',right:10,top:0,zIndex:100}}>
     {Object.keys(window.fixtureChats).map(id=><button data-chat-id={id} key={id} onClick={()=>window.openChat(id)}>{id}</button>)}
     <button id="editor" onClick={()=>setVisible(false)}>Editor</button><button id="agent" onClick={()=>setVisible(true)}>Agent</button>
@@ -366,10 +367,11 @@ try {
       });
       await page.waitForFunction(() => document.querySelector('.chat-scroll-to-bottom').classList.contains('is-visible'));
       const savedReading = await page.evaluate(() => ({top:document.querySelector('.chat-messages-shell').scrollTop,count:document.querySelectorAll('.chat-response-content').length}));
+      const transcript = await page.evaluate(() => window.transcript());
       errors.push(...await page.evaluate(() => window.__desktopTestErrors ?? []));
       await page.goto(fixtureURL);
       await page.waitForFunction(() => typeof window.configure === 'function');
-      await page.evaluate(({size,key})=>{window.configure(size,key);window.openChat(key+'-b');},{size,key});
+      await page.evaluate(({size,key,transcript})=>{window.configure(size,key);window.fixtureChats[key+'-b'].messages=transcript;window.openChat(key+'-b');},{size,key,transcript});
       await page.waitForFunction(saved => {
         const shell=document.querySelector('.chat-messages-shell');
         return shell && Math.abs(shell.scrollTop-saved.top)<2 && document.querySelectorAll('.chat-response-content').length===saved.count;

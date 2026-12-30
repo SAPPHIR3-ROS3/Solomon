@@ -71,6 +71,7 @@ test("folder creation stays visible with short, long and filtered lists", async 
   await page.getByRole("button", { name: "Create folder", exact: true }).click();
   assert.equal(await page.getByRole("textbox", { name: "New folder name" }).inputValue(), "Created from picker");
   await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByRole("textbox", { name: "New folder name" }).waitFor({ state: "detached" });
   await page.waitForFunction(() => document.querySelector('[aria-label="Folder path or search folders"]').value.endsWith('/Created from picker'));
   assert.ok((await stat(path.join(fixture, "Created from picker"))).isDirectory());
  } finally {

@@ -23,7 +23,8 @@ import (
 type request struct {
 	ID                  json.RawMessage
 	Method, URL, Script string
-	Paths               []string
+	Key                 string
+	Paths, Modifiers    []string
 	X, Y                float64
 }
 
@@ -113,14 +114,36 @@ func handleInput() {
 		nextEvaluation++
 		evaluations[nextEvaluation] = req.ID
 		cstring(req.Script, func(s *C.char) { C.driver_evaluate(s, C.gssize(len(req.Script)), nextEvaluation) })
+	case "resize":
+		C.driver_resize(C.int(req.X), C.int(req.Y))
+		reply(req.ID, nil, nil)
 	case "nativeDrop":
 		startDrop(req)
+	case "key":
+		if pressKey(req.Key, req.Modifiers) {
+			reply(req.ID, nil, nil)
+		} else {
+			reply(req.ID, nil, "Unknown key: "+req.Key)
+		}
 	case "close":
 		reply(req.ID, nil, nil)
 		C.driver_quit()
 	default:
 		reply(req.ID, nil, "Unknown method: "+req.Method)
 	}
+}
+
+func pressKey(key string, modifiers []string) bool {
+	var value, state C.guint
+	if characters := []rune(key); len(characters) == 1 {
+		value = C.gdk_unicode_to_keyval(C.guint32(characters[0]))
+	} else {
+		cstring(key, func(s *C.char) { value = C.gdk_keyval_from_name(s) })
+	}
+	for _, modifier := range modifiers {
+		state |= map[string]C.guint{"Shift": C.GDK_SHIFT_MASK, "Control": C.GDK_CONTROL_MASK, "Alt": C.GDK_MOD1_MASK}[modifier]
+	}
+	return C.driver_key(value, state) != 0
 }
 
 //export markLoaded
