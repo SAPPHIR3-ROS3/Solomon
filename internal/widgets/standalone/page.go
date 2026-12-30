@@ -51,7 +51,7 @@ func Page(title, page string) string {
 		"{{bridge}}", bridge,
 		"{{guard}}", source("isolation.js"),
 		"{{page}}", withoutEscapes(page),
-	).Replace(strings.TrimRight(content, "\n"))
+	).Replace(strings.TrimRight(content, "\r\n"))
 	return strings.NewReplacer(
 		"{{policy}}", policy(),
 		"{{title}}", html.EscapeString(title),
