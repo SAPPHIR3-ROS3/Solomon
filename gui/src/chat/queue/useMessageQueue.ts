@@ -9,7 +9,8 @@ type Options = {
   chats: readonly Chat[];
   streamingChatIDs: ReadonlySet<string>;
   isSettling: (chatID: string) => boolean;
-  send: (chat: Chat, message: ChatMessage) => void;
+  // requeue takes the message back when the server refuses it because the chat is busy.
+  send: (chat: Chat, message: ChatMessage, requeue: () => void) => void;
   setError: (message: string) => void;
 };
 
@@ -19,6 +20,13 @@ export function useMessageQueue({ chats, streamingChatIDs, isSettling, send, set
 
   const publish = useCallback(() => setQueuedMessages(new Map(queues.current)), []);
 
+  const start = useCallback((chat: Chat, message: ChatMessage) => {
+    send(chat, message, () => {
+      queues.current.set(chat.id, withoutSendNow([message, ...(queues.current.get(chat.id) ?? [])]));
+      publish();
+    });
+  }, [publish, send]);
+
   const sendNext = useCallback((chat: Chat) => {
     const queue = queues.current.get(chat.id);
     if (!queue?.length) return;
@@ -26,19 +34,19 @@ export function useMessageQueue({ chats, streamingChatIDs, isSettling, send, set
     if (remaining.length) queues.current.set(chat.id, remaining);
     else queues.current.delete(chat.id);
     publish();
-    send(chat, message);
-  }, [publish, send]);
+    start(chat, message);
+  }, [publish, start]);
 
   const enqueueOrSend = useCallback((chat: Chat, message: ChatMessage) => {
     const isRunning = isSettling(chat.id) || chat.status === "running";
     if (!isRunning && !queues.current.has(chat.id)) {
-      send(chat, message);
+      start(chat, message);
       return;
     }
     queues.current.set(chat.id, [...(queues.current.get(chat.id) ?? []), message]);
     publish();
     if (!isRunning) sendNext(chat);
-  }, [isSettling, publish, send, sendNext]);
+  }, [isSettling, publish, sendNext, start]);
 
   const { withdraw, deliverNow } = usePostedMessages({ chats, queues, queuedMessages, publish });
 

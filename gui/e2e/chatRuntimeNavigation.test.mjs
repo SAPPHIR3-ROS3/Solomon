@@ -441,6 +441,58 @@ test("a prompt removed while it is being handed over is taken back afterwards", 
   assert.equal(await page.evaluate(() => window.pending.find(request => request.path.endsWith('/posted-messages/a')).method),'DELETE');
 });
 
+const busy = {error:'chat is already running'};
+const otherRun = page => page.evaluate(chat => {
+  window.openStream('/chats/queue/events');
+  window.streamEvent({type:'chat_start',chat,user:{id:'stream-user-other',role:'user',content:'other'},seq:1});
+}, {...snapshot('queue','Working'),status:'running'});
+
+test("a prompt refused because another window started a run returns to the queue", async t => {
+  const page = await fixture(t);
+  await page.evaluate(() => { window.seed('queue','Working'); window.openChat('queue'); });
+  await reply(page,'/chats/queue',snapshot('queue','Working'));
+  await page.evaluate(() => window.sendMessage('queue',{id:'a',role:'user',content:'a'}));
+  await waitForRequest(page,'/chats/queue/messages');
+  await page.evaluate(() => window.sendMessage('queue',{id:'b',role:'user',content:'b'}));
+  await reply(page,'/chats/queue/messages',busy,409);
+  await waitForRequest(page,'/chats/queue/events');
+  await otherRun(page);
+  await page.getByText('other',{exact:true}).waitFor();
+  assert.deepEqual(await queueState(page),{queue:['a','b'],sends:0,shown:['Working','other'],status:'running'});
+  assert.equal(await page.evaluate(() => window.runtimeState.error),'');
+
+  await page.evaluate(() => window.closeStream());
+  const done = snapshot('queue','Working');
+  done.messages.push({id:'other',role:'user',content:'other'},{id:'reply',role:'assistant',content:'Done'});
+  await reply(page,'/chats/queue',done);
+  await waitForRequest(page,'/chats/queue/messages');
+  assert.deepEqual(await queueState(page),{queue:['b'],sends:1,shown:['Working','other','Done','a'],status:'running'});
+});
+
+test("a refused prompt can be sent now and survives stopping the other run", async t => {
+  const page = await fixture(t);
+  await runningQueue(page,['a']);
+  const arrow = page.getByRole("button", { name: "Send queued message 1 now" });
+  await arrow.click();
+  await reply(page,'/posted-messages',{accepted:false});
+  await reply(page,'/posted-messages/a',{accepted:true});
+  await page.evaluate(() => window.closeStream());
+  await reply(page,'/chats/queue',snapshot('queue','Working'));
+  await reply(page,'/chats/queue/messages',busy,409);
+  await waitForRequest(page,'/chats/queue/events');
+  await otherRun(page);
+  await arrow.click();
+  await reply(page,'/posted-messages',{accepted:false});
+  await reply(page,'/posted-messages/a',{accepted:true});
+  await page.evaluate(() => window.stopChat('queue'));
+  await waitForRequest(page,'/stop');
+  assert.doesNotMatch(await page.evaluate(() => window.pending.find(request => request.path.endsWith('/stop')).query),/request_id=a/);
+  await reply(page,'/stop',{stopping:true});
+  await reply(page,'/chats/queue',snapshot('queue','Working'));
+  await waitForRequest(page,'/chats/queue/messages');
+  assert.deepEqual((await queueState(page)).queue,[]);
+});
+
 test("the queue waits when the server goes away during a run", async t => {
   const page = await fixture(t);
   await runningQueue(page,['a']);

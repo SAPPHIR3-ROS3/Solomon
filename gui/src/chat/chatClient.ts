@@ -183,6 +183,9 @@ export async function setRateLimitResume(projectID: string, chatID: string, arme
   return dateToMilliseconds(stringValue(objectValue(payload).scheduledAt));
 }
 
+/** The chat already runs a turn, for example one started from another window. */
+export class ChatBusyError extends Error {}
+
 export async function streamLiveChatMessage(
   projectID: string,
   chatID: string,
@@ -204,6 +207,7 @@ export async function streamLiveChatMessage(
     method: "POST",
     signal,
   });
+  if (response.status === 409) throw new ChatBusyError("Chat is already running");
   if (!response.ok) {
     await readResponsePayload(response, "Unable to send message");
     return;

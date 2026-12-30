@@ -7,7 +7,7 @@ import { isSlashCommand } from "./slashCommands";
 import { recordProjectChatActivity } from "../projects/chatActivity";
 import { beginNavigation, cancelNavigation, failNavigation, markNavigationSelection, measureNavigation, measureNavigationSync, setNavigationCache } from "./navigationPerformance";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { applyLiveStreamEvent, sendProjectCommand, chatImageInputs, controlLiveSubchat, createLiveChat, deleteLiveChat, fetchChangedLiveChat, fetchLiveChat, fetchLiveSubchat, preserveLiveWorkState, renameLiveChat, setRateLimitResume, snapshotComposerImages, streamLiveChatEvents, streamLiveChatMessage, type LiveChat } from "./chatClient";
+import { applyLiveStreamEvent, ChatBusyError, sendProjectCommand, chatImageInputs, controlLiveSubchat, createLiveChat, deleteLiveChat, fetchChangedLiveChat, fetchLiveChat, fetchLiveSubchat, preserveLiveWorkState, renameLiveChat, setRateLimitResume, snapshotComposerImages, streamLiveChatEvents, streamLiveChatMessage, type ChatStreamEventHandler, type LiveChat } from "./chatClient";
 import { forgetChatStreamCursor, forgetRememberedActiveChat, getChat, getChatStreamCursor, getUnreadCompletedChatIDs, rememberActiveChat, saveUnreadCompletedChatIDs, removeChat, saveChat, updateChat, useChatStore } from "./chatStore";
 import { collapseArchive, currentMessages, retainArchive, separatePresentationKeys } from "./archive";
 import { subagentIsActive, subagentStatus } from "./subagents/status";
@@ -120,13 +120,14 @@ export function useChatRuntime(): ChatRuntime {
 
   const attachDaemonStream = useDaemonStream({ streams, streamRetryTimers, streamRetryAttempts, stopRequested, selectedChatIDRef, markStreaming, setError, setUnreadCompletedChatIDs });
 
-  const sendDaemonMessage = useCallback((chat: Chat, message: ChatMessage) => {
+  const sendDaemonMessage = useCallback((chat: Chat, message: ChatMessage, requeue: () => void) => {
     if (!chat.projectID || streams.current.has(chat.id) || stopRequested.current.has(chat.id)) return;
     forgetChatStreamCursor(chat.projectID, chat.id);
     const isCommand = isSlashCommand(message.content);
     sendRequestIDs.current.set(chat.id, message.id);
     updateChat(chat.id, (current) => ({ ...current, messages: isCommand ? current.messages : [...current.messages, message], rateLimitNotice: undefined, rateLimitResume: undefined, rateLimitResetAt: undefined, rateLimitScheduledAt: undefined, runStartedAt: Date.now(), status: "running" }));
     setError("");
+    const followRun = (signal: AbortSignal, onEvent: ChatStreamEventHandler) => streamLiveChatEvents(chat.projectID!, chat.id, getChatStreamCursor(chat.projectID!, chat.id), signal, onEvent);
     attachDaemonStream(chat, (signal, onEvent) => streamLiveChatMessage(
       chat.projectID!,
       chat.id,
@@ -140,7 +141,14 @@ export function useChatRuntime(): ChatRuntime {
       onEvent,
       message.usageAccess,
       chat.model ?? getCachedCurrentModel() ?? undefined,
-    ), (signal, onEvent) => streamLiveChatEvents(chat.projectID!, chat.id, getChatStreamCursor(chat.projectID!, chat.id), signal, onEvent));
+    ).catch((reason: unknown) => {
+      if (!(reason instanceof ChatBusyError) || signal.aborted) throw reason;
+      // Stopping the other run must not cancel this message, which is sent again later.
+      sendRequestIDs.current.delete(chat.id);
+      updateChat(chat.id, (current) => ({ ...current, messages: current.messages.filter((candidate) => candidate.id !== message.id), runStartedAt: undefined }));
+      requeue();
+      return followRun(signal, onEvent);
+    }), followRun);
   }, [attachDaemonStream]);
 
   const reconnectDaemonStream = useCallback((chat: Chat) => {
