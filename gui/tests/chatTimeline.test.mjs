@@ -217,6 +217,8 @@ test("thought for runs only while reasoning streams", () => {
     assert.match(reasoning, /thought for 2s/);
     assert.match(reasoning, /is-live/);
     assert.doesNotMatch(reasoning, /chat-reasoning-copy/);
+    const suppressed = renderToStaticMarkup(createElement(ReasoningBlock,{message:{id:"live",role:"assistant",content:"",reasoning:"Streaming reasoning",reasoningStartedAt:13000},isCollapsed:true,isLive:true,suppressThoughtFor:true,onToggle(){}}));
+    assert.equal(suppressed, "");
     const tool = renderToStaticMarkup(createElement(ChatMessageGroups,{isWorking:true,liveWorkedFor:5,messages:indexChatMessages([{id:"u",role:"user",content:"Go"},{id:"a",role:"assistant",content:"",workStartedAt:10000,toolCalls:[{id:"t",name:"shell",status:"running"}]}])}));
     assert.match(tool, /worked for 5s/);
     assert.doesNotMatch(tool, /thought for 5s/);

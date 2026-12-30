@@ -133,7 +133,7 @@ export function ReasoningBlock({ isCollapsed, isLive = false, message, onToggle,
   const hasOutput = Boolean(reasoning || message.content.trim() || message.toolCalls?.length);
   const awaitingThought = isLive && reasoning && thoughtFor === undefined && message.reasoningStartedAt !== undefined;
   const liveThoughtFor = useLiveThoughtDuration(Boolean(awaitingThought) && !suppressThoughtFor, message.reasoningStartedAt);
-  if (!hasOutput) return null;
+  if (!hasOutput || (suppressThoughtFor && isCollapsed && reasoning)) return null;
   if (!reasoning) {
     if (suppressBriefThought) return null;
     return <BriefThought />;
