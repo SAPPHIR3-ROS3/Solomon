@@ -9,6 +9,7 @@ import (
 	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secretrequest"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooloutput"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets"
 	"io"
@@ -185,6 +186,7 @@ func (a *chatAPI) handleDeleteChat(w http.ResponseWriter, _ *http.Request, proje
 	if err := a.webAccess.ForgetChat(projectID + "\x00" + chatID); err != nil {
 		logging.Diagnostic("could not remove chat web approvals", map[string]any{"error": err.Error()})
 	}
+	secretrequest.Held.Forget(projectID + "\x00" + chatID)
 	if a.browsers != nil {
 		_ = a.browsers.Remove(projectID, chatID)
 	}
@@ -311,6 +313,7 @@ func (a *chatAPI) handleSubchat(w http.ResponseWriter, r *http.Request, projectI
 			rt.FileAccess, rt.WebAccess = agentpermissions.ChatAccess(agentpermissions.Active(), parent.FileAccess, parent.WebAccess)
 			rt.ApproveWeb = a.webAccess.Approver(projectID + "\x00" + parent.ID)
 			rt.ApproveUsage = a.webAccess.UsageApprover(projectID + "\x00" + parent.ID)
+			rt.AskSecret = a.secretRequests.Asker(projectID + "\x00" + parent.ID)
 			if level, err := agentpermissions.Active().ResolveUsage(parent.UsageAccess); err == nil {
 				rt.Usage = level
 			}

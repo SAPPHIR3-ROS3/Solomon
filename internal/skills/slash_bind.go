@@ -24,7 +24,7 @@ func ReservedSlashCommandNames() map[string]struct{} {
 		"interface": {}, "reasoning": {}, "timeout": {}, "stats": {}, "thinking": {},
 		"max_response": {}, "threshold": {}, "models": {}, "connect": {},
 		"regenerate": {}, "new": {}, "temp": {}, "resume": {}, "summarize": {}, "compact": {}, "cleansessioncache": {},
-		"btw":  {},
+		"btw": {}, "password": {},
 		"exit": {}, "quit": {}, "language": {}, "legacytools": {}, "legacy": {},
 		"add": {}, "skills": {}, "remove": {}, "activate": {}, "deactivate": {}, "help": {}, "skill": {},
 		"rules": {}, "instructions": {}, "integrations": {},

@@ -73,7 +73,7 @@ func resolveSubscriptionOAuthBearer(ctx context.Context, root *Root, provider *P
 		}
 		defer lock.Unlock()
 		if _, err := os.Stat(path); err == nil {
-			latest, err = Load()
+			latest, err = loadLocked()
 			if err != nil {
 				return "", err
 			}

@@ -15,6 +15,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
 	solomonmcp "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/search"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secretrequest"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooloutput"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webfetch"
@@ -48,6 +49,7 @@ type Runtime struct {
 	ApproveWeb   webaccess.Approver
 	Usage        string
 	ApproveUsage usage.Approver
+	AskSecret    secretrequest.Asker
 
 	Mode string
 

@@ -107,6 +107,7 @@ func (a *chatAPI) handleSendSlashCommand(w http.ResponseWriter, r *http.Request,
 			rt.KeepRuns = true
 			rt.ApproveWeb = a.webAccess.Approver(key)
 			rt.ApproveUsage = a.webAccess.UsageApprover(key)
+			rt.AskSecret = a.secretRequests.Asker(key)
 			a.attachBrowser(run.ctx, rt, projectID, chatID)
 		})
 		defer rt.Close()

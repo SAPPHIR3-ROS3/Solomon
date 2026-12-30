@@ -18,6 +18,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/prompt/shellutils"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/readable"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
@@ -72,6 +73,15 @@ func execShell(ctx context.Context, env *Env, raw json.RawMessage) (any, error) 
 	paths := ShellFileChangePaths(env.ProjRoot, command)
 	if err := checkProtectedCommand(env.ProjRoot, command, paths); err != nil {
 		return nil, err
+	}
+	decoded, err := readable.Command(command)
+	if err != nil {
+		return nil, err
+	}
+	if decoded != command {
+		if err := checkProtectedCommand(env.ProjRoot, decoded, ShellFileChangePaths(env.ProjRoot, decoded)); err != nil {
+			return nil, err
+		}
 	}
 	scope := shellscope.Analyze(env.ProjRoot, command)
 	if err := checkFileLocks(env, scope.Paths); err != nil {

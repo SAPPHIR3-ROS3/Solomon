@@ -28,6 +28,7 @@ var errDaemonRestarting = errors.New("daemon restarting")
 
 type daemonTerminalMessage struct {
 	Data      string `json:"data"`
+	Hidden    bool   `json:"hidden_input"`
 	ID        string `json:"id"`
 	Message   string `json:"message"`
 	Running   bool   `json:"running"`
@@ -123,6 +124,8 @@ func runDaemonTUI(args []string) error {
 		defer cleanup()
 		updateStop = stop
 	}
+	var hidden hiddenInput
+	defer hidden.close()
 	input := make(chan []byte, 64)
 	go readTUIInput(input)
 	sessionID := os.Getenv("SOLOMON_TUI_TERMINAL_ID")
@@ -144,7 +147,7 @@ func runDaemonTUI(args []string) error {
 		sendTerminalResize(connection)
 		readDone := make(chan error, 1)
 		go func() {
-			readDone <- readDaemonTerminal(connection, os.Stdout, &sessionID, &outputSeq, &daemonPID)
+			readDone <- readDaemonTerminal(connection, os.Stdout, &sessionID, &outputSeq, &daemonPID, hidden.set)
 		}()
 
 		reconnect := false
@@ -175,6 +178,7 @@ func runDaemonTUI(args []string) error {
 					_ = os.Setenv("SOLOMON_TUI_TERMINAL_ID", sessionID)
 					// Restore the terminal before exec: the new process must capture
 					// the user's normal terminal settings, rather than raw mode.
+					hidden.close()
 					_ = terminal.Restore(int(os.Stdin.Fd()), state)
 					if err := restartTUIAfterDaemonUpdate(args, daemonPID); err != nil {
 						return err
@@ -248,7 +252,7 @@ func dialDaemonTerminal(baseURL, workingDirectory, sessionID string, after uint6
 	return connection, nil
 }
 
-func readDaemonTerminal(connection *websocket.Conn, output io.Writer, sessionID *string, outputSeq *uint64, daemonPID *int) error {
+func readDaemonTerminal(connection *websocket.Conn, output io.Writer, sessionID *string, outputSeq *uint64, daemonPID *int, setHidden func(bool)) error {
 	for {
 		messageType, data, err := connection.ReadMessage()
 		if err != nil {
@@ -272,6 +276,8 @@ func readDaemonTerminal(connection *websocket.Conn, output io.Writer, sessionID 
 				}
 				*sessionID = message.ID
 			}
+		case "solomon-status":
+			setHidden(message.Hidden)
 		case "solomon-output":
 			if message.Seq <= *outputSeq || message.Data == "" {
 				continue

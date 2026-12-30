@@ -186,6 +186,7 @@ Highlights:
 | `/connect`, `/disconnect` | Add a provider and models; remove a provider after confirmation |
 | `/legacytools`, `/legacy` | Legacy XML tool calling — see below |
 | `/btw <question>` | Temporary side question while the assistant is already streaming; not saved to the transcript |
+| `/password` | Enter a password that a script or subagent in the background asks for (🔒 notice). During a turn press `/` and Enter. The input is hidden and the model never sees it |
 | `/add` | Install skills (skills.sh, npx, or local `.md`); `/add rule`, `/add projectrule` for custom rules |
 | `/skill:<name> [request]` | Force one installed skill into the next LLM turn while keeping `/skill:...` visible in the chat transcript |
 | `/activate`, `/deactivate` | Enable or temporarily disable a global rule, project rule, or installed skill |

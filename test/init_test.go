@@ -13,6 +13,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	sandboxworker "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/worker"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/speech"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sshclient"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/video"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge/tunnel"
@@ -35,6 +36,9 @@ func setSolomonHome(t *testing.T, home string) {
 func TestMain(m *testing.M) {
 	// Also applies to the helper children dispatched below.
 	tunnel.UseLoopbackUDPRelayForTest()
+	if sshclient.AskpassRequested() {
+		os.Exit(sshclient.Askpass())
+	}
 	if len(os.Args) >= 2 && os.Args[1] == "web-proxy-child" {
 		os.Exit(webbridge.RunProxyChild(os.Args[2:]))
 	}

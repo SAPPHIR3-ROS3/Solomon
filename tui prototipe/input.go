@@ -18,6 +18,7 @@ type inputChunk struct {
 	err  error
 }
 type terminalInput struct {
+	takeSecret     func([]byte) bool
 	onMouse        func(tea.MouseMsg)
 	file           *os.File
 	once           sync.Once
@@ -35,6 +36,9 @@ func (r *terminalInput) start() {
 		buffer := make([]byte, 4096)
 		for {
 			n, err := r.file.Read(buffer)
+			if n > 0 && r.takeSecret != nil && r.takeSecret(buffer[:n]) {
+				continue
+			}
 			chunk := append([]byte(nil), buffer[:n]...)
 			r.chunks <- inputChunk{chunk, err}
 			if err != nil {
@@ -185,7 +189,10 @@ func runPreview(m model) (tea.Model, error) {
 	}
 	defer reader.Close()
 	defer writer.Close()
-	go func() { _, _ = io.Copy(writer, newTerminalInput(os.Stdin, m.mouseEvents.Push)); _ = writer.Close() }()
+	input := newTerminalInput(os.Stdin, m.mouseEvents.Push)
+	input.takeSecret = m.secretInput.Take
+	defer m.secretInput.Close()
+	go func() { _, _ = io.Copy(writer, input); _ = writer.Close() }()
 	options := []tea.ProgramOption{tea.WithInput(reader), tea.WithAltScreen()}
 	if m.liveCfg.Mouse {
 		options = append(options, tea.WithMouseCellMotion())

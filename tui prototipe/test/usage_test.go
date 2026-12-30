@@ -24,8 +24,8 @@ func TestUsageApprovalPresentation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, expected := range []string{"Usage approval", "orchestrate", "shell", "Host execution", "approved-command", "Allow once", "Deny"} {
-			if !strings.Contains(string(out), expected) {
+		for _, expected := range []string{"Usage approval", "orchestrate", "shell", "Host execution", "verify host approval", "printf approved-command  ", "printf second-line", "Allow once", "Deny"} {
+			if !strings.Contains(string(out), expected) || strings.Contains(string(out), "trueshell") {
 				t.Fatalf("%s-wide approval lacks %s: %s", width, expected, out)
 			}
 		}

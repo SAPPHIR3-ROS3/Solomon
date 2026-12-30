@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/creack/pty"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secureinput"
 )
 
 type unixTerminalProcess struct {
@@ -42,6 +44,16 @@ func startTerminalProcess(options terminalProcessOptions) (terminalProcess, erro
 func (p *unixTerminalProcess) Read(data []byte) (int, error)  { return p.file.Read(data) }
 func (p *unixTerminalProcess) Write(data []byte) (int, error) { return p.file.Write(data) }
 func (p *unixTerminalProcess) Close() error                   { return p.file.Close() }
+
+func (p *unixTerminalProcess) HiddenInput() bool {
+	connection, err := p.file.SyscallConn()
+	if err != nil {
+		return false
+	}
+	hidden := false
+	_ = connection.Control(func(fd uintptr) { hidden = secureinput.IsHidden(int(fd)) })
+	return hidden
+}
 
 func (p *unixTerminalProcess) Kill() error {
 	if p.cmd.Process == nil {

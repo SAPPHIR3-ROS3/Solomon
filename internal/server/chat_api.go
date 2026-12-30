@@ -10,6 +10,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/cloak"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secretrequest"
 	"strings"
 	"sync"
 	"time"
@@ -33,6 +34,7 @@ type chatAPI struct {
 	atMentionIndex       *atmention.IndexCache
 	browsers             *cloak.Sessions
 	webAccess            webaccess.Broker
+	secretRequests       secretrequest.Broker
 	webApprovalToken     string
 	widgetTraffic        widgetTraffic
 	clients              localClients

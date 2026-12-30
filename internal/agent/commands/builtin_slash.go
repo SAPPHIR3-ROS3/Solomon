@@ -93,6 +93,7 @@ func getSlashBuiltins() []slashBuiltin {
 		{[]string{"export"}, "/export", "/export current | /export last | /export <id|title> — export chat transcript to markdown", nil, func(d Deps, parts []string) error { return Export(d, parts) }},
 		{[]string{"summarize", "compact"}, "/summarize, /compact", "summarize full chat; summary + last 8 msgs; then /clear", nil, func(d Deps, parts []string) error { return Summarize(d) }},
 		{[]string{"btw"}, "/btw", "/btw <question> — side question during generation (type while the agent is running; not available at idle prompt)", nil, func(d Deps, parts []string) error { return Btw(d, parts) }},
+		{[]string{"password"}, "/password", "enter a password that a script or subagent in the background asks for; hidden, and never shown to the model", nil, func(d Deps, parts []string) error { return Password(d) }},
 		{[]string{"exit", "quit"}, "/exit, /quit", "exit and show how to resume", nil, func(d Deps, parts []string) error {
 			ExitMessage(d)
 			return ErrBuiltinExitChat

@@ -62,7 +62,7 @@ func WithBackground(ctx context.Context, background func() bool) context.Context
 	return context.WithValue(ctx, backgroundKey{}, background)
 }
 
-func inBackground(ctx context.Context) bool {
+func InBackground(ctx context.Context) bool {
 	background, _ := ctx.Value(backgroundKey{}).(func() bool)
 	return background != nil && background()
 }

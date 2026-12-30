@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/readable"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 )
 
@@ -22,7 +23,17 @@ func (b *Broker) UsageApproverWithPrompt(chat string, prompt func(context.Contex
 			base.AllChats, base.Reusable, base.Summary = true, true, allChatsSummary(req.Arguments)
 			return b.approve(ctx, chat, base, "usage", prompt)
 		}
+		if req.Tool == "ssh" {
+			return b.approveSSH(ctx, chat, base, prompt)
+		}
 		network := parseShellNetwork(base.Command)
+		if base.Command != "" {
+			command, err := readable.Command(base.Command)
+			if err != nil {
+				return err
+			}
+			base.Command, base.Summary = command, command
+		}
 		if note := backgroundNote(req.Arguments); note != "" && base.Command != "" {
 			base.Command += note
 			base.Summary = base.Command
@@ -44,6 +55,28 @@ func (b *Broker) UsageApproverWithPrompt(chat string, prompt func(context.Contex
 		}
 		return nil
 	}
+}
+
+func (b *Broker) approveSSH(ctx context.Context, chat string, request Request, prompt func(context.Context, Pending) (string, error)) error {
+	var args struct {
+		Host string `json:"host"`
+	}
+	if err := json.Unmarshal(request.Arguments, &args); err != nil {
+		return err
+	}
+	target := args.Host
+	if strings.Contains(target, ":") {
+		target = "[" + target + "]"
+	}
+	link, err := canonical("tcp://" + target)
+	if err != nil {
+		return err
+	}
+	request.Program, request.URL, request.Reusable = "ssh", link, true
+	if !b.isGranted(chat, request) && !isAddress(args.Host) {
+		request.Address = targetAddress(ctx, args.Host, ReadSSHTarget(args.Host, sshConfigs()...))
+	}
+	return b.approve(ctx, chat, request, "usage", prompt)
 }
 
 func backgroundNote(raw json.RawMessage) string {

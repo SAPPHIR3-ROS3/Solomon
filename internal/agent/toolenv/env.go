@@ -9,6 +9,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"os"
+	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
@@ -63,6 +64,8 @@ type Env struct {
 	Cloak                                *cloak.Client
 	WebSearch                            search.Engine
 	WebFetch                             webfetch.Fetcher
+	UseSecret                            func(reference string, use func([]byte) error) error
+	RequestSecret                        func(ctx context.Context, label, reason string) (reference string, expires time.Time, err error)
 	RunNested                            func(ctx context.Context, body string) (string, error)
 	RunNestedWithSystem                  func(ctx context.Context, sys, task string) (string, error)
 	RunSubagent                          func(ctx context.Context, req SubagentRequest) (SubagentResponse, error)

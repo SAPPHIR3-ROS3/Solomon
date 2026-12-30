@@ -67,7 +67,7 @@ func (r *Runtime) startSubagentBackground(ctx context.Context, cfg NestedRunConf
 			return NestedRunResult{}, err
 		}
 	}
-	bgCtx, cancel := context.WithCancel(context.WithoutCancel(r.webContext(ctx)))
+	bgCtx, cancel := context.WithCancel(context.WithValue(context.WithoutCancel(r.webContext(ctx)), backgroundSubagentKey{}, true))
 	if err := subagentRuns.RegisterRun(ctx, sess, cancel); err != nil {
 		cancel()
 		return NestedRunResult{}, err

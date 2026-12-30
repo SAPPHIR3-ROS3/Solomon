@@ -260,9 +260,13 @@ func readOnboardLine(pio PromptIO, prompt string) (string, error) {
 }
 
 func readRequiredOrSkip(pio PromptIO, prompt string) (value string, skipped bool, err error) {
+	return requireOrSkip(pio, prompt, readOnboardLine)
+}
+
+func requireOrSkip(pio PromptIO, prompt string, read func(PromptIO, string) (string, error)) (value string, skipped bool, err error) {
 	out := pio.promptOut()
 	for {
-		line, err := readOnboardLine(pio, prompt)
+		line, err := read(pio, prompt)
 		if err != nil {
 			return "", false, err
 		}
@@ -278,9 +282,13 @@ func readRequiredOrSkip(pio PromptIO, prompt string) (value string, skipped bool
 }
 
 func readRequired(pio PromptIO, prompt string) (string, error) {
+	return require(pio, prompt, readOnboardLine)
+}
+
+func require(pio PromptIO, prompt string, read func(PromptIO, string) (string, error)) (string, error) {
 	out := pio.promptOut()
 	for {
-		line, err := readOnboardLine(pio, prompt)
+		line, err := read(pio, prompt)
 		if err != nil {
 			return "", err
 		}

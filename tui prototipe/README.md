@@ -70,6 +70,8 @@ A stateful input normalizer handles SGR and legacy X10 wheel/click reports befor
 
 Scrolling clamps to real viewport limits. Layout changes, resize and fold/expand preserve an artifact anchor. Idle mockups do not repaint on a timer. The composer supports append, backspace, paste, multiline entry, history and slash completion. Ctrl+V attaches a clipboard image. Drop image or document files into a terminal that pastes local file paths; bracketed drops attach immediately, while plain paths attach when Enter is pressed. Tags include filenames, and Backspace removes the complete tag. Attachments are sent through the daemon with a 5 MiB per-file and 20 MiB combined limit. Linux clipboard reads use existing wl-paste or xclip commands; no packages are installed. Cursor editing and real checkpoint actions remain outside the mockup.
 
+When the agent asks for a password, a dialog offers to type it or decline. While it is typed the terminal echoes nothing and passes the line on only at Enter, the state in which Ghostty on macOS turns on Secure Input. Ctrl+C or an empty line declines. The value goes straight to the daemon and never enters the interface state. On Windows the keys are only hidden.
+
 ## Build and verify
 
 Use `make build`, `make test`, and `make vet`. Full tests require Go and Python 3; Python uses only its standard library. Bubble Tea v1.3.10 and Lip Gloss v1.1.0 remain pinned in this isolated module. No new dependencies were introduced. The parent module is unchanged.

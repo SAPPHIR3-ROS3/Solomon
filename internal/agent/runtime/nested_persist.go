@@ -191,7 +191,7 @@ func (r *Runtime) runNestedWithConfig(ctx context.Context, cfg NestedRunConfig) 
 			}
 			sum, _ := r.summarizeNested(ctx, msgs)
 			termcolor.WriteSystem(r.Out, sum+"\nSubagent paused (timeout).")
-			line, _ := config.ReadPromptLine(r.promptIO(), "Continue? [y/N]: ")
+			line, _ := config.ReadPromptLine(r.promptIO(ctx), "Continue? [y/N]: ")
 			if strings.TrimSpace(strings.ToLower(line)) != "y" {
 				sess.Status = chatstore.SubStatusPaused
 				sess.Messages = msgs

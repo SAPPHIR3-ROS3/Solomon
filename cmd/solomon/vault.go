@@ -18,9 +18,9 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secureinput"
 	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
-	"golang.org/x/term"
 )
 
 const vaultUsage = `usage: solomon vault <command>
@@ -64,7 +64,7 @@ func runVault(args []string, stdout io.Writer) error {
 			fmt.Fprintln(stdout, "The vault is already unlocked.")
 			return nil
 		}
-		password, err := readSecret("Master password: ")
+		password, err := readSecret(ctx, "Master password: ")
 		if err != nil {
 			return err
 		}
@@ -146,7 +146,7 @@ func vaultPassword(ctx context.Context, stdout io.Writer, remove bool) error {
 	}
 	body := map[string]any{}
 	if status.Password {
-		current, err := readSecret("Current master password: ")
+		current, err := readSecret(ctx, "Current master password: ")
 		if err != nil {
 			return err
 		}
@@ -155,7 +155,7 @@ func vaultPassword(ctx context.Context, stdout io.Writer, remove bool) error {
 		return errors.New("the vault has no master password")
 	}
 	if !remove {
-		next, err := readNewSecret("New master password: ")
+		next, err := readNewSecret(ctx, "New master password: ")
 		if err != nil {
 			return err
 		}
@@ -181,11 +181,11 @@ func vaultExport(ctx context.Context, stdout io.Writer, path string) error {
 	if err := passwordVault(ctx); err != nil {
 		return err
 	}
-	master, err := readSecret("Master password: ")
+	master, err := readSecret(ctx, "Master password: ")
 	if err != nil {
 		return err
 	}
-	backup, err := readNewSecret("Backup password: ")
+	backup, err := readNewSecret(ctx, "Backup password: ")
 	if err != nil {
 		return err
 	}
@@ -210,11 +210,11 @@ func vaultImport(ctx context.Context, stdout io.Writer, path string) error {
 	if err := passwordVault(ctx); err != nil {
 		return err
 	}
-	master, err := readSecret("Master password: ")
+	master, err := readSecret(ctx, "Master password: ")
 	if err != nil {
 		return err
 	}
-	backup, err := readSecret("Backup password: ")
+	backup, err := readSecret(ctx, "Backup password: ")
 	if err != nil {
 		return err
 	}
@@ -256,25 +256,19 @@ func vaultDone(stdout io.Writer, message string, err error) error {
 	return err
 }
 
-func readSecret(prompt string) (string, error) {
-	fmt.Fprint(os.Stderr, prompt)
-	value, err := term.ReadPassword(int(os.Stdin.Fd()))
-	fmt.Fprintln(os.Stderr)
-	if err != nil {
-		return "", fmt.Errorf("read password: %w", err)
-	}
-	return string(value), nil
+func readSecret(ctx context.Context, prompt string) (string, error) {
+	return secureinput.ReadString(ctx, prompt)
 }
 
-func readNewSecret(prompt string) (string, error) {
-	first, err := readSecret(prompt)
+func readNewSecret(ctx context.Context, prompt string) (string, error) {
+	first, err := readSecret(ctx, prompt)
 	if err != nil {
 		return "", err
 	}
 	if first == "" {
 		return "", errors.New("the password cannot be empty")
 	}
-	second, err := readSecret("Repeat: ")
+	second, err := readSecret(ctx, "Repeat: ")
 	if err != nil {
 		return "", err
 	}

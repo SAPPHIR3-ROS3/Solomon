@@ -11,15 +11,19 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secureinput"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 )
 
-func (r *Runtime) promptIO() config.PromptIO {
+func (r *Runtime) promptIO(ctx context.Context) config.PromptIO {
 	pio := config.PromptIO{Stdin: os.Stdin, Out: r.Out}
 	if r.RL != nil {
 		rl := r.RL
 		pio.ReadLine = func(prompt string) (string, error) {
 			return repl.Prompt(rl, prompt)
+		}
+		pio.ReadSecret = func(prompt string) (string, error) {
+			return secureinput.ReadString(ctx, prompt)
 		}
 	}
 	return pio
@@ -30,13 +34,17 @@ func (r *Runtime) handleSlash(ctx context.Context, line string) error {
 }
 
 func (r *Runtime) slashDeps(ctx context.Context) commands.Deps {
-	pio := r.promptIO()
+	pio := r.promptIO(ctx)
 	return commands.Deps{
-		Ctx:      ctx,
-		Out:      pio.Out,
-		Stdin:    pio.Stdin,
-		ReadLine: pio.ReadLine,
-		Cfg:      r.Cfg,
+		Ctx:        ctx,
+		Out:        pio.Out,
+		Stdin:      pio.Stdin,
+		ReadLine:   pio.ReadLine,
+		ReadSecret: pio.ReadSecret,
+		AnswerSecret: func() {
+			r.AnswerSecret(ctx, pio.Out)
+		},
+		Cfg: r.Cfg,
 		SaveCfg: func() error {
 			if err := r.saveSettings(); err != nil {
 				return err

@@ -146,6 +146,8 @@ func (a *chatAPI) registerWebAccess(mux *http.ServeMux) (func(), error) {
 	mux.HandleFunc("GET /__solomon/agent-permissions/backends", handleIsolationBackends)
 	mux.HandleFunc("GET /__solomon/web-access/pending", a.handleWebPending)
 	mux.HandleFunc("POST /__solomon/web-access/pending", a.handleWebPending)
+	mux.HandleFunc("GET /__solomon/secret-requests", a.handleSecretRequests)
+	mux.HandleFunc("POST /__solomon/secret-requests", a.handleSecretRequests)
 	mux.HandleFunc("GET /__solomon/web-access/grants", a.handleWebGrants)
 	mux.HandleFunc("DELETE /__solomon/web-access/grants", a.handleWebGrants)
 	return func() { _ = os.Remove(path) }, nil

@@ -60,6 +60,9 @@ func (a *chatAPI) runOneShot(session *console.Session, projectID, root string) e
 		turn.fileAccess, turn.webAccess = policy.Files, policy.Web
 		turn.approveWeb = a.webAccess.ApproverWithPrompt(key, terminalApproval(session))
 		turn.approveUsage = a.webAccess.UsageApproverWithPrompt(key, terminalApproval(session))
+		if request.Secrets {
+			turn.askSecret = session.ReadSecret
+		}
 		if !request.Ephemeral {
 			turn.titleInput = chatTitleInput(request.Prompt, false)
 		}

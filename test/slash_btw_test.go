@@ -40,7 +40,9 @@ func TestBtwIdleDispatchInfoMessage(t *testing.T) {
 
 func TestBtwReservedSlashName(t *testing.T) {
 	t.Parallel()
-	if _, ok := skills.ReservedSlashCommandNames()["btw"]; !ok {
-		t.Fatal("btw should be reserved")
+	for _, name := range []string{"btw", "password"} {
+		if _, ok := skills.ReservedSlashCommandNames()[name]; !ok {
+			t.Fatalf("%s should be reserved", name)
+		}
 	}
 }

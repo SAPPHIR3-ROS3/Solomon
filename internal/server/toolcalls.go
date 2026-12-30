@@ -264,6 +264,9 @@ func toolInput(name string, args map[string]any, raw string) string {
 		}
 		return strings.TrimSpace(method + " " + stringField(args, "url"))
 	}
+	if name == "ssh" {
+		return tooling.SSHSummary(json.RawMessage(raw))
+	}
 	if name == "virtualization" {
 		return tooling.VirtualizationSummary(json.RawMessage(raw))
 	}

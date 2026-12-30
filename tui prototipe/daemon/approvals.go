@@ -20,6 +20,9 @@ type WebApproval struct {
 	ToolCallID string
 	ParentTool string
 	Host       bool
+	Command    string
+	Intent     string
+	Address    string
 	ID         string
 	Mode       string
 	URL        string
@@ -36,7 +39,7 @@ type WebApproval struct {
 }
 
 func (c *Client) WebApprovals(ctx context.Context, project, chat string) ([]WebApproval, error) {
-	response, err := c.webApprovalRequest(ctx, http.MethodGet, project, chat, nil)
+	response, err := c.approvalRequest(ctx, http.MethodGet, "web-access/pending", project, chat, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -47,7 +50,7 @@ func (c *Client) WebApprovals(ctx context.Context, project, chat string) ([]WebA
 }
 
 func (c *Client) DecideWebApproval(ctx context.Context, project, chat, id, action, section string) error {
-	response, err := c.webApprovalRequest(ctx, http.MethodPost, project, chat, map[string]string{
+	response, err := c.approvalRequest(ctx, http.MethodPost, "web-access/pending", project, chat, map[string]string{
 		"id": id, "action": action, "section": section,
 	})
 	if err != nil {
@@ -56,7 +59,7 @@ func (c *Client) DecideWebApproval(ctx context.Context, project, chat, id, actio
 	return response.Body.Close()
 }
 
-func (c *Client) webApprovalRequest(ctx context.Context, method, project, chat string, body map[string]string) (*http.Response, error) {
+func (c *Client) approvalRequest(ctx context.Context, method, endpoint, project, chat string, body any) (*http.Response, error) {
 	path := filepath.Join(c.home, "run", "server", "web-approval-token")
 	token, err := os.ReadFile(path)
 	if err != nil {
@@ -71,7 +74,7 @@ func (c *Client) webApprovalRequest(ctx context.Context, method, project, chat s
 		reader = bytes.NewReader(raw)
 	}
 	query := url.Values{"project": {project}, "chat": {chat}}
-	request, err := http.NewRequestWithContext(ctx, method, c.base+"/__solomon/web-access/pending?"+query.Encode(), reader)
+	request, err := http.NewRequestWithContext(ctx, method, c.base+"/__solomon/"+endpoint+"?"+query.Encode(), reader)
 	if err != nil {
 		return nil, err
 	}

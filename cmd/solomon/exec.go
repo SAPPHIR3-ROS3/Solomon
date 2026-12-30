@@ -12,6 +12,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon/console"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secretrequest"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
 	"golang.org/x/term"
 )
@@ -83,7 +84,9 @@ func runExecCLI(kind execKind, argRest []string) {
 	} else {
 		view := &promptView{out: os.Stdout}
 		terminal.Event, terminal.Summary = view.event, view.summary
-		terminal.BeforeMedia = view.closeLine
+		terminal.CloseLine = view.closeLine
+		request.Secrets = true
+		terminal.Secret = secretrequest.FromTerminal
 	}
 	reported := false
 	if report := terminal.Report; report != nil {

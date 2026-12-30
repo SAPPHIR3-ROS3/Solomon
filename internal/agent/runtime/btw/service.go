@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/btw/listener"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secretrequest"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
 )
 
@@ -49,7 +50,7 @@ func (s *Service) Start() {
 		return
 	}
 	if listener.Available() {
-		s.listener = listener.New(s.beginCollect, s.enqueue, s.discardCollect, s.triggerStop)
+		s.listener = listener.New(s.beginCollect, s.enqueue, s.discardCollect, s.triggerStop, s.answerSecret)
 		s.listener.Start()
 	}
 	s.wg.Add(1)
@@ -87,21 +88,32 @@ func (s *Service) beginCollect() (string, bool) {
 	}
 	s.mux.SetBufferMain()
 	userPrefix, assistantPrefix := s.host.BtwLinePrefixes()
+	initial := "/btw "
+	if s.host.SecretPending() {
+		initial = secretrequest.AnswerCommand
+	}
 	s.mu.Lock()
 	s.pending = assistantPrefix
 	s.mu.Unlock()
 	out := s.mux.Live()
 	_, _ = io.WriteString(out, "\n")
-	termcolor.PrintBtwSeparator(out)
-	termcolor.WriteSystem(out, "/btw is temporary: this message and its answer will not be saved, shown in transcripts, or restored when the chat is reloaded. If this was accidental, delete the line to resume the main stream.")
+	if initial != secretrequest.AnswerCommand {
+		termcolor.PrintBtwSeparator(out)
+		termcolor.WriteSystem(out, "/btw is temporary: this message and its answer will not be saved, shown in transcripts, or restored when the chat is reloaded. If this was accidental, delete the line to resume the main stream.")
+	}
 	if f, ok := out.(interface{ Flush() error }); ok {
 		_ = f.Flush()
 	}
-	line, err := s.host.ReadBtwInput(out, userPrefix, "/btw ")
+	line, err := s.host.ReadBtwInput(out, userPrefix, initial)
 	if err != nil {
 		return "", false
 	}
 	return line, true
+}
+
+func (s *Service) answerSecret(ctx context.Context) {
+	s.host.AnswerSecret(ctx, s.mux.Live())
+	s.discardCollect()
 }
 
 func (s *Service) discardCollect() {

@@ -2,8 +2,7 @@ package listener
 
 import (
 	"bufio"
-	"errors"
-	"io"
+	"context"
 	"os"
 	"strings"
 	"sync"
@@ -12,6 +11,8 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/btw/input"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/multiline"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secretrequest"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secureinput"
 	"golang.org/x/term"
 )
 
@@ -20,17 +21,23 @@ type Listener struct {
 	onSubmit       func(question string)
 	onDiscard      func()
 	onStop         func()
-	done           chan struct{}
+	onPassword     func(context.Context)
+	password       bool
+	ctx            context.Context
+	cancel         context.CancelFunc
 	wg             sync.WaitGroup
 }
 
-func New(onCollectStart func() (string, bool), onSubmit func(string), onDiscard func(), onStop func()) *Listener {
+func New(onCollectStart func() (string, bool), onSubmit func(string), onDiscard func(), onStop func(), onPassword func(context.Context)) *Listener {
+	ctx, cancel := context.WithCancel(context.Background())
 	return &Listener{
 		onCollectStart: onCollectStart,
 		onSubmit:       onSubmit,
 		onDiscard:      onDiscard,
 		onStop:         onStop,
-		done:           make(chan struct{}),
+		onPassword:     onPassword,
+		ctx:            ctx,
+		cancel:         cancel,
 	}
 }
 
@@ -46,7 +53,7 @@ func (l *Listener) Stop() {
 	if l == nil {
 		return
 	}
-	close(l.done)
+	l.cancel()
 	l.wg.Wait()
 }
 
@@ -60,12 +67,18 @@ func (l *Listener) run() {
 		defer in.Close()
 	}
 	fd := int(in.Fd())
+	if secureinput.Keyboard.Lock(l.ctx) != nil {
+		return
+	}
 	multiline.FlushStdin()
 	restore, err := multiline.EnterCbreakFD(fd)
+	secureinput.Keyboard.Unlock()
 	if err != nil {
 		return
 	}
 	defer func() {
+		_ = secureinput.Keyboard.Lock(context.Background())
+		defer secureinput.Keyboard.Unlock()
 		if restore != nil {
 			restore()
 		}
@@ -73,27 +86,17 @@ func (l *Listener) run() {
 		multiline.EnsureCookedTTY()
 	}()
 	rd := bufio.NewReader(in)
-	for {
-		select {
-		case <-l.done:
-			return
-		default:
-		}
-		if !multiline.InputReady(fd, 50*time.Millisecond) {
-			continue
+	step := func() bool {
+		if rd.Buffered() == 0 && !multiline.InputReady(fd, 50*time.Millisecond) {
+			return true
 		}
 		r, _, err := rd.ReadRune()
 		if err != nil {
-			if errors.Is(err, io.EOF) {
-				return
-			}
-			if errno, ok := err.(syscall.Errno); ok && (errno == syscall.EINTR || errno == syscall.EAGAIN) {
-				continue
-			}
-			return
+			errno, ok := err.(syscall.Errno)
+			return ok && (errno == syscall.EINTR || errno == syscall.EAGAIN)
 		}
 		if r != '/' {
-			continue
+			return true
 		}
 		restore()
 		restore = nil
@@ -104,9 +107,24 @@ func (l *Listener) run() {
 		}
 		restore, err = multiline.EnterCbreakFD(fd)
 		if err != nil {
-			return
+			return false
 		}
 		rd = bufio.NewReader(in)
+		return true
+	}
+	for l.ctx.Err() == nil {
+		if secureinput.Keyboard.Lock(l.ctx) != nil {
+			return
+		}
+		more := step()
+		secureinput.Keyboard.Unlock()
+		if l.password {
+			l.password = false
+			l.onPassword(l.ctx)
+		}
+		if !more {
+			return
+		}
 	}
 }
 
@@ -122,6 +140,10 @@ func (l *Listener) collectWithEditor() bool {
 }
 
 func (l *Listener) handleLine(raw string) bool {
+	if strings.TrimSpace(raw) == secretrequest.AnswerCommand && l.onPassword != nil {
+		l.password = true
+		return true
+	}
 	q, ok := ParseSubmit(raw)
 	if !ok {
 		return false

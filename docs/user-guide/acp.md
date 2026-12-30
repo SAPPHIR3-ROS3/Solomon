@@ -77,4 +77,5 @@ Solomon advertises its slash commands and installed skills through `available_co
 `/btw` runs as a normal prompt, so it is available only when the session is idle. These commands are not available through ACP:
 
 - `/clear`, `/new`, `/temp`, `/resume`, `/exit`, and `/quit`: the client manages conversations.
+- `/password`: it needs the hidden input of the terminal.
 - `/connect`, `/disconnect`, `/onboard`, `/upgrade`, and `/nightly`: run them in the Solomon terminal.

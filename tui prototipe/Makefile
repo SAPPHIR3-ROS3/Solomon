@@ -13,6 +13,7 @@ test: build
 	python3 test/responsiveness.py
 	python3 test/live.py
 	python3 test/sidebar.py
+	python3 test/secret.py
 	$(MAKE) -C ../tui test
 
 vet:

@@ -5,6 +5,7 @@ import (
 	"os"
 	"solomon-tui-prototypes/attachments"
 	"solomon-tui-prototypes/daemon"
+	"solomon-tui-prototypes/hidden"
 	"solomon-tui-prototypes/sidebar"
 	"strconv"
 	"strings"
@@ -62,6 +63,8 @@ type model struct {
 	startupResume                                   tea.Cmd
 	backend                                         backendState
 	webApproval                                     webApprovalState
+	secret                                          secretState
+	secretInput                                     *hidden.Input
 	sidebar                                         sidebar.State
 	sidebarRequest                                  uint64
 }
@@ -81,7 +84,7 @@ func newModel(variant int) model {
 		err = pathErr
 	}
 	applyInterface(cfg)
-	return model{variant: variant, width: 100, height: 32, details: true, historyIndex: -1, status: "Ready", cache: &transcriptCache{}, componentCache: &componentRenderCache{}, zones: &interaction.Map{}, mouseEvents: &mouseQueue{}, liveCfg: cfg, watcher: watcher, configPath: path, liveError: cleanNotice(err)}
+	return model{variant: variant, width: 100, height: 32, details: true, historyIndex: -1, status: "Ready", cache: &transcriptCache{}, componentCache: &componentRenderCache{}, zones: &interaction.Map{}, mouseEvents: &mouseQueue{}, secretInput: &hidden.Input{}, liveCfg: cfg, watcher: watcher, configPath: path, liveError: cleanNotice(err)}
 }
 
 func pulse() tea.Cmd {
@@ -110,6 +113,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.attachImages(v.images), nil
 	case webApprovalPoll:
 		return m.updateWebApprovals(v)
+	case secretResult:
+		return m.finishSecret(v)
 	case webApprovalDecision:
 		return m.finishWebApproval(v)
 	case backendMsg:
@@ -192,7 +197,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case tea.MouseMsg:
-		if m.webApproval.request != nil {
+		if m.webApproval.request != nil || m.secretShown() {
 			return m, nil
 		}
 		if !m.liveCfg.Mouse {
@@ -223,6 +228,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if v.String() == "ctrl+c" || m.liveCfg.Action("global", v.String()) == "quit" {
 			return m, tea.Quit
+		}
+		if m.secretShown() {
+			return m.secretKey(v)
 		}
 		if m.webApproval.request != nil {
 			return m.webApprovalKey(v)

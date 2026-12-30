@@ -33,8 +33,10 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/prompt"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/providersetup"
 	sandboxworker "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/worker"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secureinput"
 	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sourcebuild"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sshclient"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
 )
 
@@ -79,6 +81,9 @@ func resolveREPLWorkingDir(args []string) (string, error) {
 }
 
 func main() {
+	if sshclient.AskpassRequested() {
+		os.Exit(sshclient.Askpass())
+	}
 	useDaemonSecrets(os.Args)
 	if !(len(os.Args) >= 3 && os.Args[1] == "server" && os.Args[2] == "run") {
 		daemon.Ensure = servercli.EnsureDaemon
@@ -316,6 +321,11 @@ func main() {
 		defer rl.Close()
 	}
 	setupIO := config.PromptIO{Stdin: os.Stdin, Out: os.Stdout, ReadLine: readLine}
+	if rl != nil {
+		setupIO.ReadSecret = func(prompt string) (string, error) {
+			return secureinput.ReadString(ctx, prompt)
+		}
+	}
 	if err := providersetup.RunInitialSetup(setupIO, os.Stderr, cfg, configExisted); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		logging.Log(logging.ERROR_LOG_LEVEL, "initial setup failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})

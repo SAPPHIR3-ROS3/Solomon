@@ -149,7 +149,7 @@ func readCursorAPIKey(pio config.PromptIO, opts config.ProviderSetupOpts) (strin
 		out = os.Stdout
 	}
 	for {
-		line, err := config.ReadPromptLine(pio, "Cursor API key: ")
+		line, err := config.ReadPromptSecret(pio, "Cursor API key: ")
 		if err != nil {
 			return "", err
 		}

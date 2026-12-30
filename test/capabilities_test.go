@@ -171,7 +171,7 @@ func TestCapabilitiesCapturedAutomaticallyByRuntime(t *testing.T) {
 	if err := rt.RunAgentTurnsForTest(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if len(rt.Session.Capabilities.DiscoveredTools) != 2 {
+	if len(rt.Session.Capabilities.DiscoveredTools) != 3 {
 		t.Fatalf("registry not deduplicated: %+v", rt.Session.Capabilities)
 	}
 	if !strings.Contains(string(rt.Session.Capabilities.DiscoveredTools["shell"]), "Shell(") {

@@ -36,6 +36,8 @@ type Host interface {
 	SystemPrompt(disableThinking bool) (string, error)
 	SystemPromptBtw(disableThinking bool) (string, error)
 	BtwLinePrefixes() (userPrefix, assistantPrefix string)
+	SecretPending() bool
+	AnswerSecret(ctx context.Context, out io.Writer)
 	ReadBtwInput(out io.Writer, userPrefix, initial string) (string, error)
 	LegacyToolsEnabled() bool
 	LegacyToolsForced() bool

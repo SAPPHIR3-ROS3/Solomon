@@ -25,9 +25,11 @@ import (
 type Deps struct {
 	Ctx context.Context
 
-	Out      io.Writer
-	Stdin    io.Reader
-	ReadLine func(prompt string) (string, error)
+	Out          io.Writer
+	Stdin        io.Reader
+	ReadLine     func(prompt string) (string, error)
+	ReadSecret   func(prompt string) (string, error)
+	AnswerSecret func()
 
 	Cfg     *config.Root
 	SaveCfg func() error
@@ -142,5 +144,5 @@ func PromptIO(d Deps) config.PromptIO {
 	if out == nil {
 		out = os.Stdout
 	}
-	return config.PromptIO{Stdin: stdin, Out: out, ReadLine: d.ReadLine}
+	return config.PromptIO{Stdin: stdin, Out: out, ReadLine: d.ReadLine, ReadSecret: d.ReadSecret}
 }

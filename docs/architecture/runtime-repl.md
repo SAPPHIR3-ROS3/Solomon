@@ -118,6 +118,8 @@ Tests: [`test/repl_highlight_test.go`](../../test/repl_highlight_test.go).
 | [`multiline/ready_unix.go`](../../internal/agent/runtime/multiline/ready_unix.go), [`multiline/ready_windows.go`](../../internal/agent/runtime/multiline/ready_windows.go) | `InputReady` polling shared by the editor and the `/btw` listener |
 | [`multiline/termios.go`](../../internal/agent/runtime/multiline/termios.go) | Raw, cbreak and cooked terminal modes on Unix |
 
+Passwords and keys are read outside the editor, with hidden input: see [Secure input](secure-input.md).
+
 Clipboard images: **Ctrl+V** in the raw-mode editor → [`repl_run.go`](../../internal/agent/runtime/repl_run.go) `saveReplClipboardImage` → session image tags. See [Terminal setup — Multiline input](../user-guide/terminal-setup.md#multiline-input-interactive-repl).
 
 ## REPL startup

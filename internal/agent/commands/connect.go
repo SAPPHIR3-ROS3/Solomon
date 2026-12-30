@@ -11,12 +11,13 @@ func Connect(d Deps) error {
 
 func connectDeps(d Deps) connectcmd.Deps {
 	return connectcmd.Deps{
-		Ctx:      d.Ctx,
-		Out:      d.Out,
-		Stdin:    d.Stdin,
-		ReadLine: d.ReadLine,
-		Cfg:      d.Cfg,
-		SaveCfg:  d.SaveCfg,
+		Ctx:        d.Ctx,
+		Out:        d.Out,
+		Stdin:      d.Stdin,
+		ReadLine:   d.ReadLine,
+		ReadSecret: d.ReadSecret,
+		Cfg:        d.Cfg,
+		SaveCfg:    d.SaveCfg,
 		SaveProvider: func(provider config.Provider) error {
 			latest, err := config.UpdateProvider(provider)
 			if err == nil {

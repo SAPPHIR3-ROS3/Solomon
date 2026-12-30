@@ -130,7 +130,13 @@ func (a *API) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 	}); err != nil {
 		return
 	}
-	if err := writeTerminalJSON(connection, terminalCommandStatus(session)); err != nil {
+	hiddenInput := false
+	sendStatus := func() error {
+		status := terminalCommandStatus(session)
+		hiddenInput = status["hidden_input"] == true
+		return writeTerminalJSON(connection, status)
+	}
+	if err := sendStatus(); err != nil {
 		return
 	}
 	for _, output := range replay {
@@ -166,10 +172,15 @@ func (a *API) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 	for {
 		select {
 		case <-statusTicker.C:
-			if err := writeTerminalJSON(connection, terminalCommandStatus(session)); err != nil {
+			if err := sendStatus(); err != nil {
 				return
 			}
 		case output := <-events:
+			if session.HiddenInput() != hiddenInput {
+				if err := sendStatus(); err != nil {
+					return
+				}
+			}
 			if err := writeTerminalOutput(connection, output); err != nil {
 				return
 			}
@@ -299,7 +310,7 @@ func parseUintQuery(value string) (uint64, error) {
 }
 
 func terminalCommandStatus(session *terminalSession) map[string]any {
-	status := map[string]any{"running": false, "type": "solomon-status"}
+	status := map[string]any{"running": false, "type": "solomon-status", "hidden_input": session.HiddenInput()}
 	if process, ok := session.process.(interface{ Foreground() (bool, string) }); ok {
 		running, title := process.Foreground()
 		status["running"] = running && session.Info().Running

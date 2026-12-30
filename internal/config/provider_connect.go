@@ -231,7 +231,7 @@ func readCompatibleAPIProvider(pio PromptIO, opts ProviderSetupOpts, protocol, d
 		if err != nil {
 			return Provider{}, nil, err
 		}
-		key, err = readRequired(pio, "API key: ")
+		key, err = require(pio, "API key: ", ReadPromptSecret)
 		if err != nil {
 			return Provider{}, nil, err
 		}
@@ -244,7 +244,7 @@ func readCompatibleAPIProvider(pio PromptIO, opts ProviderSetupOpts, protocol, d
 		if skipped {
 			return Provider{}, nil, ErrOnboardProviderSkipped
 		}
-		key, skipped, err = readRequiredOrSkip(pio, "API key (skip to skip provider setup): ")
+		key, skipped, err = requireOrSkip(pio, "API key (skip to skip provider setup): ", ReadPromptSecret)
 		if err != nil {
 			return Provider{}, nil, err
 		}

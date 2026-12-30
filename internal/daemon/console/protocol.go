@@ -9,6 +9,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secretrequest"
 )
 
 const Path = "/__solomon/console"
@@ -25,6 +26,7 @@ const (
 	typeCancel  = "cancel"
 	typeOutput  = "output"
 	typeAsk     = "ask"
+	typeSecret  = "secret"
 	typeEvent   = "event"
 	typeReport  = "report"
 	typeSummary = "summary"
@@ -46,6 +48,7 @@ type Exec struct {
 	NoColor         bool                 `json:"no_color,omitempty"`
 	Model           string               `json:"model,omitempty"`
 	Interactive     bool                 `json:"interactive,omitempty"`
+	Secrets         bool                 `json:"secrets,omitempty"`
 	Provider        *config.ExecProvider `json:"provider,omitempty"`
 	ProviderError   string               `json:"provider_error,omitempty"`
 }
@@ -84,16 +87,18 @@ type media struct {
 }
 
 type message struct {
-	Media   *media         `json:"media,omitempty"`
-	Type    string         `json:"type"`
-	Request *Request       `json:"request,omitempty"`
-	ID      int            `json:"id,omitempty"`
-	Text    string         `json:"text,omitempty"`
-	End     bool           `json:"end,omitempty"`
-	Event   cievents.Event `json:"event,omitempty"`
-	Report  *Report        `json:"report,omitempty"`
-	Summary *Summary       `json:"summary,omitempty"`
-	Code    int            `json:"code,omitempty"`
+	Media   *media                 `json:"media,omitempty"`
+	Type    string                 `json:"type"`
+	Request *Request               `json:"request,omitempty"`
+	ID      int                    `json:"id,omitempty"`
+	Text    string                 `json:"text,omitempty"`
+	End     bool                   `json:"end,omitempty"`
+	Event   cievents.Event         `json:"event,omitempty"`
+	Secret  *secretrequest.Request `json:"secret,omitempty"`
+	Error   string                 `json:"error,omitempty"`
+	Report  *Report                `json:"report,omitempty"`
+	Summary *Summary               `json:"summary,omitempty"`
+	Code    int                    `json:"code,omitempty"`
 }
 
 type ExitError struct {

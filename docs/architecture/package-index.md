@@ -168,6 +168,10 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/sourcebuild/` | Detached `make hot-install` coordinator for rebuilding a running Solomon from a source checkout | [Building and releases](../development/building-and-releases.md#rebuild-from-inside-solomon) |
 | `internal/logging/` | Logs in SQLite with a file fallback, notifications and diagnostics | [Supporting packages](supporting-packages.md) |
 | `internal/fifolock/` | Context-aware mutexes that serve waiters in arrival order | [Agent turn pipeline](agent-turn-pipeline.md#tool-call-batches) |
+| `internal/sshclient/` | OpenSSH client for `sdk.SSH`: destinations, script delivery, password prompt | [SSH](ssh.md) |
+| `internal/readable/` | Commands as the user must read them: decoded PowerShell payloads, visible control characters | [SSH](ssh.md#encoded-commands) |
+| `internal/secureinput/` | Hidden terminal input for passwords and keys, redacted secret type, keyboard lock | [Secure input](secure-input.md) |
+| `internal/secretrequest/` | Secrets the agent asks the user for: pending requests, references and values held in memory | [Secure input](secure-input.md#requests-from-the-agent) |
 | `internal/networkhealth/` | Finds and repairs connection failures to remote providers | [LLM layer](llm-layer.md#api-resilience) |
 | `internal/support/` | Daemon-independent anonymous diagnostic report for `solomon support` | [Local server](server.md#lifecycle) |
 | `internal/support/delivery/` | Sends anonymous reports, saves the undelivered ones and sends them later | [Report delivery](server.md#report-delivery) |
@@ -296,6 +300,10 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/desktopgit/` | Support |
 | `internal/docs/` | Feature |
 | `internal/fifolock/` | Support |
+| `internal/readable/` | Support |
+| `internal/secretrequest/` | Feature |
+| `internal/secureinput/` | Support |
+| `internal/sshclient/` | Feature |
 | `internal/filechanges/` | Feature |
 | `internal/gitignore/` | Feature |
 | `internal/gitrun/` | Feature |

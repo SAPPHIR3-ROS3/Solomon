@@ -26,6 +26,8 @@ type webApprovalPoll struct {
 	project, chat string
 	requests      []daemon.WebApproval
 	err           error
+	secrets       []daemon.SecretRequest
+	secretErr     error
 }
 
 type webApprovalDecision struct {
@@ -45,12 +47,14 @@ func (m model) pollWebApproval() tea.Cmd {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 			defer cancel()
 			result.requests, result.err = client.WebApprovals(ctx, project, chat)
+			result.secrets, result.secretErr = client.SecretRequests(ctx, project, chat)
 		}
 		return result
 	})
 }
 
 func (m model) updateWebApprovals(poll webApprovalPoll) (tea.Model, tea.Cmd) {
+	m = m.updateSecret(poll)
 	if m.webApproval.project != m.backend.project || m.webApproval.chat != m.backend.chat {
 		m.webApproval = webApprovalState{project: m.backend.project, chat: m.backend.chat}
 	}
@@ -196,7 +200,20 @@ func (pending webApprovalState) lines(width int) []string {
 		if request.Host {
 			target = "Host execution"
 		}
-		details = []string{fmt.Sprintf("%s · %s · %s", approvalText(request.ParentTool), approvalText(request.Tool), target), approvalText(string(request.Arguments))}
+		details = []string{fmt.Sprintf("%s · %s · %s", approvalText(request.ParentTool), approvalText(request.Tool), target)}
+		if request.Command == "" {
+			details = append(details, approvalText(string(request.Arguments)))
+		} else {
+			if request.Intent != "" {
+				details = append(details, approvalText(request.Intent))
+			}
+			if destination != "" {
+				details = append(details, approvalText(strings.TrimSpace(destination+" "+request.Address)))
+			}
+			for line := range strings.SplitSeq(request.Command, "\n") {
+				details = append(details, approvalText(strings.ReplaceAll(line, "\t", "    ")))
+			}
+		}
 	}
 	if len(request.Sections) > 0 {
 		details = append(details, fmt.Sprintf("Section %d/%d · %s", pending.section+1, len(request.Sections), approvalText(request.Sections[pending.section])))
@@ -224,6 +241,6 @@ func approvalText(input string) string {
 }
 
 func (m model) withUsageApprovalFixture() model {
-	m.webApproval = webApprovalState{request: &daemon.WebApproval{ID: "usage-fixture", Mode: "usage", Kind: "usage", Tool: "shell", ParentTool: "orchestrate", ToolCallID: "parent", Host: true, Arguments: json.RawMessage(`{"command":"printf approved-command","intent":"verify host approval","trueshell":true}`)}, action: -1}
+	m.webApproval = webApprovalState{request: &daemon.WebApproval{ID: "usage-fixture", Mode: "usage", Kind: "usage", Tool: "shell", ParentTool: "orchestrate", ToolCallID: "parent", Host: true, Intent: "verify host approval", Command: "printf approved-command\nprintf second-line", Arguments: json.RawMessage(`{"command":"printf approved-command","intent":"verify host approval","trueshell":true}`)}, action: -1}
 	return m
 }

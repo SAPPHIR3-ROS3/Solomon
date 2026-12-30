@@ -220,15 +220,31 @@ test('Usage popup for a network command shows command, link and command grant', 
   await load();
   const popup = page.getByRole('region', {name: 'Usage approval request'});
   await popup.waitFor();
-  assert.equal(await popup.locator('pre').innerText(), 'shell → ssh → devbox (10.0.0.5)');
-  await popup.locator('pre').hover();
-  assert.equal(await popup.getByRole('tooltip').innerText(), 'ssh devbox "strata status"');
+  assert.deepEqual(await popup.locator('pre').allInnerTexts(), ['shell → ssh → devbox (10.0.0.5)', 'ssh devbox "strata status"']);
   assert.match(await popup.innerText(), /check strata status/);
   assert.doesNotMatch(await popup.innerText(), /[{}]|trueshell/);
   assert.deepEqual(await popup.getByRole('button').allInnerTexts(), ['Allow once', 'Allow command for link', 'Deny']);
   await popup.getByRole('button', {name: 'Allow command for link'}).click();
   await popup.waitFor({state: 'detached'});
   assert.deepEqual(decision, {id: 'ssh-devbox', action: 'command-link', section: ''});
+ } finally {await page.unroute(endpoint);}
+});
+
+test('Usage popup for sdk.SSH shows the host and the whole script', async () => {
+ const endpoint = '**/__solomon/web-access/pending?*';
+ const script = Array.from({length: 80}, (_, line) => `echo step ${line}`).join('\n');
+ const command = `On root@devbox, with sh:\n${script}`;
+ const pending = {id: 'sdk-ssh', mode: 'usage', kind: 'usage', tool: 'ssh', host: true, reusable: true, url: 'tcp://devbox/', address: '10.0.0.5', program: 'ssh', command, intent: 'update the server', arguments: {host: 'devbox', command}};
+ await page.route(endpoint, async (route) => route.fulfill({json: [pending]}));
+ try {
+  await load();
+  const popup = page.getByRole('region', {name: 'Usage approval request'});
+  await popup.waitFor();
+  assert.deepEqual(await popup.locator('pre').allInnerTexts(), ['ssh → devbox (10.0.0.5)', command]);
+  const full = popup.getByLabel('Full command');
+  const size = await full.evaluate((node) => ({visible: node.clientHeight, content: node.scrollHeight, page: innerHeight}));
+  assert.ok(size.visible > 60 && size.visible <= size.page * 0.4 + 1 && size.content > size.visible, JSON.stringify(size));
+  assert.ok(await popup.getByRole('button', {name: 'Deny'}).isVisible());
  } finally {await page.unroute(endpoint);}
 });
 

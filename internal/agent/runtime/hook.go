@@ -38,6 +38,10 @@ func (r *Runtime) RunAgentTurnsForTest(ctx context.Context) error {
 	return r.runAgentTurns(ctx)
 }
 
+func (r *Runtime) HandleSlashForTest(ctx context.Context, line string) error {
+	return r.handleSlash(ctx, line)
+}
+
 func (r *Runtime) RunSubagentToolForTest(ctx context.Context, cfg NestedRunConfig) (NestedRunResult, error) {
 	return r.runSubagentTool(ctx, cfg)
 }

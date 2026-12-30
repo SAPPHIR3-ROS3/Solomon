@@ -12,6 +12,8 @@ How Solomon is structured in Go: entry points, runtime loop, LLM layer, tools, p
 | [server.md](server.md) | Detached local server, Vite development proxy, health endpoint |
 | [runtime.md](runtime.md) | Runtime hub: package map, `Runtime` fields, debug playbook |
 | [runtime-repl.md](runtime-repl.md) | Raw-mode editor, completion, `@` mentions, shell-first |
+| [ssh.md](ssh.md) | Scripts on other computers: approvals, passwords, host keys |
+| [secure-input.md](secure-input.md) | Hidden terminal input for passwords and keys |
 | [runtime-orchestration.md](runtime-orchestration.md) | Turns, tools, MCP, nested subagent, CI mode |
 | [runtime-and-repl.md](runtime-and-repl.md) | Redirect to runtime hub articles |
 | [agent-turn-pipeline.md](agent-turn-pipeline.md) | `runAgentTurns`, stream, tool execution, legacy XML, compaction |

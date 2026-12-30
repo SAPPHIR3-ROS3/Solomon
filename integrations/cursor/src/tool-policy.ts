@@ -113,6 +113,7 @@ export const DEFERRED_SOLOMON_TOOL_NAMES = new Set([
   "find",
   "languageServer",
   "virtualization",
+  "ssh",
   "listDir",
   "fetchWeb",
   "webSearch",

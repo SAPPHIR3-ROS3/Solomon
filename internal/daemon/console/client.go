@@ -9,6 +9,7 @@ import (
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secretrequest"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/terminalmedia"
 )
 
@@ -17,12 +18,13 @@ const cancelTimeout = 5 * time.Second
 var ErrInterrupted = errors.New("interrupted")
 
 type Terminal struct {
-	In          io.Reader
-	Out         io.Writer
-	Event       func(cievents.Event)
-	Report      func(Report) error
-	Summary     func(Summary)
-	BeforeMedia func()
+	In        io.Reader
+	Out       io.Writer
+	Event     func(cievents.Event)
+	Report    func(Report) error
+	Summary   func(Summary)
+	CloseLine func()
+	Secret    secretrequest.Asker
 }
 
 type line struct {
@@ -58,7 +60,10 @@ func Run(ctx context.Context, request Request, terminal Terminal) error {
 			}
 		}
 	}()
-	typed := make(chan line)
+	secrets := newSecretPrompt(ctx, terminal)
+	defer secrets.stop()
+	typed, wanted := make(chan line), make(chan struct{}, 1)
+	go readLines(terminal.In, typed, wanted, stopped)
 	var waiting chan line
 	question := 0
 	reading := false
@@ -81,8 +86,15 @@ func Run(ctx context.Context, request Request, terminal Terminal) error {
 			}
 			return errors.New("the Solomon daemon stopped before the command finished")
 		case answer := <-waiting:
-			waiting = nil
+			waiting, reading = nil, false
+			if secrets.next() {
+				continue
+			}
 			if err := connection.WriteJSON(message{Type: typeAnswer, ID: question, Text: answer.text, End: answer.end}); err != nil {
+				return err
+			}
+		case answer := <-secrets.answers:
+			if err := connection.WriteJSON(answer); err != nil {
 				return err
 			}
 		case received := <-messages:
@@ -93,8 +105,16 @@ func Run(ctx context.Context, request Request, terminal Terminal) error {
 				question, waiting = received.ID, typed
 				if !reading {
 					reading = true
-					go readLines(terminal.In, typed, stopped)
+					wanted <- struct{}{}
 				}
+			case typeSecret:
+				if reading {
+					waiting = typed
+				}
+				if terminal.CloseLine != nil {
+					terminal.CloseLine()
+				}
+				secrets.ask(received, reading)
 			case typeEvent:
 				if terminal.Event != nil {
 					terminal.Event(received.Event)
@@ -104,8 +124,8 @@ func Run(ctx context.Context, request Request, terminal Terminal) error {
 					reportErr = terminal.Report(*received.Report)
 				}
 			case typeMedia:
-				if terminal.BeforeMedia != nil && received.Media != nil && terminalmedia.PreviewsEnabled(terminal.Out) {
-					terminal.BeforeMedia()
+				if terminal.CloseLine != nil && received.Media != nil && terminalmedia.PreviewsEnabled(terminal.Out) {
+					terminal.CloseLine()
 					seen := terminalmedia.WriteAttachments(ctx, terminal.Out, received.Media.Attachments)
 					terminalmedia.WriteDescriptors(ctx, terminal.Out, received.Media.Descriptors, seen)
 				}
@@ -126,26 +146,22 @@ func Run(ctx context.Context, request Request, terminal Terminal) error {
 	}
 }
 
-func readLines(in io.Reader, typed chan<- line, stopped <-chan struct{}) {
+func readLines(in io.Reader, typed chan<- line, wanted, stopped <-chan struct{}) {
 	if in == nil {
 		in = eof{}
 	}
 	reader := bufio.NewReader(in)
 	for {
+		select {
+		case <-wanted:
+		case <-stopped:
+			return
+		}
 		text, err := reader.ReadString('\n')
 		select {
 		case typed <- line{text: text, end: err != nil}:
 		case <-stopped:
 			return
-		}
-		if err != nil {
-			for {
-				select {
-				case typed <- line{end: true}:
-				case <-stopped:
-					return
-				}
-			}
 		}
 	}
 }

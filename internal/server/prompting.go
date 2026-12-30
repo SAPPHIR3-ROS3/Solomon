@@ -118,7 +118,8 @@ func (a *chatAPI) handleSendChatMessage(w http.ResponseWriter, r *http.Request, 
 		content: content, mode: mode, surface: surface, sink: run,
 		fileAccess: access.file, webAccess: access.web, usageAccess: access.usage,
 		approveWeb: a.webAccess.Approver(key), approveUsage: a.webAccess.UsageApprover(key),
-		keepRuns: true, resumeRateLimit: true,
+		askSecret: a.secretRequests.Asker(key),
+		keepRuns:  true, resumeRateLimit: true,
 	}
 	if req.UsageAccess == "" && sess.UsageAccess == "" {
 		turn.usageAccess = ""

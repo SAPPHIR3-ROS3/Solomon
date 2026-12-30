@@ -2,11 +2,13 @@ package agentruntime
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/repl"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/readable"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
@@ -49,6 +51,24 @@ func (r *Runtime) terminalChatsPrompt(_ context.Context, pending webaccess.Pendi
 	}
 }
 
+func approvalDetail(req usage.Request) (string, error) {
+	var args struct {
+		Command string `json:"command"`
+	}
+	raw := string(req.Arguments)
+	if json.Unmarshal(req.Arguments, &args) != nil || args.Command == "" {
+		return raw, nil
+	}
+	if req.Tool == "ssh" {
+		return args.Command, nil
+	}
+	decoded, err := readable.Command(args.Command)
+	if err != nil || decoded == args.Command {
+		return raw, err
+	}
+	return raw + "\n" + readable.Visible(decoded), nil
+}
+
 func (r *Runtime) terminalUsageApproval(ctx context.Context, req usage.Request) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -60,8 +80,12 @@ func (r *Runtime) terminalUsageApproval(ctx context.Context, req usage.Request) 
 	if req.Host {
 		where = "host"
 	}
+	detail, err := approvalDetail(req)
+	if err != nil {
+		return err
+	}
 	fmt.Fprintln(r.Out, tooling.ToolIntentDisplay(req.Arguments))
-	fmt.Fprintf(r.Out, "Usage approval · %s · %s · %s\n%s\n", req.ParentTool, req.Tool, where, req.Arguments)
+	fmt.Fprintf(r.Out, "Usage approval · %s · %s · %s\n%s\n", req.ParentTool, req.Tool, where, detail)
 	answer, err := repl.Prompt(r.RL, "Allow this exact action? [yes/no] ")
 	if err != nil {
 		return err

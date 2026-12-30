@@ -68,6 +68,8 @@ func (r *Runtime) toolEnv(inv tooling.Invocation) *agenttools.Env {
 		Cloak:                r.Cloak,
 		WebSearch:            r.WebSearch,
 		WebFetch:             r.WebFetch,
+		RequestSecret:        r.requestSecret,
+		UseSecret:            r.useSecret,
 		RunNested:            r.runNested,
 		RunNestedWithSystem:  r.runNestedWithSystem,
 		RunSubagent: func(ctx context.Context, req agenttools.SubagentRequest) (agenttools.SubagentResponse, error) {

@@ -1,6 +1,6 @@
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { Select } from "../Select";
-import { serverEndpoint } from "../platform";
+import { usePendingRequest } from "./usePendingRequest";
 import "./webApproval.css";
 
 type WebRequest = {
@@ -31,37 +31,10 @@ export function WebApprovalCard({ projectID, chatID, running }: {
   chatID: string;
   running: boolean;
 }) {
-  const [requests, setRequests] = useState<WebRequest[]>([]);
-  useEffect(() => {
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout>;
-    async function refresh() {
-      try {
-        const response = await fetch(await endpoint(projectID, chatID), { signal: controller.signal });
-        if (response.ok) {
-          const data = await response.json();
-          if (!controller.signal.aborted) setRequests(Array.isArray(data) ? data : []);
-        }
-      } catch {
-      } finally {
-        if (!controller.signal.aborted) timer = setTimeout(refresh, running ? 650 : 2000);
-      }
-    }
-    void refresh();
-    return () => { controller.abort(); clearTimeout(timer); };
-  }, [projectID, chatID, running]);
-
-  const request = requests[0];
+  const { request, answer } = usePendingRequest<WebRequest>("/__solomon/web-access/pending", projectID, chatID, running);
   return request ? (
-    <ApprovalPrompt key={request.id} request={request} onDecision={async (action, section) => {
-      const response = await fetch(await endpoint(projectID, chatID), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: request.id, action, section }),
-      });
-      if (!response.ok) throw new Error("Could not save the web decision.");
-      setRequests((current) => current.filter((entry) => entry.id !== request.id));
-    }} />
+    <ApprovalPrompt key={request.id} request={request}
+      onDecision={(action, section) => answer({ id: request.id, action, section }, "Could not save the web decision.")} />
   ) : null;
 }
 
@@ -81,17 +54,17 @@ function usageIntent(request: WebRequest) {
 function usageLine(request: WebRequest) {
   const tool = request.tool ?? "shell";
   const command = request.command || argumentText(request, ["command"]);
-  if (request.url) return [tool, request.program || command, linkLabel(request.url) + (request.address ? ` (${request.address})` : "")].filter(Boolean).join(" → ");
+  if (request.url) return [tool, request.program === tool ? "" : request.program || command, linkLabel(request.url) + (request.address ? ` (${request.address})` : "")].filter(Boolean).join(" → ");
   const summary = request.summary || command || argumentText(request, ["path", "url", "name", "query", "destination", "target"]);
   return [tool, summary].filter(Boolean).join(" → ");
 }
 
-function linkLabel(url: string) {
-  return url.replace(/^tcp:\/\//, "").replace(/(:\/\/[^/]+|^[^/]+)\/$/, "$1");
+function runsRemotely(request: WebRequest) {
+  return request.tool === "ssh" || request.program === "ssh";
 }
 
-function endpoint(project: string, chat: string) {
-  return serverEndpoint(`/__solomon/web-access/pending?${new URLSearchParams({ project, chat })}`);
+function linkLabel(url: string) {
+  return url.replace(/^tcp:\/\//, "").replace(/(:\/\/[^/]+|^[^/]+)\/$/, "$1");
 }
 
 function ApprovalPrompt({ request, onDecision }: { request: WebRequest; onDecision: (action: string, section: string) => Promise<void> }) {
@@ -125,7 +98,10 @@ function ApprovalPrompt({ request, onDecision }: { request: WebRequest; onDecisi
         <ol>{redirects.map((hop, index) => <li key={index}>{redirectLabel(hop)} · {hop.from} → {hop.to}</li>)}</ol>
       </details>}
       {isUsage ? <>
-        {request.url && request.command ? <div className="web-approval-target">
+        {request.url && request.command && runsRemotely(request) ? <>
+          <pre className="web-approval-section web-approval-command">{usageLine(request)}</pre>
+          <pre className="web-approval-section web-approval-remote" aria-label="Full command" tabIndex={0}>{request.command}</pre>
+        </> : request.url && request.command ? <div className="web-approval-target">
           <pre className="web-approval-section web-approval-command" tabIndex={0} aria-describedby={urlID}>{usageLine(request)}</pre>
           <span className="web-approval-tooltip web-approval-full-command" id={urlID} role="tooltip">{request.command}</span>
         </div> : <pre className="web-approval-section web-approval-command">{usageLine(request)}</pre>}

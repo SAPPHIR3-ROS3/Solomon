@@ -14,6 +14,10 @@ func BuildDeferredToolDump() (string, error) {
 			b.addBlock(tool.Name, tool.Description, "copyFile(path, destination, intent string)")
 		case "virtualization":
 			b.addBlock(tool.Name, tool.Description, "virtualization(action, engine, resource, name, image string, command, args []string, env map[string]string, mounts []{source, target string, readOnly bool}, ports []string, network string, memoryMB, cpus, diskGB int, iso, snapshot string, tail int, force, volumes bool, timeoutSeconds int, intent string)")
+		case "ssh":
+			b.addBlock(tool.Name, tool.Description, "ssh(host, script, shell string, port int, identity, password, passphrase, sudoPassword string, acceptNewHostKey bool, timeoutSeconds int, intent string)")
+		case "requestSecret":
+			b.addBlock(tool.Name, tool.Description, "requestSecret(label, intent string)")
 		case "fileLock":
 			b.addBlock(tool.Name, tool.Description, "fileLock(action string, paths []string, waitSeconds int, intent string)")
 		}

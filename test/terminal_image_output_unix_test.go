@@ -141,7 +141,7 @@ func TestExecConsoleDisplaysMedia(t *testing.T) {
 	err = console.Run(t.Context(), console.Request{
 		Command: console.CommandExec, Directory: directory,
 		Exec: &console.Exec{Prompt: "show image", Interactive: true, Ephemeral: true},
-	}, console.Terminal{Out: out, BeforeMedia: func() { presented++ }})
+	}, console.Terminal{Out: out, CloseLine: func() { presented++ }})
 	if err != nil || presented != 1 || !strings.Contains(out.String(), "Image: "+path) || strings.Contains(out.String(), "\x1b") {
 		t.Fatalf("preview count %d, error %v, output %q", presented, err, out.String())
 	}

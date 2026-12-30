@@ -20,6 +20,8 @@ type Host interface {
 	SessionMessagesSnapshot() ([]chatstore.Message, map[int]string)
 	SystemPromptBtw(disableThinking bool) (string, error)
 	BtwLinePrefixes() (userPrefix, assistantPrefix string)
+	SecretPending() bool
+	AnswerSecret(ctx context.Context, out io.Writer)
 	ReadBtwInput(out io.Writer, userPrefix, initial string) (string, error)
 	Config() *config.Root
 	ModelName() string

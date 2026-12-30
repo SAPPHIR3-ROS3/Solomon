@@ -122,6 +122,7 @@ Files:
 Shell and network:
 
 - `sdk.Shell` returns `(string, error)`: check the error, then print what matters. Limit the command to what no tool covers, keep quoting layers minimal, and treat dynamic arguments as data. A script that fails on purpose should print the failed check to stderr first.
+- Run commands on another computer with `sdk.SSH`, not with `ssh` in `sdk.Shell`: `Script` is sent as it is, so write it on several lines in clear text, without quoting layers. Never encode a command (`-EncodedCommand`, base64) to get past quoting: the user must be able to read what they approve.
 - Use `sdk.HTTPRequest` for APIs, checking status and truncation, and `sdk.FetchWeb` for reading pages.
 
 Output:

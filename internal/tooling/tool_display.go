@@ -35,6 +35,8 @@ func FormatToolDisplayLines(name string, rawArgs json.RawMessage) []string {
 		return []string{termcolor.ToolHeaderLine("listDir", jsonDisplayString(m["path"]))}
 	case "languageServer":
 		return []string{termcolor.ToolHeaderLine("languageServer", languageServerDisplay(m))}
+	case "ssh":
+		return []string{termcolor.ToolHeaderLine("ssh", SSHSummary(rawArgs))}
 	case "virtualization":
 		return []string{termcolor.ToolHeaderLine("virtualization", VirtualizationSummary(rawArgs))}
 	case "tree":

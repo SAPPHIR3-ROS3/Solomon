@@ -9,9 +9,10 @@ import (
 )
 
 type PromptIO struct {
-	Stdin    io.Reader
-	Out      io.Writer
-	ReadLine func(prompt string) (string, error)
+	Stdin      io.Reader
+	Out        io.Writer
+	ReadLine   func(prompt string) (string, error)
+	ReadSecret func(prompt string) (string, error)
 }
 
 func (p PromptIO) promptOut() io.Writer {
@@ -26,6 +27,14 @@ func (p PromptIO) promptIn() io.Reader {
 		return p.Stdin
 	}
 	return os.Stdin
+}
+
+func ReadPromptSecret(p PromptIO, prompt string) (string, error) {
+	if p.ReadSecret == nil {
+		return ReadPromptLine(p, prompt)
+	}
+	value, err := p.ReadSecret(prompt)
+	return strings.TrimSpace(value), err
 }
 
 func ReadPromptLine(p PromptIO, prompt string) (string, error) {

@@ -1,3 +1,4 @@
+import { SecretRequestCard } from "./SecretRequestCard";
 import { WebApprovalCard } from "./WebApprovalCard";
 import type { LiveChat } from "./chatClient";
 import { ScrollToBottom } from "./scroll/Bottom";
@@ -347,6 +348,7 @@ export function ChatView({ bottomInset = 0, branch, chat, isStreaming = false, l
           <RateLimitResumeCard isResuming={isResumingRateLimit} onToggle={(armed) => void handleResumeRateLimit(armed)} resetAt={chat.rateLimitResetAt} scheduledAt={chat.rateLimitScheduledAt} raw={rateLimitNotice} target={chat.rateLimitResume} />
         ) : null}
         {chat.projectID && <WebApprovalCard key={chat.id} projectID={chat.projectID} chatID={chat.id} running={isChatWorking} />}
+        {chat.projectID && <SecretRequestCard key={`secret-${chat.id}`} projectID={chat.projectID} chatID={chat.id} running={isChatWorking} />}
         <div aria-hidden="true" className="chat-composer-background" />
         <div className="chat-composer">
           <ChatComposer

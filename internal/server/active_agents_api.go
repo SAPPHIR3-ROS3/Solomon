@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -72,7 +73,9 @@ type apiAwaitingInput struct {
 
 func (a *chatAPI) chatsAwaitingInput() []apiAwaitingInput {
 	chats := []apiAwaitingInput{}
-	for _, key := range a.webAccess.PendingChats() {
+	keys := append(a.webAccess.PendingChats(), a.secretRequests.PendingChats()...)
+	slices.Sort(keys)
+	for _, key := range slices.Compact(keys) {
 		if projectID, chatID, ok := strings.Cut(key, "\x00"); ok {
 			chats = append(chats, apiAwaitingInput{ProjectID: projectID, ChatID: chatID})
 		}

@@ -7,8 +7,11 @@ import (
 	"sync"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mediaartifact"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secretrequest"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secureinput"
 	"github.com/gorilla/websocket"
 )
 
@@ -86,26 +89,49 @@ func (s *Session) ReadLine(ctx context.Context) (string, error) {
 	if s.ended {
 		return "", io.EOF
 	}
-	s.questions++
-	question := s.questions
-	if err := s.send(message{Type: typeAsk, ID: question}); err != nil {
+	answer, err := s.ask(ctx, message{Type: typeAsk})
+	if err != nil {
 		return "", err
+	}
+	s.ended = answer.End
+	if answer.End && answer.Text == "" {
+		return "", io.EOF
+	}
+	return answer.Text, nil
+}
+
+func (s *Session) ReadSecret(ctx context.Context, request secretrequest.Request) (*secureinput.Secret, error) {
+	defer approvalwait.Begin(ctx)()
+	s.asking.Lock()
+	defer s.asking.Unlock()
+	answer, err := s.ask(ctx, message{Type: typeSecret, Secret: &request})
+	switch {
+	case err != nil:
+		return nil, err
+	case answer.Error != "":
+		return nil, errors.New(answer.Error)
+	case answer.End:
+		return nil, secretrequest.ErrDeclined
+	}
+	return secureinput.New([]byte(answer.Text))
+}
+
+func (s *Session) ask(ctx context.Context, question message) (message, error) {
+	s.questions++
+	question.ID = s.questions
+	if err := s.send(question); err != nil {
+		return message{}, err
 	}
 	for {
 		select {
 		case <-ctx.Done():
-			return "", ctx.Err()
+			return message{}, ctx.Err()
 		case <-s.ctx.Done():
-			return "", s.ctx.Err()
+			return message{}, s.ctx.Err()
 		case answer := <-s.answers:
-			if answer.ID != question {
-				continue
+			if answer.ID == question.ID {
+				return answer, nil
 			}
-			s.ended = answer.End
-			if answer.End && answer.Text == "" {
-				return "", io.EOF
-			}
-			return answer.Text, nil
 		}
 	}
 }

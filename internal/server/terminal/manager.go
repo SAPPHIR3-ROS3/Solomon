@@ -202,6 +202,11 @@ func (s *terminalSession) Info() terminalSessionInfo {
 	return terminalSessionInfo{Cwd: s.cwd, ID: s.id, Running: s.running, Seq: s.seq}
 }
 
+func (s *terminalSession) HiddenInput() bool {
+	process, ok := s.process.(interface{ HiddenInput() bool })
+	return ok && process.HiddenInput()
+}
+
 func (s *terminalSession) Subscribe(ctx context.Context, after uint64) ([]terminalOutput, <-chan terminalOutput, <-chan struct{}, func()) {
 	s.mu.Lock()
 	replay := make([]terminalOutput, 0, len(s.buffer))

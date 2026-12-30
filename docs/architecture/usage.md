@@ -19,6 +19,10 @@ Reading the chats of the current project never needs an approval. `listChats`, `
 
 The `virtualization` tool runs container and VM engines on the host, so its actions are host execution: Read only and Ask first refuse them, and Ask for execution shows the exact command. Listing engines, containers and VMs needs no approval. Actions that can give a guest network access also need a Web approval, because that traffic does not pass through the daemon's proxy. See [Native tools](native-tools.md#containers-and-virtual-machines).
 
+## SSH
+
+`sdk.SSH` runs the OpenSSH client on the host, so it is host execution as well. The approval names the host and shows the whole script; each destination, jump hosts included, also needs a Web approval. `-EncodedCommand` in shell commands is shown decoded, and refused when it cannot be decoded. See [SSH](ssh.md).
+
 ## Shell and orchestration
 
 The shell JSON schema accepts an optional boolean `trueshell`, defaulting to false. The SDK exposes it as an optional final argument, for example `sdk.Shell(command, intent, true)`. The timeout and structured-result variants accept the same argument.

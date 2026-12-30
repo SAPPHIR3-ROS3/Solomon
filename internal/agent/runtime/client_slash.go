@@ -32,6 +32,8 @@ func (r *Runtime) dispatchDetachedSlash(ctx context.Context, line string, readLi
 	d := r.slashDeps(ctx)
 	d.Stdin = strings.NewReader("")
 	d.ReadLine = readLine
+	d.ReadSecret = nil
+	d.AnswerSecret = nil
 	d.PrefillInput = nil
 	d.PrintWelcomeBanner = nil
 	return slash.Dispatch(d, line)

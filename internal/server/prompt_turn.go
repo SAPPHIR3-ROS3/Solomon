@@ -12,6 +12,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secretrequest"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 )
@@ -34,6 +35,7 @@ type promptTurn struct {
 	usageAccess     string
 	approveWeb      webaccess.Approver
 	approveUsage    usage.Approver
+	askSecret       secretrequest.Asker
 	keepRuns        bool
 	ephemeral       bool
 	noColor         bool
@@ -57,6 +59,7 @@ func (a *chatAPI) runPromptTurn(turn promptTurn) error {
 	rt.FileAccess = turn.fileAccess
 	rt.WebAccess, rt.ApproveWeb = turn.webAccess, turn.approveWeb
 	rt.Usage, rt.ApproveUsage = turn.usageAccess, turn.approveUsage
+	rt.AskSecret = turn.askSecret
 	rt.Out = io.Discard
 	rt.EventSink = turn.sink
 	rt.Surface = turn.surface

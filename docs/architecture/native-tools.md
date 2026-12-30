@@ -26,6 +26,7 @@ Built-in Go tools with agent/chat native schemas and a deferred catalog for `orc
 | `visuals.go` | Ready-made HTML widgets (`createChart`, `createForm`, `createMockup`, `createCalculator`, `createExplainer`, `createComparison`) built by [`internal/widgets/pages/`](../../internal/widgets/pages/) |
 | `create_widget.go` | Chat widgets (`createWidget`, `listWidgets`) backed by [`internal/widgets/`](../../internal/widgets/); an HTML page declares its [network endpoints](sessions-and-storage.md#network-and-isolation) |
 | `chat_media.go`, `export_media.go` | `chat://` paths of conversation media and saving copies as files (`exportMedia`) |
+| `ssh.go` | Scripts on other computers (`ssh`) through [`internal/sshclient/`](../../internal/sshclient/) |
 | `virtualization.go` | Containers and virtual machines (`virtualization`) through the engines of [`internal/virtualization/`](../../internal/virtualization/) |
 | `exec.go` | `Exec`, `resolveToolInvocation`, dispatch |
 | `env.go` | Type alias to [`internal/agent/toolenv/Env`](../../internal/agent/toolenv/env.go) |
@@ -52,6 +53,8 @@ Built-in Go tools with agent/chat native schemas and a deferred catalog for `orc
 | `listSubAgents` | agent (lists configured subagent role pool) |
 | `shell` | agent, only inside `orchestrate` (also when orchestrate is called through legacy XML) |
 | `readFile`, `readBigMedia`, `readVideo`, `transcribeVideo`, `editFile`, `find`, `listDir`, `tree`, `httpRequest`, `stat`, `copyFile`, `createDir`, `fileLock`, `languageServer` | deferred (orchestrate / legacy XML) |
+| `requestSecret` | deferred (orchestrate / legacy XML); asks the user for a password in the GUI or terminal and returns only a reference, see [Secure input](secure-input.md#requests-from-the-agent) |
+| `ssh` | deferred (orchestrate / legacy XML); runs a clear-text script on another computer, see [SSH](ssh.md) |
 | `virtualization` | deferred (orchestrate / legacy XML); see [Containers and virtual machines](#containers-and-virtual-machines) |
 | `cloakBrowser` | agent, deferred through `orchestrate`; `sdk.CloakBrowser(tool, args, intent)` runs supported native browser operations |
 | `analyzePDFFast`, `analyzePDFFull`, `readPDFPage`, `readPDFPages`, `searchInPDF`, `extractPDFImages`, `annotatePDF`, `editPDFPages`, `mergePDFs`, `deletePDFPages` | deferred (orchestrate / legacy XML) |
@@ -309,6 +312,7 @@ Passed into every native tool via [`tools.Exec`](../../internal/agent/tools/exec
 | `ProjHex`, `ProjRoot` | Workspace identity and root for relative paths |
 | `Cfg` | Loaded TOML (web search, tool output limits) |
 | `MCP` | MCP manager for external tool calls |
+| `RequestSecret` | Asks the user for a secret and returns its reference |
 | `RunSubagent` | `subagent` requests, including resume and background runs |
 | `SetMode`, `CurrentMode` | Agent vs chat mode switches |
 | `Checkpoint*` callbacks | File staging for `/goto` after `editFile` |

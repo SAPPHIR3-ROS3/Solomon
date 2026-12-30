@@ -33,6 +33,7 @@ import "./chat/videos.css";
 import "./chat/widgets/widgets.css";
 import "./chat/tool-activity.css";
 import "./chat/webApproval.css";
+import "./chat/secretRequest.css";
 import "./chat/scroll/style.css";
 import "./chat/scroll/minimap.css";
 import "./chat/subagents/style.css";
