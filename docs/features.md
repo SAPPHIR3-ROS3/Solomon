@@ -126,7 +126,7 @@ Separate access levels limit files (`none`, `workspace`, `user`, `system`), web 
 
 ### Containers and virtual machines
 
-The agent can list, create, start, stop, inspect and remove Docker and Podman containers, and virtual machines through libvirt, QEMU, VirtualBox or VMware, including snapshots. VMs run without a window. Any other command of these engines, such as `docker compose`, is available too. Every change needs approval of the exact command unless usage is `full`. See [Native tools](architecture/native-tools.md#containers-and-virtual-machines).
+The agent can list, create, start, stop, inspect and remove Docker and Podman containers, and virtual machines through libvirt, QEMU, VirtualBox or VMware, including snapshots. It also finds the QEMU machines started outside Solomon. VMs run without a window. Any other command of these engines, such as `docker compose`, is available too. Every change needs approval of the exact command unless usage is `full`. See [Native tools](architecture/native-tools.md#containers-and-virtual-machines).
 
 ### Machine-readable CI output
 

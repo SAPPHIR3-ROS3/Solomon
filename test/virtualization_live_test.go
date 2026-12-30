@@ -92,8 +92,9 @@ func TestVirtualizationQEMULive(t *testing.T) {
 	}
 	t.Setenv("SOLOMON_HOME", t.TempDir())
 	env := &tools.Env{ProjRoot: canonicalTempDir(t), AllowDeferredTools: true}
+	name := testVMName()
 	call := func(action string, extra map[string]any) (map[string]any, error) {
-		args := map[string]any{"action": action, "engine": "qemu", "name": "vm"}
+		args := map[string]any{"action": action, "engine": "qemu", "name": name}
 		for key, value := range extra {
 			args[key] = value
 		}
@@ -110,7 +111,7 @@ func TestVirtualizationQEMULive(t *testing.T) {
 	}
 	state := func(want string) {
 		t.Helper()
-		if got := virtualizationState(t, env, "qemu", "vm"); got != want {
+		if got := virtualizationState(t, env, "qemu", name); got != want {
 			t.Fatalf("state %q, want %q", got, want)
 		}
 	}
@@ -144,7 +145,7 @@ func TestVirtualizationQEMULive(t *testing.T) {
 		t.Fatal("missing snapshot restored")
 	}
 	run("deleteSnapshot", map[string]any{"snapshot": "live"})
-	if output := run("cli", map[string]any{"args": []string{"info", "name"}}); strings.TrimSpace(output) != "vm" {
+	if output := run("cli", map[string]any{"args": []string{"info", "name"}}); strings.TrimSpace(output) != name {
 		t.Fatalf("monitor: %q", output)
 	}
 	if _, err := call("remove", nil); err == nil {

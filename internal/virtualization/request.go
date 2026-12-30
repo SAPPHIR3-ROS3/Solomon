@@ -44,7 +44,7 @@ type Request struct {
 }
 
 var actions = []string{
-	"status", "list", "stats", "inspect", "logs", "create", "start", "stop", "restart", "pause", "resume",
+	"status", "list", "stats", "inspect", "logs", "register", "create", "start", "stop", "restart", "pause", "resume",
 	"kill", "remove", "exec", "pull", "snapshots", "snapshot", "restore", "deleteSnapshot", "cli",
 }
 
@@ -77,7 +77,7 @@ func (r Request) Validate() error {
 		return fmt.Errorf("timeoutSeconds must be between 1 and 3600")
 	}
 	switch r.Action {
-	case "exec":
+	case "exec", "register":
 		if len(r.Command) == 0 {
 			return fmt.Errorf("command is required")
 		}

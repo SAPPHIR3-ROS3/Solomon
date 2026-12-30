@@ -158,6 +158,11 @@ func TestVirtualizationRejectsInvalidRequests(t *testing.T) {
 		{"action": "snapshot", "engine": "docker", "name": "web", "snapshot": "one"},
 		{"action": "create", "engine": "libvirt", "name": "new", "iso": filepath.Join(outside, "a.iso")},
 		{"action": "list", "engine": "docker", "resource": "secrets"},
+		{"action": "register", "engine": "docker", "name": "web", "command": []string{"/bin/true"}},
+		{"action": "register", "engine": "qemu", "name": "mac"},
+		{"action": "register", "engine": "qemu", "name": "mac", "command": []string{"boot.sh"}},
+		{"action": "register", "engine": "qemu", "name": "../mac", "command": []string{"/bin/sh"}},
+		{"action": "register", "engine": "qemu", "name": "mac", "command": []string{"/bin/sh"}, "image": "a.img"},
 		{"action": "stop", "engine": "docker", "name": "web", "timeoutSeconds": -1},
 	} {
 		if _, err := callVirtualization(t, context.Background(), env, args); err == nil {

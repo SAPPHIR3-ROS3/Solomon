@@ -1,7 +1,6 @@
 package qemu
 
 import (
-	"context"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -12,7 +11,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 )
@@ -34,6 +32,7 @@ type Machine struct {
 	Forwards []string `json:"forwards,omitempty"`
 	Offline  bool     `json:"offline,omitempty"`
 	Args     []string `json:"args,omitempty"`
+	Launch   []string `json:"launch,omitempty"`
 }
 
 func root() (string, error) {
@@ -49,7 +48,7 @@ func Dir(name string) (string, error) {
 	return filepath.Join(base, name), err
 }
 
-func Load(name string) (Machine, string, error) {
+func load(name string) (Machine, string, error) {
 	dir, err := Dir(name)
 	if err != nil {
 		return Machine{}, "", err
@@ -66,11 +65,7 @@ func Load(name string) (Machine, string, error) {
 	return machine, dir, err
 }
 
-func List() ([]Machine, error) {
-	base, err := root()
-	if err != nil {
-		return nil, err
-	}
+func saved(base string) ([]VM, error) {
 	entries, err := os.ReadDir(base)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
@@ -78,13 +73,13 @@ func List() ([]Machine, error) {
 	if err != nil {
 		return nil, err
 	}
-	var machines []Machine
+	var vms []VM
 	for _, entry := range entries {
-		if machine, _, err := Load(entry.Name()); err == nil {
-			machines = append(machines, machine)
+		if machine, dir, err := load(entry.Name()); err == nil {
+			vms = append(vms, VM{Name: entry.Name(), Machine: machine, Dir: dir})
 		}
 	}
-	return machines, nil
+	return vms, nil
 }
 
 func (m Machine) Save(dir string) error {
@@ -152,26 +147,6 @@ func (m Machine) StartCommand(dir string) []string {
 }
 
 func escape(value string) string { return strings.ReplaceAll(value, ",", ",,") }
-
-func State(ctx context.Context, name string) string {
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	monitor, err := Dial(ctx, name)
-	if errors.Is(err, ErrStopped) {
-		return "stopped"
-	}
-	if err != nil {
-		return "busy"
-	}
-	defer monitor.Close()
-	var status struct {
-		Status string `json:"status"`
-	}
-	if raw, err := monitor.Execute("query-status", nil); err != nil || json.Unmarshal(raw, &status) != nil {
-		return "busy"
-	}
-	return status.Status
-}
 
 func diskFormat(path string) (string, error) {
 	file, err := os.Open(path)

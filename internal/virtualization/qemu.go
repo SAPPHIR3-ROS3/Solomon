@@ -7,8 +7,11 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/virtualization/qemu"
 )
@@ -40,90 +43,182 @@ func (q qemuEngine) Plan(ctx context.Context, r Request) (Plan, error) {
 		return machineList(r, "qemu list", q.list)
 	case "create":
 		return q.create(r)
+	case "register":
+		return q.register(r)
 	case "stats", "exec", "pull":
 		return Plan{}, unsupported(q, r.Action, "forward guest port 22 and connect over SSH, or send monitor commands with action cli")
 	}
 	if r.Name == "" {
 		return Plan{}, fmt.Errorf("name is required")
 	}
-	machine, dir, err := qemu.Load(r.Name)
+	vm, err := qemu.Find(r.Name)
 	if err != nil {
 		return Plan{}, err
 	}
 	network := r.Name
-	if machine.Offline && len(machine.Args) == 0 {
+	if vm.Created() && vm.Machine.Offline && len(vm.Machine.Args) == 0 {
 		network = ""
 	}
 	switch r.Action {
 	case "inspect":
 		return Plan{Command: "qemu inspect " + r.Name, Run: func(ctx context.Context) (Result, error) {
-			data, err := json.MarshalIndent(map[string]any{"machine": machine, "directory": dir, "state": qemu.State(ctx, r.Name)}, "", "  ")
+			details := map[string]any{"state": vm.State(ctx)}
+			if vm.Dir != "" {
+				details["machine"], details["directory"] = vm.Machine, vm.Dir
+			}
+			if vm.Process != nil {
+				details["pid"], details["command"] = vm.Process.PID, vm.Process.Args
+			}
+			data, err := json.MarshalIndent(details, "", "  ")
 			return Result{Output: string(data)}, err
 		}}, nil
 	case "logs":
-		return Plan{Command: "tail " + Quote([]string{qemu.Serial(dir)}), Run: func(context.Context) (Result, error) {
-			return tailFile(qemu.Serial(dir), or(r.Tail, 200))
+		path := ""
+		if vm.Created() {
+			path = qemu.Serial(vm.Dir)
+		} else if vm.Process != nil {
+			path = vm.Process.Serial()
+		}
+		if path == "" {
+			return Plan{}, fmt.Errorf("%s is not running or does not write its serial console to a file", r.Name)
+		}
+		return Plan{Command: "tail " + Quote([]string{path}), Run: func(context.Context) (Result, error) {
+			return tailFile(path, or(r.Tail, 200))
 		}}, nil
 	case "start":
-		words := machine.StartCommand(dir)
-		return Plan{Command: Quote(words), Network: network, Run: func(ctx context.Context) (Result, error) {
-			if state := qemu.State(ctx, r.Name); state != "stopped" {
-				return Result{}, fmt.Errorf("%s is already %s", r.Name, state)
-			}
-			return succeed(ctx, "", words...)
-		}}, nil
+		return q.start(vm, network)
 	case "stop":
-		plan := q.shutdown(r.Name, "system_powerdown", "the guest ignored the power button or did not shut down in time; shut it down from inside, or use action kill to power it off")
-		run := plan.Run
-		plan.Run = func(ctx context.Context) (Result, error) {
-			if qemu.State(ctx, r.Name) == "paused" {
+		return q.onVM(vm, "system_powerdown", "", func(ctx context.Context, vm qemu.VM) (Result, error) {
+			if vm.State(ctx) == "paused" {
 				return Result{}, fmt.Errorf("%s is paused and cannot shut down; resume it first, or use action kill to power it off", r.Name)
 			}
-			return run(ctx)
-		}
-		return plan, nil
+			return Result{}, late(vm.PowerOff(ctx), "the guest ignored the power button or did not shut down in time; shut it down from inside, or use action kill to power it off")
+		}), nil
 	case "kill":
-		return q.shutdown(r.Name, "quit", "the virtual machine did not exit"), nil
+		return q.kill(vm), nil
 	case "restart":
-		return q.monitor(r.Name, network, "system_reset"), nil
+		return q.monitor(vm, network, "system_reset"), nil
 	case "pause":
-		return q.monitor(r.Name, "", "stop"), nil
+		return q.monitor(vm, "", "stop"), nil
 	case "resume":
-		return q.monitor(r.Name, network, "cont"), nil
+		return q.monitor(vm, network, "cont"), nil
 	case "remove":
-		return Plan{Command: "rm -r " + Quote([]string{dir}), Run: func(ctx context.Context) (Result, error) {
-			if state := qemu.State(ctx, r.Name); state != "stopped" {
-				if !r.Force {
-					return Result{}, fmt.Errorf("%s is %s; stop it first or set force", r.Name, state)
-				}
-				if result, err := q.shutdown(r.Name, "quit", "the virtual machine did not exit").Run(ctx); err != nil {
-					return result, err
-				}
-			}
-			return Result{}, os.RemoveAll(dir)
-		}}, nil
+		return q.remove(vm, r.Force)
 	case "snapshots", "snapshot", "restore", "deleteSnapshot":
 		if strings.ContainsAny(r.Snapshot, " \t\"'\\") {
 			return Plan{}, fmt.Errorf("invalid snapshot %q; use a name without spaces or quotes", r.Snapshot)
 		}
-		return q.snapshot(r, dir, network), nil
+		return q.snapshot(vm, r, network), nil
 	case "cli":
-		return q.monitor(r.Name, r.Name, strings.Join(r.Args, " ")), nil
+		return q.monitor(vm, r.Name, strings.Join(r.Args, " ")), nil
 	default:
 		return Plan{}, unsupported(q, r.Action, "use action cli")
 	}
 }
 
 func (q qemuEngine) list(ctx context.Context) (Result, error) {
-	machines, err := qemu.List()
-	items := []Item{}
-	for _, machine := range machines {
-		items = append(items, Item{
-			Engine: q.Name(), Kind: q.Kind(), Name: machine.Name, State: qemu.State(ctx, machine.Name), Image: machine.Image,
-			Ports: strings.Join(machine.Forwards, ", "), Memory: strconv.Itoa(machine.MemoryMB) + " MB", CPU: strconv.Itoa(machine.CPUs),
+	vms, err := qemu.List()
+	items := make([]Item, len(vms))
+	var group sync.WaitGroup
+	for i, vm := range vms {
+		group.Go(func() {
+			item := Item{Engine: q.Name(), Kind: q.Kind(), Name: vm.Name, State: vm.State(ctx)}
+			switch {
+			case vm.Created():
+				machine := vm.Machine
+				item.Image, item.Ports = machine.Image, strings.Join(machine.Forwards, ", ")
+				item.Memory, item.CPU = strconv.Itoa(machine.MemoryMB)+" MB", strconv.Itoa(machine.CPUs)
+			case vm.Registered():
+				item.Detail = "registered, started with " + Quote(vm.Machine.Launch)
+			default:
+				item.Detail = fmt.Sprintf("started outside Solomon, process %d", vm.Process.PID)
+			}
+			items[i] = item
 		})
 	}
+	group.Wait()
 	return Result{Items: items}, err
+}
+
+func (q qemuEngine) register(r Request) (Plan, error) {
+	if r.Image != "" || r.ISO != "" || r.Network != "" || len(r.Args)+len(r.Ports)+len(r.Mounts)+len(r.Env) > 0 {
+		return Plan{}, fmt.Errorf("register takes only name and command")
+	}
+	dir, err := qemu.Dir(r.Name)
+	if err != nil {
+		return Plan{}, err
+	}
+	if !filepath.IsAbs(r.Command[0]) {
+		return Plan{}, fmt.Errorf("command must start with the absolute path of the program or script that starts the virtual machine")
+	}
+	if _, err := exec.LookPath(r.Command[0]); err != nil {
+		return Plan{}, err
+	}
+	machine := qemu.Machine{Name: r.Name, Launch: r.Command}
+	return Plan{Command: "qemu register " + r.Name + ": " + Quote(r.Command), Run: func(context.Context) (Result, error) {
+		return Result{Output: r.Name + " is registered"}, machine.Save(dir)
+	}}, nil
+}
+
+func (q qemuEngine) start(vm qemu.VM, network string) (Plan, error) {
+	if vm.Dir == "" {
+		return Plan{}, fmt.Errorf("%s is already running", vm.Name)
+	}
+	words, dir := vm.Machine.Launch, ""
+	if vm.Registered() {
+		dir = filepath.Dir(words[0])
+	} else {
+		words = vm.Machine.StartCommand(vm.Dir)
+	}
+	return Plan{Command: Quote(words), Network: network, Run: func(ctx context.Context) (Result, error) {
+		current, err := vm.Refresh()
+		if err != nil {
+			return Result{}, err
+		}
+		if state := current.State(ctx); state != "stopped" {
+			return Result{}, fmt.Errorf("%s is already %s", vm.Name, state)
+		}
+		result, err := succeed(ctx, dir, words...)
+		if !vm.Registered() {
+			return result, err
+		}
+		if errors.Is(err, context.DeadlineExceeded) {
+			return result, fmt.Errorf("the command did not return; it must leave the virtual machine in the background, for example with -daemonize: %w", err)
+		}
+		if err != nil {
+			return result, err
+		}
+		if current, err = vm.Refresh(); err == nil && current.Process == nil {
+			err = fmt.Errorf("the command ended, but no running virtual machine is named %s; register it with the value of its -name option", vm.Name)
+		}
+		return result, err
+	}}, nil
+}
+
+func (q qemuEngine) remove(vm qemu.VM, force bool) (Plan, error) {
+	if vm.Dir == "" {
+		return Plan{}, fmt.Errorf("%s was started outside Solomon, which does not know its files; use action kill to power it off", vm.Name)
+	}
+	if vm.Registered() {
+		return Plan{Command: "qemu unregister " + vm.Name, Run: func(context.Context) (Result, error) {
+			return Result{Output: vm.Name + " is no longer registered; its files were not touched"}, os.RemoveAll(vm.Dir)
+		}}, nil
+	}
+	return Plan{Command: "rm -r " + Quote([]string{vm.Dir}), Run: func(ctx context.Context) (Result, error) {
+		current, err := vm.Refresh()
+		if err != nil {
+			return Result{}, err
+		}
+		if state := current.State(ctx); state != "stopped" {
+			if !force {
+				return Result{}, fmt.Errorf("%s is %s; stop it first or set force", vm.Name, state)
+			}
+			if result, err := q.kill(vm).Run(ctx); err != nil {
+				return result, err
+			}
+		}
+		return Result{}, os.RemoveAll(vm.Dir)
+	}}, nil
 }
 
 func (q qemuEngine) create(r Request) (Plan, error) {
@@ -176,54 +271,73 @@ func (q qemuEngine) create(r Request) (Plan, error) {
 	}}, nil
 }
 
-func (q qemuEngine) shutdown(name, command, late string) Plan {
-	return Plan{Command: "qemu monitor " + name + ": " + command, Run: func(ctx context.Context) (Result, error) {
-		monitor, err := qemu.Dial(ctx, name)
+func late(err error, message string) error {
+	if errors.Is(err, context.DeadlineExceeded) {
+		return errors.New(message)
+	}
+	return err
+}
+
+func (q qemuEngine) onVM(vm qemu.VM, line, network string, run func(context.Context, qemu.VM) (Result, error)) Plan {
+	return Plan{Command: "qemu monitor " + vm.Name + ": " + line, Network: network, Run: func(ctx context.Context) (Result, error) {
+		current, err := vm.Refresh()
 		if err != nil {
 			return Result{}, err
 		}
-		defer monitor.Close()
-		err = monitor.Shutdown(command)
-		if errors.Is(err, context.DeadlineExceeded) {
-			err = errors.New(late)
-		}
-		return Result{}, err
+		return run(ctx, current)
 	}}
 }
 
-func (q qemuEngine) monitor(name, network, line string) Plan {
-	return Plan{Command: "qemu monitor " + name + ": " + line, Network: network, Run: func(ctx context.Context) (Result, error) {
-		monitor, err := qemu.Dial(ctx, name)
-		if err != nil {
-			return Result{}, err
-		}
-		defer monitor.Close()
-		output, err := monitor.Human(line)
-		return Result{Output: output}, err
-	}}
+func (q qemuEngine) kill(vm qemu.VM) Plan {
+	plan := q.onVM(vm, "", "", func(ctx context.Context, vm qemu.VM) (Result, error) {
+		return Result{}, late(vm.Kill(ctx), "the virtual machine did not exit")
+	})
+	plan.Command = "qemu kill " + vm.Name
+	if vm.Process != nil {
+		plan.Command += fmt.Sprintf(" (process %d)", vm.Process.PID)
+	}
+	return plan
 }
 
-func (q qemuEngine) snapshot(r Request, dir, network string) Plan {
-	line := map[string]string{"snapshots": "info snapshots", "snapshot": "savevm " + r.Snapshot, "restore": "loadvm " + r.Snapshot, "deleteSnapshot": "delvm " + r.Snapshot}[r.Action]
+func (q qemuEngine) monitor(vm qemu.VM, network, line string) Plan {
+	return q.onVM(vm, line, network, func(ctx context.Context, vm qemu.VM) (result Result, err error) {
+		err = vm.WithMonitor(ctx, func(monitor *qemu.Monitor) error {
+			result.Output, err = monitor.Human(line)
+			return err
+		})
+		return result, err
+	})
+}
+
+func (q qemuEngine) snapshot(vm qemu.VM, r Request, network string) Plan {
+	line := map[string]string{"snapshots": "query-block", "snapshot": "snapshot-save", "restore": "snapshot-load", "deleteSnapshot": "snapshot-delete"}[r.Action]
 	offline := []string{qemu.Image, "snapshot", map[string]string{"snapshots": "-l", "snapshot": "-c", "restore": "-a", "deleteSnapshot": "-d"}[r.Action]}
 	if r.Action != "snapshots" {
+		line += " " + r.Snapshot
 		offline = append(offline, r.Snapshot)
 	}
-	offline = append(offline, qemu.Disk(dir))
-	live := q.monitor(r.Name, network, line)
+	offline = append(offline, qemu.Disk(vm.Dir))
 	if r.Action != "restore" {
 		network = ""
 	}
-	return Plan{Command: live.Command, Network: network, Run: func(ctx context.Context) (Result, error) {
-		result, err := live.Run(ctx)
-		if errors.Is(err, qemu.ErrStopped) {
+	return q.onVM(vm, line, network, func(ctx context.Context, vm qemu.VM) (result Result, err error) {
+		err = vm.WithMonitor(ctx, func(monitor *qemu.Monitor) error {
+			switch r.Action {
+			case "snapshot":
+				return monitor.SaveSnapshot(r.Snapshot)
+			case "restore":
+				return monitor.RestoreSnapshot(r.Snapshot)
+			case "deleteSnapshot":
+				return monitor.DeleteSnapshot(r.Snapshot)
+			}
+			result.Output, err = monitor.Snapshots()
+			return err
+		})
+		if errors.Is(err, qemu.ErrStopped) && vm.Created() {
 			return succeed(ctx, "", offline...)
 		}
-		if err == nil && r.Action != "snapshots" && strings.TrimSpace(result.Output) != "" {
-			err = errors.New(strings.TrimSpace(result.Output))
-		}
 		return result, err
-	}}
+	})
 }
 
 func tailFile(path string, tail int) (Result, error) {
