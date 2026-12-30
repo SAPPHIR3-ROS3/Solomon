@@ -25,7 +25,10 @@ type Request struct {
 	Approved       bool           `json:"approved,omitempty"`
 }
 
+const ServerUnavailable = "server_unavailable"
+
 type Response struct {
+	ErrorCode  string              `json:"errorCode,omitempty"`
 	Server     string              `json:"server,omitempty"`
 	Items      []session.Item      `json:"items,omitempty"`
 	Operations []session.Operation `json:"operations,omitempty"`

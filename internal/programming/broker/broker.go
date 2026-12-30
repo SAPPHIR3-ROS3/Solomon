@@ -74,7 +74,7 @@ func query(ctx context.Context, request Request) (Response, error) {
 	}
 	server, language := resolve(request.Language)
 	if !server.Available {
-		return Response{}, fmt.Errorf("no language server for %s: %s. The user can install one or configure it in Settings, Programming Languages", request.Language, server.Reason)
+		return Response{ErrorCode: ServerUnavailable}, fmt.Errorf("no language server for %s: %s. The user can install one or configure it in Settings, Programming Languages", request.Language, server.Reason)
 	}
 	options := session.Options{
 		Root: request.Root, Server: server, Language: language,
