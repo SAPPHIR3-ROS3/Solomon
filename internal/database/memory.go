@@ -3,13 +3,14 @@ package database
 const memorySchema = `
 CREATE TABLE room (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    wing TEXT NOT NULL,
+    wing TEXT NOT NULL COLLATE NOCASE,
     name TEXT NOT NULL COLLATE NOCASE,
     UNIQUE (wing, name)
 ) STRICT;
 CREATE TABLE drawer (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     room_id INTEGER NOT NULL REFERENCES room(id) ON DELETE CASCADE,
+    project TEXT NOT NULL,
     kind TEXT NOT NULL CHECK (kind IN ('fact', 'decision', 'preference', 'rule')),
     text TEXT NOT NULL,
     quote TEXT NOT NULL,
@@ -22,6 +23,7 @@ CREATE INDEX drawer_room ON drawer (room_id);
 CREATE TABLE drawer_version (
     drawer_id INTEGER NOT NULL REFERENCES drawer(id) ON DELETE CASCADE,
     position INTEGER NOT NULL,
+    project TEXT NOT NULL,
     wing TEXT NOT NULL,
     room TEXT NOT NULL,
     kind TEXT NOT NULL,

@@ -25,6 +25,9 @@ func save(t *testing.T, project, chat string, entry memory.Entry) memory.Drawer 
 	if entry.Kind == "" {
 		entry.Kind = "fact"
 	}
+	if entry.Wing == "" {
+		entry.Wing = "w"
+	}
 	saved, err := memory.Remember(t.Context(), memory.Origin{Project: project, Chat: chat}, entry)
 	if err != nil {
 		t.Fatal(err)
@@ -54,7 +57,7 @@ func TestMemoryRecallFindsWordsAndExplains(t *testing.T) {
 	save(t, "a", "one", memory.Entry{Kind: "decision", Text: "Usiamo SQLite per i dati", Keywords: "database archivio storage", Room: "database"})
 	save(t, "a", "one", memory.Entry{Text: "Il modello predefinito è Gemma", Room: "modelli"})
 	save(t, "b", "two", memory.Entry{Text: "Il database di un altro progetto", Room: "database"})
-	save(t, "b", "two", memory.Entry{Kind: "preference", Text: "Risposte brevi, perché legge dal telefono", Room: "stile", Personal: true})
+	save(t, "b", "two", memory.Entry{Kind: "preference", Text: "Risposte brevi, perché legge dal telefono", Room: "stile", Everywhere: true})
 	here := memory.Scope{Project: "a"}
 	for query, want := range map[string]string{
 		"quale database usiamo?": "Usiamo SQLite per i dati",
@@ -81,6 +84,10 @@ func TestMemoryRecallFindsWordsAndExplains(t *testing.T) {
 	listed := recall(t, here, memory.Query{Room: "DATABASE"})
 	if texts(listed) != "Usiamo SQLite per i dati" || len(listed.Rooms) != 3 {
 		t.Fatalf("room = %q, rooms = %+v", texts(listed), listed.Rooms)
+	}
+	save(t, "a", "one", memory.Entry{Text: "Il database della GPU", Wing: "Hardware", Room: "schede"})
+	if got := texts(recall(t, here, memory.Query{Text: "database", Wing: "hardware"})); got != "Il database della GPU" {
+		t.Fatalf("one wing = %q", got)
 	}
 	if _, err := memory.Recall(t.Context(), here, memory.Query{Text: "?!"}); err == nil {
 		t.Fatal("a query without words was accepted")
@@ -110,7 +117,10 @@ func TestMemoryRecallFollowsLinks(t *testing.T) {
 	if texts(near) != "alpha | beta" || near.Memories[1].Why != "linked to "+first.ID+" by "+hallway.ID+": motivates" {
 		t.Fatalf("one step = %+v", near.Memories)
 	}
-	far := recall(t, here, memory.Query{Text: "alpha", Depth: 2})
+	if hidden := recall(t, here, memory.Query{Text: "alpha", Depth: 3}); texts(hidden) != "alpha | beta" || len(hidden.Links) != 1 {
+		t.Fatalf("a link showed another project: %+v %+v", hidden.Memories, hidden.Links)
+	}
+	far := recall(t, all, memory.Query{Text: "alpha", Depth: 2})
 	if texts(far) != "alpha | beta | gamma" || far.Memories[2].Project != "b" || len(far.Links) != 2 {
 		t.Fatalf("two steps = %+v %+v", far.Memories, far.Links)
 	}
@@ -122,6 +132,41 @@ func TestMemoryRecallFollowsLinks(t *testing.T) {
 	}
 	if after := recall(t, here, memory.Query{Text: "alpha", Depth: 3}); texts(after) != "alpha" || len(after.Links) != 0 {
 		t.Fatalf("links to a forgotten room survived: %+v", after)
+	}
+}
+
+func TestMemoryTunnelsAndProjectsInOneWing(t *testing.T) {
+	setSolomonHome(t, t.TempDir())
+	here, all := memory.Scope{Project: "a"}, memory.Scope{Project: "a", AllProjects: true}
+	first := save(t, "a", "one", memory.Entry{Text: "alpha", Wing: "kai", Room: "auth"})
+	save(t, "a", "one", memory.Entry{Text: "beta", Wing: "driftwood", Room: "AUTH"})
+	save(t, "a", "one", memory.Entry{Text: "gamma", Wing: "driftwood", Room: "other"})
+	other := save(t, "b", "two", memory.Entry{Text: "delta", Wing: "Kai", Room: "auth"})
+	if other.RoomID != first.RoomID {
+		t.Fatalf("two projects split one room: %+v %+v", first, other)
+	}
+	found := recall(t, here, memory.Query{Text: "alpha"})
+	if texts(found) != "alpha | beta" || found.Memories[1].Why != "tunnel from "+first.ID+": room AUTH is also in wing driftwood" {
+		t.Fatalf("tunnel = %+v", found.Memories)
+	}
+	if listed := recall(t, here, memory.Query{Wing: "kai"}); texts(listed) != "alpha" || len(listed.Rooms) != 3 {
+		t.Fatalf("wing = %+v", listed)
+	}
+	if err := memory.Forget(t.Context(), here, first.RoomID); err == nil {
+		t.Fatal("deleting a room took the memories of another project")
+	}
+	if err := memory.Forget(t.Context(), here, other.ID); err == nil {
+		t.Fatal("deleted a memory of another project")
+	}
+	if err := memory.ForgetProject(t.Context(), "b"); err != nil {
+		t.Fatal(err)
+	}
+	if got := texts(recall(t, all, memory.Query{Wing: "kai"})); got != "alpha" {
+		t.Fatalf("after removing the other project = %q", got)
+	}
+	moved, err := memory.Update(t.Context(), here, memory.Origin{Project: "a", Chat: "one"}, first.ID, memory.Entry{Wing: "people", Everywhere: true})
+	if err != nil || moved.Wing != "people" || moved.Room != "auth" || moved.Project != "" {
+		t.Fatalf("move = %+v, %v", moved, err)
 	}
 }
 
@@ -157,7 +202,7 @@ func TestMemoryUpdateKeepsVersionsAndRulesWait(t *testing.T) {
 	if _, err := memory.Update(t.Context(), memory.Scope{Project: "b"}, origin, rule.ID, memory.Entry{Text: "no"}); err == nil {
 		t.Error("changed a memory of another project without asking")
 	}
-	for _, entry := range []memory.Entry{{Kind: "fact", Room: "r"}, {Kind: "fact", Text: "t"}, {Kind: "guess", Text: "t", Room: "r"}, {Kind: "fact", Text: strings.Repeat("è", 501), Room: "r"}} {
+	for _, entry := range []memory.Entry{{Kind: "fact", Wing: "w", Room: "r"}, {Kind: "fact", Text: "t", Wing: "w"}, {Kind: "fact", Text: "t", Room: "r"}, {Kind: "guess", Text: "t", Wing: "w", Room: "r"}, {Kind: "fact", Text: strings.Repeat("è", 501), Wing: "w", Room: "r"}} {
 		if _, err := memory.Remember(t.Context(), origin, entry); err == nil {
 			t.Errorf("saved %+v", entry)
 		}
@@ -177,7 +222,7 @@ func TestDeletedChatTakesItsOwnMemories(t *testing.T) {
 		t.Fatal(err)
 	}
 	save(t, "a", "one", memory.Entry{Text: "only here", Room: "r"})
-	save(t, "a", "one", memory.Entry{Text: "personal but only here", Room: "r", Personal: true})
+	save(t, "a", "one", memory.Entry{Text: "personal but only here", Room: "r", Everywhere: true})
 	save(t, "a", "one", memory.Entry{Text: "confirmed", Room: "r"})
 	save(t, "a", "two", memory.Entry{Text: "confirmed", Room: "r"})
 	save(t, "b", "one", memory.Entry{Text: "same chat ID elsewhere", Room: "r"})
@@ -225,7 +270,9 @@ func TestMemoryToolsModesAndApproval(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	entry := func(text string) map[string]any { return map[string]any{"kind": "fact", "text": text, "room": "r"} }
+	entry := func(text string) map[string]any {
+		return map[string]any{"kind": "fact", "text": text, "wing": "w", "room": "r"}
+	}
 	env := &tools.Env{ProjHex: hex, ChatID: "sub", RunsChatID: func() string { return "root" }}
 	if _, err := callMemory(t.Context(), env, "agent", "recall", map[string]any{}); err == nil || !strings.Contains(err.Error(), "sdk.Recall") {
 		t.Fatalf("native call in agent mode: %v", err)
@@ -275,8 +322,8 @@ func TestMemorySDK(t *testing.T) {
 import("fmt";"sdk")
 func check(err error){if err!=nil{panic(err)}}
 func main(){
- one,err:=sdk.Remember(sdk.MemoryEntry{Kind:"decision",Text:"Use SQLite",Room:"database"},"Save it");check(err)
- two,err:=sdk.Remember(sdk.MemoryEntry{Kind:"rule",Text:"Never sleep",Room:"tests",Personal:true},"Save it");check(err)
+ one,err:=sdk.Remember(sdk.MemoryEntry{Kind:"decision",Text:"Use SQLite",Wing:"solomon",Room:"database"},"Save it");check(err)
+ two,err:=sdk.Remember(sdk.MemoryEntry{Kind:"rule",Text:"Never sleep",Wing:"habits",Room:"tests",Everywhere:true},"Save it");check(err)
  link,err:=sdk.Link(one.ID,two.ID,"both matter",false,"Link them");check(err)
  _,err=sdk.Update(sdk.MemoryChange{ID:one.ID,Text:"Use SQLite 3"},"Correct it");check(err)
  found,err:=sdk.Recall(sdk.RecallOptions{Query:"sqlite"},"Find it");check(err)
@@ -300,7 +347,7 @@ func main(){
 	if err != nil || done.Error != "" {
 		t.Fatalf("SDK result = %+v, %v", done, err)
 	}
-	for _, want := range []string{"Use SQLite 3", "before: Use SQLite", "why: matches sqlite", "rule waiting for the user's approval", "| personal |", "l1 | d1 -> d2 | both matter", "(2 memories)", "after 1"} {
+	for _, want := range []string{"Use SQLite 3", "before: Use SQLite", "why: matches sqlite", "rule waiting for the user's approval", "wing habits, room tests", "| every project |", "l1 | d1 -> d2 | both matter", "(2 memories)", "after 1"} {
 		if !strings.Contains(done.Output, want) {
 			t.Errorf("printed result misses %q:\n%s", want, done.Output)
 		}

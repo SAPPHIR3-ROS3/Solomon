@@ -19,7 +19,7 @@ const (
 	textLimit     = 500
 	quoteLimit    = 2000
 	keywordsLimit = 300
-	roomLimit     = 80
+	nameLimit     = 80
 )
 
 var Kinds = []string{"fact", "decision", "preference", "rule"}
@@ -36,12 +36,13 @@ type Origin struct {
 }
 
 type Entry struct {
-	Kind     string
-	Text     string
-	Quote    string
-	Keywords string
-	Room     string
-	Personal bool
+	Kind       string
+	Text       string
+	Quote      string
+	Keywords   string
+	Wing       string
+	Room       string
+	Everywhere bool
 }
 
 type Drawer struct {
@@ -50,6 +51,7 @@ type Drawer struct {
 	Text      string   `json:"text"`
 	Quote     string   `json:"quote,omitempty"`
 	Keywords  string   `json:"keywords,omitempty"`
+	Wing      string   `json:"wing"`
 	Room      string   `json:"room"`
 	RoomID    string   `json:"roomId"`
 	Project   string   `json:"project"`
@@ -110,17 +112,17 @@ func Remember(ctx context.Context, origin Origin, entry Entry) (result Drawer, e
 	if err := entry.clean(); err != nil {
 		return result, err
 	}
-	wing := origin.Project
-	if entry.Personal {
-		wing = ""
-	} else if wing == "" {
-		return result, errors.New("no current project; save it as personal")
+	project := origin.Project
+	if entry.Everywhere {
+		project = ""
+	} else if project == "" {
+		return result, errors.New("no current project; save it with everywhere")
 	}
 	err = write(ctx, func(tx *sql.Tx) error {
 		var id int64
-		err := tx.QueryRow("SELECT d.id FROM drawer d JOIN room r ON r.id = d.room_id WHERE r.wing = ? AND d.text = ? COLLATE NOCASE", wing, entry.Text).Scan(&id)
+		err := tx.QueryRow("SELECT id FROM drawer WHERE project = ? AND text = ? COLLATE NOCASE", project, entry.Text).Scan(&id)
 		if errors.Is(err, sql.ErrNoRows) {
-			id, err = insertDrawer(tx, wing, entry)
+			id, err = insertDrawer(tx, project, entry)
 		}
 		if err != nil {
 			return err
@@ -134,15 +136,15 @@ func Remember(ctx context.Context, origin Origin, entry Entry) (result Drawer, e
 	return result, err
 }
 
-func insertDrawer(tx *sql.Tx, wing string, entry Entry) (int64, error) {
-	room, err := ensureRoom(tx, wing, entry.Room)
+func insertDrawer(tx *sql.Tx, project string, entry Entry) (int64, error) {
+	room, err := ensureRoom(tx, entry.Wing, entry.Room)
 	if err != nil {
 		return 0, err
 	}
 	now := time.Now().UnixNano()
 	var id int64
-	err = tx.QueryRow("INSERT INTO drawer(room_id, kind, text, quote, keywords, pending, created_ns, updated_ns) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
-		room, entry.Kind, entry.Text, entry.Quote, entry.Keywords, entry.Kind == "rule", now, now).Scan(&id)
+	err = tx.QueryRow("INSERT INTO drawer(room_id, project, kind, text, quote, keywords, pending, created_ns, updated_ns) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+		room, project, entry.Kind, entry.Text, entry.Quote, entry.Keywords, entry.Kind == "rule", now, now).Scan(&id)
 	return id, err
 }
 
@@ -170,18 +172,19 @@ func Update(ctx context.Context, scope Scope, origin Origin, id string, change E
 		return result, fmt.Errorf("%s is not a memory; update changes only memories, whose IDs start with d", id)
 	}
 	err = write(ctx, func(tx *sql.Tx) error {
-		if _, err := visibleWing(tx, scope, id); err != nil {
+		if err := requireVisible(tx, scope, id); err != nil {
 			return err
 		}
 		old, err := loadDrawer(tx, number)
 		if err != nil {
 			return err
 		}
-		next := Entry{Kind: old.Kind, Text: old.Text, Quote: old.Quote, Keywords: old.Keywords, Room: old.Room}
+		current := Entry{Kind: old.Kind, Text: old.Text, Quote: old.Quote, Keywords: old.Keywords, Wing: old.Wing, Room: old.Room}
+		next := current
 		for _, field := range []struct {
 			target *string
 			value  string
-		}{{&next.Kind, change.Kind}, {&next.Text, change.Text}, {&next.Quote, change.Quote}, {&next.Keywords, change.Keywords}, {&next.Room, change.Room}} {
+		}{{&next.Kind, change.Kind}, {&next.Text, change.Text}, {&next.Quote, change.Quote}, {&next.Keywords, change.Keywords}, {&next.Wing, change.Wing}, {&next.Room, change.Room}} {
 			if strings.TrimSpace(field.value) != "" {
 				*field.target = field.value
 			}
@@ -189,13 +192,12 @@ func Update(ctx context.Context, scope Scope, origin Origin, id string, change E
 		if err := next.clean(); err != nil {
 			return err
 		}
-		wing := old.Project
-		if change.Personal {
-			wing = ""
+		project := old.Project
+		if change.Everywhere {
+			project = ""
 		}
-		current := Entry{Kind: old.Kind, Text: old.Text, Quote: old.Quote, Keywords: old.Keywords, Room: old.Room}
-		if next != current || wing != old.Project {
-			if err := replaceDrawer(tx, number, old, wing, next); err != nil {
+		if next != current || project != old.Project {
+			if err := replaceDrawer(tx, number, old, project, next); err != nil {
 				return err
 			}
 		}
@@ -208,21 +210,21 @@ func Update(ctx context.Context, scope Scope, origin Origin, id string, change E
 	return result, err
 }
 
-func replaceDrawer(tx *sql.Tx, id int64, old Drawer, wing string, next Entry) error {
+func replaceDrawer(tx *sql.Tx, id int64, old Drawer, project string, next Entry) error {
 	now := time.Now().UnixNano()
 	if _, err := tx.Exec(`
-INSERT INTO drawer_version(drawer_id, position, wing, room, kind, text, quote, keywords, pending, replaced_ns)
-SELECT d.id, (SELECT count(*) FROM drawer_version WHERE drawer_id = d.id), r.wing, r.name, d.kind, d.text, d.quote, d.keywords, d.pending, ?
+INSERT INTO drawer_version(drawer_id, position, project, wing, room, kind, text, quote, keywords, pending, replaced_ns)
+SELECT d.id, (SELECT count(*) FROM drawer_version WHERE drawer_id = d.id), d.project, r.wing, r.name, d.kind, d.text, d.quote, d.keywords, d.pending, ?
 FROM drawer d JOIN room r ON r.id = d.room_id WHERE d.id = ?`, now, id); err != nil {
 		return err
 	}
-	room, err := ensureRoom(tx, wing, next.Room)
+	room, err := ensureRoom(tx, next.Wing, next.Room)
 	if err != nil {
 		return err
 	}
 	unchangedRule := old.Kind == "rule" && old.Text == next.Text && !old.Pending
-	_, err = tx.Exec("UPDATE drawer SET room_id = ?, kind = ?, text = ?, quote = ?, keywords = ?, pending = ?, updated_ns = ? WHERE id = ?",
-		room, next.Kind, next.Text, next.Quote, next.Keywords, next.Kind == "rule" && !unchangedRule, now, id)
+	_, err = tx.Exec("UPDATE drawer SET room_id = ?, project = ?, kind = ?, text = ?, quote = ?, keywords = ?, pending = ?, updated_ns = ? WHERE id = ?",
+		room, project, next.Kind, next.Text, next.Quote, next.Keywords, next.Kind == "rule" && !unchangedRule, now, id)
 	return err
 }
 
@@ -251,7 +253,7 @@ func Connect(ctx context.Context, scope Scope, from, to, text string) (result Li
 	}
 	err = write(ctx, func(tx *sql.Tx) error {
 		for _, id := range []string{from, to} {
-			if _, err := visibleWing(tx, scope, id); err != nil {
+			if err := requireVisible(tx, scope, id); err != nil {
 				return err
 			}
 		}
@@ -270,8 +272,17 @@ func Forget(ctx context.Context, scope Scope, id string) error {
 		return err
 	}
 	return write(ctx, func(tx *sql.Tx) error {
-		if _, err := visibleWing(tx, scope, id); err != nil {
+		if err := requireVisible(tx, scope, id); err != nil {
 			return err
+		}
+		if kind == 'r' {
+			var others int
+			if err := tx.QueryRow("SELECT count(*) FROM drawer d WHERE d.room_id = ?1 AND NOT "+permitted, number, scope.AllProjects, scope.Project).Scan(&others); err != nil {
+				return err
+			}
+			if others > 0 {
+				return fmt.Errorf("%s also holds memories of other projects; deleting it needs allProjects", id)
+			}
 		}
 		table := map[byte]string{'d': "drawer", 'r': "room", 'l': "link"}[kind]
 		_, err := tx.Exec("DELETE FROM "+table+" WHERE id = ?", number)
@@ -295,7 +306,7 @@ func ForgetProject(ctx context.Context, project string) error {
 		return errors.New("no project to forget")
 	}
 	return forgetSources(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.Exec("DELETE FROM room WHERE wing = ?", project); err != nil {
+		if _, err := tx.Exec("DELETE FROM drawer WHERE project = ?", project); err != nil {
 			return err
 		}
 		return dropSources(tx, "project_id = ?", project)
@@ -327,7 +338,7 @@ func dropSources(tx *sql.Tx, condition string, arguments ...any) error {
 }
 
 func (entry *Entry) clean() error {
-	for _, field := range []*string{&entry.Text, &entry.Keywords, &entry.Room} {
+	for _, field := range []*string{&entry.Text, &entry.Keywords, &entry.Wing, &entry.Room} {
 		*field = strings.Join(strings.Fields(*field), " ")
 	}
 	entry.Quote = strings.TrimSpace(entry.Quote)
@@ -336,7 +347,8 @@ func (entry *Entry) clean() error {
 	}
 	return errors.Join(
 		checkLength("text", entry.Text, textLimit, true),
-		checkLength("room", entry.Room, roomLimit, true),
+		checkLength("wing", entry.Wing, nameLimit, true),
+		checkLength("room", entry.Room, nameLimit, true),
 		checkLength("quote", entry.Quote, quoteLimit, false),
 		checkLength("keywords", entry.Keywords, keywordsLimit, false),
 	)

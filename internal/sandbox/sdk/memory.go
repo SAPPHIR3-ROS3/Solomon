@@ -6,12 +6,13 @@ import (
 )
 
 type MemoryEntry struct {
-	Kind     string `json:"kind"`
-	Text     string `json:"text"`
-	Quote    string `json:"quote,omitempty"`
-	Keywords string `json:"keywords,omitempty"`
-	Room     string `json:"room"`
-	Personal bool   `json:"personal,omitempty"`
+	Kind       string `json:"kind"`
+	Text       string `json:"text"`
+	Quote      string `json:"quote,omitempty"`
+	Keywords   string `json:"keywords,omitempty"`
+	Wing       string `json:"wing"`
+	Room       string `json:"room"`
+	Everywhere bool   `json:"everywhere,omitempty"`
 }
 
 type MemoryChange struct {
@@ -20,13 +21,15 @@ type MemoryChange struct {
 	Text        string `json:"text,omitempty"`
 	Quote       string `json:"quote,omitempty"`
 	Keywords    string `json:"keywords,omitempty"`
+	Wing        string `json:"wing,omitempty"`
 	Room        string `json:"room,omitempty"`
-	Personal    bool   `json:"personal,omitempty"`
+	Everywhere  bool   `json:"everywhere,omitempty"`
 	AllProjects bool   `json:"allProjects,omitempty"`
 }
 
 type RecallOptions struct {
 	Query       string `json:"query,omitempty"`
+	Wing        string `json:"wing,omitempty"`
 	Room        string `json:"room,omitempty"`
 	Kind        string `json:"kind,omitempty"`
 	Depth       int    `json:"depth,omitempty"`
@@ -40,6 +43,7 @@ type Memory struct {
 	Text      string   `json:"text"`
 	Quote     string   `json:"quote"`
 	Keywords  string   `json:"keywords"`
+	Wing      string   `json:"wing"`
 	Room      string   `json:"room"`
 	RoomID    string   `json:"roomId"`
 	Project   string   `json:"project"`
@@ -59,8 +63,8 @@ type MemoryLink struct {
 
 type MemoryRoom struct {
 	ID       string `json:"id"`
+	Wing     string `json:"wing"`
 	Name     string `json:"name"`
-	Project  string `json:"project"`
 	Memories int    `json:"memories"`
 }
 
@@ -97,7 +101,7 @@ func (m Memory) String() string {
 		kind += " waiting for the user's approval"
 	}
 	lines := []string{
-		fmt.Sprintf("%s | %s | room %s (%s) | %s | %s", m.ID, kind, m.Room, m.RoomID, m.Project, m.UpdatedAt),
+		fmt.Sprintf("%s | %s | wing %s, room %s (%s) | %s | %s", m.ID, kind, m.Wing, m.Room, m.RoomID, m.Project, m.UpdatedAt),
 		"    " + m.Text,
 	}
 	for _, detail := range [][2]string{{"quote", m.Quote}, {"before", m.Previous}, {"why", m.Why}, {"chats", strings.Join(m.Chats, " ")}} {
@@ -117,7 +121,7 @@ func (m Memories) String() string {
 		out = append(out, fmt.Sprintf("%s | %s -> %s | %s", link.ID, link.From, link.To, link.Text))
 	}
 	for _, room := range m.Rooms {
-		out = append(out, fmt.Sprintf("%s | room %s | %s | %d memories", room.ID, room.Name, room.Project, room.Memories))
+		out = append(out, fmt.Sprintf("%s | wing %s, room %s | %d memories", room.ID, room.Wing, room.Name, room.Memories))
 	}
 	return strings.Join(append(out, fmt.Sprintf("(%d memories)", len(m.Memories))), "\n")
 }

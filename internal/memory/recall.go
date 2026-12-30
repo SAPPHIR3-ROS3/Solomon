@@ -24,6 +24,7 @@ const commonWords = " a ad ai al alla alle allo anche che chi ci col come con co
 
 type Query struct {
 	Text  string
+	Wing  string
 	Room  string
 	Kind  string
 	Depth int
@@ -32,8 +33,8 @@ type Query struct {
 
 type Room struct {
 	ID       string `json:"id"`
+	Wing     string `json:"wing"`
 	Name     string `json:"name"`
-	Project  string `json:"project"`
 	Memories int    `json:"memories"`
 }
 
@@ -68,7 +69,7 @@ func Recall(ctx context.Context, scope Scope, query Query) (*Recollection, error
 		if result.Memories, err = matching(tx, scope, query, terms); err != nil {
 			return err
 		}
-		return follow(tx, result, query.Depth, query.Limit)
+		return follow(tx, scope, result, query.Depth, query.Limit)
 	})
 	if result.Memories == nil {
 		result.Memories = []Drawer{}
@@ -76,17 +77,20 @@ func Recall(ctx context.Context, scope Scope, query Query) (*Recollection, error
 	return result, err
 }
 
-const visible = " (?2 OR r.wing IN ('', ?3)) AND (?4 = '' OR r.name = ?4) AND (?5 = '' OR d.kind = ?5) "
+const selected = " " + permitted + " AND (?4 = '' OR r.name = ?4) AND (?5 = '' OR d.kind = ?5) AND (?6 = '' OR r.wing = ?6) "
+
+func selection(scope Scope, query Query) []any {
+	return []any{query.Limit, scope.AllProjects, scope.Project, strings.TrimSpace(query.Room), query.Kind, strings.TrimSpace(query.Wing)}
+}
 
 func latest(tx *sql.Tx, scope Scope, query Query) ([]Drawer, error) {
-	return queryDrawers(tx, "WHERE"+visible+"ORDER BY d.updated_ns DESC, d.id DESC LIMIT ?1",
-		query.Limit, scope.AllProjects, scope.Project, strings.TrimSpace(query.Room), query.Kind)
+	return queryDrawers(tx, "WHERE"+selected+"ORDER BY d.updated_ns DESC, d.id DESC LIMIT ?1", selection(scope, query)...)
 }
 
 func rooms(tx *sql.Tx, scope Scope) ([]Room, error) {
 	rows, err := tx.Query(`
-SELECT r.id, r.name, r.wing, count(*) FROM room r JOIN drawer d ON d.room_id = r.id
-WHERE ?1 OR r.wing IN ('', ?2) GROUP BY r.id ORDER BY max(d.updated_ns) DESC LIMIT ?3`, scope.AllProjects, scope.Project, maximumLimit)
+SELECT r.id, r.wing, r.name, count(*) FROM room r JOIN drawer d ON d.room_id = r.id
+WHERE ?1 OR d.project IN ('', ?2) GROUP BY r.id ORDER BY max(d.updated_ns) DESC LIMIT ?3`, scope.AllProjects, scope.Project, maximumLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -95,7 +99,7 @@ WHERE ?1 OR r.wing IN ('', ?2) GROUP BY r.id ORDER BY max(d.updated_ns) DESC LIM
 	for rows.Next() {
 		var room Room
 		var id int64
-		if err := rows.Scan(&id, &room.Name, &room.Project, &room.Memories); err != nil {
+		if err := rows.Scan(&id, &room.Wing, &room.Name, &room.Memories); err != nil {
 			return nil, err
 		}
 		room.ID = formatID('r', id)
@@ -111,8 +115,8 @@ func matching(tx *sql.Tx, scope Scope, query Query, terms []string) ([]Drawer, e
 	}
 	rows, err := tx.Query("SELECT d.id, "+strings.Join(marked, " || ' ' || ")+`
 FROM drawer_index JOIN drawer d ON d.id = drawer_index.rowid JOIN room r ON r.id = d.room_id
-WHERE drawer_index MATCH ?6 AND`+visible+"ORDER BY bm25(drawer_index, 3.0, 1.0, 2.0, 2.0), d.updated_ns DESC LIMIT ?1",
-		query.Limit, scope.AllProjects, scope.Project, strings.TrimSpace(query.Room), query.Kind, matchExpression(terms))
+WHERE drawer_index MATCH ?7 AND`+selected+"ORDER BY bm25(drawer_index, 3.0, 1.0, 2.0, 2.0), d.updated_ns DESC LIMIT ?1",
+		append(selection(scope, query), matchExpression(terms))...)
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +149,7 @@ WHERE drawer_index MATCH ?6 AND`+visible+"ORDER BY bm25(drawer_index, 3.0, 1.0, 
 	return drawers, nil
 }
 
-func follow(tx *sql.Tx, result *Recollection, depth, limit int) error {
+func follow(tx *sql.Tx, scope Scope, result *Recollection, depth, limit int) error {
 	seen := map[string]bool{}
 	for _, drawer := range result.Memories {
 		seen[drawer.ID] = true
@@ -155,6 +159,15 @@ func follow(tx *sql.Tx, result *Recollection, depth, limit int) error {
 	remaining := limit
 	for range depth {
 		var next []Drawer
+		add := func(other Drawer, why string) {
+			if seen[other.ID] || remaining == 0 {
+				return
+			}
+			seen[other.ID] = true
+			remaining--
+			other.Why = why
+			next = append(next, other)
+		}
 		for _, drawer := range frontier {
 			links, err := linksOf(tx, drawer)
 			if err != nil {
@@ -164,31 +177,42 @@ func follow(tx *sql.Tx, result *Recollection, depth, limit int) error {
 				if known[link.ID] {
 					continue
 				}
-				known[link.ID] = true
-				result.Links = append(result.Links, link)
 				target := link.To
 				if target == drawer.ID || target == drawer.RoomID {
 					target = link.From
 				}
-				reached, err := drawersAt(tx, target)
+				reached, err := drawersAt(tx, scope, target)
 				if err != nil {
 					return err
 				}
-				for _, other := range reached {
-					if seen[other.ID] || remaining == 0 {
-						continue
-					}
-					seen[other.ID] = true
-					remaining--
-					other.Why = fmt.Sprintf("linked to %s by %s: %s", drawer.ID, link.ID, link.Text)
-					next = append(next, other)
+				if len(reached) == 0 {
+					continue
 				}
+				known[link.ID] = true
+				result.Links = append(result.Links, link)
+				for _, other := range reached {
+					add(other, fmt.Sprintf("linked to %s by %s: %s", drawer.ID, link.ID, link.Text))
+				}
+			}
+		}
+		for _, drawer := range frontier {
+			reached, err := throughTunnels(tx, scope, drawer)
+			if err != nil {
+				return err
+			}
+			for _, other := range reached {
+				add(other, fmt.Sprintf("tunnel from %s: room %s is also in wing %s", drawer.ID, other.Room, other.Wing))
 			}
 		}
 		result.Memories = append(result.Memories, next...)
 		frontier = next
 	}
 	return nil
+}
+
+func throughTunnels(tx *sql.Tx, scope Scope, drawer Drawer) ([]Drawer, error) {
+	return queryDrawers(tx, "WHERE r.name = ?1 AND "+permitted+" AND r.wing <> ?4 ORDER BY d.updated_ns DESC, d.id DESC LIMIT ?5",
+		drawer.Room, scope.AllProjects, scope.Project, drawer.Wing, roomSample)
 }
 
 func linksOf(tx *sql.Tx, drawer Drawer) ([]Link, error) {
@@ -213,15 +237,15 @@ ORDER BY id`, drawer.ID, drawer.RoomID)
 	return links, rows.Err()
 }
 
-func drawersAt(tx *sql.Tx, id string) ([]Drawer, error) {
+func drawersAt(tx *sql.Tx, scope Scope, id string) ([]Drawer, error) {
 	kind, number, err := parseID(id)
 	if err != nil {
 		return nil, err
 	}
 	if kind == 'd' {
-		return queryDrawers(tx, "WHERE d.id = ?", number)
+		return queryDrawers(tx, "WHERE d.id = ?1 AND "+permitted, number, scope.AllProjects, scope.Project)
 	}
-	return queryDrawers(tx, "WHERE r.id = ? ORDER BY d.updated_ns DESC, d.id DESC LIMIT ?", number, roomSample)
+	return queryDrawers(tx, "WHERE r.id = ?1 AND "+permitted+" ORDER BY d.updated_ns DESC, d.id DESC LIMIT ?4", number, scope.AllProjects, scope.Project, roomSample)
 }
 
 func searchTerms(text string) []string {

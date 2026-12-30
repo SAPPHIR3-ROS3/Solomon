@@ -428,26 +428,31 @@ They are available like the chat tools above: `sdk.Remember`, `sdk.Recall`,
 
 | Tool | Purpose |
 | --- | --- |
-| `remember` | Save a fact, decision, preference or rule in a room, which is a topic |
-| `recall` | Find memories by words, then follow their links up to 3 steps; without a query, list the latest memories and the rooms |
+| `remember` | Save a fact, decision, preference or rule in a room of a wing |
+| `recall` | Find memories by words, then follow links and tunnels up to 3 steps; without a query, list the latest memories, wings and rooms |
 | `update` | Correct or move a memory; the previous version is kept |
 | `link` | Connect two memories or rooms, with a text that says how they are related |
 | `forget` | Delete a memory, a room or a link |
 
-A memory belongs to the current project, or to every project when it is
-`personal`. IDs start with `d` for memories, `r` for rooms and `l` for links.
+The structure follows MemPalace. A wing is a person, a project or a broad
+subject; a room is a topic inside it; a drawer is one memory with its original
+words. Rooms with the same name in different wings form a tunnel.
+
+The project is only metadata: it does not shape wings or rooms, and one room can
+hold memories of several projects. A memory belongs to the current project, or
+to every project when saved with `everywhere`. IDs start with `d` for memories, `r` for rooms and `l` for links.
 Saving the same text again adds the chat as another source instead of a copy.
 A new or reworded rule is `pending`: agents are told not to follow it until the
 user approves it.
 
 `recall` ranks with SQLite FTS5 and ignores accents and most Italian and English
-endings. `why` tells which words or which link led to each result. A link into
-another project is followed without a new approval, because creating it needed
-one.
+endings. `why` tells which words, link or tunnel led to each result. Links and
+tunnels show memories of other projects only with `allProjects=true`.
 
 Deleting a chat deletes the memories that came only from it. Memories confirmed
 in another chat stay. Removing a project with its data also deletes its
-memories.
+memories. A room that also holds memories of other projects can be deleted only
+with `allProjects=true`.
 
 **Scope.** Writes follow the Usage level. `allProjects=true` needs an approval;
 see [Usage permissions](usage.md#chats-of-other-projects).

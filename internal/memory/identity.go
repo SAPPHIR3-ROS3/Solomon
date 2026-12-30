@@ -2,15 +2,16 @@ package memory
 
 import (
 	"database/sql"
-	"errors"
 	"fmt"
 	"strconv"
 	"strings"
 	"time"
 )
 
+const permitted = "(?2 OR d.project IN ('', ?3))"
+
 const drawerColumns = `
-SELECT d.id, d.kind, d.text, d.quote, d.keywords, d.pending, d.updated_ns, r.id, r.name, r.wing,
+SELECT d.id, d.kind, d.text, d.quote, d.keywords, d.pending, d.updated_ns, r.id, r.name, r.wing, d.project,
     ifnull((SELECT text FROM drawer_version WHERE drawer_id = d.id AND text <> d.text ORDER BY position DESC LIMIT 1), ''),
     ifnull((SELECT group_concat(chat_id, ' ' ORDER BY epoch_ns) FROM source WHERE drawer_id = d.id), '')
 FROM drawer d JOIN room r ON r.id = d.room_id `
@@ -28,22 +29,25 @@ func formatID(kind byte, number int64) string {
 	return string(kind) + strconv.FormatInt(number, 10)
 }
 
-func visibleWing(tx *sql.Tx, scope Scope, id string) (string, error) {
+func requireVisible(tx *sql.Tx, scope Scope, id string) error {
 	kind, number, err := parseID(id)
 	if err != nil {
-		return "", err
+		return err
 	}
-	query := map[byte]string{
-		'd': "SELECT r.wing FROM drawer d JOIN room r ON r.id = d.room_id WHERE d.id = ?1",
-		'r': "SELECT wing FROM room WHERE id = ?1",
-		'l': "SELECT r.wing FROM link l LEFT JOIN drawer d ON d.id IN (l.from_drawer, l.to_drawer) JOIN room r ON r.id IN (l.from_room, l.to_room, d.room_id) WHERE l.id = ?1",
+	condition := map[byte]string{
+		'd': "EXISTS (SELECT 1 FROM drawer d WHERE d.id = ?1 AND " + permitted + ")",
+		'r': "EXISTS (SELECT 1 FROM drawer d WHERE d.room_id = ?1 AND " + permitted + ")",
+		'l': "EXISTS (SELECT 1 FROM link l WHERE l.id = ?1 AND EXISTS (SELECT 1 FROM drawer d WHERE (d.id = l.from_drawer OR d.room_id = l.from_room) AND " + permitted +
+			") AND EXISTS (SELECT 1 FROM drawer d WHERE (d.id = l.to_drawer OR d.room_id = l.to_room) AND " + permitted + "))",
 	}[kind]
-	var wing string
-	err = tx.QueryRow("SELECT wing FROM ("+query+") WHERE ?2 OR wing IN ('', ?3) LIMIT 1", number, scope.AllProjects, scope.Project).Scan(&wing)
-	if errors.Is(err, sql.ErrNoRows) {
-		err = fmt.Errorf("%s does not exist among the personal memories and those of this project", id)
+	var visible bool
+	if err := tx.QueryRow("SELECT "+condition, number, scope.AllProjects, scope.Project).Scan(&visible); err != nil {
+		return err
 	}
-	return wing, err
+	if !visible {
+		return fmt.Errorf("%s does not exist among the memories of this project and those for every project", id)
+	}
+	return nil
 }
 
 func loadDrawer(tx *sql.Tx, id int64) (Drawer, error) {
@@ -55,7 +59,7 @@ func scanDrawer(row interface{ Scan(...any) error }) (Drawer, error) {
 	var id, room, updated int64
 	var chats string
 	err := row.Scan(&id, &drawer.Kind, &drawer.Text, &drawer.Quote, &drawer.Keywords, &drawer.Pending, &updated,
-		&room, &drawer.Room, &drawer.Project, &drawer.Previous, &chats)
+		&room, &drawer.Room, &drawer.Wing, &drawer.Project, &drawer.Previous, &chats)
 	drawer.ID, drawer.RoomID = formatID('d', id), formatID('r', room)
 	drawer.Chats = strings.Fields(chats)
 	drawer.UpdatedAt = time.Unix(0, updated).UTC().Format(time.RFC3339)
