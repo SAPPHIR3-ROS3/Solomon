@@ -19,6 +19,7 @@ import (
 type RelayBackend struct {
 	mu      sync.Mutex
 	entries map[string]string
+	changed int
 	until   time.Time
 	failed  error
 }
@@ -27,6 +28,7 @@ type RelayBackend struct {
 func (b *RelayBackend) forget() {
 	b.mu.Lock()
 	b.until = time.Time{}
+	b.changed++
 	b.mu.Unlock()
 }
 
@@ -47,6 +49,7 @@ func (b *RelayBackend) Entries(ctx context.Context) (map[string]string, error) {
 		}
 		return maps.Clone(b.entries), nil
 	}
+	changed := b.changed
 	b.mu.Unlock()
 	// No lock across the request: reaching the daemon may load settings.
 	var list SecretList
@@ -54,7 +57,9 @@ func (b *RelayBackend) Entries(ctx context.Context) (map[string]string, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if err != nil {
-		b.failed, b.entries, b.until = err, nil, time.Now().Add(30*time.Second)
+		if changed == b.changed {
+			b.failed, b.entries, b.until = err, nil, time.Now().Add(30*time.Second)
+		}
 		return nil, err
 	}
 	entries := make(map[string]string, len(list.Keys))
@@ -64,12 +69,15 @@ func (b *RelayBackend) Entries(ctx context.Context) (map[string]string, error) {
 	for key, address := range list.Addresses {
 		entries[config.SecretAddressKey(key)] = address
 	}
-	b.failed, b.entries, b.until = nil, entries, time.Now().Add(5*time.Second)
+	if changed == b.changed {
+		b.failed, b.entries, b.until = nil, entries, time.Now().Add(5*time.Second)
+	}
 	return maps.Clone(entries), nil
 }
 
 func (b *RelayBackend) Apply(ctx context.Context, changes map[string]string) error {
 	b.forget()
+	defer b.forget()
 	return daemonJSON(ctx, http.MethodPost, "/__solomon/vault/secrets", SecretChanges{Changes: changes}, nil)
 }
 

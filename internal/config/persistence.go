@@ -44,13 +44,15 @@ func validateRoot(ctx context.Context, r *Root) error {
 	return validateRoles(ctx, r, false)
 }
 
-func Load() (*Root, error) { return load(true) }
+func Load() (*Root, error) { return load(true, false) }
+
+func loadLocked() (*Root, error) { return load(true, true) }
 
 // loadWithoutSecrets reads config.toml without asking the secret backend. The
 // backend itself needs settings (the daemon port) to reach the daemon.
-func loadWithoutSecrets() (*Root, error) { return load(false) }
+func loadWithoutSecrets() (*Root, error) { return load(false, false) }
 
-func load(secrets bool) (*Root, error) {
+func load(secrets, locked bool) (*Root, error) {
 	cfgPath, err := paths.ConfigPath()
 	if err != nil {
 		logging.Log(logging.ERROR_LOG_LEVEL, "config path resolve failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
@@ -73,8 +75,15 @@ func load(secrets bool) (*Root, error) {
 	}
 	normalizeRoot(r)
 	r.secretsInFile = snapshotSecrets(r)
-	if secrets && hydrateSecrets(r) {
-		removePlaintextSecrets(r)
+	if secrets {
+		claim := &fileClaim{path: cfgPath, read: b, held: locked}
+		if hydrateSecrets(r, claim.take) {
+			removePlaintextSecrets(r, cfgPath)
+		}
+		claim.release()
+		if claim.stale {
+			return load(secrets, locked)
+		}
 	}
 	if err := LoadModelVisibility(r); err != nil {
 		return nil, err

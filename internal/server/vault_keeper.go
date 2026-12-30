@@ -52,7 +52,11 @@ func useVaultKeeper(ctx context.Context) {
 }
 
 func startKeeping(k *keeper.Keeper) {
+	reloaded := k.Changed
 	k.Changed = func() {
+		if reloaded != nil {
+			defer reloaded()
+		}
 		forgetRelayed()
 		catalog.Invalidate()
 		if _, err := config.Load(); err != nil {

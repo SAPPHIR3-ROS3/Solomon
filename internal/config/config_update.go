@@ -198,7 +198,7 @@ func updateConfig(mutate func(*Root) error) (result *Root, err error) {
 	defer lock.Unlock()
 
 	stage = "load"
-	root, err := Load()
+	root, err := loadLocked()
 	if err != nil {
 		return nil, err
 	}

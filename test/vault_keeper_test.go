@@ -61,7 +61,14 @@ func startTestKeeper(t *testing.T) (*httptest.Server, *vault.Client) {
 	vaultDir := t.TempDir()
 	children := make(chan *exec.Cmd, 4)
 	ctx, cancel := context.WithCancel(t.Context())
-	k := &keeper.Keeper{Context: ctx, Home: home, Launch: func(_ context.Context, launch vault.Launch) (int, error) {
+	reloaded := make(chan struct{}, 1)
+	changed := func() {
+		select {
+		case reloaded <- struct{}{}:
+		default:
+		}
+	}
+	k := &keeper.Keeper{Context: ctx, Home: home, Changed: changed, Launch: func(_ context.Context, launch vault.Launch) (int, error) {
 		if launch.Version != keeperTag || strings.Join(launch.Args, " ") != "server keeper" {
 			t.Errorf("launch = %+v", launch)
 		}
@@ -78,6 +85,7 @@ func startTestKeeper(t *testing.T) (*httptest.Server, *vault.Client) {
 	if _, err := k.Base(t.Context()); err != nil {
 		t.Fatal(err)
 	}
+	<-reloaded
 	child := <-children
 	t.Cleanup(func() {
 		cancel()

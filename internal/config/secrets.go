@@ -6,8 +6,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"maps"
-	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -15,10 +13,8 @@ import (
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault/vaultfile"
-	"github.com/gofrs/flock"
 )
 
 // SecretBackend keeps the secrets that config.toml must not hold. The daemon
@@ -161,9 +157,10 @@ func secretContext() (context.Context, context.CancelFunc) {
 // then removed from config.toml. The exception is a key listed in
 // pending_vault_secrets: it changed while the vault was unavailable, so
 // config.toml holds the newer value. A secret whose address changed is withheld
-// (secret_address.go), unless config.toml holds it again. It reports whether
-// config.toml must be rewritten because its secrets now live in the backend.
-func hydrateSecrets(r *Root) bool {
+// (secret_address.go), unless config.toml holds it again. Secrets leave
+// config.toml only when claim allows it. It reports whether config.toml must be
+// rewritten because its secrets now live in the backend.
+func hydrateSecrets(r *Root, claim func() bool) bool {
 	backend := CurrentSecretBackend()
 	if backend == nil || r == nil {
 		return false
@@ -247,6 +244,7 @@ func hydrateSecrets(r *Root) bool {
 			*field.problem = ""
 			if r.withheldSecrets[field.key] {
 				delete(r.withheldSecrets, field.key)
+				known[field.key] = entries[field.key]
 				changes[field.key] = ""
 			}
 		}
@@ -257,6 +255,10 @@ func hydrateSecrets(r *Root) bool {
 			known[key] = stored
 			changes[key] = ""
 		}
+	}
+	if rewrite && !claim() {
+		r.secretSnapshot = known
+		return false
 	}
 	maps.Copy(addresses, withAddresses(r, changes))
 	if len(addresses) > 0 {
@@ -436,50 +438,6 @@ func setSecrets(r *Root, values map[string]string) {
 	for _, field := range secretFields(r) {
 		if value, ok := values[field.key]; ok && *field.value != value {
 			*field.value = value
-		}
-	}
-}
-
-// removePlaintextSecrets rewrites config.toml without secrets after
-// hydrateSecrets moved them, and scrubs older backups. It skips the rewrite
-// when another process holds the config lock; the next load retries.
-func removePlaintextSecrets(r *Root) {
-	cfgPath, err := paths.ConfigPath()
-	if err != nil {
-		return
-	}
-	lock := flock.New(filepath.Join(filepath.Dir(cfgPath), "config.lock"))
-	locked, err := lock.TryLock()
-	if err != nil || !locked {
-		return
-	}
-	defer lock.Unlock()
-	if err := saveUnlocked(r); err != nil {
-		logging.Log(logging.WARNING_LOG_LEVEL, "removing secrets from config.toml failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
-		return
-	}
-	scrubConfigBackups(filepath.Dir(cfgPath))
-}
-
-var backupSecretLine = regexp.MustCompile(`(?m)^[ \t]*(api_key|oauth_access_token|oauth_refresh_token|oauth_account_id|web_search_api_key)[ \t]*=.*(\r?\n|$)`)
-
-// scrubConfigBackups removes secret lines from config backups written before
-// the secrets moved to the vault.
-func scrubConfigBackups(configDir string) {
-	home, err := paths.SolomonHome()
-	if err != nil {
-		return
-	}
-	for _, dir := range []string{filepath.Join(home, "backup"), configDir} {
-		matches, _ := filepath.Glob(filepath.Join(dir, "config.toml.*.bak"))
-		for _, path := range matches {
-			data, err := os.ReadFile(path)
-			if err != nil || !backupSecretLine.Match(data) {
-				continue
-			}
-			if err := os.WriteFile(path, backupSecretLine.ReplaceAll(data, nil), 0o600); err != nil {
-				logging.Log(logging.WARNING_LOG_LEVEL, "removing secrets from a config backup failed", logging.LogOptions{Params: map[string]any{"path": path, "err": err.Error()}})
-			}
 		}
 	}
 }
