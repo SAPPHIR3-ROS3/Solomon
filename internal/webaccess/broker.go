@@ -70,9 +70,10 @@ func (b *Broker) approve(ctx context.Context, chat string, req Request, mode str
 	if b.pending == nil {
 		b.pending = make(map[string][]Pending)
 	}
+	// Record the wait first: once the request is visible, it can be reported or answered.
+	settle := recordWait(ctx, req, mode)
 	b.pending[chat] = append(b.pending[chat], pending)
 	b.mu.Unlock()
-	settle := recordWait(ctx, req, mode)
 	defer approvalwait.Begin(ctx)()
 	defer func() {
 		b.mu.Lock()
