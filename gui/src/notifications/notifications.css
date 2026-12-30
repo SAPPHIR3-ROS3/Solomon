@@ -25,14 +25,15 @@
 .notification-entry p, .notification-toast p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 3px 0 0; font-size: 12px; line-height: 1.35; }
 .is-error .notification-meta strong { color: var(--color-danger); }
 .notification-empty { color: var(--color-text-muted); padding: 12px 16px; font-size: 12px; }
-.notification-toasts { position: fixed; top: calc(var(--visual-viewport-top, 0px) + 64px); right: calc(var(--right-panel-width, 0px) + 16px); width: min(380px, calc(100vw - 32px)); z-index: 70; display: flex; flex-direction: column; gap: 6px; pointer-events: none; max-height: calc(100dvh - 80px); overflow-y: auto; }
-.app-shell[data-right-panel-overlay="true"] .notification-toasts { right: 16px; }
-.notification-toast { box-sizing: border-box; height: auto; max-height: 100px; display: flex; flex-direction: column; position: relative; padding: 7px 34px 10px 12px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface-raised); color: var(--color-text); box-shadow: 0 8px 30px #0004; overflow: hidden; flex-shrink: 0; pointer-events: auto; animation: notification-appear 180ms ease-out; }
+.notification-toasts { position: fixed; top: calc(var(--visual-viewport-top, 0px) + 48px); right: var(--right-panel-width, 0px); box-sizing: border-box; width: min(412px, 100vw); padding: 16px 16px 28px; z-index: 70; display: flex; flex-direction: column; gap: 6px; pointer-events: none; max-height: calc(100dvh - 48px); overflow-y: auto; }
+.app-shell[data-right-panel-overlay="true"] .notification-toasts { right: 0; }
+.notification-toast { box-sizing: border-box; height: auto; max-height: 100px; display: flex; flex-direction: column; position: relative; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface-raised); color: var(--color-text); box-shadow: 0 6px 20px #0004; overflow: hidden; flex-shrink: 0; pointer-events: auto; animation: notification-appear 180ms ease-out; }
 .notification-toast.is-error { border-color: var(--color-danger); }
-.notification-toast > .notification-meta { flex-shrink: 0; }
+.notification-toast-content { box-sizing: border-box; display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; margin-bottom: 11px; padding: 7px 34px 0 12px; }
+.notification-toast-content > .notification-meta { flex-shrink: 0; }
 .notification-toast p { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: var(--app-scrollbar-width, thin); }
 .notification-dismiss { position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border: 0; background: transparent; color: var(--color-text-muted); font-size: 20px; cursor: pointer; }
-.notification-progress { position: absolute; bottom: 0; left: 0; height: 3px; width: 100%; background: var(--color-accent); transform-origin: left; animation: notification-fill 10s linear forwards; }
+.notification-progress { position: absolute; right: 12px; bottom: 5px; left: 12px; height: 2px; border-radius: 1px; background: var(--color-accent); transform-origin: left; animation: notification-fill 10s linear forwards; }
 .is-error .notification-progress { background: var(--color-danger); }
 @keyframes notification-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes notification-appear { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
@@ -47,8 +48,8 @@
 .notification-related { margin-top: 5px; font-size: 11px; }
 .notification-related summary { cursor: pointer; color: var(--color-text-muted); }
 .notification-child { border-left: 2px solid var(--color-border); padding: 5px 0 5px 8px; margin-top: 4px; }
-.notification-toast:has(.notification-related) { height: auto; min-height: 0; max-height: 240px; overflow-y: auto; }
-.notification-toast > .notification-related { flex-shrink: 0; }
+.notification-toast:has(.notification-related, .notification-details) { max-height: 240px; }
+.notification-toast-content:has(.notification-related, .notification-details) { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: var(--app-scrollbar-width, thin); }
+.notification-toast-content:has(.notification-related, .notification-details) > * { flex: none; }
 
 .notification-entry .notification-details, .notification-toast .notification-details { color: var(--color-text-muted); flex-shrink: 0; font-size: 11px; margin-top: 5px; }
-.notification-toast:has(.notification-details) { max-height: 240px; overflow-y: auto; }

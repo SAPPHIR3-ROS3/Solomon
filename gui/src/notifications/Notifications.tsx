@@ -59,7 +59,7 @@ function NotificationToast({ entry }: { entry: Toast }) {
     const timer = setTimeout(() => dismissToast(entry.id), Math.max(0, entry.expiresAt - Date.now()));
     return () => clearTimeout(timer);
   }, [entry.id, entry.expiresAt]);
-  return <article className={`notification-toast is-${entry.level}`} role={entry.level === "error" ? "alert" : "status"}><NotificationBody entry={entry} /><RelatedNotifications entry={entry} /><button aria-label="Dismiss notification" className="notification-dismiss" onClick={() => dismissToast(entry.id)} type="button">×</button><div aria-hidden="true" className="notification-progress" /></article>;
+  return <article className={`notification-toast is-${entry.level}`} role={entry.level === "error" ? "alert" : "status"}><div className="notification-toast-content"><NotificationBody entry={entry} /><RelatedNotifications entry={entry} /></div><button aria-label="Dismiss notification" className="notification-dismiss" onClick={() => dismissToast(entry.id)} type="button">×</button><div aria-hidden="true" className="notification-progress" /></article>;
 }
 export function ReportButton({ placement }: { placement: "menu" | "settings" }) {
   const [open, setOpen] = useState(false);
