@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"os"
@@ -415,4 +416,10 @@ func writeAPIError(w http.ResponseWriter, status int, err error) {
 	recordResponseError(w, err)
 	logging.RecordNotification("error", message)
 	writeJSON(w, status, map[string]string{"error": message})
+}
+
+func handleUnknownEndpoint(w http.ResponseWriter, r *http.Request) {
+	err := fmt.Errorf("this Solomon server has no endpoint %s %s", r.Method, r.URL.Path)
+	recordResponseError(w, err)
+	writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 }

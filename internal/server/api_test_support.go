@@ -133,6 +133,8 @@ func TailscaleMagicDNSAddressForTest(addresses []ReachableAddress, port int, dat
 
 func NotificationsHandlerForTest() http.HandlerFunc { return handleNotifications }
 
+func UnknownEndpointHandlerForTest() http.HandlerFunc { return handleUnknownEndpoint }
+
 func ReportHandlerForTest() http.HandlerFunc { return handleReport }
 
 func SlashChatOutputForTest(output string) string { return slashChatOutput(output) }

@@ -295,9 +295,7 @@ func Run(ctx context.Context, options Options) error {
 	mux.HandleFunc("GET "+console.Path, chatAPI.handleConsole)
 	mux.HandleFunc("GET "+bridge.Path, chatAPI.handleEditor)
 	mux.HandleFunc("/__solomon/terminal", terminalAPI.HandleWebSocket)
-	mux.HandleFunc("/__solomon/", func(w http.ResponseWriter, _ *http.Request) {
-		writeAPIError(w, http.StatusNotFound, os.ErrNotExist)
-	})
+	mux.HandleFunc("/__solomon/", handleUnknownEndpoint)
 	mux.Handle("/", frontend)
 	httpServer.Handler = requestDiagnostics(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !allowNetworkRequest(w, r) || !allowDeviceRequest(w, r) || !allowRequestOrigin(w, r) {

@@ -2,7 +2,9 @@ package test
 
 import (
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
@@ -34,5 +36,18 @@ func TestNotificationsAPIAndSlashOutput(t *testing.T) {
 		if got := server.SlashChatOutputForTest(sample.output); got != sample.want {
 			t.Errorf("got %q, want %q", got, sample.want)
 		}
+	}
+}
+
+func TestUnknownEndpointIsNamedWithoutNotifying(t *testing.T) {
+	t.Cleanup(logging.IsolateNotificationsForTest(t.TempDir()))
+	response := httptest.NewRecorder()
+	server.UnknownEndpointHandlerForTest()(response, httptest.NewRequest("GET", "/__solomon/not-there?chat=one", nil))
+	if response.Code != http.StatusNotFound || !strings.Contains(response.Body.String(), "GET /__solomon/not-there") {
+		t.Fatalf("unexpected response: %d %s", response.Code, response.Body)
+	}
+	entries, err := logging.ReadNotifications()
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("unknown endpoint raised notifications: %#v, %v", entries, err)
 	}
 }
