@@ -372,7 +372,7 @@ export function ChatComposer({
           </span>
           <span>{mode === "agent" ? "Agent" : "Chat"}</span>
         </button>
-        {isStreaming ? (
+        {isStreaming && !canSend ? (
           <button aria-label="Stop streaming" className="welcome-send chat-stop" onClick={onStopStreaming} title="Stop streaming" type="button">
             <ComposerStopIcon />
           </button>
