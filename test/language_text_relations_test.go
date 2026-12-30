@@ -230,14 +230,14 @@ func TestLanguageServerSuggestsCommands(t *testing.T) {
 	}{
 		{map[string]any{"action": "diagnostics", "path": "svc/in/a b.go"}, "with its usual approval: go vet -C svc ./in"},
 		{map[string]any{"action": "diagnostics", "path": "."}, "go vet -C svc ./... ; or web/node_modules/.bin/tsc" + extension + " --noEmit -p web"},
-		{map[string]any{"action": "format", "path": "svc/in/a b.go"}, "None of the usual command line tools is installed either: gofmt"},
+		{map[string]any{"action": "format", "path": "svc/in/a b.go", "line": 1}, "None of the usual command line tools is installed either: gofmt"},
 	} {
 		if got := fail(ctx, check.args); !strings.HasSuffix(got, check.want) {
 			t.Errorf("%v:\n got %s\nwant %s", check.args, got, check.want)
 		}
 	}
 	installTool(t, tools, "gofmt")
-	format := map[string]any{"action": "format", "path": "svc/in/a b.go"}
+	format := map[string]any{"action": "format", "path": "svc/in/a b.go", "line": 1}
 	if got := fail(ctx, format); !strings.HasSuffix(got, "gofmt -d 'svc/in/a b.go'") {
 		t.Errorf("format preview: %s", got)
 	}

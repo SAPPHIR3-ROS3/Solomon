@@ -8,7 +8,9 @@ import (
 )
 
 func NewForTest(out io.Writer, options Options, profile termenv.Profile, columns, rows int, now func() time.Time) *View {
-	return newView(out, options, newStyle(out, profile), func() (int, int) { return columns, rows }, now)
+	look := newStyle(out, profile)
+	look.glyphs = unicodeGlyphs
+	return newView(out, options, look, func() (int, int) { return columns, rows }, now)
 }
 
 func (v *View) DrawForTest() {
