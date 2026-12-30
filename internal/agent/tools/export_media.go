@@ -13,7 +13,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets"
 )
 
-const exportMediaDescription = "Save copies of this conversation's widgets, generated images or videos as files. Give either Widget, a widget ID (a gallery or video widget exports every item, an HTML widget exports a page that opens on its own in a browser), or Paths, a list of chat:// paths. " +
+const exportMediaDescription = "Save copies of this conversation's widgets, generated images or videos as files. Give either Widget, a widget ID (a gallery or video widget exports every item, an HTML widget exports a page that opens on its own in a browser, without network access: solomon.fetch fails there, so live data does not update), or Paths, a list of chat:// paths. " +
 	"Destination is a folder, or a file path when exactly one file is exported; it defaults to the project folder. The Files access level decides where it can be: the project folder, the home directory with user, anywhere with system. A path ending with an extension is a file path unless it ends with /. Missing folders are created and existing files are never overwritten: names in a folder get a number, an existing file path fails. " +
 	"Widgets and generated media are shown without exporting them, so use this only when the user asks for the files or the task needs them outside the conversation. ExportRequest fields: Widget, Paths []string, Destination. ExportResult fields: Files []ExportedFile{Path, SizeBytes}, Count."
 

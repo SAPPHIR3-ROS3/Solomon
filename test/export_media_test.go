@@ -107,7 +107,7 @@ func TestExportMediaSavesWidgets(t *testing.T) {
 		t.Fatalf("unexpected page export %v", got)
 	}
 	data, err := os.ReadFile(filepath.Join(env.ProjRoot, "login-mockup.html"))
-	if err != nil || !bytes.HasPrefix(data, []byte("<!doctype html>")) || !bytes.HasSuffix(data, []byte("<h1>Hi</h1>")) || !bytes.Contains(data, []byte("--color-accent")) {
+	if err != nil || !bytes.HasPrefix(data, []byte("<!doctype html>")) || !bytes.Contains(data, []byte("<h1>Hi</h1>\"></iframe>")) || !bytes.Contains(data, []byte("--color-accent")) {
 		t.Fatalf("expected a standalone page, got %q %v", data, err)
 	}
 	created, err := runImageTool(t, env, "createWidget", map[string]any{"items": []string{"chat://fox.png"}, "intent": "show"})

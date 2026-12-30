@@ -110,11 +110,11 @@ An approved host receives whatever the page puts in the URL, including text from
 
 The `frame-src` of the GUI document allows only the widget frame, so a widget cannot load another page through `location`, a form or a meta refresh. When the GUI is open at an IPv6 address, which a policy cannot name, the rule allows every page of the daemon. Chromium still connects to the address before it applies the rule. The widget frame therefore has its own `Connection-Allowlist` header, which allows no address and which the widget inherits.
 
-The Content-Security-Policy does not stop WebRTC or connection hints (`preconnect`, `dns-prefetch`), and WebKit connects to the address of a link that it then refuses to open. So [`guard.ts`](../../gui/src/chat/widgets/guard.ts) runs before the page:
+The Content-Security-Policy does not stop WebRTC or connection hints (`preconnect`, `dns-prefetch`), and WebKit connects to the address of a link that it then refuses to open. So a guard ([`isolation.js`](../../gui/src/chat/widgets/isolation.js)) runs before the page:
 
 - It removes the WebRTC interfaces and turns DNS prefetch off.
 - It removes `iframe`, `frame` and `link` elements from markup. A script can still create an `iframe` with `srcdoc`, as the mockup and comparison pages do; the guard is added to that page too. `javascript:` frame addresses are neutralized.
-- It cancels the default action of every click on a link, also when the page stops the event ([`links.ts`](../../gui/src/chat/widgets/links.ts)). The bridge then hands the address to the browser. Shadow roots are always open, so that the guard sees the links in them.
+- It cancels the default action of every click on a link, also when the page stops the event. The bridge then hands the address to the browser. Shadow roots are always open, so that the guard sees the links in them.
 - It enforces the same rules through Trusted Types where the engine supports them.
 
 WebRTC is also turned off outside the page, where the engine allows it:
@@ -149,7 +149,9 @@ The system prompt suggests them only on the web and desktop surfaces. `createWid
 
 `generateImage`, `cropImage` and `generateVideo` keep their results in `chats/<chat>/media/`, next to the chat's widgets, so the project folder is not touched. Tools name these files `chat://<name>`: the scheme always resolves to the media of the current conversation (delegated chats share their main chat's folder), survives the rename of a new chat, and works at every Files access level. File tools can read such a path, `createWidget` and `cropImage` accept it, and file mutations reject it as a destination; the shell does not know it.
 
-The deferred `exportMedia` tool ([`export_media.go`](../../internal/agent/tools/export_media.go)) saves copies of a widget or of `chat://` files. The destination defaults to the project folder and goes through the same boundary as other writes: the project with Files `workspace`, the home directory with `user`, anywhere with `system`. Existing files are never overwritten (names in a folder get a number), and exports are tracked as file changes. A page the agent wrote as text is exported with the default theme and an inert `window.solomon.reply`, so it opens on its own in a browser; pages created from an `.html` file are exported unchanged.
+The deferred `exportMedia` tool ([`export_media.go`](../../internal/agent/tools/export_media.go)) saves copies of a widget or of `chat://` files. The destination defaults to the project folder and goes through the same boundary as other writes: the project with Files `workspace`, the home directory with `user`, anywhere with `system`. Existing files are never overwritten (names in a folder get a number), and exports are tracked as file changes. 
+
+An exported page opens on its own in a browser, without network access. [`standalone`](../../internal/widgets/standalone/page.go) puts it in a sandboxed `iframe` with the default theme and with the policy ([`policy.txt`](../../gui/src/chat/widgets/policy.txt)) and guard that it has in the chat. `solomon.reply` does nothing and `solomon.fetch` always fails, so live data does not update. A click on a link shows its address in a bar, and only a click there opens it. A file has no HTTP headers, so Chromium can still open a connection, without a request, to an address that the page tries to load through `location`, a form or a meta refresh. The name of the host could carry data to its DNS server.
 
 Media is deleted with the chat, exported copies are not.
 

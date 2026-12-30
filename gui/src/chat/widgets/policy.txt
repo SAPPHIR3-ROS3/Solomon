@@ -1,0 +1,11 @@
+default-src 'none'
+script-src 'unsafe-inline' 'unsafe-eval'
+style-src 'unsafe-inline'
+img-src data: blob:
+font-src data:
+media-src data: blob:
+form-action 'none'
+base-uri 'none'
+webrtc 'block'
+require-trusted-types-for 'script'
+trusted-types default

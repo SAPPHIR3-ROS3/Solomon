@@ -114,6 +114,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/whisper/` | Whisper speech recognition in Go, with AVX2 and NEON assembly | [LLM layer](llm-layer.md#videos) |
 | `internal/video/` | Video reading: frames, sound peaks, contact sheets and transcripts | [LLM layer](llm-layer.md#videos) |
 | `internal/widgets/pages/` | HTML pages for charts, forms, mockups, calculators, explainers and comparisons | [Sessions and storage](sessions-and-storage.md#ready-made-pages) |
+| `internal/widgets/standalone/` | Exported HTML widgets that open on their own, without network access | [Chat media](sessions-and-storage.md#chat-media) |
 | `internal/widgets/` | Chat widgets: hashed copies of media shown inside replies | [Sessions and storage](sessions-and-storage.md) |
 | `internal/imagepreview/` | Fractional block image rendering | [Image previews](../user-guide/image-previews.md) |
 | `internal/mediaartifact/` | Media descriptors and persistent snapshots | [Image previews](../user-guide/image-previews.md) |
@@ -404,6 +405,7 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/weblimit/` | Feature |
 | `internal/widgets/` | Feature |
 | `internal/widgets/pages/` | Feature |
+| `internal/widgets/standalone/` | Feature |
 | `internal/whisper/` | Feature |
 | `test/` | Integration |
 

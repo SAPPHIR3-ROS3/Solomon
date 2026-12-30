@@ -1,4 +1,5 @@
-import { GUARD, GUARD_POLICY, withoutEscapes } from "./guard";
+import { GUARD, withoutEscapes } from "./guard";
+import policy from "./policy.txt?raw";
 
 export type PageMessage =
   | { type: "height"; value: number }
@@ -13,18 +14,7 @@ const MIN_PAGE_HEIGHT = 40;
 const MAX_REPLY_LENGTH = 4000;
 const MAX_URL_LENGTH = 8192;
 
-const POLICY = [
-  "default-src 'none'",
-  "script-src 'unsafe-inline' 'unsafe-eval'",
-  "style-src 'unsafe-inline'",
-  "img-src data: blob:",
-  "font-src data:",
-  "media-src data: blob:",
-  "form-action 'none'",
-  "base-uri 'none'",
-  "webrtc 'block'",
-  ...GUARD_POLICY,
-].join("; ");
+const POLICY = policy.trim().split(/\r?\n/).join("; ");
 
 const TOKENS = ["canvas", "surface", "surface-raised", "border", "text", "text-muted", "accent", "accent-contrast", "danger", "success"];
 

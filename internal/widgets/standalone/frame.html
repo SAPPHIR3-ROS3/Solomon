@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{{policy}}; frame-src 'none'">
+<meta http-equiv="x-dns-prefetch-control" content="off">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width">
+<title>{{title}}</title>
+<style>
+html, body { height: 100%; margin: 0; background: #061c3b; color: #e8e5df; font: 14px/1.5 system-ui, sans-serif; }
+iframe { display: block; width: 100%; height: 100%; border: 0; }
+#link { position: fixed; inset: auto 0 0; display: flex; gap: 12px; padding: 10px 16px; background: #0d3566; }
+#link[hidden] { display: none; }
+#link a { flex: 1; color: inherit; overflow-wrap: anywhere; }
+</style>
+<div id="link" hidden><span>Open link:</span><a target="_blank" rel="noopener noreferrer"></a><button type="button">Close</button></div>
+<script>
+const bar = document.getElementById("link");
+const anchor = bar.querySelector("a");
+const close = () => { bar.hidden = true; };
+bar.querySelector("button").addEventListener("click", close);
+anchor.addEventListener("click", close);
+addEventListener("message", event => {
+  const address = event.data?.solomonLink;
+  if (event.source !== document.querySelector("iframe").contentWindow || typeof address !== "string" || !/^(?:https?:\/\/|mailto:)/i.test(address)) return;
+  anchor.href = address;
+  anchor.textContent = address;
+  bar.hidden = false;
+});
+</script>
+<iframe sandbox="allow-scripts allow-forms" title="{{title}}" srcdoc="{{page}}"></iframe>
+</html>
