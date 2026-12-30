@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/multiline"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/installprogress"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 )
@@ -28,7 +29,10 @@ func bundlerNote(msg string) {
 func main() {
 	multiline.EnsureCookedTTY()
 	defer multiline.EnsureCookedTTY()
+	var finish func(bool)
+	os.Args, finish = installprogress.Quiet(os.Args)
 	if len(os.Args) < 2 {
+		finish(false)
 		usage()
 		os.Exit(2)
 	}
@@ -57,9 +61,11 @@ func main() {
 			err = deployInstall(os.Args[2], len(os.Args) == 4)
 		}
 	default:
+		finish(false)
 		usage()
 		os.Exit(2)
 	}
+	finish(err != nil)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
@@ -206,13 +212,10 @@ func deployInstall(stage string, showProgress ...bool) error {
 	}
 	progress := len(showProgress) > 0 && showProgress[0]
 	if progress {
-		fmt.Println("\n── 9/10 Stop Cursor sidecar ──")
+		fmt.Println("\n── Cursor integration ──")
 	}
 	if err := cmdStop(); err != nil {
 		return err
-	}
-	if progress {
-		fmt.Println("\n── 10/10 Deploy Cursor integration ──")
 	}
 	if err := updater.CommitDirectoryInstall(stage, dir); err != nil {
 		return err

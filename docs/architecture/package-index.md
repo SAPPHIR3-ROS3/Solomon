@@ -166,6 +166,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/processidentity/` | Process creation identity for safe lifecycle cleanup on Linux, macOS and Windows | [Building and releases](../development/building-and-releases.md) |
 | `internal/lifecycle/` | Linux, Windows and macOS daemon/client update coordination and recovery | [Building and releases](../development/building-and-releases.md) |
 | `internal/sourcebuild/` | Detached `make hot-install` coordinator for rebuilding a running Solomon from a source checkout | [Building and releases](../development/building-and-releases.md#rebuild-from-inside-solomon) |
+| `internal/installprogress/` | Terminal checklist of `make hot-install`: step markers, download bars, sapphire palette | [Building and releases](../development/building-and-releases.md) |
 | `internal/logging/` | Logs in SQLite with a file fallback, notifications and diagnostics | [Supporting packages](supporting-packages.md) |
 | `internal/fifolock/` | Context-aware mutexes that serve waiters in arrival order | [Agent turn pipeline](agent-turn-pipeline.md#tool-call-batches) |
 | `internal/sshclient/` | OpenSSH client for `sdk.SSH`: destinations, script delivery, password prompt | [SSH](ssh.md) |
@@ -316,6 +317,7 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/integrations/cursor/agent/` | Integration |
 | `internal/isolation/` | Feature |
 | `internal/licenses/` | Feature |
+| `internal/installprogress/` | Support |
 | `internal/lifecycle/` | Support |
 | `internal/llm/` | Core |
 | `internal/llm/anthropic/` | Core |

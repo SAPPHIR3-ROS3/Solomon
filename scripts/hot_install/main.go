@@ -103,36 +103,63 @@ func main() {
 		fmt.Println("Solomon daemon and previously open native clients restarted.")
 		return
 	}
-	if err := runInForeground(ctx, p); err != nil {
-		fail(err)
+	if !runInForeground(ctx, p) {
+		os.Exit(1)
 	}
 }
 
 // runInForeground builds in this terminal, then hands the installation to a
 // detached process and streams its output until Solomon has restarted.
-func runInForeground(ctx context.Context, p plan) (err error) {
+func runInForeground(ctx context.Context, p plan) bool {
 	status, log, err := sourcebuild.Begin(sourcebuild.Options{Root: p.Root, WaitIdle: p.WaitIdle > 0, Trigger: "make"})
-	if errors.Is(err, sourcebuild.ErrRunning) {
-		p.cleanup()
-		return fmt.Errorf("a Solomon rebuild (%s) is already running; see %s", status.ID, status.Log)
-	}
 	if err != nil {
 		p.cleanup()
-		return err
-	}
-	handedOff := false
-	defer func() {
-		if !handedOff {
-			p.cleanup()
-			sourcebuild.Finish(status, err)
+		if errors.Is(err, sourcebuild.ErrRunning) {
+			err = fmt.Errorf("a Solomon rebuild (%s) is already running; see %s", status.ID, status.Log)
 		}
-		log.Close()
-	}()
-	fmt.Printf("Rebuild %s · log: %s\n", status.ID, status.Log)
-	out := io.MultiWriter(os.Stdout, log)
+		fmt.Fprintln(os.Stderr, "hot-install failed:", err)
+		return false
+	}
+	defer log.Close()
+	out := newDisplay(status, log)
+	interrupt, stop := signal.NotifyContext(ctx, os.Interrupt)
+	offset, err := p.buildAndHandOff(interrupt, out, log)
+	interrupted := interrupt.Err() != nil && ctx.Err() == nil
+	stop()
+	if err != nil {
+		if interrupted {
+			err = errors.New("interrupted (running service preserved)")
+		}
+		p.cleanup()
+		sourcebuild.Finish(status, err)
+		out.fail(err)
+		return false
+	}
+	if os.Getenv("SOLOMON_TERMINAL_ID") != "" {
+		out.note("This terminal closes when Solomon stops; the installation continues.")
+	}
+	interrupt, stop = signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	final, err := sourcebuild.Follow(interrupt, out.screen(), offset)
+	switch {
+	case err != nil:
+		out.fail(err)
+		return false
+	case final.Active():
+		out.detach("Stopped following; the installation continues in the background")
+	case final.Phase == sourcebuild.PhaseFailed:
+		out.fail(errors.New(final.Error))
+		return false
+	default:
+		out.finish()
+	}
+	return true
+}
+
+func (p plan) buildAndHandOff(ctx context.Context, out *display, log *os.File) (int64, error) {
 	if !p.StopBeforePrepare {
 		if err := p.prepare(ctx, out); err != nil {
-			return fmt.Errorf("%w (running service preserved)", err)
+			return 0, fmt.Errorf("%w (running service preserved)", err)
 		}
 		p.Prepared = true
 	}
@@ -140,38 +167,24 @@ func runInForeground(ctx context.Context, p plan) (err error) {
 	// while this terminal can still answer a sudo prompt: a Solomon terminal
 	// closes as soon as the handoff stops Solomon.
 	if err := installPermissionHelper(ctx, out, true); err != nil {
-		return err
+		return 0, err
+	}
+	if err := ctx.Err(); err != nil {
+		return 0, err
 	}
 	planPath := filepath.Join(p.Stage, "handoff.json")
 	data, err := json.Marshal(p)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if err := os.WriteFile(planPath, data, 0o600); err != nil {
-		return err
+		return 0, err
 	}
 	offset, _ := log.Seek(0, io.SeekCurrent)
 	if _, err := updater.StartDetachedHelper([]string{handoffCommand, planPath}, nil, log); err != nil {
-		return fmt.Errorf("start detached handoff: %w", err)
+		return 0, fmt.Errorf("start detached handoff: %w", err)
 	}
-	handedOff = true
-	if os.Getenv("SOLOMON_TERMINAL_ID") != "" {
-		fmt.Println("\nThis Solomon terminal closes when Solomon stops; the installation continues and is recorded in the log above.")
-	}
-	interrupt, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
-	final, err := sourcebuild.Follow(interrupt, os.Stdout, offset)
-	if err != nil {
-		return err
-	}
-	if final.Active() {
-		fmt.Printf("\nStopped following; the installation continues in the background (%s).\n", final.Log)
-		return nil
-	}
-	if final.Phase == sourcebuild.PhaseFailed {
-		return errors.New(final.Error)
-	}
-	return nil
+	return offset, nil
 }
 
 // runHandoff continues a rebuild in a detached process.
@@ -233,6 +246,7 @@ func (p plan) runner(ctx context.Context, out io.Writer) func(string, ...string)
 	return func(name string, args ...string) error {
 		command := exec.CommandContext(ctx, name, args...)
 		processconsole.ConfigureBackground(command)
+		command.WaitDelay = 5 * time.Second
 		command.Dir = p.Root
 		command.Stdin, command.Stdout, command.Stderr = os.Stdin, out, out
 		if file, ok := out.(*os.File); ok {
@@ -253,11 +267,11 @@ func (p plan) prepare(ctx context.Context, out io.Writer) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	fmt.Fprintln(out, "\nPreparing Cursor integration dependencies...")
+	step(out, stepCursorDeps)
 	if err := run("go", "run", "scripts/cursor_bundler.go", "prepare-install", p.CursorStage); err != nil {
 		return fmt.Errorf("prepare Cursor dependencies: %w", err)
 	}
-	fmt.Fprintln(out, "\nPreparing the signed release that opens the vault for this build...")
+	step(out, stepVault)
 	home, err := paths.SolomonHome()
 	if err == nil {
 		err = keeper.Prepare(ctx, home, out)
@@ -280,10 +294,6 @@ func (p plan) install(ctx context.Context, out io.Writer) error {
 		desktop = filepath.Join(filepath.Dir(desktop), "Solomon.app")
 	}
 	standaloneName := standaloneBinary()
-	version := os.Getenv("VERSION")
-	if version == "" {
-		version = "dev"
-	}
 	prepare := func() error {
 		if p.Prepared {
 			return nil
@@ -291,11 +301,11 @@ func (p plan) install(ctx context.Context, out io.Writer) error {
 		return p.prepare(ctx, out)
 	}
 	deploy := func() error {
-		step(out, 7, "Install Solomon CLI, desktop and standalone")
+		step(out, stepBinaries)
 		if err := updater.CommitInstall(stagedCLI, p.Target); err != nil {
 			return err
 		}
-		if err := updater.InstallBuiltDesktop(ctx, version, p.Target, desktop, out); err != nil {
+		if err := updater.InstallBuiltDesktop(ctx, buildVersion(), p.Target, desktop, out); err != nil {
 			return err
 		}
 		stagedStandalone := filepath.Join(p.Stage, standaloneName)
@@ -307,8 +317,7 @@ func (p plan) install(ctx context.Context, out io.Writer) error {
 	handoff := func(install func() error) error {
 		if p.WaitIdle > 0 {
 			err := lifecycle.WaitForIdleDaemon(ctx, p.WaitIdle, func(active int) {
-				fmt.Fprintf(out, "\nWaiting for %d running chat(s) to finish before restarting Solomon (make hot-install NOW=1 skips this)...\n", active)
-				sourcebuild.ReportPhase(sourcebuild.PhaseWaiting, fmt.Sprintf("Waiting for %d running chat(s) to finish", active))
+				reportWaiting(out, active)
 			})
 			if err != nil {
 				return err
@@ -317,10 +326,10 @@ func (p plan) install(ctx context.Context, out io.Writer) error {
 		return lifecycle.HotInstallWithProgress(ctx, p.Target, gui, install, func(phase string) {
 			switch phase {
 			case "stop":
-				step(out, 6, "Stop Solomon server and native clients")
+				step(out, stepStop)
 				sourcebuild.ReportPhase(sourcebuild.PhaseInstalling, "Stopping Solomon and installing the new build")
 			case "start":
-				fmt.Fprintln(out, "\nRestarting and verifying Solomon server and native clients...")
+				step(out, stepRestart)
 				sourcebuild.ReportPhase(sourcebuild.PhaseInstalling, "Restarting Solomon")
 			}
 		})
@@ -334,11 +343,16 @@ func (p plan) install(ctx context.Context, out io.Writer) error {
 // installPermissionHelper installs or updates the Agent Permissions helper
 // (solomonh). Only a changed helper needs administrator authorization.
 func installPermissionHelper(ctx context.Context, out io.Writer, interactive bool) error {
-	step(out, 5, "Install Agent Permissions helper")
+	step(out, stepHelper)
 	if os.Getenv("SOLOMON_TEST_UNSIGNED_HELPER") == "1" {
 		return helperinstall.LocalTestHelper(ctx, out)
 	}
-	if err := helperinstall.PermissionHelper(ctx, out); err != nil {
+	reported := &countingWriter{Writer: out}
+	err := helperinstall.PermissionHelper(ctx, reported)
+	if err == nil && reported.written == 0 {
+		fmt.Fprintln(out, unchangedNotice)
+	}
+	if err != nil {
 		fmt.Fprintf(out, "Agent Permissions unchanged: %v\n", err)
 		if !interactive {
 			fmt.Fprintln(out, "Updating the Agent Permissions helper needs your administrator password: run make hot-install in a terminal.")
@@ -369,10 +383,6 @@ func waitIdleBudget(raw string, set, inside, now bool) (time.Duration, error) {
 		return 0, fmt.Errorf("%s must be a duration such as 30m", sourcebuild.WaitIdleEnv)
 	}
 	return budget, nil
-}
-
-func step(out io.Writer, number int, label string) {
-	fmt.Fprintf(out, "\n── %d/10 %s ──\n", number, label)
 }
 
 func fail(err error) {

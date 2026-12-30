@@ -258,10 +258,13 @@ stopping the daemon; failure to install or detect GTK/WebKit development package
 or Bubblewrap aborts the command while the existing daemon keeps running. `make desktop-install` uses the same coordinated restart rather than preserving
 the running daemon process.
 
-The progress output uses ten numbered steps, ordered so compilation and
-dependency preparation finish before shutdown. Claude Sub dependency preparation,
-CLI and standalone compilation, and restart verification also have status messages.
-An already installed CloakBrowser still appears as a skipped step.
+In a terminal, the progress appears as a checklist with a **Build** and an
+**Install** group, ordered so compilation and dependency preparation finish before
+shutdown. Each step shows its duration, and steps with nothing to do are marked as
+already installed or unchanged. Tool output goes to the rebuild log; when a step
+fails, its last lines appear below it. Colors use the sapphire palette on
+true-color terminals and azure elsewhere; `NO_COLOR` disables them. Without a
+terminal, with `CI` set or with `TERM=dumb`, the full output is printed instead.
 
 ### Rebuild from inside Solomon
 

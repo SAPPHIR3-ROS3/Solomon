@@ -30,19 +30,264 @@ $DefaultServerPort = 64000
 $GoRoot = Join-Path $env:USERPROFILE '.local\go'
 $script:InstalledLocalGo = $false
 $script:ReleaseDownload = $null
+$script:Ui = $null
 $GithubReleasesLatest = 'https://api.github.com/repos/SAPPHIR3-ROS3/Solomon/releases/latest'
 $Marker = '# solomon-installer'
 $MarkerEnd = '# /solomon-installer'
 
+function Format-InstallerRow {
+    param($Ui, [string]$Glyph, [string]$GlyphColor, [string]$Name, [string]$NameColor, [string]$Note, [string]$NoteColor)
+    $off = $Ui.Colors.Off
+    $gap = $Ui.Width - 4 - $Name.Length - $Note.Length
+    if ($gap -lt 2) {
+        $gap = 0
+        $Note = ''
+        $Name = $Name.Substring(0, [Math]::Min($Name.Length, [Math]::Max(1, $Ui.Width - 4)))
+    }
+    return "  $GlyphColor$Glyph$off $NameColor$Name$off$(' ' * $gap)$NoteColor$Note$off"
+}
+
+function Format-InstallerElapsed {
+    param([double]$Seconds)
+    $whole = [int][Math]::Floor($Seconds)
+    if ($whole -lt 60) { return "${whole}s" }
+    return '{0}m {1:00}s' -f [Math]::Floor($whole / 60), ($whole % 60)
+}
+
+function Get-InstallerUiColors {
+    $escape = [string][char]27
+    $colors = @{ Accent = ''; Rest = ''; Muted = ''; Ok = ''; Bad = ''; Warn = ''; Bold = ''; Title = ''; Version = ''; Off = ''; Band = $false }
+    if ($env:NO_COLOR) { return $colors }
+    $codes = @{ Accent = '94'; Rest = '90'; Muted = '90'; Ok = '32'; Bad = '31'; Warn = '33'; Bold = '1'; Title = '1'; Version = '90'; Off = '0' }
+    $version = [Environment]::OSVersion
+    $modernConsole = $version.Platform -eq [PlatformID]::Win32NT -and $version.Version.Build -ge 15063
+    if ($modernConsole -or $env:WT_SESSION -or $env:COLORTERM -in @('truecolor', '24bit')) {
+        $colors.Band = $true
+        $codes = @{
+            Accent = '38;2;59;143;209'; Rest = '38;2;23;72;117'; Muted = '38;2;128;128;128'; Ok = '38;2;46;169;125'
+            Bad = '38;2;229;83;75'; Warn = '38;2;217;162;27'; Bold = '1'; Off = '0'
+            Title = '1;38;2;232;229;223;48;2;8;42;84'; Version = '38;2;134;201;242;48;2;8;42;84'
+        }
+    }
+    foreach ($name in $codes.Keys) { $colors[$name] = "$escape[$($codes[$name])m" }
+    return $colors
+}
+
+function Get-InstallerUiGlyphs {
+    if ($env:WT_SESSION -or [Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {
+        $codes = @{ Done = 0x2713; Skipped = 0x2013; Failed = 0x2717; Pending = 0xB7; Brand = 0x25C6; Filled = 0x2501; Empty = 0x2500 }
+        $spinner = @(0x280B, 0x2819, 0x2839, 0x2838, 0x283C, 0x2834, 0x2826, 0x2827, 0x2807, 0x280F)
+    }
+    else {
+        $codes = @{ Done = 0x221A; Skipped = 0x2D; Failed = 0xD7; Pending = 0xB7; Brand = 0x25A0; Filled = 0x2588; Empty = 0x2591 }
+        $spinner = @(0x7C, 0x2F, 0x2D, 0x5C)
+    }
+    $glyphs = @{ Spinner = @($spinner | ForEach-Object { [string][char]$_ }) }
+    foreach ($name in $codes.Keys) { $glyphs[$name] = [string][char]$codes[$name] }
+    return $glyphs
+}
+
+$InstallerPainter = {
+    param($Ui, [string]$RowSource, [string]$ElapsedSource)
+    Set-Item -Path function:Format-InstallerRow -Value ([scriptblock]::Create($RowSource))
+    Set-Item -Path function:Format-InstallerElapsed -Value ([scriptblock]::Create($ElapsedSource))
+    $escape = [string][char]27
+    $colors = $Ui.Colors
+    $glyphs = $Ui.Glyphs
+    $frame = 0
+    $request = $null; $requested = ''; $total = 0; $previous = 0; $began = Get-Date
+    while (-not $Ui.Stop) {
+        [Threading.Monitor]::Enter($Ui.SyncRoot)
+        try {
+            if ($Ui.Active) {
+                $spinner = $glyphs.Spinner[$frame % $glyphs.Spinner.Count]
+                $detail = [string]$Ui.Detail
+                $size = 0
+                if ($Ui.File) {
+                    $file = New-Object IO.FileInfo -ArgumentList $Ui.File
+                    if ($file.Exists) { $size = $file.Length }
+                    if ($Ui.Url -and $requested -ne $Ui.Url) {
+                        $requested = $Ui.Url; $total = 0; $previous = 0; $began = Get-Date
+                        try {
+                            $head = [Net.HttpWebRequest]::Create($requested)
+                            $head.Method = 'HEAD'
+                            $request = $head.GetResponseAsync()
+                        }
+                        catch { $request = $null }
+                    }
+                    if ($request -and $request.IsCompleted) {
+                        try { $total = $request.Result.ContentLength; $request.Result.Dispose() } catch { $total = 0 }
+                        $request = $null
+                    }
+                    if ($size -lt $previous) { $began = Get-Date }
+                    $previous = $size
+                }
+                if ($size -gt 0) {
+                    $rate = $size / [Math]::Max(0.5, ((Get-Date) - $began).TotalSeconds)
+                    $detail = '{0:0.0} MB/s' -f ($rate / 1e6)
+                    $amount = '{0:0} MB' -f ($size / 1e6)
+                    $name = [string]$Ui.Label
+                    $row = $null
+                    if ($total -ge $size -and $Ui.Width -ge 66) {
+                        $filled = [int][Math]::Floor(20 * $size / $total)
+                        $bar = $colors.Accent + ($glyphs.Filled * $filled) + $colors.Rest + ($glyphs.Empty * (20 - $filled)) + $colors.Off
+                        $amount = '{0:0} / {1:0} MB' -f ($size / 1e6), ($total / 1e6)
+                        $detail += ', ' + (Format-InstallerElapsed (($total - $size) / $rate + 1)) + ' left'
+                        $percent = '{0,3}%' -f [int][Math]::Floor(100 * $size / $total)
+                        $row = "  $($colors.Accent)$spinner$($colors.Off) $($colors.Bold)$($name.PadRight(24))$($colors.Off)$bar  $percent$(' ' * ($Ui.Width - 54 - $amount.Length))$($colors.Muted)$amount$($colors.Off)"
+                    }
+                    else { $row = Format-InstallerRow $Ui $spinner $colors.Accent $name $colors.Bold $amount $colors.Muted }
+                }
+                else {
+                    $elapsed = Format-InstallerElapsed ((Get-Date) - $Ui.Started).TotalSeconds
+                    $row = Format-InstallerRow $Ui $spinner $colors.Accent $Ui.Label $colors.Bold $elapsed $colors.Accent
+                }
+                $lines = New-Object 'System.Collections.Generic.List[string]'
+                $lines.Add($row)
+                if ($detail) { $lines.Add("$($colors.Muted)    $($detail.Substring(0, [Math]::Min($detail.Length, $Ui.Width - 4)))$($colors.Off)") }
+                foreach ($step in $Ui.Pending) {
+                    if ($lines.Count -ge $Ui.Rows - 2) { break }
+                    $lines.Add("$($colors.Muted)  $($glyphs.Pending) $step$($colors.Off)")
+                }
+                $text = "$escape[?25l`r" + ($lines -join "$escape[K`n") + "$escape[K$escape[J`r"
+                if ($lines.Count -gt 1) { $text += "$escape[$($lines.Count - 1)A" }
+                [Console]::Out.Write($text)
+                $Ui.Drawn = $true
+                $frame++
+            }
+        }
+        finally { [Threading.Monitor]::Exit($Ui.SyncRoot) }
+        Start-Sleep -Milliseconds 100
+    }
+}
+
+function Start-InstallerUi {
+    param([string]$Title, [string]$Subtitle, [string[]]$Steps)
+    $width = 80; $rows = 24
+    try { $width = [Console]::WindowWidth; $rows = [Console]::WindowHeight } catch { $width = 80 }
+    $ui = [hashtable]::Synchronized(@{
+        Colors = Get-InstallerUiColors; Glyphs = Get-InstallerUiGlyphs; Encoding = [Console]::OutputEncoding
+        Width = [Math]::Max(20, [Math]::Min(72, $width - 1)); Rows = [Math]::Max(5, $rows); Pending = $Steps
+        Active = $false; Drawn = $false; Stop = $false; Label = ''; Detail = ''; File = ''; Url = ''; Skipped = ''; Note = ''
+        Began = Get-Date; Started = Get-Date; Tail = (New-Object 'System.Collections.Generic.List[string]')
+        Warnings = (New-Object 'System.Collections.Generic.List[string]')
+    })
+    [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding -ArgumentList $false
+    $colors = $ui.Colors
+    $gap = ' ' * [Math]::Max(1, $ui.Width - $Title.Length - $Subtitle.Length - 4)
+    if ($colors.Band) { $header = "$($colors.Title)  $Title$gap$($colors.Version)$Subtitle  $($colors.Off)" }
+    else { $header = "$($colors.Accent)$($ui.Glyphs.Brand)$($colors.Off) $($colors.Bold)$Title$($colors.Off)$gap  $($colors.Muted)$Subtitle$($colors.Off)" }
+    [Console]::Out.Write("`n$header`n`n")
+    $shell = [powershell]::Create()
+    [void]$shell.AddScript($InstallerPainter.ToString()).AddArgument($ui).AddArgument(${function:Format-InstallerRow}.ToString()).AddArgument(${function:Format-InstallerElapsed}.ToString())
+    $ui.Shell = $shell
+    $ui.Handle = $shell.BeginInvoke()
+    return $ui
+}
+
+function Test-InstallerUi {
+    if ($env:CI -or $env:TERM -eq 'dumb') { return $false }
+    try { return -not [Console]::IsOutputRedirected -and [bool]$Host.UI.SupportsVirtualTerminal } catch { return $false }
+}
+
+function Start-InstallerRow {
+    param([string]$Label)
+    $ui = $script:Ui
+    $ui.Tail.Clear(); $ui.Warnings.Clear()
+    $ui.Label = $Label; $ui.Detail = ''; $ui.File = ''; $ui.Url = ''; $ui.Skipped = ''; $ui.Note = ''
+    $ui.Pending = @($ui.Pending | Where-Object { $_ -ne $Label })
+    $ui.Started = Get-Date
+    $ui.Active = $true
+}
+
+function Add-InstallerOutput {
+    param($Record)
+    $ui = $script:Ui
+    if ($Record -is [System.Management.Automation.WarningRecord]) { $ui.Warnings.Add([string]$Record) }
+    foreach ($line in ([string]$Record -split "[`r`n]+")) {
+        $line = ($line -replace "$([char]27)\[[0-9;?]*[A-Za-z]", '' -replace '[\x00-\x1f]', ' ').TrimEnd()
+        if ($line -notmatch '\w\w') { continue }
+        $ui.Tail.Add($line)
+        if ($ui.Tail.Count -gt 15) { $ui.Tail.RemoveAt(0) }
+        $ui.Detail = $line.Trim()
+    }
+}
+
+function Complete-InstallerRow {
+    param([switch]$Failed)
+    $ui = $script:Ui
+    $colors = $ui.Colors
+    [Threading.Monitor]::Enter($ui.SyncRoot)
+    try {
+        $ui.Active = $false
+        $text = ''
+        if ($ui.Drawn) { $text = "`r$([char]27)[J" }
+        $ui.Drawn = $false
+        $elapsed = Format-InstallerElapsed ((Get-Date) - $ui.Started).TotalSeconds
+        if ($Failed) {
+            $text += (Format-InstallerRow $ui $ui.Glyphs.Failed $colors.Bad $ui.Label $colors.Bold "failed after $elapsed" $colors.Bad) + "`n`n"
+            foreach ($line in $ui.Tail) { $text += "  $($colors.Bad)$line$($colors.Off)`n" }
+            $text += "`n"
+        }
+        elseif ($ui.Skipped) { $text += (Format-InstallerRow $ui $ui.Glyphs.Skipped $colors.Muted $ui.Label $colors.Muted $ui.Skipped $colors.Muted) + "`n" }
+        else {
+            if ($ui.Note) { $elapsed = $ui.Note }
+            $text += (Format-InstallerRow $ui $ui.Glyphs.Done $colors.Ok $ui.Label '' $elapsed $colors.Muted) + "`n"
+        }
+        foreach ($warning in $ui.Warnings) { $text += "    $($colors.Warn)$warning$($colors.Off)`n" }
+        [Console]::Out.Write($text)
+    }
+    finally { [Threading.Monitor]::Exit($ui.SyncRoot) }
+}
+
+function Stop-InstallerUi {
+    param([switch]$Succeeded)
+    $ui = $script:Ui
+    if (-not $ui) { return }
+    $script:Ui = $null
+    $ui.Active = $false
+    $ui.Stop = $true
+    try { [void]$ui.Shell.EndInvoke($ui.Handle) } finally { $ui.Shell.Dispose() }
+    $text = "$([char]27)[?25h"
+    if ($ui.Drawn) { $text = "`r$([char]27)[J$text" }
+    if ($Succeeded) {
+        $colors = $ui.Colors
+        $elapsed = Format-InstallerElapsed ((Get-Date) - $ui.Began).TotalSeconds
+        $text += "`n$($colors.Ok)$($ui.Glyphs.Done)$($colors.Off) $($colors.Bold)Solomon is installed$($colors.Off)$($colors.Muted), $elapsed$($colors.Off)`n"
+        $text += "  Restart the terminal or reload your profile, then start it:`n`n    $($colors.Accent). `$PROFILE$($colors.Off)`n    $($colors.Accent)solomon$($colors.Off)`n`n"
+    }
+    [Console]::Out.Write($text)
+    [Console]::OutputEncoding = $ui.Encoding
+}
+
+function Invoke-InstallerCommand {
+    param([string]$Command, [string[]]$Arguments)
+    if (-not $script:Ui) {
+        & $Command @Arguments
+        return
+    }
+    $ErrorActionPreference = 'Continue'
+    & $Command @Arguments 2>&1 | ForEach-Object { [string]$_ }
+}
+
 function Invoke-InstallerStep {
-    param([string]$Step, [string]$Hint, [scriptblock]$Action)
+    param([string]$Step, [string]$Hint, [scriptblock]$Action, [string]$Label = $Step)
     $script:InstallOperation = $Step
-    Write-Host "[install] $Step"
-    try { & $Action }
+    if ($script:Ui) { Start-InstallerRow $Label }
+    else { Write-Host "[install] $Step" }
+    try {
+        if ($script:Ui) {
+            & $Action 3>&1 4>&1 6>&1 | ForEach-Object { Add-InstallerOutput $_ }
+            Complete-InstallerRow
+        }
+        else { & $Action }
+    }
     catch {
         $detail = $_.Exception.Message
         $location = $_.InvocationInfo.PositionMessage
-        throw "[install] FAILED: $Step`nOperation: $script:InstallOperation`nCause: $detail`nError ID: $($_.FullyQualifiedErrorId)`n$location`nNext: $Hint`nExternal command output is shown above. Installation stopped; resolve this error and rerun the same install command."
+        $errorId = $_.FullyQualifiedErrorId
+        if ($script:Ui) { Complete-InstallerRow -Failed }
+        throw "[install] FAILED: $Step`nOperation: $script:InstallOperation`nCause: $detail`nError ID: $errorId`n$location`nNext: $Hint`nExternal command output is shown above. Installation stopped; resolve this error and rerun the same install command."
     }
 }
 
@@ -120,7 +365,9 @@ function Get-GoWindowsArchive {
     Write-Host "Downloading Go $GoRequired (windows-$Arch)..."
     $script:InstallOperation = "Download Go $GoRequired from $url to $Destination"
     $ProgressPreference = 'SilentlyContinue'
+    if ($script:Ui) { $script:Ui.Url = $url; $script:Ui.File = $Destination }
     Invoke-WebRequest -Uri $url -OutFile $Destination -UseBasicParsing
+    if ($script:Ui) { $script:Ui.File = '' }
     $script:InstallOperation = "Verify SHA-256 of $Destination"
     if ((Get-FileHash -LiteralPath $Destination -Algorithm SHA256).Hash -ne $expected) {
         throw "SHA-256 mismatch for $zip"
@@ -287,7 +534,9 @@ function Install-ReleaseAsset {
     $maxAttempts = 15
     $tmp = Join-Path $binDir ('.solomon-download-' + [guid]::NewGuid().ToString('n'))
     try {
+    if ($script:Ui -and $script:ReleaseDownload) { $script:Ui.Url = $url; $script:Ui.File = $script:ReleaseDownload.Path }
     $ready = $script:ReleaseDownload -and (Receive-BackgroundDownload -Download $script:ReleaseDownload -Url $url -Destination $tmp)
+    if ($script:Ui) { $script:Ui.Url = $url; $script:Ui.File = $tmp }
     for ($attempt = 1; -not $ready -and $attempt -le $maxAttempts; $attempt++) {
         try {
             Invoke-WebRequest -Uri $url -OutFile $tmp -UseBasicParsing
@@ -300,6 +549,7 @@ function Install-ReleaseAsset {
             Start-Sleep -Seconds 2
         }
     }
+    if ($script:Ui) { $script:Ui.File = '' }
     $checksumsUrl = "https://github.com/SAPPHIR3-ROS3/Solomon/releases/download/$Version/checksums.txt"
     $checksumsPath = Join-Path (Get-SolomonTempDir) ("solomon-checksums-" + [guid]::NewGuid().ToString('n'))
     try {
@@ -362,6 +612,7 @@ function Ensure-Go {
             $env:Path = "$(Split-Path $candidate -Parent);$env:Path"
             $script:InstalledLocalGo = $candidate -ieq $localGo
             Write-Host "Go $ver OK ($candidate)"
+            if ($script:Ui) { $script:Ui.Skipped = 'already installed' }
             Ensure-GoBinInPath
             return
         }
@@ -476,6 +727,7 @@ function Set-CloakBrowserDownloadTimeout {
 
 function Install-CloakBrowser {
     if (Test-CloakBrowserReady) {
+        if ($script:Ui) { $script:Ui.Skipped = 'already installed' }
         return
     }
     Ensure-Node
@@ -490,7 +742,7 @@ function Install-CloakBrowser {
     Push-Location $cloakDir
     try {
         $script:InstallOperation = "Install npm packages cloakbrowser and playwright-core in $cloakDir"
-        & npm install --ignore-scripts --no-audit --no-fund cloakbrowser@0.6.5 playwright-core
+        Invoke-InstallerCommand npm @('install', '--ignore-scripts', '--no-audit', '--no-fund', 'cloakbrowser@0.6.5', 'playwright-core')
         if ($LASTEXITCODE -ne 0) { throw "npm install cloakbrowser failed (exit code $LASTEXITCODE). See the npm error above for registry, proxy, certificate, permissions or disk-space details." }
         Set-CloakBrowserDownloadTimeout -CloakDir $cloakDir
         $hadPreviousCache = Test-Path Env:CLOAKBROWSER_CACHE_DIR
@@ -500,7 +752,7 @@ function Install-CloakBrowser {
             Write-Host 'Downloading CloakBrowser (up to 60 minutes per server on slow connections)...'
             for ($attempt = 1; $attempt -le 3; $attempt++) {
                 $script:InstallOperation = "Download, verify and extract CloakBrowser into $cloakCache (attempt $attempt/3; timeout 60 minutes per server)"
-                & npx --no-install cloakbrowser install
+                Invoke-InstallerCommand npx @('--no-install', 'cloakbrowser', 'install')
                 if ($LASTEXITCODE -eq 0) { break }
                 if ($attempt -eq 3) {
                     throw "CloakBrowser download failed after 3 attempts (npx exit code $LASTEXITCODE; cache: $cloakCache). See the CloakBrowser output above: aborted means cancellation/timeout; HTTP, certificate, checksum and extraction errors have different causes. Check the reported error and rerun the same Solomon install command."
@@ -775,6 +1027,7 @@ function Get-WinGetMakeScope {
 function Ensure-Make {
     Update-InstallerProcessPath
     $makePath = Find-MakeExecutable
+    if ($makePath -and $script:Ui) { $script:Ui.Skipped = 'already installed' }
     if (-not $makePath) {
         Write-Host 'make not found; installing ezwinports.make via winget...'
         $winget = Get-Command winget -ErrorAction SilentlyContinue
@@ -946,13 +1199,13 @@ function Install-Solomon {
         } finally { $stream.Close() }
         if (-not $mz) { throw "Solomon desktop setup failed: downloaded CLI $bin has no Windows MZ executable header. It is corrupt or is not a Windows executable." }
         $script:InstallOperation = "Provision desktop application and OS registration using $bin init"
-        & $bin init
+        Invoke-InstallerCommand $bin @('init')
         if (-not $? -or $LASTEXITCODE -ne 0) { throw "Solomon desktop setup failed (solomon init exit code $LASTEXITCODE). See the error above for desktop download, checksum, WebView2 or registration details. CLI: $bin" }
         $script:InstallOperation = "Validate installed CLI using $bin version --binary"
         & $bin version --binary
         if ($LASTEXITCODE -ne 0) { throw "Installed Solomon version check failed (exit code $LASTEXITCODE; binary: $bin). See the command output above." }
         try {
-            & $bin install-permission-helper
+            Invoke-InstallerCommand $bin @('install-permission-helper')
             if ($LASTEXITCODE -ne 0) { Write-Warning "Agent Permissions unchanged. The signed helper may require a newer Solomon release or administrator authorization." }
         } catch {
             Write-Warning "Agent Permissions unchanged. $($_.Exception.Message)"
@@ -1000,14 +1253,24 @@ if ($CloakBrowserOnly) {
     return
 }
 
+$completed = $false
 try {
-    Start-ReleaseDownload
-    Invoke-InstallerStep 'Go toolchain setup' 'Check the reported download URL, Go version, permissions and available disk space.' { Ensure-Go }
-    Invoke-InstallerStep 'GNU Make setup' 'Check the winget error, App Installer availability and the refreshed PATH.' { Ensure-Make }
-    Invoke-InstallerStep 'Shell PATH and profile setup' 'Check user PATH registry access and PowerShell profile permissions.' { Setup-Shell }
-    Invoke-InstallerStep 'CloakBrowser setup' 'Check Node/npm, the reported server error, connection, proxy and cache directory permissions.' { Install-CloakBrowser }
+    if (Test-InstallerUi) {
+        $null = Start-ReleaseDownload 6>&1
+        $script:Ui = Start-InstallerUi 'Solomon installer' $Version @('Go', 'GNU Make', 'Shell PATH', 'CloakBrowser', 'Runtime configuration', 'Solomon')
+    }
+    else { Start-ReleaseDownload }
+    Invoke-InstallerStep 'Go toolchain setup' 'Check the reported download URL, Go version, permissions and available disk space.' { Ensure-Go } 'Go'
+    Invoke-InstallerStep 'GNU Make setup' 'Check the winget error, App Installer availability and the refreshed PATH.' { Ensure-Make } 'GNU Make'
+    Invoke-InstallerStep 'Shell PATH and profile setup' 'Check user PATH registry access and PowerShell profile permissions.' { Setup-Shell } 'Shell PATH'
+    Invoke-InstallerStep 'CloakBrowser setup' 'Check Node/npm, the reported server error, connection, proxy and cache directory permissions.' { Install-CloakBrowser } 'CloakBrowser'
     Invoke-InstallerStep 'Runtime configuration' 'Correct the reported port or JSON error; check configuration directory permissions.' { Configure-RuntimeDefaults }
-    Invoke-InstallerStep 'Solomon CLI and desktop setup' 'Check the reported release URL, checksum, running-process or desktop setup error. Use solomon upgrade if Solomon is running.' { Install-Solomon }
+    Invoke-InstallerStep 'Solomon CLI and desktop setup' 'Check the reported release URL, checksum, running-process or desktop setup error. Use solomon upgrade if Solomon is running.' { Install-Solomon } 'Solomon'
+    $completed = $true
 }
-finally { Stop-BackgroundDownload $script:ReleaseDownload }
-Write-Host 'Done.'
+finally {
+    Stop-BackgroundDownload $script:ReleaseDownload
+    $presented = [bool]$script:Ui
+    Stop-InstallerUi -Succeeded:$completed
+}
+if (-not $presented) { Write-Host 'Done.' }

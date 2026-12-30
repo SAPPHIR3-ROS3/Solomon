@@ -8,12 +8,18 @@ import (
 	"os/exec"
 	"path/filepath"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/installprogress"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processconsole"
 )
 
+var finish func(failed bool)
+
 func main() {
+	os.Args, finish = installprogress.Quiet(os.Args)
+	defer func() { finish(false) }()
 	if len(os.Args) != 2 {
 		fmt.Fprintln(os.Stderr, "usage: go run ./scripts/npm_deps <directory>")
+		finish(true)
 		os.Exit(2)
 	}
 
@@ -60,6 +66,7 @@ func npmDependenciesReady(npm, dir string) bool {
 }
 
 func fail(format string, values ...any) {
+	finish(true)
 	fmt.Fprintf(os.Stderr, "npm-deps: "+format+"\n", values...)
 	os.Exit(1)
 }

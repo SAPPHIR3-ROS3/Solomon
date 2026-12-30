@@ -19,6 +19,371 @@ GITHUB_RELEASES_API="https://api.github.com/repos/SAPPHIR3-ROS3/Solomon/releases
 MARKER="# solomon-installer"
 DEFAULT_SERVER_PORT="64000"
 
+UI_ON=0
+UI_DIR=""
+UI_LOG=""
+UI_PAINTER=""
+UI_LEVEL=0
+UI_INDEX=0
+UI_STEPS=("")
+UI_LABEL=""
+UI_NOTE=""
+UI_SKIPPED=""
+UI_STARTED=0
+UI_OFFSET=0
+UI_WIDTH=72
+UI_ROWS=24
+UI_BAND=0
+
+ui_theme() {
+  UI_DONE='✓' UI_SKIP='–' UI_FAILED='✗' UI_PENDING='·' UI_BRAND='◆' UI_FULL='━' UI_EMPTY='─'
+  UI_SPINNER=('⠋' '⠙' '⠹' '⠸' '⠼' '⠴' '⠦' '⠧' '⠇' '⠏')
+  if [[ "${TERM:-}" == linux ]]; then
+    UI_DONE='+' UI_SKIP='-' UI_FAILED='x' UI_PENDING='.' UI_BRAND='*' UI_FULL='=' UI_EMPTY='-'
+    UI_SPINNER=('|' '/' '-' '\')
+  fi
+  C_ACCENT="" C_REST="" C_MUTED="" C_OK="" C_BAD="" C_WARN="" C_BOLD="" C_TITLE="" C_VERSION="" C_OFF=""
+  [[ -z "${NO_COLOR:-}" ]] || return 0
+  C_BOLD=$'\033[1m' C_OFF=$'\033[0m'
+  if [[ "${COLORTERM:-}" == truecolor || "${COLORTERM:-}" == 24bit ]]; then
+    UI_BAND=1
+    C_ACCENT=$'\033[38;2;59;143;209m' C_REST=$'\033[38;2;23;72;117m' C_MUTED=$'\033[38;2;128;128;128m'
+    C_OK=$'\033[38;2;46;169;125m' C_BAD=$'\033[38;2;229;83;75m' C_WARN=$'\033[38;2;217;162;27m'
+    C_TITLE=$'\033[1;38;2;232;229;223;48;2;8;42;84m' C_VERSION=$'\033[38;2;134;201;242;48;2;8;42;84m'
+  elif [[ "${TERM:-}" == *256color* ]]; then
+    C_ACCENT=$'\033[38;5;117m' C_REST=$'\033[38;5;240m' C_MUTED=$'\033[38;5;244m'
+    C_OK=$'\033[38;5;36m' C_BAD=$'\033[38;5;167m' C_WARN=$'\033[38;5;178m'
+  else
+    C_ACCENT=$'\033[94m' C_REST=$'\033[90m' C_MUTED=$'\033[90m'
+    C_OK=$'\033[32m' C_BAD=$'\033[31m' C_WARN=$'\033[33m'
+  fi
+}
+
+ui_measure() {
+  local size
+  size="$(stty size 2>/dev/null </dev/tty || true)"
+  UI_ROWS="${size%% *}"
+  UI_WIDTH="${size##* }"
+  [[ "$UI_ROWS" =~ ^[1-9][0-9]*$ ]] || UI_ROWS=24
+  [[ "$UI_WIDTH" =~ ^[1-9][0-9]*$ ]] || UI_WIDTH=80
+  UI_WIDTH=$((UI_WIDTH - 1))
+  (( UI_WIDTH <= 72 )) || UI_WIDTH=72
+}
+
+ui_start() {
+  local title="$1" version="$2" gap
+  shift 2
+  [[ -t 1 && -t 2 && "${TERM:-dumb}" != dumb && -z "${CI:-}" ]] || return 0
+  UI_DIR="$(mktemp -d "${TMPDIR:-/tmp}/solomon-install.XXXXXX")" || return 0
+  if ! mkfifo "$UI_DIR/ack"; then
+    rm -rf "$UI_DIR"
+    return 0
+  fi
+  UI_LOG="$UI_DIR/install.log"
+  : >"$UI_LOG"
+  exec 8>&1 7<>"$UI_DIR/ack"
+  UI_STEPS=("$@")
+  UI_LEVEL=$BASH_SUBSHELL
+  UI_BEGAN=$SECONDS
+  ui_theme
+  ui_measure
+  UI_ON=1
+  trap 'exit 130' INT
+  gap=$((UI_WIDTH - ${#title} - ${#version} - 4))
+  (( gap > 0 )) || gap=1
+  if (( UI_BAND )); then
+    printf '\n%s  %s%*s%s%s  %s\n\n' "$C_TITLE" "$title" "$gap" '' "$C_VERSION" "$version" "$C_OFF" >&8
+  else
+    printf '\n%s%s%s %s%s%s%*s%s%s%s\n\n' "$C_ACCENT" "$UI_BRAND" "$C_OFF" "$C_BOLD" "$title" "$C_OFF" "$((gap + 2))" '' "$C_MUTED" "$version" "$C_OFF" >&8
+  fi
+}
+
+ui_row() {
+  local glyph="$1" name="$2" name_color="$3" note="$4" note_color="$5" gap
+  gap=$((UI_WIDTH - 4 - ${#name} - ${#note}))
+  if (( gap < 2 )); then
+    note="" gap=0
+    name="${name:0:$((UI_WIDTH - 4))}"
+  fi
+  printf -v REPLY '  %s%s %s%s%s%*s%s%s%s' "$glyph" "$C_OFF" "$name_color" "$name" "$C_OFF" "$gap" '' "$note_color" "$note" "$C_OFF"
+}
+
+ui_tilde() {
+  if [[ "$1" == "$HOME"/* ]]; then
+    printf '%s\n' "~${1#"$HOME"}"
+  else
+    printf '%s\n' "$1"
+  fi
+}
+
+ui_elapsed() {
+  if (( $1 < 60 )); then
+    REPLY="${1}s"
+  else
+    printf -v REPLY '%dm %02ds' "$(($1 / 60))" "$(($1 % 60))"
+  fi
+}
+
+ui_megabytes() {
+  if (( $1 < 10000000 )); then
+    REPLY="$(($1 / 1000000)).$(($1 / 100000 % 10))"
+  else
+    REPLY="$(($1 / 1000000))"
+  fi
+}
+
+ui_clean_log() {
+  tail -n "+$((UI_OFFSET + 1))" "$UI_LOG" | tr '\r' '\n' | LC_ALL=C sed $'s/\033\\[[0-9;?]*[a-zA-Z]//g' | LC_ALL=C tr -d '\000-\010\013-\037' | grep -v '^[[:space:]]*$' | tail -n "$1"
+}
+
+ui_download_row() {
+  local path size total percent filled index bar="" amount rate elapsed detail
+  path="$(cat "$UI_DIR/download" 2>/dev/null)"
+  [[ -n "$path" && -f "$path" ]] || return 1
+  size="$(wc -c <"$path" | tr -d ' ')"
+  total="$(tr -d '\r' <"$UI_DIR/headers" 2>/dev/null | awk '/^HTTP\// {n=0} tolower($1)=="content-length:" {n=$2} END {printf "%d", n}')"
+  [[ "$size" =~ ^[0-9]+$ && "$total" =~ ^[0-9]+$ ]] || return 1
+  (( size > 0 )) || return 1
+  if [[ "$path" != "$download_path" ]] || (( size < download_size )); then
+    download_path="$path"
+    download_started=$SECONDS
+  fi
+  download_size=$size
+  elapsed=$((SECONDS - download_started))
+  (( elapsed > 0 )) || elapsed=1
+  rate=$((size / elapsed))
+  ui_megabytes "$rate"
+  detail="$REPLY MB/s"
+  ui_megabytes "$size"
+  amount="$REPLY MB"
+  if (( total < size || UI_WIDTH < 66 )); then
+    ui_row "$C_ACCENT$1" "$UI_LABEL" "$C_BOLD" "$amount" "$C_MUTED"
+  else
+    percent=$((size * 100 / total))
+    filled=$((size * 20 / total))
+    for ((index = 0; index < 20; index++)); do
+      if (( index == filled )); then bar+="$C_REST"; fi
+      if (( index < filled )); then bar+="$UI_FULL"; else bar+="$UI_EMPTY"; fi
+    done
+    amount="${REPLY} / "
+    ui_megabytes "$total"
+    amount+="$REPLY MB"
+    (( rate == 0 )) || detail+=", $(((total - size) / rate + 1))s left"
+    printf -v REPLY '  %s%s%s %s%-24s%s%s%s%s  %3d%%%*s%s%s%s' "$C_ACCENT" "$1" "$C_OFF" "$C_BOLD" "$UI_LABEL" "$C_OFF" "$C_ACCENT" "$bar" "$C_OFF" "$percent" "$((UI_WIDTH - 54 - ${#amount}))" '' "$C_MUTED" "$amount" "$C_OFF"
+  fi
+  frame_lines=("$REPLY" "$C_MUTED    $detail$C_OFF")
+}
+
+ui_paint() {
+  trap - ERR EXIT
+  set +eEu +o pipefail
+  local stopped=0 frame=0 drawn=0 paused=0 detail="" index count output spinner limit note
+  local download_path="" download_size=0 download_started=0
+  local -a frame_lines
+  trap 'stopped=1' TERM
+  trap '' INT
+  while (( ! stopped )) && kill -0 "$$" 2>/dev/null; do
+    if [[ -e "$UI_DIR/pause" ]]; then
+      if (( ! paused )); then
+        paused=1
+        note="$(cat "$UI_DIR/pause")"
+        (( ! drawn )) || printf '\r\033[J' >&8
+        drawn=0
+        ui_row "$C_WARN!" "$UI_LABEL" "$C_BOLD" "$note" "$C_WARN"
+        printf '%s\n\033[?25h' "$REPLY" >&8
+        printf 'paused\n' >&7
+      fi
+      sleep 0.1
+      continue
+    fi
+    paused=0
+    spinner="${UI_SPINNER[frame % ${#UI_SPINNER[@]}]}"
+    if ! ui_download_row "$spinner"; then
+      if (( frame % 4 == 0 )); then detail="$(ui_clean_log 1)"; fi
+      ui_elapsed "$((SECONDS - UI_STARTED))"
+      ui_row "$C_ACCENT$spinner" "$UI_LABEL" "$C_BOLD" "$REPLY" "$C_ACCENT"
+      frame_lines=("$REPLY")
+      if [[ -n "$detail" ]]; then
+        detail="${detail#"${detail%%[![:space:]]*}"}"
+        frame_lines+=("$C_MUTED    ${detail:0:$((UI_WIDTH - 4))}$C_OFF")
+      fi
+    fi
+    limit=$((UI_ROWS - 2))
+    for ((index = UI_INDEX; index < ${#UI_STEPS[@]} && ${#frame_lines[@]} < limit; index++)); do
+      frame_lines+=("$C_MUTED  $UI_PENDING ${UI_STEPS[index]}$C_OFF")
+    done
+    count=${#frame_lines[@]}
+    output=$'\033[?25l\r'
+    for ((index = 0; index < count; index++)); do
+      (( index == 0 )) || output+=$'\n'
+      output+="${frame_lines[index]}"$'\033[K'
+    done
+    output+=$'\033[J\r'
+    (( count < 2 )) || output+=$'\033['"$((count - 1))A"
+    printf '%s' "$output" >&8
+    drawn=1
+    frame=$((frame + 1))
+    sleep 0.1
+  done
+  (( ! drawn )) || printf '\r\033[J' >&8
+  printf '\033[?25h' >&8
+}
+
+ui_stop_painter() {
+  [[ -n "$UI_PAINTER" ]] || return 0
+  kill -TERM "$UI_PAINTER" 2>/dev/null || true
+  wait "$UI_PAINTER" 2>/dev/null || true
+  UI_PAINTER=""
+}
+
+ui_pause() {
+  (( UI_ON )) || return 0
+  printf '%s\n' "$1" >"$UI_DIR/pause.next"
+  mv "$UI_DIR/pause.next" "$UI_DIR/pause"
+  read -r -t 5 _ <&7 || true
+}
+
+ui_resume() {
+  (( UI_ON )) || return 0
+  rm -f "$UI_DIR/pause"
+}
+
+ui_warn() {
+  (( ! UI_ON )) || printf '%s\n' "$1" >>"$UI_DIR/warnings"
+}
+
+ui_step() {
+  local status note
+  UI_LABEL="$1"
+  shift
+  UI_INDEX=$((UI_INDEX + 1))
+  UI_NOTE="" UI_SKIPPED="" UI_STARTED=$SECONDS
+  UI_OFFSET="$(wc -l <"$UI_LOG" | tr -d ' ')"
+  rm -f "$UI_DIR/error" "$UI_DIR/warnings" "$UI_DIR/download" "$UI_DIR/pause"
+  ui_measure
+  ui_paint &
+  UI_PAINTER=$!
+  "$@" >>"$UI_LOG" 2>&1
+  status=$?
+  if (( status != 0 )); then
+    return "$status"
+  fi
+  ui_stop_painter
+  if [[ -n "$UI_SKIPPED" ]]; then
+    ui_row "$C_MUTED$UI_SKIP" "$UI_LABEL" "$C_MUTED" "$UI_SKIPPED" "$C_MUTED"
+  else
+    ui_elapsed "$((SECONDS - UI_STARTED))"
+    ui_row "$C_OK$UI_DONE" "$UI_LABEL" "" "${UI_NOTE:-$REPLY}" "$C_MUTED"
+  fi
+  printf '%s\n' "$REPLY" >&8
+  if [[ -f "$UI_DIR/warnings" ]]; then
+    while IFS= read -r note; do
+      printf '    %s%s%s\n' "$C_WARN" "$note" "$C_OFF" >&8
+    done <"$UI_DIR/warnings"
+  fi
+}
+
+ui_error_details() {
+  printf 'Operation  %s\nExit code  %s\nLocation   %s, line %s\nCommand    %s\nNext       %s\n' \
+    "${INSTALL_OPERATION:-Initialize installer}" "$1" "$4" "$2" "$3" "${INSTALL_HINT:-Check the error above.}"
+}
+
+ui_fail() {
+  local line
+  if (( BASH_SUBSHELL > UI_LEVEL )); then
+    [[ -e "$UI_DIR/error" ]] || ui_error_details "$@" >"$UI_DIR/error"
+    return 0
+  fi
+  INSTALL_ERROR_REPORTED=1
+  UI_ON=0
+  ui_stop_painter
+  [[ ! -e "$UI_DIR/pause" ]] || printf '\n' >&8
+  ui_elapsed "$((SECONDS - UI_STARTED))"
+  ui_row "$C_BAD$UI_FAILED" "${UI_LABEL:-Installer}" "$C_BOLD" "failed after $REPLY" "$C_BAD"
+  printf '%s\n\n' "$REPLY" >&8
+  if (( $1 == 130 )); then
+    printf '  Interrupted.\n' >&8
+  else
+    while IFS= read -r line; do
+      printf '  %s%s%s\n' "$C_BAD" "$line" "$C_OFF" >&8
+    done < <(ui_clean_log 15 || true)
+    printf '\n' >&8
+    [[ -e "$UI_DIR/error" ]] || ui_error_details "$@" >"$UI_DIR/error"
+    while IFS= read -r line; do
+      printf '  %s%s%s%s\n' "$C_MUTED" "${line:0:11}" "$C_OFF" "${line:11}" >&8
+    done <"$UI_DIR/error"
+  fi
+  printf '  %sLog        %s%s\n' "$C_MUTED" "$C_OFF" "$UI_LOG" >&8
+}
+
+ui_finish() {
+  local rc
+  rc="$(rc_file)"
+  ui_elapsed "$((SECONDS - UI_BEGAN))"
+  printf '\n%s%s%s %sSolomon is installed%s%s, %s%s\n  Reload your shell, then start it:\n\n    %ssource %s%s\n    %ssolomon%s\n\n' \
+    "$C_OK" "$UI_DONE" "$C_OFF" "$C_BOLD" "$C_OFF" "$C_MUTED" "$REPLY" "$C_OFF" "$C_ACCENT" "$(ui_tilde "$rc")" "$C_OFF" "$C_ACCENT" "$C_OFF" >&8
+  UI_ON=0
+  rm -rf "$UI_DIR"
+}
+
+installer_run() {
+  local label="$1"
+  INSTALL_STEP="$2"
+  INSTALL_OPERATION="$2"
+  INSTALL_HINT="$3"
+  shift 3
+  if (( UI_ON )); then
+    ui_step "$label" "$@"
+  else
+    installer_step "$INSTALL_STEP" "$INSTALL_HINT"
+    "$@"
+  fi
+}
+
+installer_fetch() {
+  local status=0
+  if (( ! UI_ON )); then
+    curl -fsSL "$1" -o "$2"
+    return
+  fi
+  : >"$UI_DIR/headers"
+  printf '%s\n' "$2" >"$UI_DIR/download"
+  curl -fsSL -D "$UI_DIR/headers" "$1" -o "$2" || status=$?
+  rm -f "$UI_DIR/download"
+  return "$status"
+}
+
+with_password_prompt() {
+  local tool="$1" status=0
+  shift
+  if (( ! UI_ON )); then
+    "$tool" "$@"
+    return
+  fi
+  if [[ "$tool" == sudo ]]; then
+    if ! sudo -n -v 2>/dev/null; then
+      ui_pause 'administrator password'
+      sudo -v 2>&8 || status=$?
+      if (( status != 0 )); then
+        ui_resume
+        return "$status"
+      fi
+      if ! sudo -n -v 2>/dev/null; then
+        sudo "$@" || status=$?
+        ui_resume
+        return "$status"
+      fi
+      ui_resume
+    fi
+    sudo "$@"
+    return
+  fi
+  ui_pause 'administrator password'
+  "$tool" "$@" || status=$?
+  ui_resume
+  return "$status"
+}
+
 installer_step() {
   INSTALL_STEP="$1"
   INSTALL_OPERATION="$1"
@@ -28,6 +393,10 @@ installer_step() {
 
 installer_error() {
   local status="$1" line="${2:-unknown}" command="${3:-explicit exit}" caller="${4:-main}"
+  if (( UI_ON )); then
+    ui_fail "$status" "$line" "$command" "$caller"
+    return 0
+  fi
   INSTALL_ERROR_REPORTED=1
   printf '\n[install] FAILED: %s\nOperation: %s\nExit code: %s\nLocation: %s, line %s\nCommand: %s\nNext: %s\nOriginal command output is shown above. Resolve this error and rerun the same install command.\n' \
     "${INSTALL_STEP:-Installer startup}" "${INSTALL_OPERATION:-Initialize installer}" "$status" "$caller" "$line" "$command" \
@@ -252,7 +621,7 @@ install_release_asset() (
     attempt=1
   max_attempts=15
   while true; do
-    if curl -fsSL "$url" -o "$tmp"; then
+    if installer_fetch "$url" "$tmp"; then
       break
     else
       download_status=$?
@@ -329,7 +698,7 @@ install_go() (
   if [[ ! -f "$archive" ]]; then
     echo "Downloading Go ${GO_REQUIRED} (${platform})..."
     INSTALL_OPERATION="Download Go from $url into $tmp"
-    curl -fsSL "$url" -o "$archive"
+    installer_fetch "$url" "$archive"
     INSTALL_OPERATION="Verify SHA-256 of $archive"
     if [[ "$(file_sha256 "$archive")" != "$expected" ]]; then
       echo "SHA-256 mismatch for $tarball" >&2
@@ -361,6 +730,7 @@ ensure_go() {
   if command -v go >/dev/null 2>&1 && ver="$(go_semver)" && [[ -n "$ver" ]]; then
     if version_ge "$ver" "$GO_REQUIRED"; then
       echo "Go ${ver} OK (>= ${GO_REQUIRED})"
+      UI_SKIPPED='already installed'
       ensure_go_bin_in_path
       return 0
     fi
@@ -373,6 +743,7 @@ ensure_go() {
     export PATH="$dir:$PATH"
     INSTALLED_LOCAL_GO=1
     echo "Go ${ver} OK ($dir/go)"
+    UI_SKIPPED='already installed'
     ensure_go_bin_in_path
     return 0
   fi
@@ -393,9 +764,9 @@ as_root() {
   if (( EUID == 0 )); then
     "$@"
   elif command -v sudo >/dev/null; then
-    sudo "$@"
+    with_password_prompt sudo "$@"
   elif command -v doas >/dev/null; then
-    doas "$@"
+    with_password_prompt doas "$@"
   else
     echo "[install] Administrator permissions are needed, and neither sudo nor doas is installed. As root, run: $*" >&2
     return 1
@@ -435,6 +806,7 @@ ensure_linux_desktop_libraries() {
   fi
 
   if [[ "$libraries_ready" == true ]] && command -v bwrap >/dev/null; then
+    UI_SKIPPED='already installed'
     return 0
   fi
 
@@ -568,7 +940,11 @@ ensure_homebrew() {
     fi
     # The Solomon installer is often piped into bash: give Homebrew the
     # controlling terminal for its prompts when available.
-    if ( : </dev/tty ) 2>/dev/null; then
+    if (( UI_ON )); then
+      ui_pause 'follow the Homebrew prompts'
+      /bin/bash "$installer" </dev/tty >&8 2>&1 || install_status=$?
+      ui_resume
+    elif ( : </dev/tty ) 2>/dev/null; then
       /bin/bash "$installer" </dev/tty || install_status=$?
     else
       NONINTERACTIVE=1 /bin/bash "$installer" || install_status=$?
@@ -618,6 +994,7 @@ ensure_make() {
     INSTALL_OPERATION='Validate GNU Make using make --version'
     make --version >/dev/null
     echo "make OK ($(command -v make))"
+    UI_SKIPPED='already installed'
     return 0
   fi
   echo "make not found; installing..."
@@ -783,6 +1160,7 @@ cloakbrowser_ready() {
 
 install_cloakbrowser() {
   if cloakbrowser_ready; then
+    UI_SKIPPED='already installed'
     return 0
   fi
   ensure_node
@@ -1000,6 +1378,7 @@ configure_runtime_defaults() {
   ensure_mcp_web_config "$solomon_home"
   echo "Solomon web backend: internal (Exa/Parallel + CloakBrowser fallback)"
   echo "Solomon server port: ${port}"
+  UI_NOTE="port ${port}"
 }
 
 rc_file() {
@@ -1107,7 +1486,9 @@ setup_shell() {
     configure_unix_rc "$rc"
   done < <(unix_rc_files)
   ensure_go_bin_in_path
-  echo "Reload your shell or run: source $(rc_file)"
+  rc="$(rc_file)"
+  UI_NOTE="$(ui_tilde "$rc")"
+  echo "Reload your shell or run: source $rc"
 }
 
 install_solomon() (
@@ -1155,9 +1536,12 @@ install_solomon() (
     "$solomon_bin" init
     INSTALL_OPERATION="Validate installed CLI using $solomon_bin version --binary"
     "$solomon_bin" version --binary
+    (( EUID == 0 )) || sudo -n -v 2>/dev/null || ui_pause 'may ask for your password'
     if ! "$solomon_bin" install-permission-helper; then
+      ui_warn 'Agent Permissions unchanged: it needs a newer release or administrator authorization.'
       echo "Agent Permissions unchanged. The signed helper may require a newer Solomon release or administrator authorization." >&2
     fi
+    ui_resume
   else
     echo "Expected executable $solomon_bin is missing or not executable after installation. Check filesystem permissions and the download/extraction errors above." >&2
     exit 1
@@ -1173,30 +1557,37 @@ setup_path_only() {
 }
 
 main() {
-  installer_enable_diagnostics
+  local os homebrew=false
+  local -a labels
+  os="$(uname -s)"
+  labels=('Go' 'GNU Make' 'CloakBrowser' 'Shell PATH' 'Runtime configuration')
   # Homebrew no longer installs on Intel Macs: there it is needed only when a
   # tool below is missing.
-  if [[ "$(uname -s)" == Darwin && "$(uname -m)" != x86_64 ]]; then
-    installer_step 'Homebrew setup' 'Resolve the Homebrew error above; check administrator access and Xcode Command Line Tools.'
-    ensure_homebrew || return $?
+  if [[ "$os" == Darwin && "$(uname -m)" != x86_64 ]]; then
+    homebrew=true
+    labels=('Homebrew' "${labels[@]}")
   fi
-  installer_step 'Go toolchain setup' 'Check the reported download URL, Go version, permissions and available disk space.'
-  ensure_go
-  installer_step 'GNU Make setup' 'Check the package-manager error, repository access, administrator permissions and PATH.'
-  ensure_make
-  installer_step 'CloakBrowser setup' 'Check Node/npm and the reported download, timeout, checksum or extraction error; check proxy and cache permissions.'
-  install_cloakbrowser
-  installer_step 'Shell PATH and profile setup' 'Check the reported profile path and directory permissions.'
-  setup_shell
-  installer_step 'Runtime configuration' 'Correct the reported port or JSON error; check configuration directory permissions.'
-  configure_runtime_defaults
-  if [[ "$(uname -s)" == Linux ]]; then
-    installer_step 'Linux system dependencies' 'Check administrator permissions and that Bubblewrap, GTK3 and WebKitGTK 4.1 are available in the enabled repositories.'
-    ensure_linux_desktop_libraries runtime
+  [[ "$os" != Linux ]] || labels+=('System libraries')
+  labels+=('Solomon')
+  installer_enable_diagnostics
+  ui_start 'Solomon installer' "$INSTALL_VERSION" "${labels[@]}"
+  if [[ "$homebrew" == true ]]; then
+    installer_run 'Homebrew' 'Homebrew setup' 'Resolve the Homebrew error above; check administrator access and Xcode Command Line Tools.' ensure_homebrew || return $?
   fi
-  installer_step 'Solomon CLI and desktop setup' 'Check the reported release URL, checksum, active daemon or desktop setup error. Use solomon upgrade if Solomon is running.'
-  install_solomon
-  echo "Done."
+  installer_run 'Go' 'Go toolchain setup' 'Check the reported download URL, Go version, permissions and available disk space.' ensure_go
+  installer_run 'GNU Make' 'GNU Make setup' 'Check the package-manager error, repository access, administrator permissions and PATH.' ensure_make
+  installer_run 'CloakBrowser' 'CloakBrowser setup' 'Check Node/npm and the reported download, timeout, checksum or extraction error; check proxy and cache permissions.' install_cloakbrowser
+  installer_run 'Shell PATH' 'Shell PATH and profile setup' 'Check the reported profile path and directory permissions.' setup_shell
+  installer_run 'Runtime configuration' 'Runtime configuration' 'Correct the reported port or JSON error; check configuration directory permissions.' configure_runtime_defaults
+  if [[ "$os" == Linux ]]; then
+    installer_run 'System libraries' 'Linux system dependencies' 'Check administrator permissions and that Bubblewrap, GTK3 and WebKitGTK 4.1 are available in the enabled repositories.' ensure_linux_desktop_libraries runtime
+  fi
+  installer_run 'Solomon' 'Solomon CLI and desktop setup' 'Check the reported release URL, checksum, active daemon or desktop setup error. Use solomon upgrade if Solomon is running.' install_solomon
+  if (( UI_ON )); then
+    ui_finish
+  else
+    echo "Done."
+  fi
 }
 
 if [[ "${1:-}" == "--setup-path-only" ]]; then

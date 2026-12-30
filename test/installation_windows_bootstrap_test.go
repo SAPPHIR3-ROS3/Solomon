@@ -213,7 +213,7 @@ $ErrorActionPreference = 'Stop'
 $tokens = $null; $errors = $null
 $ast = [System.Management.Automation.Language.Parser]::ParseFile($Installer, [ref]$tokens, [ref]$errors)
 if ($errors.Count) { throw ($errors | Out-String) }
-foreach ($name in @('Set-CloakBrowserDownloadTimeout', 'Install-CloakBrowser')) {
+foreach ($name in @('Invoke-InstallerCommand', 'Set-CloakBrowserDownloadTimeout', 'Install-CloakBrowser')) {
  $definition = $ast.Find({param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name}, $true)
  Invoke-Expression $definition.Extent.Text
 }

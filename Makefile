@@ -1,4 +1,4 @@
-.PHONY: tui-dev solomon build install hot-install unsigned-hot-install install-prepare install-deploy test windows-smoke check-docs loc-chart server-stop desktop-dev desktop-build desktop-install gui-build gui-deps cursor-stop cursor-build cursor-bundle cursor-proxy-deps cursor-proxy-build cursor-proxy-test cursor-proxy-test-clean cloak-install clean-cursor-proxy clean-cursor-bundle clean-temp-exe
+.PHONY: tui-dev solomon build install hot-install unsigned-hot-install install-prepare install-deploy install-announce test windows-smoke check-docs loc-chart server-stop desktop-dev desktop-build desktop-install gui-build gui-deps cursor-stop cursor-build cursor-bundle cursor-proxy-deps cursor-proxy-build cursor-proxy-test cursor-proxy-test-clean cloak-install clean-cursor-proxy clean-cursor-bundle clean-temp-exe
 
 GOOS := $(shell go env GOOS)
 ifeq ($(GOOS),windows)
@@ -122,7 +122,7 @@ tui-dev:
 
 cursor-stop:
 	@$(FIX_TTY)
-	$(CURSOR_BUNDLER) stop
+	$(QUIET)$(CURSOR_BUNDLER) stop $(QUIET_FLAG)
 	@$(FIX_TTY)
 
 server-stop:
@@ -172,7 +172,7 @@ endif
 
 # Build the Cursor proxy sidecar (TypeScript -> dist/index.js).
 cursor-proxy-deps: cursor-stop
-	go run ./scripts/npm_deps $(CURSOR_PROXY_DIR)
+	$(QUIET)go run ./scripts/npm_deps $(CURSOR_PROXY_DIR) $(QUIET_FLAG)
 
 cursor-proxy-build: cursor-proxy-deps
 	npm --prefix $(CURSOR_PROXY_DIR) run build
@@ -196,10 +196,10 @@ else
 endif
 
 cursor-build: cursor-stop
-	$(CURSOR_BUNDLER) build
+	$(QUIET)$(CURSOR_BUNDLER) build $(QUIET_FLAG)
 
 cursor-bundle: cursor-build
-	$(CURSOR_BUNDLER) bundle
+	$(QUIET)$(CURSOR_BUNDLER) bundle $(QUIET_FLAG)
 
 ifeq ($(GOOS),windows)
 CLOAK_BROWSER_READY := 0
@@ -253,22 +253,22 @@ install-prepare:
 	@$(FIX_TTY)
 	@$(PRINT_BLANK)
 	@$(call PRINT_LINE,=== Prepare Solomon installation ($(VERSION)) ===)
-	$(call INSTALL_STEP,Prepare Claude Sub dependencies,go run ./scripts/claude_deps)
-	$(call INSTALL_STEP,1/10 Build Cursor proxy,$(CURSOR_BUNDLER) build --force)
-	$(call INSTALL_STEP,2/10 Prepare embedded Cursor bundle,$(CURSOR_BUNDLER) bundle)
-	$(call INSTALL_STEP,3/10 Build production GUI and native desktop,"$(MAKE)" gui-build desktop-build)
-	$(call INSTALL_STEP,Build Solomon CLI,go build $(LOCAL_BUILD_FLAGS) -o "$(OUT)" ./cmd/solomon)
-	$(call INSTALL_STEP,Build Solomon standalone,$(STANDALONE_BUILD))
+	$(call INSTALL_STEP,Claude Sub dependencies,go run ./scripts/claude_deps)
+	$(call INSTALL_STEP,Cursor proxy and bundle,$(CURSOR_BUNDLER) build --force)
+	$(call INSTALL_STEP,Cursor proxy and bundle,$(CURSOR_BUNDLER) bundle)
+	$(call INSTALL_STEP,GUI and desktop,"$(MAKE)" gui-build desktop-build)
+	$(call INSTALL_STEP,CLI,go build $(LOCAL_BUILD_FLAGS) -o "$(OUT)" ./cmd/solomon)
+	$(call INSTALL_STEP,Standalone,$(STANDALONE_BUILD))
 ifneq ($(CLOAK_BROWSER_READY),1)
-	$(call INSTALL_STEP,4/10 Provision CloakBrowser,"$(MAKE)" cloak-install)
+	$(call INSTALL_STEP,CloakBrowser,"$(MAKE)" cloak-install)
 else
-	$(call INSTALL_STEP_SKIPPED,4/10 Provision CloakBrowser)
+	$(call INSTALL_STEP_SKIPPED,CloakBrowser)
 	@bash -c 'source scripts/install.sh; configure_runtime_defaults' >/dev/null
 endif
 
 # Called only by the coordinator, with both installed executables backed up.
 install-deploy:
-	$(call INSTALL_STEP,8/10 Install prompt templates,"$(INSTALL_BIN)" templates install)
+	$(call INSTALL_STEP,Prompt templates,"$(INSTALL_BIN)" templates install)
 	$(CURSOR_BUNDLER) deploy-install "$(CURSOR_STAGE)" --progress
 	@$(FIX_TTY)
 	@$(PRINT_BLANK)
@@ -277,14 +277,15 @@ install-deploy:
 # All source installations use the same runtime handoff on every platform.
 # The build runs here; the handoff runs detached and streams back, so this also
 # works from a Solomon terminal. It waits for running chats unless NOW=1.
-install hot-install desktop-install: cursor-bundle
+install hot-install desktop-install: QUIET := @
+install hot-install desktop-install: QUIET_FLAG := --quiet
+install hot-install desktop-install: install-announce cursor-bundle
 	@$(FIX_TTY)
-	@$(PRINT_BLANK)
-	@$(call PRINT_LINE,=== Solomon hot-install ($(VERSION)) ===)
-	go run ./scripts/hot_install "$(INSTALL_BIN)" "$(MAKE)" "$(BIN_DIR)" $(if $(NOW),--now)
+	@go run ./scripts/hot_install "$(INSTALL_BIN)" "$(MAKE)" "$(BIN_DIR)" $(if $(NOW),--now)
 	@$(FIX_TTY)
-	@$(PRINT_BLANK)
-	@$(call PRINT_LINE,=== hot-install done ===)
+
+install-announce:
+	@$(call PRINT_LINE,Preparing the Solomon build...)
 
 # hot-install with the Agent Permissions helper built from this checkout
 # instead of the signed release helper, for working on cmd/solomonh.

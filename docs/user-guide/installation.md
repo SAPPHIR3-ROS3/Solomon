@@ -74,12 +74,18 @@ its integrity checks and extraction remain in place. If installation still
 fails, check the connection and rerun the same install command. Already prepared
 dependencies are reused.
 
-Installers print the current installation stage. On failure, they report the
+In a terminal, installers show a checklist with the duration of each step and a
+progress bar for the Go and Solomon downloads. When a step fails, the last lines
+of its output appear below it; on Linux and macOS the complete output stays in
+the log file named there. Without a terminal or with `CI` set, installers print
+each stage and all output instead.
+
+On failure, installers report the
 stage, operation, command/location, original error or exit code, and suggested
-next checks. External tools keep their original output visible: for example,
+next checks. The original errors of external tools stay visible: for example,
 a download timeout, an HTTP error, a checksum mismatch and a permission error
-are reported separately. Keep the output immediately before the final
-`[install] FAILED` message when reporting an installation problem.
+are reported separately. Include the failed step and its output when reporting an
+installation problem.
 
 Reload the terminal, then run `solomon version`.
 
