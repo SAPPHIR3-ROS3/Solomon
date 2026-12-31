@@ -12,6 +12,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagepreview"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp/argtypes"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mediaartifact"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/weblimit"
@@ -39,31 +40,25 @@ func (m *Manager) OpenAITools() []openai.ChatCompletionToolUnionParam {
 }
 
 func (m *Manager) ToolDump() string {
-	if m == nil {
-		return ""
+	entries := m.Catalog()
+	bindings := BindCatalog(entries)
+	blocks := make([]string, len(entries))
+	for i, entry := range entries {
+		field, arguments := ArgumentsText(entry, bindings[i])
+		blocks[i] = fmt.Sprintf("name: %s\ndescription: %s\nsdk_call: %s\n%s: %s\n", entry.Name, entry.Description, bindings[i].Call(), field, arguments)
 	}
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	if len(m.tools) == 0 {
-		return ""
+	return strings.Join(blocks, "\n---\n")
+}
+
+func ArgumentsText(entry CatalogEntry, binding *argtypes.Binding) (string, string) {
+	if binding.Args != nil {
+		return "args_type", binding.Declaration()
 	}
-	var b strings.Builder
-	publicIndex := 0
-	for _, tool := range m.tools {
-		if m.serverInternalLocked(tool.ServerName) {
-			continue
-		}
-		if publicIndex > 0 {
-			b.WriteString("\n---\n")
-		}
-		publicIndex++
-		schema, err := json.Marshal(mcpArgumentsSchema(tool.Schema))
-		if err != nil {
-			schema = []byte(`{"type":"object","properties":{}}`)
-		}
-		b.WriteString(fmt.Sprintf("name: %s\ndescription: %s\nsdk_call: sdk.mcp.<tool>(intent, args)\nparameters: %s\n", tool.OpenAIName, tool.Description, string(schema)))
+	schema, err := json.Marshal(entry.Schema)
+	if err != nil || len(entry.Schema) == 0 {
+		schema = []byte(`{"type":"object","properties":{}}`)
 	}
-	return b.String()
+	return "parameters", string(schema)
 }
 
 func (m *Manager) HasTool(name string) bool {

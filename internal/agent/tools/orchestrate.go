@@ -55,6 +55,7 @@ func execOrchestrate(ctx context.Context, env *Env, raw json.RawMessage) (any, e
 				ExposedName: tool.Name,
 				ServerName:  tool.Server,
 				ToolName:    tool.Tool,
+				Schema:      tool.Schema,
 			})
 		}
 	}

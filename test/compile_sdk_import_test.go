@@ -48,13 +48,14 @@ func main() {
 	_, _ = sdk.mcp.search("search GitHub", map[string]any{"query": "MCP"})
 	_, _ = sdk.mcp.github_search("search GitHub", map[string]any{"query": "MCP"})
 }`
-	got, err := compile.RewriteMCPCalls(src, []compile.MCPToolBinding{
+	rewritten, err := compile.RewriteMCPCalls(src, []compile.MCPToolBinding{
 		{ExposedName: "MCP.github.search", ServerName: "github", ToolName: "search"},
 		{ExposedName: "MCP.slack.search", ServerName: "slack", ToolName: "search"},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	got := rewritten.Source
 	if !strings.Contains(got, `sdk.MCPCall("MCP.github.search", "search GitHub"`) {
 		t.Fatalf("unexpected rewritten source:\n%s", got)
 	}

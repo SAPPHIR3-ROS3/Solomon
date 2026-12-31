@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp/argtypes"
 	"strings"
 
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -15,6 +16,14 @@ type CatalogEntry struct {
 	Tool        string         `json:"tool"`
 	Description string         `json:"description"`
 	Schema      map[string]any `json:"schema,omitempty"`
+}
+
+func BindCatalog(entries []CatalogEntry) []*argtypes.Binding {
+	tools := make([]argtypes.Tool, len(entries))
+	for i, entry := range entries {
+		tools[i] = argtypes.Tool{ExposedName: entry.Name, ServerName: entry.Server, ToolName: entry.Tool, Schema: entry.Schema}
+	}
+	return argtypes.Bind(tools)
 }
 
 // InternalAdapterInfo is the non-sensitive part of an internal MCP server

@@ -1,140 +1,214 @@
 package compile
 
 import (
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/parser"
+	"go/scanner"
 	"go/token"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp/argtypes"
 )
 
-// MCPToolBinding describes the names made available to an orchestrate script.
-// The source-level form is sdk.mcp.<tool>(intent, args); it is rewritten to a
-// normal sandbox RPC call before the script is compiled.
-type MCPToolBinding struct {
-	ExposedName string
-	ServerName  string
-	ToolName    string
+type MCPToolBinding = argtypes.Tool
+
+type MCPRewrite struct {
+	Source       string
+	Declarations string
+	Signatures   string
 }
 
-// MCPFunctionName is the unqualified source identifier for an MCP tool. It is
-// usable when the tool name is unique across connected servers.
-func MCPFunctionName(toolName string) string {
-	return sanitizeMCPIdentifier(toolName, "tool")
+type sourceEdit struct {
+	start int
+	end   int
+	text  string
 }
 
-// MCPQualifiedFunctionName is the collision-free source identifier for an MCP
-// tool, combining its server and tool names.
-func MCPQualifiedFunctionName(serverName, toolName string) string {
-	return sanitizeMCPIdentifier(serverName+"_"+toolName, "tool")
+type mcpRewriter struct {
+	fset     *token.FileSet
+	symbols  map[string]argtypes.Symbol
+	typed    []sourceEdit
+	untyped  []sourceEdit
+	aliases  map[*argtypes.Binding][]string
+	bindings []*argtypes.Binding
+	missing  []string
 }
 
-// RewriteMCPCalls lowers the intentionally small Code Mode MCP syntax into
-// the existing sandbox RPC surface. This keeps MCP on the same orchestrate
-// path as every other deferred tool while allowing the model to write the
-// established sdk.mcp.<tool>(intent, args) form.
-func RewriteMCPCalls(src string, bindings []MCPToolBinding) (string, error) {
-	if len(bindings) == 0 || !strings.Contains(src, "sdk.mcp.") {
-		return src, nil
+func RewriteMCPCalls(src string, tools []MCPToolBinding) (MCPRewrite, error) {
+	unchanged := MCPRewrite{Source: src}
+	if len(tools) == 0 || !strings.Contains(src, argtypes.SourcePrefix) {
+		return unchanged, nil
 	}
-
-	byName := make(map[string]string, len(bindings)*3)
-	ambiguous := make(map[string]bool)
-	for _, binding := range bindings {
-		exposed := strings.TrimSpace(binding.ExposedName)
-		if exposed == "" {
-			exposed = "MCP." + strings.TrimSpace(binding.ServerName) + "." + strings.TrimSpace(binding.ToolName)
-		}
-		qualified := MCPQualifiedFunctionName(binding.ServerName, binding.ToolName)
-		byName[qualified] = exposed
-		byName[sanitizeMCPIdentifier(exposed, "tool")] = exposed
-		short := MCPFunctionName(binding.ToolName)
-		if previous, ok := byName[short]; ok && previous != exposed {
-			delete(byName, short)
-			ambiguous[short] = true
-		} else if !ambiguous[short] {
-			byName[short] = exposed
-		}
-	}
-
-	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, "main.go", src, parser.ParseComments)
+	r := &mcpRewriter{fset: token.NewFileSet(), symbols: argtypes.Symbols(argtypes.Bind(tools)), aliases: map[*argtypes.Binding][]string{}}
+	r.collect(src)
+	file, err := parser.ParseFile(r.fset, "main.go", applyEdits(src, r.typed), 0)
 	if err != nil {
-		return src, err
+		return unchanged, errors.New(orchestrateParseError(err, src))
 	}
-	type replacement struct {
-		start int
-		end   int
-		text  string
+	result := MCPRewrite{Source: applyEdits(src, slices.Concat(r.typed, r.untyped))}
+	if len(r.bindings) == 0 {
+		return result, nil
 	}
-	var replacements []replacement
-	ast.Inspect(f, func(node ast.Node) bool {
-		call, ok := node.(*ast.CallExpr)
-		if !ok {
-			return true
-		}
-		outer, ok := call.Fun.(*ast.SelectorExpr)
-		if !ok || outer.Sel == nil {
-			return true
-		}
-		middle, ok := outer.X.(*ast.SelectorExpr)
-		if !ok || middle.Sel == nil {
-			return true
-		}
-		pkg, ok := middle.X.(*ast.Ident)
-		if !ok || pkg.Name != "sdk" || middle.Sel.Name != "mcp" {
-			return true
-		}
-		exposed, ok := byName[outer.Sel.Name]
-		if !ok {
-			return true
-		}
-		start := fset.Position(call.Fun.Pos()).Offset
-		end := fset.Position(call.Lparen).Offset + 1
-		if start < 0 || end < start || end > len(src) {
-			return true
-		}
-		replacements = append(replacements, replacement{
-			start: start,
-			end:   end,
-			text:  fmt.Sprintf("sdk.MCPCall(%s, ", strconv.Quote(exposed)),
-		})
-		return true
-	})
-	if len(replacements) == 0 {
-		return src, nil
+	var declarations strings.Builder
+	fmt.Fprintf(&declarations, "package main\n\nimport (\n\tmcpjson \"encoding/json\"\n\tmcpsdk %q\n)\n", SDKImportCanonical)
+	var signatures []string
+	for _, b := range r.bindings {
+		declarations.WriteString("\n" + b.Source(r.aliases[b], "mcpjson", "mcpsdk"))
+		signatures = append(signatures, b.Call()+"\n"+b.Declaration())
 	}
-	sort.Slice(replacements, func(i, j int) bool {
-		return replacements[i].start > replacements[j].start
-	})
-	for _, r := range replacements {
-		src = src[:r.start] + r.text + src[r.end:]
+	result.Source += "\nvar _ = sdk.MCPCall\n"
+	result.Declarations = declarations.String()
+	result.Signatures = strings.Join(signatures, "\n")
+	ast.Inspect(file, r.visit)
+	if len(r.missing) > 0 {
+		return result, errors.New(result.explain(strings.Join(r.missing, "\n")))
 	}
-	return src, nil
+	return result, nil
 }
 
-func sanitizeMCPIdentifier(value, fallback string) string {
-	value = strings.TrimSpace(value)
-	var b strings.Builder
-	for _, r := range value {
-		switch {
-		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '_':
-			b.WriteRune(r)
-		default:
-			b.WriteByte('_')
+func (r MCPRewrite) explain(message string) string {
+	if r.Signatures == "" {
+		return message
+	}
+	message = strings.ReplaceAll(message, argtypes.CompiledPrefix, argtypes.SourcePrefix)
+	return message + "\nMCP signatures used by this script:\n" + r.Signatures
+}
+
+func applyEdits(src string, edits []sourceEdit) string {
+	edits = slices.SortedFunc(slices.Values(edits), func(x, y sourceEdit) int { return y.start - x.start })
+	for _, edit := range edits {
+		src = src[:edit.start] + edit.text + src[edit.end:]
+	}
+	return src
+}
+
+func (r *mcpRewriter) collect(src string) {
+	type lexeme struct {
+		offset int
+		kind   token.Token
+		text   string
+	}
+	file := token.NewFileSet().AddFile("main.go", -1, len(src))
+	var scan scanner.Scanner
+	scan.Init(file, []byte(src), nil, 0)
+	var tokens []lexeme
+	for {
+		pos, kind, text := scan.Scan()
+		tokens = append(tokens, lexeme{file.Offset(pos), kind, text})
+		if kind == token.EOF {
+			break
 		}
 	}
-	name := strings.Trim(b.String(), "_")
-	if name == "" {
-		return fallback
+	for i := 0; i+5 < len(tokens); i++ {
+		t := tokens[i:]
+		if t[0].text != "sdk" || t[1].kind != token.PERIOD || t[2].text != "mcp" || t[3].kind != token.PERIOD || t[4].kind != token.IDENT || i > 0 && tokens[i-1].kind == token.PERIOD {
+			continue
+		}
+		symbol, ok := r.symbols[t[4].text]
+		if !ok {
+			continue
+		}
+		b := symbol.Binding
+		if b.Args == nil {
+			if t[5].kind == token.LPAREN {
+				r.untyped = append(r.untyped, sourceEdit{t[0].offset, t[5].offset + 1, fmt.Sprintf("sdk.MCPCall(%s, ", strconv.Quote(b.ExposedName))})
+			}
+			continue
+		}
+		if _, seen := r.aliases[b]; !seen {
+			r.bindings = append(r.bindings, b)
+		}
+		if !slices.Contains(r.aliases[b], symbol.Alias) {
+			r.aliases[b] = append(r.aliases[b], symbol.Alias)
+		}
+		r.typed = append(r.typed, sourceEdit{t[0].offset, t[4].offset + len(t[4].text), argtypes.CompiledPrefix + t[4].text})
 	}
-	if name[0] >= '0' && name[0] <= '9' {
-		name = "_" + name
+}
+
+func (r *mcpRewriter) visit(node ast.Node) bool {
+	switch n := node.(type) {
+	case *ast.CallExpr:
+		if symbol, ok := r.symbol(n.Fun); ok && symbol.Struct == nil && len(n.Args) == 2 {
+			if literal, ok := compositeLiteral(n.Args[1]); ok && len(literal.Elts) == 0 {
+				r.checkFields(literal, literal.Type)
+			}
+		}
+	case *ast.CompositeLit:
+		if n.Type != nil && len(n.Elts) > 0 {
+			r.checkLiteral(n, n.Type)
+		}
 	}
-	if token.IsKeyword(name) {
-		return "_" + name
+	return true
+}
+
+func (r *mcpRewriter) symbol(expr ast.Expr) (argtypes.Symbol, bool) {
+	ident, ok := expr.(*ast.Ident)
+	if !ok {
+		return argtypes.Symbol{}, false
 	}
-	return name
+	name, ok := strings.CutPrefix(ident.Name, argtypes.CompiledPrefix)
+	if !ok {
+		return argtypes.Symbol{}, false
+	}
+	symbol, ok := r.symbols[name]
+	return symbol, ok
+}
+
+func (r *mcpRewriter) checkLiteral(literal *ast.CompositeLit, kind ast.Expr) {
+	var element ast.Expr
+	switch t := kind.(type) {
+	case *ast.ArrayType:
+		element = t.Elt
+	case *ast.MapType:
+		element = t.Value
+	default:
+		r.checkFields(literal, kind)
+		return
+	}
+	if pointer, ok := element.(*ast.StarExpr); ok {
+		element = pointer.X
+	}
+	for _, item := range literal.Elts {
+		if pair, ok := item.(*ast.KeyValueExpr); ok {
+			item = pair.Value
+		}
+		if nested, ok := item.(*ast.CompositeLit); ok && nested.Type == nil {
+			r.checkLiteral(nested, element)
+		}
+	}
+}
+
+func (r *mcpRewriter) checkFields(literal *ast.CompositeLit, kind ast.Expr) {
+	symbol, ok := r.symbol(kind)
+	if !ok || symbol.Struct == nil {
+		return
+	}
+	present := map[string]bool{}
+	for _, element := range literal.Elts {
+		pair, ok := element.(*ast.KeyValueExpr)
+		if !ok {
+			return
+		}
+		if key, ok := pair.Key.(*ast.Ident); ok {
+			present[key.Name] = true
+		}
+	}
+	position := r.fset.Position(literal.Pos())
+	for _, field := range symbol.Struct.Fields {
+		if field.Required && !present[field.Name] {
+			r.missing = append(r.missing, fmt.Sprintf("%s: %s: missing required field %s (%q); set it in this literal", position, kind.(*ast.Ident).Name, field.Name, field.JSONName))
+		}
+	}
+}
+
+func compositeLiteral(expr ast.Expr) (*ast.CompositeLit, bool) {
+	if address, ok := expr.(*ast.UnaryExpr); ok && address.Op == token.AND {
+		expr = address.X
+	}
+	literal, ok := expr.(*ast.CompositeLit)
+	return literal, ok && literal.Type != nil
 }

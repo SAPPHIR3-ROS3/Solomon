@@ -38,9 +38,9 @@ func TestSearchToolsListsDeferredMCPTools(t *testing.T) {
 	}
 	found := false
 	for _, e := range list {
-		if e["name"] == "MCP.github.create_issue" && e["origin_mode"] == "deferred" && e["sdk_call"] == "sdk.mcp.create_issue(intent, args)" {
-			if strings.Contains(e["parameters"], `"intent"`) || !strings.Contains(e["parameters"], `"title"`) {
-				t.Fatalf("unexpected MCP argument schema: %s", e["parameters"])
+		if e["name"] == "MCP.github.create_issue" && e["origin_mode"] == "deferred" && e["sdk_call"] == "sdk.mcp.create_issue(intent string, args sdk.mcp.create_issue_args) (json.RawMessage, error)" {
+			if e["parameters"] != "" || strings.Contains(e["args_type"], "Intent") || !strings.Contains(e["args_type"], "Title *string") {
+				t.Fatalf("unexpected MCP arguments: %#v", e)
 			}
 			found = true
 			break

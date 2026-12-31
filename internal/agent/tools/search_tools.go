@@ -91,6 +91,7 @@ func sdkQuickReference() map[string]any {
 			"Every SDK call that reaches a host tool has a final non-empty intent string; without it, the call is rejected and not executed.",
 			"Check every returned error before using the result.",
 			"Mutating helpers return only error; their *Result variants return (typedResult, error).",
+			mcpArgumentsGuide,
 			"In quoted Go strings, regular-expression backslashes must be escaped; raw strings cannot contain a backtick.",
 		},
 		"pitfalls": []string{
@@ -116,7 +117,8 @@ func sdkQuickReference() map[string]any {
 			`fmt.Println(out)`,
 			`res, err := sdk.ShellResult("go test ./...", "run tests")`,
 			`fmt.Println(res.Output)`,
-			`result, err := sdk.mcp.search("search remote data", map[string]any{"query": "MCP"})`,
+			`result, err := sdk.mcp.search("search remote data", sdk.mcp.search_args{Query: "MCP", Limit: new(5)})`,
+			`result, err := sdk.mcp.lookup("tool listed with parameters", map[string]any{"query": "MCP"})`,
 			`fmt.Println(len(content))`,
 		},
 		"script_template": `package main
@@ -137,6 +139,8 @@ func main() {
 	}
 }
 
+const mcpArgumentsGuide = "An MCP tool listed with args_type takes that struct as args: set every required field in the literal; optional scalars and structs are pointers, such as new(5), new(\"text\") or &sdk.mcp.<type>{...}. An MCP tool listed with parameters takes a map[string]any that follows that schema."
+
 func signatureSearchTools(query, intent string) {}
 
 type searchToolsArgs struct {
@@ -144,12 +148,12 @@ type searchToolsArgs struct {
 }
 
 func searchToolsOpenAI() openai.ChatCompletionToolUnionParam {
-	return nativeToolUnion("searchTools", "Search deferred tools for orchestrate scripts and connected MCP schemas (MCP.<server>.<tool>). Returns descriptions, SDK signatures for deferred tools, and remote parameter schemas for MCP tools; invoke MCP tools from orchestrate with sdk.mcp.<tool>(intent, args), where intent is separate from the remote argument dictionary.", map[string]any{
+	return nativeToolUnion("searchTools", "Search deferred tools for orchestrate scripts and connected MCP schemas (MCP.<server>.<tool>). Returns descriptions, SDK signatures for deferred tools, and the arguments of MCP tools; invoke MCP tools from orchestrate with sdk.mcp.<tool>(intent, args), where intent is separate from the remote arguments. "+mcpArgumentsGuide, map[string]any{
 		"query": map[string]any{"type": "string", "description": "Search query (matches name, description, and SDK signature text)"},
 	}, []string{"query"})
 }
 
-var searchToolsDump = toolDump{"searchTools", "Discover deferred tools, SDK signatures for orchestrate scripts, and connected MCP schemas (MCP.<server>.<tool>). Invoke MCP tools from orchestrate with sdk.mcp.<tool>(intent, args); intent is separate from the remote argument dictionary.", signatureSearchTools}
+var searchToolsDump = toolDump{"searchTools", "Discover deferred tools, SDK signatures for orchestrate scripts, and connected MCP schemas (MCP.<server>.<tool>). Invoke MCP tools from orchestrate with sdk.mcp.<tool>(intent, args); intent is separate from the remote arguments. " + mcpArgumentsGuide, signatureSearchTools}
 
 func execSearchTools(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
 	var a searchToolsArgs

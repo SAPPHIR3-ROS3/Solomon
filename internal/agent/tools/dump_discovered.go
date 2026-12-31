@@ -26,7 +26,7 @@ func BuildDiscoveredToolDump(registry chatstore.CapabilityRegistry) string {
 		}
 		description, _, _ := strings.Cut(card["description"], permissionsPrefix)
 		block := fmt.Sprintf("name: %s\ndescription: %s\nsdk_call: %s", name, description, card["sdk_call"])
-		for _, field := range []string{"parameters", "supported_tools"} {
+		for _, field := range []string{"args_type", "parameters", "supported_tools"} {
 			if card[field] != "" {
 				block += "\n" + field + ": " + card[field]
 			}

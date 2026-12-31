@@ -1,12 +1,9 @@
 package tools
 
 import (
-	"encoding/json"
-	"fmt"
 	"strings"
 
 	solomonmcp "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/compile"
 )
 
 func mcpToolAllowed(env *Env, name string) bool {
@@ -25,7 +22,9 @@ func appendMCPSearchHits(env *Env, q string, result map[string]any) {
 	for _, e := range list {
 		seen[e["name"]] = struct{}{}
 	}
-	for _, t := range env.MCP.Catalog() {
+	catalog := env.MCP.Catalog()
+	bindings := solomonmcp.BindCatalog(catalog)
+	for i, t := range catalog {
 		if !mcpCatalogEntryMatches(q, t) {
 			continue
 		}
@@ -36,34 +35,17 @@ func appendMCPSearchHits(env *Env, q string, result map[string]any) {
 			"name":        t.Name,
 			"description": t.Description,
 			"origin_mode": "deferred",
-			"sdk_call":    fmt.Sprintf("sdk.mcp.%s(intent, args)", mcpSDKFunctionName(env.MCP, t)),
+			"sdk_call":    bindings[i].Call(),
 		}
 		if len(t.Schema) > 0 {
-			if b, err := json.Marshal(t.Schema); err == nil {
-				entry["parameters"] = string(b)
-			}
+			field, arguments := solomonmcp.ArgumentsText(t, bindings[i])
+			entry[field] = arguments
 		}
 		list = append(list, entry)
 		seen[t.Name] = struct{}{}
 	}
 	result["tools"] = list
 	result["count"] = len(list)
-}
-
-func mcpSDKFunctionName(mgr *solomonmcp.Manager, target solomonmcp.CatalogEntry) string {
-	short := compile.MCPFunctionName(target.Tool)
-	count := 0
-	if mgr != nil {
-		for _, tool := range mgr.Catalog() {
-			if compile.MCPFunctionName(tool.Tool) == short {
-				count++
-			}
-		}
-	}
-	if count > 1 {
-		return compile.MCPQualifiedFunctionName(target.Server, target.Tool)
-	}
-	return short
 }
 
 func mcpCatalogEntryMatches(q string, t solomonmcp.CatalogEntry) bool {

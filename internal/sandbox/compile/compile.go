@@ -52,11 +52,11 @@ func BuildWASM(opts Options) ([]byte, error) {
 	}
 	defer os.RemoveAll(slotDir)
 
-	src, parseErr := RewriteSDKImports(opts.Source)
-	if parseErr != nil {
-		return nil, fmt.Errorf("compile: %s", orchestrateParseError(parseErr, opts.Source))
+	mcpCalls, err := RewriteMCPCalls(opts.Source, opts.MCPTools)
+	if err != nil {
+		return nil, fmt.Errorf("compile: %w", err)
 	}
-	src, parseErr = RewriteMCPCalls(src, opts.MCPTools)
+	src, parseErr := RewriteSDKImports(mcpCalls.Source)
 	if parseErr != nil {
 		return nil, fmt.Errorf("compile: %s", orchestrateParseError(parseErr, opts.Source))
 	}
@@ -65,6 +65,11 @@ func BuildWASM(opts Options) ([]byte, error) {
 	}
 	if err := os.WriteFile(filepath.Join(slotDir, "main.go"), []byte(src), 0o600); err != nil {
 		return nil, err
+	}
+	if mcpCalls.Declarations != "" {
+		if err := os.WriteFile(filepath.Join(slotDir, "mcp.go"), []byte(mcpCalls.Declarations), 0o600); err != nil {
+			return nil, err
+		}
 	}
 	outPath := filepath.Join(slotDir, "script.wasm")
 	// A child module path permits internal SDK imports without placing files or
@@ -99,7 +104,7 @@ func BuildWASM(opts Options) ([]byte, error) {
 		if msg == "" {
 			msg = err.Error()
 		}
-		compileErr := fmt.Errorf("compile: %s", clarifyCompileError(opts.Source, msg))
+		compileErr := fmt.Errorf("compile: %s", mcpCalls.explain(clarifyCompileError(opts.Source, msg)))
 		// The orchestrate caller reports this recoverable tool error once.
 		logging.Log(logging.DEBUG_LOG_LEVEL, "sandbox orchestrate compile failed", logging.LogOptions{Params: map[string]any{"err": compileErr.Error()}})
 		return nil, compileErr

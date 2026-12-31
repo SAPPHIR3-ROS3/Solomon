@@ -102,7 +102,7 @@ Attachments bypass textual tool-output truncation and are saved as byte snapshot
 
 The tool returns `{ok, output, subchatId, status}` on success. Synchronous runs normally finish with `status=done` and include `output`; background runs return immediately with `status=running`. Timeout, cancellation, and recoverable nested errors persist the partial transcript with `status=paused` where possible. `subagent` is not exposed through `searchTools` and cannot be invoked from an `orchestrate` script.
 
-Skill tools: `loadSkill`, `searchSkill`, `installSkill`. MCP catalog entries use stable names (`MCP.<server>.<tool>`) and are invoked from `orchestrate` through `sdk.mcp.<tool>(intent, args)`.
+Skill tools: `loadSkill`, `searchSkill`, `installSkill`. MCP catalog entries use stable names (`MCP.<server>.<tool>`) and are invoked from `orchestrate` through `sdk.mcp.<tool>(intent, args)`, with [typed arguments](mcp-integration.md) when the schema allows them.
 
 Deep research follows the same surface split: chat receives native
 `deepResearch` and `researchStatus` schemas, while agent mode discovers the
