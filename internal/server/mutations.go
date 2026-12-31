@@ -103,6 +103,10 @@ func (a *chatAPI) handleChat(w http.ResponseWriter, r *http.Request, projectID, 
 }
 
 func (a *chatAPI) handleChatHistory(w http.ResponseWriter, r *http.Request, projectID, chatID string) {
+	if r.URL.Query().Has("snapshot") {
+		a.writeHistoryPage(w, r, projectID, chatID)
+		return
+	}
 	sess, err := chatstore.ReadSession(projectID, chatID)
 	if err != nil {
 		status := http.StatusInternalServerError

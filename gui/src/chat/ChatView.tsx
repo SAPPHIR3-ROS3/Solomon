@@ -25,8 +25,8 @@ import { markNavigationCommit, navigationForChat } from "./navigationPerformance
 import type { Chat, ChatMessage, ChatPermissions, ChatToolCall } from "./chatTypes";
 import { ChatComposer, type ChatComposerMenu } from "./ChatComposer";
 import type { ComposerImageAttachment, ComposerTerminalClip } from "./composerTypes";
-import { fetchChatHistory, snapshotComposerImages, updateLiveChatPermissions } from "./chatClient";
-import { currentMessages, prependHistory } from "./archive";
+import { fetchHistoryPage, snapshotComposerImages, updateLiveChatPermissions } from "./chatClient";
+import { currentMessages, historyCursor, prependHistory } from "./archive";
 import { updateChat } from "./chatStore";
 import { useChatScroll } from "./useChatScroll";
 import { ModeSwitchNotice, RateLimitResumeCard, SubagentActivityIndicator } from "./ChatMessageParts";
@@ -149,23 +149,40 @@ export function ChatView({ bottomInset = 0, branch, chat, isStreaming = false, l
       history.loadEarlier();
       return;
     }
-    if (!serverHistory || !chat.projectID) return;
-    const earlier = await fetchChatHistory(chat.projectID, chat.id);
-    let added = 0;
-    updateChat(chat.id, (current) => {
-      const next = prependHistory(current, earlier);
-      added = next.messages.length - current.messages.length;
-      return next;
-    });
-    history.notePrepended(added);
+    if (!serverHistory || !chat.projectID || loadingHistory.current) return;
+    const cursor = historyCursor(chat);
+    loadingHistory.current = true;
+    setHistoryFailed(false);
+    try {
+      const page = await fetchHistoryPage(chat.projectID, chat.id, cursor);
+      if (!messagesShellRef.current) return;
+      updateChat(chat.id, (current) => {
+        if (historyCursor(current) !== cursor) return current;
+        const next = prependHistory(current, page.messages, page.hasMore);
+        history.notePrepended(next.messages.length - current.messages.length);
+        return next;
+      });
+    } catch {
+      setHistoryFailed(true);
+    } finally {
+      loadingHistory.current = false;
+    }
   }
+  const loadingHistory = useRef(false);
+  const previousTop = useRef(0);
+  const [historyFailed, setHistoryFailed] = useState(false);
   function handleMessagesScroll() {
     onMessagesScroll();
     const shell = messagesShellRef.current;
     if (!shell) return;
+    const upward = shell.scrollTop < previousTop.current;
+    previousTop.current = shell.scrollTop;
     const below = shell.scrollHeight - shell.scrollTop - shell.clientHeight;
     if (detached && below < shell.clientHeight) history.loadLater();
-    else if (shell.scrollTop < shell.clientHeight * 1.5 && below > 48) history.loadEarlierFromScroll();
+    else if (shell.scrollTop < shell.clientHeight * 1.5 && below > 48) {
+      if (history.start > 0) history.loadEarlierFromScroll();
+      else if (upward && !historyFailed) void loadEarlierMessages();
+    }
   }
   function jumpToMessage(index: number) {
     const message = chat.messages[index];
@@ -311,9 +328,12 @@ export function ChatView({ bottomInset = 0, branch, chat, isStreaming = false, l
     <section aria-label={`Chat: ${chat.title}`} className="chat-view" ref={viewRef} style={{ ...viewStyle, bottom: Math.max(0, bottomInset) } as CSSProperties}>
       <div aria-hidden="true" className="chat-background-crown"><BackgroundCrown /></div>
       {chatPreferences.floatingLetters ? <FloatingLetters density={chatPreferences.floatingLettersDensity} key={chat.id} content={animatedMessage?.content ?? ""} messageID={animatedMessage?.role === "assistant" ? animatedMessage.id : undefined} responseKey={animatedMessage ? chatPresentationKey(animatedMessage) : undefined} working={isChatWorking || animationMessageID !== undefined} viewRef={viewRef} /> : null}
-      <div aria-live="polite" className="chat-messages-shell" onKeyDown={onMessagesKeyDown} onPointerDown={onMessagesPointerDown} onScroll={handleMessagesScroll} onWheel={onMessagesWheel} ref={messagesShellRef} tabIndex={0}>
+      <div aria-live="polite" className="chat-messages-shell" onKeyDown={onMessagesKeyDown} onPointerDown={onMessagesPointerDown} onScroll={handleMessagesScroll} onWheel={(event) => {
+        onMessagesWheel(event);
+        if (event.deltaY < 0 && event.currentTarget.scrollTop <= 0 && !historyFailed) void loadEarlierMessages();
+      }} ref={messagesShellRef} tabIndex={0}>
         <div className="chat-messages" ref={messagesRef}>
-          {history.hasEarlier || serverHistory ? <button className="chat-load-earlier" onClick={() => void loadEarlierMessages()} type="button">Load earlier messages</button> : null}
+          {history.hasEarlier || serverHistory ? <button className="chat-load-earlier" onClick={() => void loadEarlierMessages()} type="button">{historyFailed ? "Retry loading earlier messages" : "Load earlier messages"}</button> : null}
           {chat.messages.length || pendingWorkedFor !== undefined ? (
             <ChatMessageGroups
               isWorking={isChatWorking && !detached}

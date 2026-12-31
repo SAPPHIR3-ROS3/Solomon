@@ -48,4 +48,20 @@ test('a compaction hides earlier messages only after leaving the chat',async t=>
  await page.evaluate(()=>window.openChat('a'));await page.locator('.chat-compaction').waitFor();
  assert.equal(await page.locator('.chat-turn').count(),0);
  await page.getByRole('button',{name:'Load earlier messages'}).waitFor();
+
+ const requests=[];
+ await page.route('**/chats/a/history?*',route=>{
+   const before=Number(new URL(route.request().url()).searchParams.get('before'));
+   requests.push(before);
+   const start=before===-1?12:0;
+   return route.fulfill({json:{hasMore:start>0,messages:Array.from({length:12},(_,i)=>({id:'m-archive-0-'+(start+i),role:i%2?'assistant':'user',content:'Archived '+(start+i)+' '+'long text '.repeat(60)}))}});
+ });
+ await shell.hover({position:{x:600,y:120}});
+ await page.mouse.wheel(0,-500);
+ await page.getByText(/^Archived 12 /).waitFor({state:'attached'});
+ assert.deepEqual(requests,[-1]);
+ await page.mouse.wheel(0,-9000);
+ await page.getByText(/^Archived 0 /).waitFor({state:'attached'});
+ assert.deepEqual(requests,[-1,12]);
+ assert.equal(await page.locator('.chat-load-earlier').count(),0);
 });

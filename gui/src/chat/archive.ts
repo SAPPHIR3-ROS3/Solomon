@@ -82,13 +82,26 @@ export function collapseArchive<T extends Chat>(chat: T): T {
   };
 }
 
-export function prependHistory(chat: Chat, earlier: ChatMessage[]): Chat {
-  if (chat.messages.some((message) => isArchivedMessage(message) && message.archivedFrom === undefined)) return chat;
-  const firstLive = Number(/^m-archive-live-(\d+)-/.exec(chat.messages.find(isArchivedMessage)?.id ?? "")?.[1] ?? Infinity);
-  const older = earlier.filter((message) => Number(/^m-archive-(\d+)-/.exec(message.id)?.[1] ?? 0) < firstLive);
+export function historyCursor(chat: Chat) {
+  const first = chat.messages.find(isArchivedMessage);
+  const match = /^m-archive-(live-)?(\d+)-(\d+)$/.exec(first?.id ?? "");
+  let snapshot = match ? Number(match[2]) : compactionNumber(chat.messages.find((message) => message.kind === "compaction")?.id ?? "");
+  let before = match && !match[1] ? Number(match[3]) : -1;
+  if (match?.[1] || before === 0) {
+    snapshot--;
+    before = -1;
+  }
+  return `snapshot=${Math.max(0, snapshot)}&before=${before}`;
+}
+
+export function prependHistory(chat: Chat, earlier: ChatMessage[], hasMore = false): Chat {
+  const existing = new Set(chat.messages.map((message) => message.id));
+  const firstLive = Number(/^m-archive-live-(\d+)-/.exec(chat.messages.find((message) => message.archivedFrom !== undefined)?.id ?? "")?.[1] ?? Infinity);
+  const older = earlier.filter((message) => !existing.has(message.id) && Number(/^m-archive-(\d+)-/.exec(message.id)?.[1] ?? 0) < firstLive);
+  if (!older.length && !chat.messages.some((message) => message.historyAvailable)) return chat;
   return {
     ...chat,
-    messages: [...older.map((message) => ({ ...message, presentationID: message.id })), ...chat.messages.map((message) => message.historyAvailable ? { ...message, historyAvailable: false } : message)],
+    messages: [...older.map((message) => ({ ...message, presentationID: message.id })), ...chat.messages.map((message) => message.historyAvailable && !hasMore ? { ...message, historyAvailable: false } : message)],
   };
 }
 

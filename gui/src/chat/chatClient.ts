@@ -34,14 +34,19 @@ export type ChatStreamEvent = Record<string, unknown>;
 export type ChatStreamEventHandler = (event: ChatStreamEvent, replay?: boolean, imageOrigin?: string) => void;
 
 export async function fetchChatHistory(projectID: string, chatID: string): Promise<Chat["messages"]> {
-  const endpoint = await serverEndpoint(`${chatPath(projectID, chatID)}/history`);
+  return (await fetchHistoryPage(projectID, chatID, "")).messages;
+}
+
+export async function fetchHistoryPage(projectID: string, chatID: string, cursor: string) {
+  const endpoint = await serverEndpoint(`${chatPath(projectID, chatID)}/history${cursor ? "?" + cursor : ""}`);
   const response = await chatRequest("Unable to load earlier messages", endpoint, { cache: "no-store" });
   const payload = await readResponsePayload(response, "Unable to load earlier messages");
   const origin = assetOrigin(endpoint);
-  return arrayValue(objectValue(payload).messages).flatMap((message, index) => {
+  const messages = arrayValue(objectValue(payload).messages).flatMap((message, index) => {
     const parsed = messageFromPayload(message, index, origin);
     return parsed ? [parsed] : [];
   });
+  return { messages, hasMore: objectValue(payload).hasMore === true };
 }
 
 export async function fetchLiveChat(projectID: string, chatID: string, signal?: AbortSignal, navigationID?: number): Promise<LiveChat> {

@@ -125,4 +125,31 @@ func TestServerRuntime_chatSnapshotCompactionKeepsHistoryInScrollablePayload(t *
 			t.Fatal("summary was duplicated as a regular assistant message")
 		}
 	}
+
+	sess.UncompactedRaw = append(sess.UncompactedRaw, chatstore.UncompactedDump{Messages: append(append([]chatstore.Message{}, archived...), archived...)})
+	if err := chatstore.WriteSession(created.Project.ID, sess); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		snapshot, before, count int
+		first                   string
+		more                    bool
+	}{
+		{1, -1, 12, "m-archive-1-8", true},
+		{1, 8, 8, "m-archive-1-0", true},
+		{0, -1, 10, "m-archive-0-0", false},
+	} {
+		response, err := http.Get(fmt.Sprintf("%s/__solomon/projects/%s/chats/%s/history?snapshot=%d&before=%d", server.URL, created.Project.ID, createdChat.ID, tc.snapshot, tc.before))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var page struct {
+			Messages []struct{ ID string }
+			HasMore  bool
+		}
+		decodeServerTestJSON(t, response, &page)
+		if len(page.Messages) != tc.count || page.Messages[0].ID != tc.first || page.HasMore != tc.more {
+			t.Fatalf("cursor %+v returned %+v", tc, page)
+		}
+	}
 }

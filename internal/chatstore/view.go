@@ -12,7 +12,7 @@ import (
 var errPartialSession = errors.New("a partially loaded chat cannot be saved")
 
 func ReadSessionView(project, id string) (*Session, error) {
-	session, err := readStoredView(project, id)
+	session, err := readStoredView(project, id, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -23,7 +23,15 @@ func ReadSessionView(project, id string) (*Session, error) {
 	return session, nil
 }
 
-func readStoredView(project, id string) (*Session, error) {
+func ReadArchiveView(project, id string, snapshot int) (*Session, error) {
+	session, err := readStoredView(project, id, &snapshot)
+	if err == nil && session == nil {
+		return ReadSession(project, id)
+	}
+	return session, err
+}
+
+func readStoredView(project, id string, snapshot *int) (*Session, error) {
 	db, home, err := openChatDatabase()
 	if err != nil {
 		return nil, err
@@ -44,15 +52,19 @@ func readStoredView(project, id string) (*Session, error) {
 		}
 		return nil, nil
 	}
-	latest := "main"
+	first, latest := "main", "main"
 	if count := len(session.UncompactedRaw); count > 0 {
 		latest = fmt.Sprintf("snapshot/%d", count-1)
+	}
+	if snapshot != nil {
+		first = fmt.Sprintf("snapshot/%d", *snapshot)
+		latest = first
 	}
 	rows, err := tx.Query(`
 SELECT membership.stream, message.role, message.content, message.metadata
 FROM chat_membership membership JOIN chat_message message ON message.sha256 = membership.message_id
-WHERE membership.session_id = ? AND membership.stream IN ('main', ?)
-ORDER BY membership.stream, membership.position`, key, latest)
+WHERE membership.session_id = ? AND membership.stream IN (?, ?)
+ORDER BY membership.stream, membership.position`, key, first, latest)
 	if err != nil {
 		return nil, err
 	}

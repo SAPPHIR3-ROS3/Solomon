@@ -124,7 +124,7 @@ export function useChatHistoryWindow(chatKey: string, messages: ChatMessage[], s
     pendingAnchor.current = null;
     const frame = requestAnimationFrame(() => { allowScrollLoad.current = true; });
     return () => cancelAnimationFrame(frame);
-  }, [chatKey, start, end, shellRef]);
+  }, [chatKey, start, end, next.headID, shellRef]);
 
   useEffect(() => {
     if (!partial) return;
@@ -150,9 +150,11 @@ export function useChatHistoryWindow(chatKey: string, messages: ChatMessage[], s
 
   function notePrepended(count: number) {
     if (count <= 0) return;
+    const shell = shellRef.current;
+    if (shell) pendingAnchor.current = { key: chatKey, height: shell.scrollHeight, top: shell.scrollTop };
     setWindowState((current) => {
       const base = current.key === chatKey ? current : next;
-      return { ...base, key: chatKey, partial: false, pinned: false, start: base.start + count, end: base.end === undefined ? undefined : base.end + count };
+      return { ...base, key: chatKey, partial: false, pinned: false, start: base.start, end: base.end === undefined ? undefined : base.end + count };
     });
   }
 
