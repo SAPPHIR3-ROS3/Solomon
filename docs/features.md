@@ -114,7 +114,7 @@ Install skills with `/add` (skills.sh URL, `npx skills add …`, or local `SKILL
 
 ### Context compaction and summarization
 
-`/summarize` and `/compact` rewrite long chats into a summary plus the last eight messages, counting user prompts and the final reply of each agent turn; `/threshold` configures automatic compaction when prompt tokens exceed a limit. Claude `/compact` and Codex long-thread hygiene target the same context-window pressure. Pipeline: [Agent turn pipeline](architecture/agent-turn-pipeline.md).
+`/summarize` and `/compact` rewrite long chats into a summary plus the last eight messages, counting user prompts and the final reply of each agent turn; `/threshold` configures automatic compaction when prompt tokens reach a limit, or 85% of it when you send a new message. The summary also keeps what was learned from the files still needed and their useful lines, so they are not read again. Claude `/compact` and Codex long-thread hygiene target the same context-window pressure. Pipeline: [Agent turn pipeline](architecture/agent-turn-pipeline.md).
 
 ### Custom rules (global and project)
 

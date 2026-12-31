@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooloutput"
 )
@@ -56,6 +57,9 @@ func (r *Runtime) visibleContext() ([]chatstore.Message, chatstore.CapabilityReg
 func (r *Runtime) cutHistory(overhead int64) {
 	var snapshot []chatstore.Message
 	r.mutateSession(func(s *chatstore.Session) { snapshot = append(snapshot, s.Messages...) })
+	if r.contextTokens(snapshot, overhead) >= config.NextMessageCompactionTokens(r.CompactionThresholdTokens) {
+		return
+	}
 	level, cut := r.planHistoryCut(snapshot, overhead)
 	if len(cut) == 0 {
 		return

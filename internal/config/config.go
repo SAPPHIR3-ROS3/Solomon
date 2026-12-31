@@ -269,6 +269,10 @@ func EffectiveCompactionThresholdTokens(r *Root) int64 {
 	return n
 }
 
+func NextMessageCompactionTokens(threshold int64) int64 {
+	return threshold * 85 / 100
+}
+
 func EffectiveSkillSearchMinNorm(r *Root) float64 {
 	if r == nil || r.SkillSearchMinNorm == nil {
 		return DefaultSkillSearchMinNormalizedScore

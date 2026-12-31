@@ -9,6 +9,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tokcount"
 )
@@ -18,7 +19,7 @@ func cursorPromptOverhead(system string, tools []llm.ToolDef) int64 {
 	return tokcount.TextTokens(system, tokcount.DefaultModel) + tokcount.TextTokens(string(definitions), tokcount.DefaultModel)
 }
 
-func compactBeforeRequest(ctx context.Context, h Host, msgs []chatstore.Message, contextEstimate int64) (bool, error) {
+func compactBeforeRequest(ctx context.Context, h Host, msgs []chatstore.Message, contextEstimate int64, turnStart bool) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
@@ -39,6 +40,11 @@ func compactBeforeRequest(ctx context.Context, h Host, msgs []chatstore.Message,
 	promptTokens := msgs[lastAssistant].PromptTokens
 	if contextEstimate > 0 {
 		promptTokens = contextEstimate
+	}
+	if turnStart && msgs[len(msgs)-1].Role == "user" {
+		if _, toolResult := chatstore.ToolResultPayload(msgs[len(msgs)-1]); !toolResult {
+			threshold = config.NextMessageCompactionTokens(threshold)
+		}
 	}
 	if promptTokens < threshold {
 		return false, nil

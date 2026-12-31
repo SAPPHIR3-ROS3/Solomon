@@ -79,6 +79,7 @@ type Deps struct {
 	CheckpointGoto   func(*checkpoint.FullCheckpointID) error
 	CheckpointRewind func(*checkpoint.RewindPlan) error
 
+	ReadTextFile   func(path string) (resolved, content string, err error)
 	PersistSession func() error
 	NoteUsage      func(llm.UsageStats)
 	MutateSession  func(fn func(*chatstore.Session))

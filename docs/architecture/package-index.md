@@ -94,6 +94,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 |------|------|---------|
 | `internal/agent/tools/` | Native tools (agent/chat), router `Exec` | [Native tools](native-tools.md) |
 | `internal/agent/toolenv/` | `Env` struct — callbacks and deps passed into every tool | [Native tools](native-tools.md#toolenv) |
+| `internal/agent/filedigest/` | Facts and lines of the files kept in a compaction summary | [Agent turn pipeline](agent-turn-pipeline.md#files-after-a-compaction) |
 | `internal/agent/slash/` | Slash line parse and dispatch | [Skills and slash](skills-and-slash.md) |
 | `internal/agent/commands/` | Slash command implementations | [Skills and slash](skills-and-slash.md) |
 | `internal/agent/commands/connect/` | `/connect` provider wizard | [Startup and CLI](startup-and-cli.md) |
@@ -256,6 +257,7 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/agent/cievents/` | Feature |
 | `internal/agent/commands/` | Feature |
 | `internal/agent/commands/connect/` | Feature |
+| `internal/agent/filedigest/` | Core |
 | `internal/agent/filelocks/` | Core |
 | `internal/agent/runs/` | Core |
 | `internal/agent/runtime/` | Core |

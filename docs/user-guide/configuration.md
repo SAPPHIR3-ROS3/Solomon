@@ -76,7 +76,7 @@ Solomon Desktop uses the same helper from **Settings → Access → Permissions*
 | `[tools].legacy`, `[tools].legacy_force` | Legacy XML tool calling (global); see below |
 | `[tools].cursor_internal_tools` | **Deprecated** — always normalized to `false`; `/cursortools off` confirms; see [Cursor integration](#cursor-integration-tool-execution) |
 | `response_language` | Reply language; when empty, follows the system language (English if it cannot be detected) |
-| `compaction_threshold_tokens` | Auto compaction threshold (default `131072`; values below `32768` use the default; settings maximum `1048576`) |
+| `compaction_threshold_tokens` | Auto compaction threshold; a new message compacts from 85% of it (default `131072`; values below `32768` use the default; settings maximum `1048576`) |
 | `skill_search_min_normalized_score` | BM25 minimum for skill search (default `0.05`; range `0`–`1`, `0` disables the cutoff) |
 | `sidebar_version` | Chat sidebar of the GUI and the prototype terminal: `v2` (default) is the inbox with a shared **Completed** section, `v1` the classic list. Same as **Settings → Chat → Inbox side panel** and `/sidebar v1\|v2` in the prototype terminal |
 | `complete_chats_after_days` | Days without activity before a chat moves to **Completed** in the GUI sidebar (**Settings → Chat → Complete inactive chats**). Default `7`; `0` disables it. Pinned chats never move |
@@ -392,7 +392,7 @@ Many slash commands write back to `config.toml` on save:
 | `/max_response` | `max_response_tokens` | Assistant output cap |
 | `/timeout` | `subagent_timeout_minutes` | Range 1–180 |
 | `/log` | `log_level` | `error`, `warning`, `info`, `debug`, `result` |
-| `/threshold` | `compaction_threshold_tokens` | Auto `/summarize` when prompt tokens exceed limit |
+| `/threshold` | `compaction_threshold_tokens` | Auto `/summarize` when prompt tokens reach the limit, or 85% of it on a new message |
 | `/legacytools` | `[tools].legacy`, `[tools].legacy_force` | Global, not per session |
 | `/cursortools` | Deprecated Cursor native tools flag — always off; `/cursortools off` confirms (Cursor API configured) |
 | `/fast` | `fast_mode` | Only when the active provider supports fast mode |

@@ -7,11 +7,13 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/repl"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/slash"
+	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secureinput"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 )
 
@@ -131,6 +133,9 @@ func (r *Runtime) slashDeps(ctx context.Context) commands.Deps {
 		CheckHelperUpdate:   func() (string, error) { return r.refreshHelperCheck(ctx, true) },
 		InstallHelperUpdate: func() error { return r.installHelperUpdate(ctx) },
 
+		ReadTextFile: func(path string) (string, string, error) {
+			return agenttools.ReadTextFile(r.toolEnv(tooling.Invocation{}), path)
+		},
 		PersistSession: r.persistSession,
 		NoteUsage:      func(usage llm.UsageStats) { r.noteUsage(usage, false) },
 

@@ -21,6 +21,7 @@ After a user message is recorded, Solomon loops: build system prompt and tools â
 | `internal/llm/stream/completion.go` | OpenAI-compatible `StreamAssistantTurn`; runtime calls `CompletionBackend.StreamTurn` |
 | `internal/agent/tools/params.go` | OpenAI tool definitions per mode |
 | `internal/agent/commands/summarize.go` | Compaction when over token threshold |
+| `internal/agent/filedigest/` | Facts and lines of the files still needed, kept in the compaction summary |
 
 ## Key functions
 
@@ -177,7 +178,7 @@ Unless `tool_output.compress` is `false`, `applyToolOutput` also asks `tooloutpu
 - For `orchestrate`, each long SDK result found verbatim in the output is compressed on its own. Text from `readFile` is never compressed.
 - `tool output compressed`, `tool history cut` and `tool original reopened` log entries carry the sizes, the ranking variant and the reopened paths.
 
-**History cuts.** At 25, 50 and 75% of the compaction threshold, `tooloutput.Service.CutHistory` reduces the outputs that arrived since the previous cut to one line and a reference. When the output includes `readFile` results, the line says that they may be out of date and that the files must be read again. It runs only when the model has finished without pending tool calls, or right before the next user message. `Message.CutLevel` marks the reduced results: their text never changes again, so the provider cache stays valid, and compaction starts over. `searchTools` and `loadSkill` results are never cut.
+**History cuts.** At 25, 50 and 75% of the compaction threshold, `tooloutput.Service.CutHistory` reduces the outputs that arrived since the previous cut to one line and a reference. When the output includes `readFile` results, the line says that they may be out of date and that the files must be read again. It runs only when the model has finished without pending tool calls, or right before the next user message. From 85% the main chat skips the cut, because the next message compacts the history. `Message.CutLevel` marks the reduced results: their text never changes again, so the provider cache stays valid, and compaction starts over. `searchTools` and `loadSkill` results are never cut.
 
 ## Found tools
 
@@ -187,12 +188,23 @@ Unless `tool_output.compress` is `false`, `applyToolOutput` also asks `tooloutpu
 - **Compaction:** `PinTools` copies the found tools and the SDK guide, unsummarized, to `prompt_tools` and `prompt_sdk`. `systemPrompt` lists them under Available tools in agent mode, and the turn loop reloads the prompt before the next request. The hidden `[Restored capabilities]` message carries only skills.
 - **Provider cache:** the pinned set changes only at compaction, when the history is rewritten anyway. Later searches never change the system prompt.
 
+### Files after a compaction
+
+The summary request also asks, after the summary, for a `<file_digest>` block: for each file still needed, what was learned and the first and last line of the useful parts.
+
+- **Real lines:** `filedigest.Render` finds the quoted lines in the current file, with the file access of the chat, and copies that part with its line numbers. A quote that is missing or appears more than once is dropped, so no line is invented.
+- **Limits:** 150 lines per part and 32,000 characters in total, or a quarter of the compaction threshold as characters when that is lower. Parts that do not fit are listed by line numbers only.
+- **Later compactions:** the digest is part of the summary, so the next summary can carry over what is still needed.
+- **Failures:** a missing or cut block never loses the summary.
+
+Tests: [`test/file_digest_test.go`](../../test/file_digest_test.go).
+
 Tests: [`test/shown_tools_test.go`](../../test/shown_tools_test.go).
 
 ## Extension points
 
 - New tool: implement in `internal/agent/tools/`, register in `params.go` and `exec.go` mode guards.
-- Compaction: `compaction_threshold_tokens` in config; slash `/summarize`. Automatic compaction checks the last assistant's reported prompt tokens before the next request, including after completed tool batches. Cursor Sub uses an estimate of the system prompt, schemas and messages instead. A final reply does not trigger an extra request. Pending user messages remain intact after the summary, and the original transcript is archived. A failed summary stops the request without replacing history.
+- Compaction: `compaction_threshold_tokens` in config; slash `/summarize`. Automatic compaction checks the last assistant's reported prompt tokens before the next request, including after completed tool batches. The first request for a new user message compacts from 85% of the threshold (`config.NextMessageCompactionTokens`), so a long turn is less likely to be interrupted by a summary. Cursor Sub uses an estimate of the system prompt, schemas and messages instead. A final reply does not trigger an extra request. Pending user messages remain intact after the summary, and the original transcript is archived. A failed summary stops the request without replacing history.
 
 ## Related code
 

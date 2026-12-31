@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mediaartifact"
@@ -146,6 +147,28 @@ func execReadFile(env *Env, raw json.RawMessage) (any, error) {
 	result["start_line"] = start
 	result["end_line"] = end
 	return result, nil
+}
+
+func ReadTextFile(env *Env, path string) (string, string, error) {
+	resolved, err := jailedPath(env, path)
+	if err != nil {
+		return "", "", err
+	}
+	info, err := os.Stat(resolved)
+	if err != nil {
+		return "", "", err
+	}
+	if !info.Mode().IsRegular() || info.Size() > maxReadImageBytes {
+		return "", "", fmt.Errorf("%s is not a text file of at most 5 MiB", resolved)
+	}
+	content, err := os.ReadFile(resolved)
+	if err != nil {
+		return "", "", err
+	}
+	if !utf8.Valid(content) || bytes.IndexByte(content, 0) >= 0 {
+		return "", "", fmt.Errorf("%s is not a text file", resolved)
+	}
+	return resolved, string(content), nil
 }
 
 func readImageResult(path, mime string, width, height, size int, attachment images.Attachment) map[string]any {

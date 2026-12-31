@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/filedigest"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
@@ -17,7 +18,7 @@ import (
 
 func Threshold(d Deps, parts []string) error {
 	if len(parts) < 2 {
-		PrintSystemf(d.Out, "compaction_threshold_tokens=%d (auto /summarize before the next request when the prompt token count or context estimate reaches the effective threshold)", d.CompactionThresholdTokens())
+		PrintSystemf(d.Out, "compaction_threshold_tokens=%d (auto /summarize before the next request when the prompt token count or context estimate reaches the effective threshold, or 85%% of it when you send a new message)", d.CompactionThresholdTokens())
 		return nil
 	}
 	n, err := strconv.ParseInt(parts[1], 10, 64)
@@ -65,7 +66,7 @@ func FormatChatTranscript(msgs []chatstore.Message) string {
 }
 
 // maxSummaryToolRunes bounds one tool result in the summary transcript.
-const maxSummaryToolRunes = 24000
+const maxSummaryToolRunes = 48000
 
 // summaryToolContent is what the model saw of a tool result, without the
 // nested orchestrate records (which can reach megabytes), and with any single
@@ -190,13 +191,27 @@ func SummarizeBody(d Deps) (string, error) {
 	transcript := FormatChatTranscript(msgs)
 	sys, userPrompt := summarizePromptFromTemplate(transcript, d.Cfg.EffectiveResponseLanguage(), d.Cfg.ReasoningEffortIsNone())
 	const sep = "================================================================================"
-	summary, usage, err := d.Backend.StreamText(d.Ctx, llm.SimpleCompletionRequest{
-		Cfg:                   d.Cfg,
-		Model:                 d.Model(),
-		System:                sys,
-		User:                  userPrompt,
-		ForceDisableReasoning: false,
-	}, io.Discard, llm.StreamOpts{})
+	ask := func(request string) (string, llm.UsageStats, error) {
+		return d.Backend.StreamText(d.Ctx, llm.SimpleCompletionRequest{
+			Cfg:                   d.Cfg,
+			Model:                 d.Model(),
+			System:                sys,
+			User:                  userPrompt + request,
+			ForceDisableReasoning: false,
+		}, io.Discard, llm.StreamOpts{})
+	}
+	var request string
+	if d.ReadTextFile != nil && filedigest.Useful(msgs) {
+		request += filedigest.Request
+	}
+	answer, usage, err := ask(request)
+	summary, files := filedigest.Take(answer)
+	if err == nil && summary == "" && strings.TrimSpace(answer) != "" {
+		if d.NoteUsage != nil {
+			d.NoteUsage(usage)
+		}
+		summary, usage, err = ask("")
+	}
 	progress.Stop()
 	if err != nil {
 		logging.Log(logging.ERROR_LOG_LEVEL, "/summarize StreamText failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
@@ -214,6 +229,13 @@ func SummarizeBody(d Deps) (string, error) {
 	if summary == "" {
 		logging.Log(logging.WARNING_LOG_LEVEL, "/summarize empty summary from model")
 		return "", fmt.Errorf("empty summary from model")
+	}
+	if files != "" && d.ReadTextFile != nil {
+		var threshold int64
+		if d.CompactionThresholdTokens != nil {
+			threshold = d.CompactionThresholdTokens()
+		}
+		summary = strings.TrimSpace(summary + "\n\n" + filedigest.Render(files, threshold, d.ReadTextFile))
 	}
 	body := CompactSummaryBody(sep, summary, FormatRetainedMessages(chatstore.SummaryMessages(retained)))
 	return chatstore.ScrubCompactSummaryContent(body), nil

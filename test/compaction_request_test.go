@@ -14,6 +14,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 )
 
 func TestRunAgentTurns_compactsBeforeNextUserRequest(t *testing.T) {
@@ -53,6 +54,34 @@ func TestRunAgentTurns_compactsBeforeNextUserRequest(t *testing.T) {
 				t.Fatal("original history was not archived")
 			}
 		})
+	}
+}
+
+func TestRunAgentTurns_compactsEarlyOnlyForANewMessage(t *testing.T) {
+	defer agentruntime.SetExecToolHookForTest(func(context.Context, tooling.Invocation) (any, error) {
+		return map[string]any{"output": jobLog(400, "worker")}, nil
+	})()
+	for tokens, summaries := range map[int64]int{8499: 0, 8500: 1, 9999: 1} {
+		backend := cutScript(shellStep("work", tokens), answerStep(tokens), answerStep(100))
+		backend.texts = []string{"summary of previous work"}
+		rt := newTurnLoopRuntime(t, backend, nil, func(r *agentruntime.Runtime) { r.CompactionThresholdTokens = 10000 })
+		if err := rt.RunAgentTurnsForTest(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if backend.textN != 0 || backend.turnN != 2 {
+			t.Fatalf("%d tokens: compacted during the work", tokens)
+		}
+		if cut := toolMessage(t, rt.Session.Messages, "work").CutLevel > 0; cut != (summaries == 0) {
+			t.Fatalf("%d tokens: history cut = %v", tokens, cut)
+		}
+		rt.Session.Messages = append(rt.Session.Messages, chatstore.Message{Role: "user", Content: "next"})
+		if err := rt.RunAgentTurnsForTest(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		request := backend.requests[2].Messages
+		if backend.textN != summaries || chatstore.IsCompactionSummary(request[0]) != (summaries == 1) || request[len(request)-1].Content != "next" {
+			t.Fatalf("%d tokens: %d summaries, request %+v", tokens, backend.textN, request)
+		}
 	}
 }
 
@@ -172,7 +201,7 @@ func TestRunAgentTurns_CursorCompactionUsesCurrentPrompt(t *testing.T) {
 	for _, toolContinuation := range []bool{false, true} {
 		t.Run(map[bool]string{false: "cumulative usage", true: "tool result without usage"}[toolContinuation], func(t *testing.T) {
 			pending := chatstore.Message{Role: "user", Content: "continue", APIContent: "continue this task exactly"}
-			oldAssistant := chatstore.Message{Role: "assistant", Content: strings.Repeat("one two three four ", 55000), PromptTokens: 2000000}
+			oldAssistant := chatstore.Message{Role: "assistant", Content: strings.Repeat("one two three four ", 40000), PromptTokens: 2000000}
 			messages := []chatstore.Message{{Role: "user", Content: "start"}, oldAssistant, pending}
 			if toolContinuation {
 				oldAssistant = chatstore.Message{Role: "assistant", ToolCalls: []chatstore.ToolCall{{ID: "call-1", Name: "shell"}}}

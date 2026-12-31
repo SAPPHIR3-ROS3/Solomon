@@ -98,7 +98,7 @@ func Run(ctx context.Context, h Host) error {
 		}
 		return err
 	}
-	refreshInstructions := true
+	refreshInstructions, turnStart := true, true
 	for runCtx.Err() == nil {
 		if refreshInstructions {
 			if err := loadInstructions(); err != nil {
@@ -127,7 +127,8 @@ func Run(ctx context.Context, h Host) error {
 		if cursorSub {
 			contextEstimate = cursorOverhead + chatstore.EstimatePromptContext(msgs)
 		}
-		compacted, err := compactBeforeRequest(runCtx, h, msgs, contextEstimate)
+		compacted, err := compactBeforeRequest(runCtx, h, msgs, contextEstimate, turnStart)
+		turnStart = false
 		if err != nil {
 			if interrupted(err) {
 				return nil
