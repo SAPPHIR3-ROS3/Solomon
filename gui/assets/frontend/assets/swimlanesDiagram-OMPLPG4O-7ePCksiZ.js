@@ -1,0 +1,8 @@
+import{n as e}from"./rolldown-runtime-sJBDdmOt.js";import{n as t,r as n}from"./chunk-Y2CYZVJY-BLgfQGNL.js";import{r}from"./d3-selection-DaGbIZS0.js";import{A as i}from"./vendor~mermaid.core~xychartDiagram-GGNKY7IX~wardleyDiagram-S7YFUSEH~vennDiagram-NNMJR3RB~us~lbx8u1kv-CtzWlwOG.js";import{a}from"./vendor~mermaid.core~usecaseDiagram-AFA6YXN4~swimlanesDiagram-OMPLPG4O~stateDiagram-v2-FJ4FJ~les9pk6u-LziTE3ox.js";import{n as o}from"./chunk-R3KSYZAL-BZSbL8RB.js";import{f as s}from"./vendor~mermaid.core~xychartDiagram-GGNKY7IX~wardleyDiagram-S7YFUSEH~vennDiagram-NNMJR3RB~us~f43z61as-DwdSg-Lj.js";import{i as c}from"./vendor~mermaid.core~xychartDiagram-GGNKY7IX~usecaseDiagram-AFA6YXN4~swimlanesDiagram-OMPLPG~g776blst-Bz--4F5k.js";import{n as l}from"./chunk-X4PVCEUW-BLPjPA04.js";import{r as u}from"./vendor~mermaid.core~usecaseDiagram-AFA6YXN4~swimlanesDiagram-OMPLPG4O~stateDiagram-v2-FJ4FJ~cynu58gg-CEGvYZDM.js";import{r as d}from"./chunk-LEVMRMFU-CyZquCSD.js";import{l as f}from"./chunk-HFQBQIA3-ClClVB8c.js";import{t as p}from"./chunk-TU62E6Q5-Dy0DUrTO.js";import{r as m}from"./chunk-M57EVK23-DrFwqkx4.js";import{n as h}from"./chunk-CFHHFPVC-Co05wkQb.js";import{n as g}from"./vendor~mermaid.core~swimlanesDiagram-OMPLPG4O~sequenceDiagram-5NDRBG5M~kanban-definition-BZ~lkrp9wxh-BKgt0ihr.js";import{i as _,r as v,t as y}from"./vendor~swimlanesDiagram-OMPLPG4O~flowDiagram-MALGAFMO-CaV4YK-3.js";var b;function x(){return(x=e((()=>{v(),p(),g(),h(),f(),m(),a(),d(),u(),l(),c(),o(),s(),i(),r(),n(),b=y({styles:t(e=>`${_(e)}
+  .swimlane.cluster:not([data-color-id]) rect {
+    stroke: ${e.clusterBorder} !important;
+  }
+  [data-look="neo"].cluster rect {
+    filter: none;
+  }
+`,`getStyles`)})})))()}x();export{b as diagram};

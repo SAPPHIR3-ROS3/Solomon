@@ -1,0 +1,1 @@
+import"./jsx-runtime-JK0cCKqD.js";import"./styles-DKWEOx8C.js";import"./menus-Dkj1Zzqk.js";import"./WorkspaceFiles-Cf8JsW-r.js";import{n as e,t}from"./app~ChatView-CaDFvFzV.js";e();export{t as ChatView};
