@@ -132,6 +132,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/virtualization/qemu/` | QEMU machines kept by Solomon or started outside it: disks, start commands, processes and QMP monitor | [Native tools](native-tools.md#containers-and-virtual-machines) |
 | `internal/approvalwait/` | Context hook that reports when a tool call is waiting for a user approval | [Usage permissions](usage.md) |
 | `internal/mcp/` | MCP client manager and OpenAI adapter | [MCP integration](mcp-integration.md) |
+| `internal/mcp/argtypes/` | Generate typed Go arguments from MCP tool schemas | [MCP integration](mcp-integration.md) |
 | `internal/cloak/` | Go-owned native CloakBrowser client and minimal official Playwright shim | [MCP integration](mcp-integration.md#native-cloakbrowser-fallback) |
 | `internal/skills/` | Skill registry, install, search | [Skills and slash](skills-and-slash.md) |
 | `internal/checkpoint/` | Checkpoint sequences, labels, goto | [Checkpoints](checkpoints.md) |
@@ -344,6 +345,7 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/logging/` | Support |
 | `internal/logo/` | Support |
 | `internal/mcp/` | Feature |
+| `internal/mcp/argtypes/` | Feature |
 | `internal/mediaartifact/` | Feature |
 | `internal/memory/` | Core |
 | `internal/memory/capture/` | Core |
