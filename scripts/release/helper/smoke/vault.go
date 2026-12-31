@@ -28,6 +28,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
+	"github.com/gofrs/flock"
 )
 
 const (
@@ -201,8 +202,16 @@ func (v *vaultCheck) check(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if data, err := os.ReadFile(path); err != nil || bytes.Contains(data, []byte(v.key)) {
-		return fmt.Errorf("the key is still readable in config.toml: %v", err)
+	lock := flock.New(filepath.Join(filepath.Dir(path), "config.lock"))
+	if err := lock.RLock(); err != nil {
+		return fmt.Errorf("lock config for verification: %w", err)
+	}
+	data, err := os.ReadFile(path)
+	if err := errors.Join(err, lock.Unlock()); err != nil {
+		return fmt.Errorf("verify config.toml: %w", err)
+	}
+	if bytes.Contains(data, []byte(v.key)) {
+		return errors.New("the key is still readable in config.toml")
 	}
 	if err := v.relay(ctx, name); err != nil {
 		return err
