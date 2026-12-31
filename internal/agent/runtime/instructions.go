@@ -84,7 +84,7 @@ func (r *Runtime) mergeSystemWithInstructions(customSys string) (string, error) 
 		return "", err
 	}
 	customSys = strings.TrimSpace(customSys)
-	block = strings.TrimSpace(block)
+	block = strings.TrimSpace(r.pinnedMemories() + "\n\n" + block)
 	if block == "" {
 		return customSys, nil
 	}

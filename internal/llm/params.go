@@ -284,11 +284,7 @@ func messageParams(system string, msgs []chatstore.Message, imageFiles map[int]s
 			out = append(out, openai.ToolMessage(chatstore.ScrubLiteralImgPlaceholdersForAPI(chatstore.ModelToolText(m)), m.ToolCallID))
 			pendingImages = append(pendingImages, toolImageContentParts(m.ToolImages)...)
 		case "user":
-			content := m.Content
-			if strings.TrimSpace(m.APIContent) != "" {
-				content = m.APIContent
-			}
-			content = chatstore.StripUnresolvedImgPlaceholders(content, imageFiles)
+			content := chatstore.StripUnresolvedImgPlaceholders(chatstore.ModelUserText(m), imageFiles)
 			parts := userContentParts(content, imageFiles, videos)
 			parts = append(parts, toolImageContentParts(m.ToolImages)...)
 			if len(parts) == 0 {

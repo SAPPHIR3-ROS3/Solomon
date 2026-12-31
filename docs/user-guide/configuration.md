@@ -83,6 +83,11 @@ Solomon Desktop uses the same helper from **Settings → Access → Permissions*
 | `sandbox.environment` | Names of extra environment variables that sandboxed commands can read, for example `["GH_TOKEN"]`. Agents can see their values. Locale, time zone, editor and toolchain directories are always passed (default empty) |
 | `tool_output.max_bytes`, `tool_output.max_lines` | Tool result truncation before LLM (defaults 65536 / 2048) |
 | `tool_output.compress` | Shorten long logs, searches and JSON lists for the model, and cut older outputs as the context grows (default `true`) |
+| `memory.capture` | Read completed chats and compactions into memories automatically (default `false`). Enable in **Memory** or **Settings → Chat → Automatic memories**. No model download required. |
+| `memory.model` | Background reading and review model: `provider/model` or `chat` (default: original chat model for reading, current model for review). Compaction uses the chat model. |
+| `memory.chats_per_hour` | Pace of the automatic reading (default `2`; range `1`–`60`). Also in the **Memory** page |
+| `memory.five_hour_limit`, `memory.weekly_limit` | Percentage of the provider quota above which the reading waits (defaults `60` and `80`; range `1`–`100`) |
+| `memory.search_by_meaning` | Find memories also when they use other words or another language (default `false`). Turning it on downloads a 310 MB model, which runs on this computer and uses about as much memory while searching. Also **Settings → Chat → Search memories by meaning** and `/memory meaning on` |
 | `web_search_engine` | Default engine for the **`webSearch`** tool and native `fetchWeb` backend selection (omit for `duckduckgo`) |
 | `research_max_rounds`, `research_max_urls_per_round`, `research_max_content_chars` | Deep-research limits; defaults `8`, `3`, and `15000` |
 | `[web_fetch]` | HTTP fetch headers, blocked domains, and redirect cap (optional) |

@@ -6,6 +6,8 @@ import (
 	"os"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomon/debug"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory/console"
+	"golang.org/x/term"
 )
 
 func runStandaloneCommand(args []string) bool {
@@ -20,6 +22,8 @@ func runStandaloneCommand(args []string) bool {
 		err = runVault(args[2:], os.Stdout)
 	case "debug":
 		err = debug.Run(context.Background(), args[2:], os.Stdout)
+	case "memory":
+		err = console.Run(context.Background(), args[2:], os.Stdout, term.IsTerminal(int(os.Stdin.Fd())))
 	case "storage":
 		err = runStorage(args[2:])
 	default:

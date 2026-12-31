@@ -16,6 +16,7 @@ import (
 	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 )
 
@@ -73,6 +74,7 @@ func TestUserMessageIsAnsweredWhileAScriptRuns(t *testing.T) {
 	}}
 	events := &postedEvents{}
 	rt = newTurnLoopRuntime(t, backend, nil, func(rt *agentruntime.Runtime) { rt.EventSink = events })
+	save(t, testProjectHex, "old", memory.Entry{Text: "Progress goes in one line", Keywords: "going", Room: "style"})
 	ctx := usage.WithPolicy(t.Context(), usage.Policy{Level: "ask-execution", Root: rt.ProjRoot, Files: "workspace",
 		Approve: func(context.Context, usage.Request) error { return nil }})
 	if err := rt.RunAgentTurnsForTest(ctx); err != nil {
@@ -83,7 +85,7 @@ func TestUserMessageIsAnsweredWhileAScriptRuns(t *testing.T) {
 	}
 	messages := rt.Session.Messages
 	at := slices.IndexFunc(messages, func(message chatstore.Message) bool { return message.RequestID == "request-1" })
-	if at < 1 || messages[at].GUIHidden || messages[at].Content != "how is it going?" || !messages[at].CpSeqSet {
+	if at < 1 || messages[at].GUIHidden || messages[at].Content != "how is it going?" || !messages[at].CpSeqSet || len(messages[at].Memories) != 1 {
 		t.Fatalf("user message at %d: %+v", at, messages)
 	}
 	progress := messages[at-1]

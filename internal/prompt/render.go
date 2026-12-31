@@ -80,6 +80,7 @@ type Data struct {
 	LegacyToolsForced     bool
 	ExternalToolBridge    bool
 	ExtraRules            string
+	Memories              string
 	CustomRules           string
 	GlobalInstructions    string
 	RepoInstructions      string

@@ -95,6 +95,49 @@ func Forget(id string, allProjects bool, intent string) error {
 	return err
 }
 
+type CaptureProgress struct {
+	Enabled       bool    `json:"enabled"`
+	Read          int     `json:"read"`
+	Remaining     int     `json:"remaining"`
+	Skipped       int     `json:"skipped"`
+	Failed        int     `json:"failed"`
+	InUse         int     `json:"in_use"`
+	Saved         int     `json:"saved"`
+	Reading       string  `json:"reading"`
+	Waiting       string  `json:"waiting"`
+	NextAt        string  `json:"next_at"`
+	Problem       string  `json:"problem"`
+	Urgent        int     `json:"urgent"`
+	ChatsPerHour  int     `json:"chats_per_hour"`
+	FiveHourLimit int     `json:"five_hour_limit"`
+	WeeklyLimit   int     `json:"weekly_limit"`
+	HoursLeft     float64 `json:"hours_left"`
+}
+
+func MemoryProgress(intent string) (CaptureProgress, error) {
+	return callStructured[CaptureProgress]("memoryProgress", map[string]any{}, intent)
+}
+
+func ReadChatsNow(chats int, intent string) (CaptureProgress, error) {
+	return callStructured[CaptureProgress]("memoryProgress", map[string]any{"readNow": chats}, intent)
+}
+
+func (p CaptureProgress) String() string {
+	lines := []string{
+		fmt.Sprintf("chats: %d read, %d remaining, %d skipped, %d failed, %d still in use | %d memories saved", p.Read, p.Remaining, p.Skipped, p.Failed, p.InUse, p.Saved),
+		fmt.Sprintf("enabled: %t | pace: %d chats per hour, about %.1f hours left | quota limits: %d%% of 5 hours, %d%% of the week", p.Enabled, p.ChatsPerHour, p.HoursLeft, p.FiveHourLimit, p.WeeklyLimit),
+	}
+	if p.Urgent > 0 {
+		lines = append(lines, fmt.Sprintf("to read immediately: %d", p.Urgent))
+	}
+	for _, detail := range [][2]string{{"reading", p.Reading}, {"waiting", p.Waiting}, {"next", p.NextAt}, {"last problem", p.Problem}} {
+		if detail[1] != "" {
+			lines = append(lines, detail[0]+": "+cellText(detail[1]))
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
 func (m Memory) String() string {
 	kind := m.Kind
 	if m.Pending {

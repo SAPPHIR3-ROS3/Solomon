@@ -3,6 +3,8 @@ package whisper
 import (
 	"math"
 	"math/cmplx"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/neural"
 )
 
 const (
@@ -63,7 +65,7 @@ func newSpectrogram(samples, filters []float32, mels, threads int) *spectrogram 
 	s := &spectrogram{mels: mels, frames: 1 + max(0, len(samples)-fftSize/2)/hopSize}
 	s.data = make([]float32, s.frames*mels)
 	spans := filterSpans(filters, mels)
-	parallel(threads, s.frames, func(first, last int) {
+	neural.Parallel(threads, s.frames, func(first, last int) {
 		in, out, scratch := make([]complex128, fftSize), make([]complex128, fftSize), make([]complex128, fftSize)
 		var power [spectrumBins]float64
 		for frame := first; frame < last; frame++ {

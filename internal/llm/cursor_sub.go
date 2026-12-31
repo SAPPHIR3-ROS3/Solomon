@@ -116,11 +116,7 @@ func latestCursorUser(messages []chatstore.Message, imageFiles map[int]string) (
 		if messages[i].Role != "user" {
 			continue
 		}
-		content := messages[i].APIContent
-		if content == "" {
-			content = messages[i].Content
-		}
-		content = chatstore.StripUnresolvedImgPlaceholders(content, imageFiles)
+		content := chatstore.StripUnresolvedImgPlaceholders(chatstore.ModelUserText(messages[i]), imageFiles)
 		var text strings.Builder
 		var media []cursorauth.AgentImage
 		for _, segment := range images.ParseUserContentSegments(content, imageFiles) {
@@ -178,7 +174,7 @@ func agentHistory(messages []chatstore.Message, imageFiles map[int]string) ([][]
 			content = msg.Content
 		}
 		if msg.Role == "user" {
-			content = chatstore.StripUnresolvedImgPlaceholders(content, imageFiles)
+			content = chatstore.StripUnresolvedImgPlaceholders(chatstore.ModelUserText(msg), imageFiles)
 			for _, segment := range images.ParseUserContentSegments(content, imageFiles) {
 				if segment.Text != "" {
 					parts = append(parts, map[string]any{"type": "text", "text": segment.Text})

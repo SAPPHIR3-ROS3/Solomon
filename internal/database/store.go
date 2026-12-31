@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"github.com/ncruces/go-sqlite3"
 	"github.com/ncruces/go-sqlite3/driver"
 	"github.com/ncruces/go-sqlite3/ext/fts5"
+	"github.com/ncruces/go-sqlite3/ext/vec1"
 )
 
 type Kind string
@@ -48,7 +50,9 @@ func Open(ctx context.Context, home string, kind Kind) (*sql.DB, error) {
 		hooks = dataConnectionHooks(home)
 	}
 	if kind == Memory {
-		hooks = append(hooks, fts5.Register)
+		hooks = append(hooks, func(connection *sqlite3.Conn) error {
+			return errors.Join(fts5.Register(connection), vec1.Register(connection))
+		})
 	}
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {

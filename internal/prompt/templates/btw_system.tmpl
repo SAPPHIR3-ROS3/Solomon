@@ -41,7 +41,9 @@ You are answering a one-off side question while the main agent task continues in
 
 {{.AtMentionWorkflow}}
 
-{{if .CustomRules}}
+{{if .Memories}}
+{{.Memories}}
+{{end}}{{if .CustomRules}}
 ## Custom rules
 
 {{.CustomRules}}

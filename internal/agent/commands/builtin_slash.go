@@ -76,6 +76,7 @@ func getSlashBuiltins() []slashBuiltin {
 		{[]string{"reasoning"}, "/reasoning", "/reasoning | /reasoning {none|low|med|medium|high|xhigh|extra-high|max} main; /reasoning subagent [none|low|med|medium|high|xhigh|extra-high|max|reset] (alias: sub)", nil, func(d Deps, parts []string) error { return Reasoning(d, parts) }},
 		{[]string{"agents"}, "/agents", "/agents | /agents resume|stop|cancel <id|title>", nil, func(d Deps, parts []string) error { return Subagent(d, parts) }},
 		{[]string{"research"}, "/research", "/research <query> | /research list|status|resume|stop|cancel|delete — deep web research (HTML report)", nil, func(d Deps, parts []string) error { return Research(d, parts) }},
+		{[]string{"memory"}, "/memory", "/memory | /memory search|open|edit|approve|undo|link|forget|read|pause|resume|pace — browse and manage memories (/memory help)", nil, func(d Deps, parts []string) error { return Memory(d, parts) }},
 		{[]string{"timeout"}, "/timeout", "/timeout <minutes> subagent segment (1–180)", nil, func(d Deps, parts []string) error { return Timeout(d, parts) }},
 		{[]string{"changes"}, "/changes", "toggle expanded file change summary after assistant turns (saved)", nil, func(d Deps, parts []string) error { return Changes(d) }},
 		{[]string{"stats"}, "/stats", "toggle token usage line after assistant turns (saved)", nil, func(d Deps, parts []string) error { return Stats(d) }},

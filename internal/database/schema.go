@@ -190,7 +190,7 @@ func initialize(ctx context.Context, db *sql.DB, home string, kind Kind) error {
 	case Logs:
 		schema, id, current = logSchema, 1397705804, 7
 	case Memory:
-		schema, id, current = memorySchema, 1397705805, 1
+		schema, id, current = memoryAdditions, 1397705805, 2
 	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -222,6 +222,9 @@ func initialize(ctx context.Context, db *sql.DB, home string, kind Kind) error {
 		if err := allowMigration(home); err != nil {
 			return err
 		}
+	}
+	if kind == Memory && version == 0 {
+		schema = memorySchema + schema
 	}
 	if _, err := tx.ExecContext(ctx, schema); err != nil {
 		return err

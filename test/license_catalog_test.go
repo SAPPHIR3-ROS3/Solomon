@@ -26,7 +26,7 @@ func licenseCatalog(t *testing.T) licenses.Catalog {
 
 func TestLicenseCatalogIsComplete(t *testing.T) {
 	catalog := licenseCatalog(t)
-	groups := []string{licenses.GroupComponent, licenses.GroupGo, licenses.GroupNPM}
+	groups := []string{licenses.GroupComponent, licenses.GroupGo, licenses.GroupNPM, licenses.GroupCredit}
 	for _, entry := range catalog.Entries {
 		if entry.Name == "" || entry.License == "" || !slices.Contains(groups, entry.Group) {
 			t.Errorf("incomplete entry: %+v", entry)
@@ -145,7 +145,7 @@ func TestLicenseSlashCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Bundled components", "Go modules", "npm packages", "Headroom", "github.com/tetratelabs/wazero", "mermaid"} {
+	for _, want := range []string{"Architectural credits", "Cortex (LifeOS)", "MemPalace", "Bundled components", "Go modules", "npm packages", "Headroom", "github.com/tetratelabs/wazero", "mermaid"} {
 		if !strings.Contains(list, want) {
 			t.Errorf("list misses %q", want)
 		}

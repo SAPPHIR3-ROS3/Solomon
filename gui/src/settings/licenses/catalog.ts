@@ -7,6 +7,7 @@ export const licenseGroups = [
   { id: "component", title: "Bundled components" },
   { id: "go", title: "Go modules" },
   { id: "npm", title: "npm packages" },
+  { id: "credit", title: "Architectural credits" },
 ];
 
 let pending: Promise<LicenseCatalog> | undefined;

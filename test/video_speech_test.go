@@ -20,6 +20,8 @@ import (
 
 	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/localmodel"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/neural"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/speech"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/video"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/whisper"
@@ -154,13 +156,13 @@ func TestSpeechEngineIsDeterministic(t *testing.T) {
 }
 
 func TestSpeechVectorsMatchPlainCode(t *testing.T) {
-	if !whisper.Vectors() {
+	if !neural.Vectors() {
 		t.Skip("no vector instructions on this processor")
 	}
 	for seed := range int64(20) {
-		fast := whisper.KernelsForTest(seed)
-		restore := whisper.DisableVectors()
-		plain := whisper.KernelsForTest(seed)
+		fast := neural.KernelsForTest(seed)
+		restore := neural.DisableVectors()
+		plain := neural.KernelsForTest(seed)
 		restore()
 		for name, want := range plain {
 			largest := 0.0
@@ -241,10 +243,10 @@ func TestSpeechModelDownload(t *testing.T) {
 	}))
 	defer server.Close()
 	hash := sha256.Sum256(content)
-	source := speech.Source{URL: server.URL, Name: "model.bin", Bytes: int64(len(content)), Hash: hex.EncodeToString(hash[:])}
+	source := localmodel.Source{URL: server.URL, Name: "model.bin", Bytes: int64(len(content)), Hash: hex.EncodeToString(hash[:])}
 	dir := filepath.Join(t.TempDir(), "speech")
 	for range 2 {
-		path, err := speech.Fetch(context.Background(), source, dir)
+		path, err := localmodel.Fetch(context.Background(), source, dir, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -256,7 +258,7 @@ func TestSpeechModelDownload(t *testing.T) {
 		t.Fatalf("%d downloads", requests)
 	}
 	source.Name, source.Hash = "other.bin", strings.Repeat("0", 64)
-	if _, err := speech.Fetch(context.Background(), source, dir); err == nil || !strings.Contains(err.Error(), "checksum") {
+	if _, err := localmodel.Fetch(context.Background(), source, dir, nil); err == nil || !strings.Contains(err.Error(), "checksum") {
 		t.Fatalf("wrong checksum: %v", err)
 	}
 	if entries, _ := os.ReadDir(dir); len(entries) != 1 {

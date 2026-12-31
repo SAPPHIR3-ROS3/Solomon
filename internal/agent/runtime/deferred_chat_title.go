@@ -126,6 +126,7 @@ func (r *Runtime) runDeferredChatTitleFinalize(ctx context.Context) {
 		}
 	}
 	r.Session.ID = newChatID
+	r.moveMemories(oldID, newChatID)
 	if err := chatstore.RenameSessionFile(r.ProjHex, oldID, r.Session.ID); err != nil {
 		logging.Log(logging.WARNING_LOG_LEVEL, "rename session file failed", logging.LogOptions{Params: map[string]any{"old_id": oldID, "new_id": r.Session.ID, "err": err.Error()}})
 		if err2 := r.persistSessionUnsafe(); err2 != nil {

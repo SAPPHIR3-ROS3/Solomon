@@ -128,6 +128,8 @@ export async function setCompleteChatsAfterDays(days: string) {
   window.dispatchEvent(new CustomEvent(PROJECTS_CHANGED_EVENT));
 }
 export function setInboxSidebar(enabled: boolean) { return setAdvancedSetting("sidebar_version", enabled ? "v2" : "v1").catch(() => {}); }
+export function setMemoryCapture(enabled: boolean) { return setAdvancedSetting("memory.capture", enabled).catch(() => {}); }
+export function setMemoryByMeaning(enabled: boolean) { return setAdvancedSetting("memory.search_by_meaning", enabled).catch(() => {}); }
 export function setResponseLanguage(responseLanguage: string) { return savePreferences({ general: { responseLanguage } }); }
 export function setAutoCollapseToolCalls(enabled: boolean) { return setPreference("autoCloseToolCalls", enabled).catch(() => {}); }
 export function setStartToolCallsCollapsed(enabled: boolean) { return setPreference("startToolCallsCollapsed", enabled).catch(() => {}); }

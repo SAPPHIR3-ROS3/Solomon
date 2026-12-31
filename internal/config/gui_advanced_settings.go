@@ -12,7 +12,7 @@ import (
 func guiAdvancedSpecs() map[string]SettingSpec {
 	all := SettingsSpecs()
 	specs := map[string]SettingSpec{}
-	for _, key := range []string{"complete_chats_after_days", "compaction_threshold_tokens", "subagent_timeout_minutes", "subagent_max_depth", "research_timeout_seconds", "research_max_rounds", "research_max_urls_per_round", "research_max_content_chars"} {
+	for _, key := range []string{"complete_chats_after_days", "compaction_threshold_tokens", "subagent_timeout_minutes", "subagent_max_depth", "research_timeout_seconds", "research_max_rounds", "research_max_urls_per_round", "research_max_content_chars", "memory.chats_per_hour", "memory.five_hour_limit", "memory.weekly_limit"} {
 		specs[key] = all[key]
 	}
 	specs["server_port"] = SettingSpec{Type: "integer", Min: 1, Max: 65535}
@@ -22,7 +22,7 @@ func guiAdvancedSpecs() map[string]SettingSpec {
 }
 
 func isGUIAdvancedBoolean(key string) bool {
-	return key == "server.dev_mode" || key == "show_file_changes" || key == "tool_output.compress" || key == "autoupdate" || key == "autoupgrade"
+	return key == "memory.capture" || key == "memory.search_by_meaning" || key == "server.dev_mode" || key == "show_file_changes" || key == "tool_output.compress" || key == "autoupdate" || key == "autoupgrade"
 }
 
 func validateGUIAdvancedSettings(patch map[string]json.RawMessage) error {
@@ -59,6 +59,19 @@ func validateGUIAdvancedSettings(patch map[string]json.RawMessage) error {
 				}
 				if _, err := ValidateDevDirectory(directory); err != nil {
 					return err
+				}
+			}
+			continue
+		}
+		if key == "memory.model" {
+			var choice string
+			if json.Unmarshal(raw, &choice) != nil || choice == "" || len(choice) > 256 || strings.ContainsAny(choice, "\r\n\x00") {
+				return fmt.Errorf("invalid memory model")
+			}
+			if choice != "chat" {
+				provider, model, ok := strings.Cut(choice, "/")
+				if !ok || provider == "" || model == "" {
+					return fmt.Errorf("expected provider/model")
 				}
 			}
 			continue
@@ -140,7 +153,14 @@ func guiAdvancedValues(root *Root) map[string]any {
 	if maxLines <= 0 {
 		maxLines = DefaultToolOutputMaxLines
 	}
+	capture := root.MemoryCapture()
 	return map[string]any{
+		"memory.model":                root.Memory.Model,
+		"memory.capture":              capture.Enabled,
+		"memory.search_by_meaning":    root.MemoryByMeaning(),
+		"memory.chats_per_hour":       capture.ChatsPerHour,
+		"memory.five_hour_limit":      capture.FiveHourLimit,
+		"memory.weekly_limit":         capture.WeeklyLimit,
 		"sidebar_version":             root.EffectiveSidebarVersion(),
 		"complete_chats_after_days":   root.EffectiveCompleteChatsAfterDays(),
 		"compaction_threshold_tokens": EffectiveCompactionThresholdTokens(root),

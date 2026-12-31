@@ -8,6 +8,7 @@ import (
 	helperinstall "github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
 	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/speech"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vectors"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/video"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge/tunnel"
@@ -195,6 +196,12 @@ func main() {
 			return
 		case "sandbox-worker":
 			sandboxworker.Main()
+			return
+		case vectors.WorkerCommand:
+			if err := vectors.Work(os.Stdin, os.Stdout); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
 			return
 		case speech.WorkerCommand:
 			if err := video.ServeSpeech(os.Stdin, os.Stdout); err != nil {

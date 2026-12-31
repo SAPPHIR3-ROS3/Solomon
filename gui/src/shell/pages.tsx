@@ -32,6 +32,7 @@ export const TerminalPanel = page(() => import("../terminal-panel/TerminalPanel"
 export const EditorPage = page(() => import("../editor/EditorPage").then((module) => module.EditorPage));
 export const SettingsPage = page(() => import("../settings/SettingsPage").then((module) => module.SettingsPage));
 export const CustomizationPage = page(() => import("../customization/CustomizationPage").then((module) => module.CustomizationPage));
+export const MemoryPage = page(() => import("../memory/MemoryPage").then((module) => module.MemoryPage));
 export const ResearchReportView = page(() => import("../research/ResearchReportView").then((module) => module.ResearchReportView));
 export const ChatView = page(() => import("../chat/ChatView").then((module) => module.ChatView));
 
@@ -39,7 +40,7 @@ export function preloadPages() {
   if (isSettingsPath()) void SettingsPage.preload();
   else if (agentPagePath() === "/" && getRememberedActiveChat()) void ChatView.preload();
   window.requestAnimationFrame(() => window.setTimeout(() => void SidePanel.preload()));
-  const waiting = [ChatView, RightSidePanel, EditorPage, CustomizationPage, SettingsPage, TerminalPanel, ResearchReportView];
+  const waiting = [ChatView, RightSidePanel, EditorPage, CustomizationPage, MemoryPage, SettingsPage, TerminalPanel, ResearchReportView];
   const next = () => {
     const upcoming = waiting.shift();
     if (upcoming) void upcoming.preload().catch(() => {}).finally(() => window.setTimeout(next));

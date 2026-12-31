@@ -23,7 +23,9 @@ GLOBL oneTwentieth<>(SB), RODATA|NOPTR, $4
 
 #define DOTROW(offset, lane, total) \
 	VMOVDQU offset(SI), Y6; \
-	VPMADDUBSW Y4, Y6, Y6; \
+	VPSIGNB Y6, Y4, Y7; \
+	VPABSB Y6, Y6; \
+	VPMADDUBSW Y7, Y6, Y6; \
 	VPMADDWD Y15, Y6, Y6; \
 	VCVTDQ2PS Y6, Y6; \
 	VBROADCASTSS lane(DI), Y7; \

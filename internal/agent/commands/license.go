@@ -19,6 +19,7 @@ var licenseGroups = []struct{ id, title string }{
 	{licenses.GroupComponent, "Bundled components"},
 	{licenses.GroupGo, "Go modules"},
 	{licenses.GroupNPM, "npm packages"},
+	{licenses.GroupCredit, "Architectural credits"},
 }
 
 func License(d Deps, parts []string) error {

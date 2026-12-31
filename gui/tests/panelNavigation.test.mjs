@@ -19,7 +19,7 @@ for (const [name, overlay, mobile, expected] of [
   });
 }
 
-for (const action of ["goHome", "openNewProjectDialog", "openTemporaryWorkspace", "openSettings", "toggleActiveAgents", "toggleCustomization", "openProjectNewChat", "openProjectTerminal"]) {
+for (const action of ["goHome", "openNewProjectDialog", "openTemporaryWorkspace", "openSettings", "toggleAgentPage", "openProjectNewChat", "openProjectTerminal"]) {
   test(`${action} uses the shared navigation panel policy`, () => {
     const body = source.match(new RegExp(`function ${action}\\([^)]*\\) \\{([\\s\\S]*?)\n  \\}`))?.[1];
     assert.ok(body?.includes("closeNavigationPanels();"));

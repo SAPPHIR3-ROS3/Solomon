@@ -1,6 +1,7 @@
 import { useRestoreChat } from "./chat/useRestoreChat";
 import { clearComposerDraft, composerDraftKey } from "./chat/composerDrafts";
 import { useAgentPages } from "./shell/useAgentPages";
+import { setAgentPage, type AgentPage } from "./shell/agentLocation";
 import { watchImageDrops } from "./home/imageDrops";
 import { normalizeTemporaryWorkspacePath } from "./projects/temporaryPath";
 import { useTerminalActivity } from "./terminal-panel/useTerminalActivity";
@@ -17,7 +18,7 @@ import { RightSidePanelToggle } from "./shell/RightSidePanelToggle";
 import { TerminalPanelToggle } from "./shell/TerminalPanelToggle";
 import { type View, ViewSwitch } from "./shell/ViewSwitch";
 import { applyTheme, savedTheme } from "./theme";
-import { CustomizationPage, EditorPage, ResearchReportView, RightSidePanel, SettingsPage, SidePanel, TerminalPanel } from "./shell/pages";
+import { CustomizationPage, EditorPage, MemoryPage, ResearchReportView, RightSidePanel, SettingsPage, SidePanel, TerminalPanel } from "./shell/pages";
 import { KeptWelcome } from "./home/KeptWelcome";
 import { NewProjectDialog } from "./projects/NewProjectDialog";
 import { hideSettings, isSettingsPath, showSettings, subscribeSettingsLocation } from "./settings/location";
@@ -49,7 +50,8 @@ export function App() {
   const [terminalPanelHeight, setTerminalPanelHeight] = useState(DEFAULT_TERMINAL_PANEL_HEIGHT);
   const [editorFile, setEditorFile] = useState<{ projectID: string; entry: import("./projects/projects").ProjectDirectoryEntry } | null>(null);
   const [activeView, setActiveView] = useState<View>("agent");
-  const { isActiveAgentsOpen, isCustomizationOpen, setIsActiveAgentsOpen, setIsCustomizationOpen } = useAgentPages();
+  const { agentPage, closeAgentPage } = useAgentPages();
+  const isWidePageOpen = agentPage === "/agents/customization" || agentPage === "/memory";
   const [openSubagentRequest, setOpenSubagentRequest] = useState<{ chatID: string; subchatID: string; task?: string; title?: string; toolID?: string; status?: string } | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(isSettingsPath);
   const [isNewProjectDialogOpen, setIsNewProjectDialogOpen] = useState(false);
@@ -70,7 +72,7 @@ export function App() {
   const [welcomeResetToken, setWelcomeResetToken] = useState(0);
   const [selectedResearch, setSelectedResearch] = useState<{ project: Project; research: ProjectResearch } | null>(null);
   const [workspaceFocus, setWorkspaceFocus] = useState<{ project: Project; token: number } | null>(null);
-  const { leftSidePanelWidth, viewportHeight, viewportTop, viewportWidth, viewportScrollbarWidth, handleComposerBoundsChange, leftPanelOverlay, rightPanelOverlay, renderedLeftPanelWidth, rightPanelVisible, renderedRightPanelWidth, panelOverlayOpen, resizeLeftPanel, resizeRightPanel } = useLayout({ isSidePanelOpen, isRightSidePanelOpen, isCustomizationOpen, isSettingsOpen, activeView });
+  const { leftSidePanelWidth, viewportHeight, viewportTop, viewportWidth, viewportScrollbarWidth, handleComposerBoundsChange, leftPanelOverlay, rightPanelOverlay, renderedLeftPanelWidth, rightPanelVisible, renderedRightPanelWidth, panelOverlayOpen, resizeLeftPanel, resizeRightPanel } = useLayout({ isSidePanelOpen, isRightSidePanelOpen, isWidePageOpen, isSettingsOpen, activeView });
   const maxTerminalPanelHeight = Math.max(
     MIN_TERMINAL_PANEL_HEIGHT,
     viewportHeight - (welcomeKeepAliveHeight > 0 ? welcomeKeepAliveHeight : FALLBACK_KEEP_ALIVE_HEIGHT),
@@ -111,8 +113,7 @@ export function App() {
     setWelcomeResetToken((current) => current + 1);
     hideSettings();
     setIsSettingsOpen(false);
-    setIsActiveAgentsOpen(false);
-    setIsCustomizationOpen(false);
+    closeAgentPage();
     setOpenSubagentRequest(null);
     setActiveView("agent");
     setIsTerminalPanelOpen(false);
@@ -162,22 +163,15 @@ export function App() {
     closeNavigationPanels();
     showSettings();
     setIsSettingsOpen(true);
-    setIsActiveAgentsOpen(false);
-    setIsCustomizationOpen(false);
+    closeAgentPage();
     setIsRightSidePanelOpen(false);
     setIsTerminalPanelOpen(false);
   }
 
-  function toggleActiveAgents() {
+  function toggleAgentPage(page: AgentPage) {
     closeNavigationPanels();
-    if (!isActiveAgentsOpen) setIsRightSidePanelOpen(false);
-    setIsActiveAgentsOpen(!isActiveAgentsOpen);
-  }
-
-  function toggleCustomization() {
-    closeNavigationPanels();
-    if (!isCustomizationOpen) setIsRightSidePanelOpen(false);
-    setIsCustomizationOpen(!isCustomizationOpen);
+    if (agentPage !== page) setIsRightSidePanelOpen(false);
+    setAgentPage(agentPage === page ? "/" : page);
   }
 
   function handleTerminalHeightChange(height: number) {
@@ -188,8 +182,7 @@ export function App() {
     closeNavigationPanels();
     chatRuntime.clearSelection();
     setWelcomeResetToken((current) => current + 1);
-    setIsActiveAgentsOpen(false);
-    setIsCustomizationOpen(false);
+    closeAgentPage();
     setOpenSubagentRequest(null);
     setActiveView("agent");
     setActiveTemporaryWorkspaceID(null);
@@ -200,8 +193,7 @@ export function App() {
   function openProjectTerminal(project: Project) {
     closeNavigationPanels();
     chatRuntime.clearSelection();
-    setIsActiveAgentsOpen(false);
-    setIsCustomizationOpen(false);
+    closeAgentPage();
     setOpenSubagentRequest(null);
     setActiveView("agent");
     setActiveTemporaryWorkspaceID(null);
@@ -221,7 +213,7 @@ export function App() {
       if (!research || !canOpenResearch(research)) return;
       closeNavigationPanels();
       chatRuntime.clearSelection();
-      setIsActiveAgentsOpen(false);
+      closeAgentPage();
       setActiveView("agent");
       setActiveTemporaryWorkspaceID(null);
       setSelectedWorkspace(project);
@@ -252,8 +244,7 @@ export function App() {
   useEffect(() => { if (chatError) notifyError(chatError); }, [chatError]);
 
   const openProjectChat = useCallback(async (project: Project, chatID: string) => {
-    setIsActiveAgentsOpen(false);
-    setIsCustomizationOpen(false);
+    closeAgentPage();
     setActiveView("agent");
     setSelectedResearch(null);
     const isDifferentChat = selectedChat?.id !== chatID || selectedChat?.projectID !== project.id;
@@ -286,7 +277,7 @@ export function App() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [panelOverlayOpen]);
-  const visibleChat = !isSettingsOpen && !isCustomizationOpen && !isActiveAgentsOpen && activeView === "agent" ? selectedChat : null;
+  const visibleChat = !isSettingsOpen && !agentPage && activeView === "agent" ? selectedChat : null;
   return (
     <main
       className="app-shell"
@@ -316,7 +307,7 @@ export function App() {
       ) : null}
       <div
         aria-hidden="true"
-        className={`window-drag-area${isSidePanelOpen || isSettingsOpen ? " is-left-inset" : ""}${isRightSidePanelOpen && !isCustomizationOpen && !isSettingsOpen ? " is-right-inset" : ""}`}
+        className={`window-drag-area${isSidePanelOpen || isSettingsOpen ? " is-left-inset" : ""}${isRightSidePanelOpen && !isWidePageOpen && !isSettingsOpen ? " is-right-inset" : ""}`}
       />
       {!isSettingsOpen && activeView !== "editor" ? (
         <ChatPanelToggle appUpdate={appUpdate} focusedChatID={visibleChat?.id ?? null}
@@ -334,10 +325,10 @@ export function App() {
       ) : null}
       {!isSettingsOpen && activeView !== "editor" ? (
         <RightSidePanelToggle
-          disabled={isCustomizationOpen}
+          disabled={isWidePageOpen}
           isOpen={rightPanelVisible}
           onToggle={() => {
-            if (isCustomizationOpen) return;
+            if (isWidePageOpen) return;
             if (rightPanelOverlay) setIsSidePanelOpen(false);
             setIsRightSidePanelOpen((open) => !open);
           }}
@@ -367,8 +358,7 @@ export function App() {
           appUpdate={appUpdate}
           armedTerminalProjectIds={armedTerminalProjectIds}
           bottomInset={isTerminalPanelOpen ? terminalPanelHeight : 0}
-          isActiveAgentsOpen={isActiveAgentsOpen}
-          isCustomizationOpen={isCustomizationOpen}
+          agentPage={agentPage}
           onNewProjectChat={openProjectNewChat}
           onOpenNewProject={openNewProjectDialog}
           onOpenTemporaryWorkspace={openTemporaryWorkspace}
@@ -377,8 +367,7 @@ export function App() {
           onOpenProjectTerminal={openProjectTerminal}
           onDeleteChat={chatContextMenu.requestDelete} onOpenChatContextMenu={chatContextMenu.open}
           onOpenSettings={openSettings}
-          onToggleActiveAgents={toggleActiveAgents}
-          onToggleCustomization={toggleCustomization}
+          onToggleAgentPage={toggleAgentPage}
           onWidthChange={resizeLeftPanel}
           runningTerminalProjectIds={runningTerminalProjectIds}
           streamingChatIDs={streamingChatIDs}
@@ -387,7 +376,7 @@ export function App() {
           width={renderedLeftPanelWidth}
         />
       ) : null}
-      {!isSettingsOpen && !isCustomizationOpen && !isActiveAgentsOpen ? <ViewSwitch activeView={activeView} onChange={setActiveView} /> : null}
+      {!isSettingsOpen && !agentPage ? <ViewSwitch activeView={activeView} onChange={setActiveView} /> : null}
       {!isSettingsOpen ? (
         <TerminalPanelToggle
           isOpen={isTerminalPanelOpen}
@@ -410,17 +399,18 @@ export function App() {
           workingDirectory={selectedWorkspace?.path ?? (activeTemporaryWorkspaceID === temporaryWorkspace?.id ? temporaryWorkspace.path : "")}
         />
       ) : null}
-      {!isSettingsOpen && !isCustomizationOpen && !isActiveAgentsOpen && activeView === "editor" ? (
+      {!isSettingsOpen && !agentPage && activeView === "editor" ? (
         <EditorPage key={selectedWorkspace?.id ?? "no-project"} onInitialFileOpened={() => setEditorFile(null)} initialFile={editorFile?.projectID === selectedWorkspace?.id ? editorFile?.entry : null} bottomInset={isTerminalPanelOpen ? terminalPanelHeight : 0} onHome={goHome} project={selectedWorkspace} />
       ) : null}
       {isSettingsOpen ? <SettingsPage onHome={goHome} /> : null}
-      {!isSettingsOpen && isActiveAgentsOpen ? (
+      {!isSettingsOpen && agentPage === "/agents" ? (
         <ActiveAgentsPage onOpenAgent={openActiveAgent} />
       ) : null}
-      {!isSettingsOpen && isCustomizationOpen ? <CustomizationPage /> : null}
+      {!isSettingsOpen && agentPage === "/agents/customization" ? <CustomizationPage /> : null}
+      {!isSettingsOpen && agentPage === "/memory" ? <MemoryPage onOpenChat={(projectID, projectName, id) => void openActiveAgent(projectID, projectName, { id, kind: "chat", projectID, status: "", title: "" })} /> : null}
       <KeptWelcome
         bottomInset={isTerminalPanelOpen ? terminalPanelHeight : 0}
-        isVisible={!isSettingsOpen && !isCustomizationOpen && !isActiveAgentsOpen && activeView === "agent" && !selectedChat && !selectedResearch}
+        isVisible={!isSettingsOpen && !agentPage && activeView === "agent" && !selectedChat && !selectedResearch}
         onComposerBoundsChange={handleComposerBoundsChange}
         onKeepAliveHeightChange={setWelcomeKeepAliveHeight}
         onOpenNewProject={openNewProjectDialog}
@@ -448,7 +438,7 @@ export function App() {
         workspaceFocus={workspaceFocus}
       />
       <NewProjectDialog isOpen={isNewProjectDialogOpen} onConfirmLocalFolder={selectLocalFolder} onClose={closeNewProjectDialog} />
-      {!isSettingsOpen && !isCustomizationOpen && !isActiveAgentsOpen && activeView === "agent" && selectedChat && selectedChat.projectID === selectedWorkspace?.id ? (
+      {!isSettingsOpen && !agentPage && activeView === "agent" && selectedChat && selectedChat.projectID === selectedWorkspace?.id ? (
         <ChatTopbar
           breadcrumb={selectedChat.workspaceName ?? selectedWorkspace?.name}
           onOpenFolder={() => {
@@ -458,7 +448,7 @@ export function App() {
           title={selectedChat.title}
         />
       ) : null}
-      {!isSettingsOpen && !isCustomizationOpen && !isActiveAgentsOpen && activeView === "agent" && selectedResearch ? (
+      {!isSettingsOpen && !agentPage && activeView === "agent" && selectedResearch ? (
         <ChatTopbar
           breadcrumb={selectedResearch.project.name}
           onOpenFolder={() => openProjectNewChat(selectedResearch.project)}
@@ -492,7 +482,7 @@ export function App() {
       <NotificationToasts />
       <LinkContextMenu />
       {chatContextMenu.menu}
-      {!isSettingsOpen && !isCustomizationOpen && !isActiveAgentsOpen && activeView === "agent" && selectedResearch ? (
+      {!isSettingsOpen && !agentPage && activeView === "agent" && selectedResearch ? (
         <ResearchReportView bottomInset={isTerminalPanelOpen ? terminalPanelHeight : 0} project={selectedResearch.project} research={selectedResearch.research} />
       ) : null}
     </main>

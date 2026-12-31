@@ -15,6 +15,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/speech"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vectors"
 )
 
 // Older coordinators replaced only the CLI. Complete their desktop migration
@@ -110,7 +111,7 @@ func desktopSetupRequired(args []string) bool {
 		return true
 	}
 	switch args[1] {
-	case "version", "server", "sandbox-worker", speech.WorkerCommand, "desktop", "nightly":
+	case "version", "server", "sandbox-worker", speech.WorkerCommand, vectors.WorkerCommand, "desktop", "nightly":
 		return false
 	default:
 		return true

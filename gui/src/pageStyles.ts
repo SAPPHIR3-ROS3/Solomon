@@ -17,6 +17,7 @@ import "./shell/update-button.css";
 import "@xterm/xterm/css/xterm.css";
 import "./terminal-panel/tabs.css";
 import "./customization/fields.css";
+import "./memory/memory.css";
 import "./home/provider-quota.css";
 import "./home/banked-reset.css";
 import "./home/quota-track.css";

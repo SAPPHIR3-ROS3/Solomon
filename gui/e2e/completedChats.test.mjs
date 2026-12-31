@@ -21,9 +21,9 @@ const noop = () => {};
 const none = new Set();
 createRoot(document.getElementById('root')).render(<div className="app-shell" style={{'--settings-panel-width': '300px', '--left-panel-width': '300px'}}>
  <SidePanel appUpdate={{status: null}} armedTerminalProjectIds={[]} runningTerminalProjectIds={[]} bottomInset={0} focusedChatID={null}
-  isActiveAgentsOpen={false} isCustomizationOpen={false} onNewProjectChat={noop} onOpenNewProject={noop} onOpenTemporaryWorkspace={noop}
+  agentPage={null} onNewProjectChat={noop} onOpenNewProject={noop} onOpenTemporaryWorkspace={noop}
   onOpenProjectChat={(project, id) => { window.opened = project.id + '/' + id; }} onOpenProjectTerminal={noop} onDeleteChat={noop}
-  onOpenChatContextMenu={noop} onOpenSettings={noop} onToggleActiveAgents={noop} onToggleCustomization={noop} onWidthChange={noop}
+  onOpenChatContextMenu={noop} onOpenSettings={noop} onToggleAgentPage={noop} onWidthChange={noop}
   streamingChatIDs={none} unreadCompletedChatIDs={none} temporaryWorkspace={null} width={300} />
  {location.search ? <main style={{gridColumn: 2}}><ChatSettings query="side panel" /></main> : null}
 </div>);

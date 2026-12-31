@@ -14,6 +14,7 @@ const (
 	GroupComponent = "component"
 	GroupGo        = "go"
 	GroupNPM       = "npm"
+	GroupCredit    = "credit"
 )
 
 type Entry struct {

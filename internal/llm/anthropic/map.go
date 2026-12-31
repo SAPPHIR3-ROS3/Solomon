@@ -47,11 +47,7 @@ func buildMessages(msgs []chatstore.Message, imageFiles map[int]string) []messag
 		m := msgs[i]
 		switch m.Role {
 		case "user":
-			content := m.Content
-			if strings.TrimSpace(m.APIContent) != "" {
-				content = m.APIContent
-			}
-			content = chatstore.StripUnresolvedImgPlaceholders(content, imageFiles)
+			content := chatstore.StripUnresolvedImgPlaceholders(chatstore.ModelUserText(m), imageFiles)
 			blocks := append(userBlocks(content, imageFiles), toolImageBlocks(m.ToolImages)...)
 			out = append(out, messageParam{Role: "user", Content: blocks})
 			i++

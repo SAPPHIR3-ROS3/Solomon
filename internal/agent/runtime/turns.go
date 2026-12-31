@@ -69,6 +69,7 @@ func (r *Runtime) onUserMessageWithAPIContent(ctx context.Context, line string, 
 	if strings.TrimSpace(apiContent) == "" {
 		apiContent = r.expandAtMentions(ctx, line)
 	}
+	memories := r.relevantMemories(ctx, line)
 	r.mutateSession(func(s *chatstore.Session) { chatstore.RepairInterruptedToolCalls(s) })
 	r.cutHistory(0)
 	r.mutateSession(func(s *chatstore.Session) {
@@ -85,7 +86,7 @@ func (r *Runtime) onUserMessageWithAPIContent(ctx context.Context, line string, 
 			s.ID = chatstore.ChatIDHex(tSlug, s.CreatedAt)
 			firstUserLine = strings.TrimSpace(line)
 		}
-		um = appendUserMessage(s, line, apiContent, "")
+		um = appendUserMessage(s, line, apiContent, "", memories)
 	})
 	if r.RL != nil {
 		if err := r.ensureReplSessionFileLock(); err != nil {

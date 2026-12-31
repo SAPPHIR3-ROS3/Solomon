@@ -24,6 +24,8 @@ const fields = [
   { key: "tool_output.compress", label: "Tool output compression", description: "Shorten long logs, searches and JSON lists for the model. The chat still shows everything and originals stay readable.", options: ["true", "false"] },
   { key: "tool_output.max_bytes", label: "Tool output byte limit", description: "Maximum bytes of a tool result sent to the model.", min: 1, max: 1048576 },
   { key: "tool_output.max_lines", label: "Tool output line limit", description: "Maximum lines of a tool result sent to the model.", min: 1, max: 1048576 },
+  { key: "memory.five_hour_limit", label: "Memory five-hour limit", description: "Automatic memories wait when the provider's five-hour quota is used above this percentage.", min: 1, max: 100 },
+  { key: "memory.weekly_limit", label: "Memory weekly limit", description: "Automatic memories wait when the provider's weekly quota is used above this percentage.", min: 1, max: 100 },
   { key: "sandbox.environment", label: "Sandbox environment variables", description: "Extra variables that sandboxed commands can read, as names separated by commas. Agents can see their values. Language, time zone, editor and toolchain folders are always included.", allowEmpty: true },
 ].map(field => ({ ...field, save: (value: string) => setAdvancedSetting(field.key, ["log_level", "server.dev_directory", "install_layout", "helper_update", "sandbox.environment"].includes(field.key) ? value : field.key === "tool_output.compress" ? value === "true" : Number(value)) }));
 

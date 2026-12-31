@@ -9,6 +9,8 @@ import (
 	"math"
 	"os"
 	"strings"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/neural"
 )
 
 const (
@@ -33,14 +35,14 @@ type shape struct {
 type norm struct{ weight, bias []float32 }
 
 type linear struct {
-	weight *packedMatrix
+	weight *neural.Packed
 	bias   []float32
 }
 
 func (l linear) apply(dst, src []float32, threads int) {
-	l.weight.mul(dst, src, threads)
+	l.weight.Mul(dst, src, threads)
 	if l.bias != nil {
-		addEach(dst, l.bias)
+		neural.AddEach(dst, l.bias)
 	}
 }
 
@@ -69,7 +71,7 @@ type Model struct {
 	encoderNorm   norm
 
 	textPosition []float32
-	embedding    *packedMatrix
+	embedding    *neural.Packed
 	decoder      []layer
 	decoderNorm  norm
 }
@@ -77,7 +79,7 @@ type Model struct {
 type tensor struct {
 	dims   [4]int
 	floats []float32
-	packed *packedMatrix
+	packed *neural.Packed
 }
 
 type modelReader struct {
@@ -156,7 +158,7 @@ func read(source io.Reader) (*Model, error) {
 
 func (s shape) valid() bool {
 	return s.Vocab > multilingualVocab-1 && s.Vocab < 1<<17 && s.AudioState == s.TextState &&
-		s.AudioState > 0 && s.AudioState <= 1280 && s.AudioState%blockSize == 0 &&
+		s.AudioState > 0 && s.AudioState <= 1280 && s.AudioState%neural.BlockSize == 0 &&
 		s.AudioHeads > 0 && s.AudioState%s.AudioHeads == 0 && s.TextHeads > 0 && s.TextState%s.TextHeads == 0 &&
 		s.AudioLayers > 0 && s.AudioLayers <= 32 && s.TextLayers > 0 && s.TextLayers <= 32 &&
 		s.AudioContext == windowFrames/2 && s.TextContext == 448 && s.Mels > 0 && s.Mels <= 128 &&
@@ -192,14 +194,14 @@ func (r *modelReader) tensors() (map[string]tensor, error) {
 		case typeHalf:
 			value.floats = make([]float32, items)
 			for i, data := 0, r.bytes(items*2); len(data) >= 2; i, data = i+1, data[2:] {
-				value.floats[i] = halfToFloat(binary.LittleEndian.Uint16(data))
+				value.floats[i] = neural.HalfToFloat(binary.LittleEndian.Uint16(data))
 			}
 		case typeQ5:
-			if count != 2 || value.dims[0]%blockSize != 0 {
+			if count != 2 || value.dims[0]%neural.BlockSize != 0 {
 				return nil, fmt.Errorf("%w: unexpected tensor %s", ErrModel, name)
 			}
-			if data := r.bytes(items / blockSize * quantBlock); r.err == nil {
-				value.packed = packQ5(data, value.dims[1], value.dims[0])
+			if data := r.bytes(items / neural.BlockSize * neural.Q5Block); r.err == nil {
+				value.packed = neural.PackQ5(data, value.dims[1], value.dims[0])
 			}
 		default:
 			return nil, fmt.Errorf("%w: use a q5_1 file", ErrModel)
@@ -224,9 +226,9 @@ func (p *tensorPicker) floats(name string, size int) []float32 {
 	return values
 }
 
-func (p *tensorPicker) packed(name string, rows, cols int) *packedMatrix {
+func (p *tensorPicker) packed(name string, rows, cols int) *neural.Packed {
 	matrix := p.tensors[name].packed
-	if matrix == nil || matrix.rows != rows || matrix.cols != cols {
+	if matrix == nil || matrix.Rows != rows || matrix.Cols != cols {
 		p.missing = append(p.missing, name)
 	}
 	return matrix

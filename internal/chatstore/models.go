@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory"
 )
 
 type ToolCall struct {
@@ -31,6 +32,7 @@ type Message struct {
 	Role                string              `json:"role"`
 	Content             string              `json:"content"`
 	APIContent          string              `json:"api_content,omitempty"`
+	Memories            []memory.Note       `json:"memories,omitempty"`
 	ToolCallID          string              `json:"tool_call_id,omitempty"`
 	CutLevel            int                 `json:"cut_level,omitempty"`
 	ToolImages          []images.Attachment `json:"tool_images,omitempty"`
@@ -109,6 +111,7 @@ type Session struct {
 	LastUserMessageAt time.Time                   `json:"last_user_message_at,omitempty"`
 	Messages          []Message                   `json:"messages"`
 	Capabilities      CapabilityRegistry          `json:"capabilities,omitempty"`
+	PinnedMemories    []memory.Note               `json:"pinned_memories"`
 
 	CheckpointLast           int               `json:"checkpoint_last"`
 	CheckpointCP0            bool              `json:"cp0,omitempty"`

@@ -1,4 +1,4 @@
-package whisper
+package neural
 
 import (
 	"math"
@@ -7,15 +7,14 @@ import (
 )
 
 const (
-	normEpsilon  = 1e-5
 	geluLimit    = 8
 	geluSteps    = 512
 	expSteps     = 64
-	expFloor     = -20
+	ExpFloor     = -20
 	dotRows      = 4
 	parallelPart = 4
 	vectorWidth  = 8
-	headWidth    = 64
+	HeadWidth    = 64
 )
 
 var quantizedPool = sync.Pool{New: func() any { return new(quantized) }}
@@ -36,7 +35,7 @@ var expTable = func() (table [expSteps]uint32) {
 	return table
 }()
 
-func parallel(threads, count int, work func(first, last int)) {
+func Parallel(threads, count int, work func(first, last int)) {
 	threads = min(threads, count)
 	if threads <= 1 {
 		work(0, count)
@@ -61,27 +60,33 @@ func parallel(threads, count int, work func(first, last int)) {
 	group.Wait()
 }
 
-func grow[T any](buffer []T, size int) []T {
+func Grow[T any](buffer []T, size int) []T {
 	if cap(buffer) < size {
 		return make([]T, size)
 	}
 	return buffer[:size]
 }
 
-func add(dst, src []float32) {
+func Add(dst, src []float32) {
 	src = src[:len(dst)]
 	for i := range dst {
 		dst[i] += src[i]
 	}
 }
 
-func addEach(dst, bias []float32) {
+func AddEach(dst, bias []float32) {
 	for start := 0; start < len(dst); start += len(bias) {
-		add(dst[start:start+len(bias)], bias)
+		Add(dst[start:start+len(bias)], bias)
 	}
 }
 
-func gelu(values []float32) {
+func AddEachRow(dst, rows []float32) {
+	for start := 0; start < len(rows); start += len(dst) {
+		Add(dst, rows[start:])
+	}
+}
+
+func Gelu(values []float32) {
 	for i, x := range values {
 		if x >= geluLimit {
 			continue
@@ -97,29 +102,7 @@ func gelu(values []float32) {
 	}
 }
 
-func (n norm) apply(dst, src []float32) {
-	size := len(n.weight)
-	for start := 0; start < len(src); start += size {
-		in, out := src[start:start+size], dst[start:start+size]
-		var sum, squares float64
-		for _, x := range in {
-			sum += float64(x)
-		}
-		mean := float32(sum / float64(size))
-		for i, x := range in {
-			x -= mean
-			out[i] = x
-			squares += float64(x * x)
-		}
-		scale := float32(1 / math.Sqrt(squares/float64(size)+normEpsilon))
-		weight, bias := n.weight[:len(out)], n.bias[:len(out)]
-		for i := range out {
-			out[i] = out[i]*scale*weight[i] + bias[i]
-		}
-	}
-}
-
-func softmax(values []float32) {
+func Softmax(values []float32) {
 	whole := 0
 	if vectors {
 		whole = len(values) &^ (vectorWidth - 1)
@@ -153,7 +136,7 @@ func softmaxPlain(values []float32) {
 func expPlain(values []float32, peak float32) (sum float32) {
 	for i, x := range values {
 		x -= peak
-		if !(x > expFloor) {
+		if !(x > ExpFloor) {
 			values[i] = 0
 			continue
 		}
@@ -167,7 +150,7 @@ func expPlain(values []float32, peak float32) (sum float32) {
 	return sum
 }
 
-func mulFloat(dst, rows, vectors []float32, size int) {
+func MulFloat(dst, rows, vectors []float32, size int) {
 	count := len(rows) / size
 	pairs := len(vectors) / size / 2
 	for r := 0; r+dotRows <= count; r += dotRows {
@@ -187,7 +170,7 @@ func mulFloat(dst, rows, vectors []float32, size int) {
 	for r := count / dotRows * dotRows; r < count; r++ {
 		row := rows[r*size:][:size]
 		for v := range len(vectors) / size {
-			dst[v*count+r] = dot(row, vectors[v*size:][:size])
+			dst[v*count+r] = Dot(row, vectors[v*size:][:size])
 		}
 	}
 }
@@ -234,7 +217,7 @@ func dotFourPlain(r0, r1, r2, r3, a, b []float32) (x, y [dotRows]float32) {
 	return [dotRows]float32{x0, x1, x2, x3}, [dotRows]float32{y0, y1, y2, y3}
 }
 
-func dot(a, b []float32) (sum float32) {
+func Dot(a, b []float32) (sum float32) {
 	b = b[:len(a)]
 	for i, x := range a {
 		sum += x * b[i]
@@ -242,9 +225,9 @@ func dot(a, b []float32) (sum float32) {
 	return sum
 }
 
-func addWeighted(dst, rows, weights []float32) {
+func AddWeighted(dst, rows, weights []float32) {
 	size := len(dst)
-	if vectors && size == headWidth {
+	if vectors && size == HeadWidth {
 		sumHeads(&dst[0], &rows[0], &weights[0], len(weights))
 		return
 	}

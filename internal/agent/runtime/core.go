@@ -313,6 +313,7 @@ func (r *Runtime) fillPromptContext(d *prompt.Data) error {
 	d.UserName = strings.TrimSpace(r.Cfg.UserName)
 	d.Anonymize = r.Cfg != nil && r.Cfg.Anonymize
 	d.Surface = r.promptSurface()
+	d.Memories = r.pinnedMemories()
 	if r.Session != nil {
 		d.PlanningActive = r.Session.PlanningActive
 		d.ActivePlanName = r.Session.ActivePlanName

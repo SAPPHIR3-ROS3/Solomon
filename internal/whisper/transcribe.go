@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/neural"
 )
 
 const (
@@ -218,7 +220,7 @@ func (s *session) run(ctx context.Context, sequences []*sequence, audio *crossMe
 			return err
 		}
 		vocab := len(logits) / len(active)
-		parallel(s.threads, len(active), func(first, last int) {
+		neural.Parallel(s.threads, len(active), func(first, last int) {
 			for j := first; j < last; j++ {
 				m.tokens.filter(active[j], logits[j*vocab:][:vocab], temperature)
 			}

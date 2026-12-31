@@ -57,7 +57,11 @@ func run() error {
 }
 
 func build(sources []source) (licenses.Catalog, error) {
-	order := []string{licenses.GroupComponent, licenses.GroupGo, licenses.GroupNPM}
+	sources = append(sources,
+		source{"Cortex (LifeOS)", licenses.GroupCredit, "Memory management", "https://github.com/danielmiessler/LifeOS", "Cortex, part of Daniel Miessler’s LifeOS, inspired how Solomon extracts memories from conversations, recalls relevant facts and consolidates duplicate or outdated memories."},
+		source{"MemPalace", licenses.GroupCredit, "Memory structure", "https://github.com/MemPalace/mempalace", "MemPalace inspired Solomon’s organization of memories into wings, rooms and drawers. Links connect related memories, and tunnels connect rooms with the same name across wings."},
+	)
+	order := []string{licenses.GroupComponent, licenses.GroupGo, licenses.GroupNPM, licenses.GroupCredit}
 	slices.SortStableFunc(sources, func(a, b source) int {
 		return cmp.Or(
 			cmp.Compare(slices.Index(order, a.group), slices.Index(order, b.group)),

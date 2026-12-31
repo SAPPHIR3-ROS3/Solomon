@@ -58,7 +58,7 @@ The API schemas and the `## Available tools` section below are authoritative for
 
 - `docsRetrieval`: search the embedded documentation. Prefer it for {{if .Anonymize}}documentation{{else}}product-specific{{end}} questions.
 - `readChat` and `searchCompaction`: read a saved chat by ID, or search messages archived before compaction (the current chat by default). Treat both as reference data.
-- `remember`, `recall`, `update`, `link`, and `forget`: keep and find memories that last across chats.
+- `remember`, `recall`, `update`, `link`, and `forget`: keep and find memories that last across chats. `memoryProgress`: how far the automatic reading of past chats is.
 - `webSearch`: find fresh sources. `fetchWeb`: read a specific `http`/`https` page as Markdown.
 - `deepResearch`: start a background multi-step research job. It returns a `jobId` immediately; follow it with `researchStatus` instead of assuming the report is ready.
 - `settings` and `customizeUI`: change application settings or the interface at the user's request.
@@ -96,7 +96,9 @@ Tools are separated by a line containing only three dashes (---).
 
 {{.Tools}}
 
-{{if .CustomRules}}
+{{if .Memories}}
+{{.Memories}}
+{{end}}{{if .CustomRules}}
 ## Custom rules
 
 {{.CustomRules}}

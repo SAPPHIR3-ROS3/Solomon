@@ -7,13 +7,11 @@ const start = source.indexOf("const openProjectChat = useCallback(async (project
 const end = source.indexOf("}, [chatRuntime.openProjectChat", start);
 const body = source.slice(start, end);
 
-for (const page of ["ActiveAgents", "Customization"]) {
-  test(`selecting the current chat exits ${page} before the cached-chat return`, () => {
-    const reset = body.indexOf(`setIs${page}Open(false)`);
-    assert.ok(reset >= 0);
-    assert.ok(reset < body.indexOf("if (!isDifferentChat)"));
-  });
-}
+test("selecting the current chat exits the agent pages before the cached-chat return", () => {
+  const reset = body.indexOf("closeAgentPage()");
+  assert.ok(reset >= 0);
+  assert.ok(reset < body.indexOf("if (!isDifferentChat)"));
+});
 
 test("selecting the current chat restores the agent view without starting a new load", () => {
   assert.ok(body.indexOf('setActiveView("agent")') < body.indexOf("if (!isDifferentChat)"));

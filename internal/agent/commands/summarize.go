@@ -3,6 +3,7 @@ package commands
 import (
 	"fmt"
 	"io"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory/capture"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/prompt"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
 )
@@ -170,15 +172,19 @@ func (p *summarizeProgress) stop() {
 
 func SummarizeBody(d Deps) (string, error) {
 	var msgs []chatstore.Message
+	var snapshot chatstore.Session
 	if d.MutateSession != nil {
 		d.MutateSession(func(sess *chatstore.Session) {
 			if sess != nil {
+				snapshot = *sess
 				msgs = append([]chatstore.Message(nil), sess.Messages...)
 			}
 		})
 	} else if sess := d.Session(); sess != nil {
+		snapshot = *sess
 		msgs = append([]chatstore.Message(nil), sess.Messages...)
 	}
+	snapshot.Messages = msgs
 	retained := RetainedMessages(msgs)
 	msgs = chatstore.SummaryMessages(msgs)
 	if len(msgs) == 0 {
@@ -200,12 +206,19 @@ func SummarizeBody(d Deps) (string, error) {
 			ForceDisableReasoning: false,
 		}, io.Discard, llm.StreamOpts{})
 	}
-	var request string
+	var memories *capture.Compaction
+	if d.GetEphemeralSession == nil || !d.GetEphemeralSession() {
+		memories = capture.BeforeSummary(d.Ctx, d.Cfg.MemoryCapture(), d.ProjHex, filepath.Base(d.ProjRoot), &snapshot)
+	}
+	request := memories.Request()
 	if d.ReadTextFile != nil && filedigest.Useful(msgs) {
 		request += filedigest.Request
 	}
 	answer, usage, err := ask(request)
 	summary, files := filedigest.Take(answer)
+	if err == nil {
+		summary = memories.Take(d.Ctx, summary)
+	}
 	if err == nil && summary == "" && strings.TrimSpace(answer) != "" {
 		if d.NoteUsage != nil {
 			d.NoteUsage(usage)

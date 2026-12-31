@@ -33,6 +33,14 @@ type Origin struct {
 	Project   string
 	Chat      string
 	Reference string
+	At        time.Time
+}
+
+func (origin Origin) time() time.Time {
+	if origin.At.IsZero() {
+		return time.Now()
+	}
+	return origin.At
 }
 
 type Entry struct {
@@ -122,7 +130,7 @@ func Remember(ctx context.Context, origin Origin, entry Entry) (result Drawer, e
 		var id int64
 		err := tx.QueryRow("SELECT id FROM drawer WHERE project = ? AND text = ? COLLATE NOCASE", project, entry.Text).Scan(&id)
 		if errors.Is(err, sql.ErrNoRows) {
-			id, err = insertDrawer(tx, project, entry)
+			id, err = insertDrawer(tx, project, entry, origin.time().UnixNano())
 		}
 		if err != nil {
 			return err
@@ -136,12 +144,11 @@ func Remember(ctx context.Context, origin Origin, entry Entry) (result Drawer, e
 	return result, err
 }
 
-func insertDrawer(tx *sql.Tx, project string, entry Entry) (int64, error) {
+func insertDrawer(tx *sql.Tx, project string, entry Entry, now int64) (int64, error) {
 	room, err := ensureRoom(tx, entry.Wing, entry.Room)
 	if err != nil {
 		return 0, err
 	}
-	now := time.Now().UnixNano()
 	var id int64
 	err = tx.QueryRow("INSERT INTO drawer(room_id, project, kind, text, quote, keywords, pending, created_ns, updated_ns) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
 		room, project, entry.Kind, entry.Text, entry.Quote, entry.Keywords, entry.Kind == "rule", now, now).Scan(&id)
@@ -192,12 +199,20 @@ func Update(ctx context.Context, scope Scope, origin Origin, id string, change E
 		if err := next.clean(); err != nil {
 			return err
 		}
+		var updated int64
+		if err := tx.QueryRow("SELECT updated_ns FROM drawer WHERE id = ?", number).Scan(&updated); err != nil {
+			return err
+		}
+		if origin.time().UnixNano() < updated {
+			result = old
+			return addSource(tx, number, origin)
+		}
 		project := old.Project
 		if change.Everywhere {
 			project = ""
 		}
 		if next != current || project != old.Project {
-			if err := replaceDrawer(tx, number, old, project, next); err != nil {
+			if err := replaceDrawer(tx, number, old, project, next, origin.time().UnixNano()); err != nil {
 				return err
 			}
 		}
@@ -210,8 +225,7 @@ func Update(ctx context.Context, scope Scope, origin Origin, id string, change E
 	return result, err
 }
 
-func replaceDrawer(tx *sql.Tx, id int64, old Drawer, project string, next Entry) error {
-	now := time.Now().UnixNano()
+func replaceDrawer(tx *sql.Tx, id int64, old Drawer, project string, next Entry, now int64) error {
 	if _, err := tx.Exec(`
 INSERT INTO drawer_version(drawer_id, position, project, wing, room, kind, text, quote, keywords, pending, replaced_ns)
 SELECT d.id, (SELECT count(*) FROM drawer_version WHERE drawer_id = d.id), d.project, r.wing, r.name, d.kind, d.text, d.quote, d.keywords, d.pending, ?
@@ -291,9 +305,12 @@ func Forget(ctx context.Context, scope Scope, id string) error {
 }
 
 func ForgetChats(ctx context.Context, project string, chats []string) error {
-	return forgetSources(ctx, func(tx *sql.Tx) error {
+	return whenStored(ctx, write, func(tx *sql.Tx) error {
 		for _, chat := range chats {
 			if err := dropSources(tx, "project_id = ? AND chat_id = ?", project, chat); err != nil {
+				return err
+			}
+			if _, err := tx.Exec("DELETE FROM capture WHERE project_id = ? AND chat_id = ?", project, chat); err != nil {
 				return err
 			}
 		}
@@ -305,15 +322,28 @@ func ForgetProject(ctx context.Context, project string) error {
 	if project == "" {
 		return errors.New("no project to forget")
 	}
-	return forgetSources(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.Exec("DELETE FROM drawer WHERE project = ?", project); err != nil {
-			return err
+	return whenStored(ctx, write, func(tx *sql.Tx) error {
+		for _, statement := range []string{"DELETE FROM drawer WHERE project = ?", "DELETE FROM capture WHERE project_id = ?", "DELETE FROM review WHERE project = ?"} {
+			if _, err := tx.Exec(statement, project); err != nil {
+				return err
+			}
 		}
 		return dropSources(tx, "project_id = ?", project)
 	})
 }
 
-func forgetSources(ctx context.Context, use func(*sql.Tx) error) error {
+func RenameChat(ctx context.Context, project, from, to string) error {
+	return whenStored(ctx, write, func(tx *sql.Tx) error {
+		for _, table := range []string{"source", "capture"} {
+			if _, err := tx.Exec("UPDATE OR REPLACE "+table+" SET chat_id = ? WHERE project_id = ? AND chat_id = ?", to, project, from); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func whenStored(ctx context.Context, run func(context.Context, func(*sql.Tx) error) error, use func(*sql.Tx) error) error {
 	home, err := paths.SolomonHome()
 	if err != nil {
 		return err
@@ -325,7 +355,7 @@ func forgetSources(ctx context.Context, use func(*sql.Tx) error) error {
 	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
-	return write(ctx, use)
+	return run(ctx, use)
 }
 
 func dropSources(tx *sql.Tx, condition string, arguments ...any) error {
@@ -344,6 +374,9 @@ func (entry *Entry) clean() error {
 	entry.Quote = strings.TrimSpace(entry.Quote)
 	if !slices.Contains(Kinds, entry.Kind) {
 		return fmt.Errorf("invalid kind %q; use one of %s", entry.Kind, strings.Join(Kinds, ", "))
+	}
+	if HasSecret(strings.Join([]string{entry.Text, entry.Quote, entry.Keywords, entry.Wing, entry.Room}, "\n")) {
+		return errors.New("the memory seems to contain a password, token or key; save it without the secret")
 	}
 	return errors.Join(
 		checkLength("text", entry.Text, textLimit, true),

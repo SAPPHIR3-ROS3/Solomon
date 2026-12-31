@@ -1,8 +1,6 @@
 package chatstore
 
 import (
-	"strings"
-
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tokcount"
 )
 
@@ -202,11 +200,9 @@ func MessageWireWeight(m Message, includeReasoning bool, model string) int64 {
 	var n int64
 	n += int64(tpm)
 	n += tokcount.TextTokens(m.Role, model)
-	content := m.Content
+	content := ModelUserText(m)
 	if m.Role == "tool" {
 		content = ModelToolText(m)
-	} else if strings.TrimSpace(m.APIContent) != "" {
-		content = m.APIContent
 	}
 	n += tokcount.TextTokens(content, model)
 	if includeReasoning {

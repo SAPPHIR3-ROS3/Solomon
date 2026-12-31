@@ -1,0 +1,173 @@
+.memory-screen { font: 13px/1.5 "Geist", ui-sans-serif, system-ui, sans-serif; }
+
+.memory-screen h2 {
+  color: var(--color-text-muted);
+  font: 600 11px/1.4 "Geist", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.08em;
+  margin: 0 0 10px;
+  text-transform: uppercase;
+}
+
+.memory-screen button { --wails-draggable: no-drag; }
+
+.memory-progress {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  color: var(--color-text);
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 16px;
+}
+
+.memory-progress-copy { display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.memory-progress-copy span { color: var(--color-text-muted); }
+
+.memory-progress progress {
+  appearance: none;
+  background: var(--color-surface-raised);
+  border: 0;
+  border-radius: 3px;
+  height: 6px;
+  overflow: hidden;
+  width: 100%;
+}
+
+.memory-progress progress::-webkit-progress-bar { background: var(--color-surface-raised); }
+.memory-progress progress::-webkit-progress-value { background: var(--color-accent); }
+.memory-progress progress::-moz-progress-bar { background: var(--color-accent); }
+.memory-progress-controls { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; }
+.memory-pace { align-items: center; display: flex; gap: 8px; margin-right: auto; }
+.memory-pace > span:first-child { color: var(--color-text-muted); white-space: nowrap; }
+.memory-pace .shared-select-trigger { width: 76px; }
+.memory-model .shared-select-trigger { width: min(200px, 44vw); }
+
+.memory-columns {
+  align-items: start;
+  display: grid;
+  gap: 32px;
+  grid-template-columns: 220px minmax(0, 1fr);
+  margin-top: 24px;
+}
+
+.memory-rooms { display: grid; gap: 20px; }
+
+.memory-rooms button {
+  align-items: center;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: var(--color-text);
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  gap: 8px;
+  justify-content: space-between;
+  padding: 7px 10px;
+  text-align: left;
+  width: 100%;
+}
+
+.memory-rooms button span { min-width: 0; overflow-wrap: anywhere; }
+.memory-rooms button small { color: var(--color-text-muted); }
+.memory-rooms button:hover { background: var(--color-surface); }
+.memory-rooms button[aria-current] { background: var(--color-surface-raised); }
+.memory-main { color: var(--color-text); display: grid; gap: 28px; min-width: 0; }
+.memory-details { display: grid; gap: 20px; }
+
+.memory-screen .memory-text {
+  color: var(--color-text);
+  font: 500 18px/1.45 "Geist", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-transform: none;
+}
+
+.memory-details blockquote {
+  border-left: 2px solid var(--color-border);
+  color: var(--color-text-muted);
+  margin: 0;
+  overflow-wrap: anywhere;
+  padding-left: 12px;
+  white-space: pre-wrap;
+}
+
+.memory-details dl { display: grid; gap: 6px 16px; grid-template-columns: max-content minmax(0, 1fr); margin: 0; }
+.memory-details dt { color: var(--color-text-muted); }
+.memory-details dd { margin: 0; overflow-wrap: anywhere; }
+.memory-sources { display: flex; flex-direction: column; gap: 2px; }
+
+.memory-sources button,
+.memory-path button {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  color: var(--focus-ring);
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-align: left;
+}
+
+.memory-sources button:hover,
+.memory-path button:hover { text-decoration: underline; }
+.memory-path { color: var(--color-text-muted); margin: 0; overflow-wrap: anywhere; }
+.memory-hint { color: var(--color-text-muted); margin: 0 0 10px; }
+.memory-list { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0; }
+
+.memory-list > li {
+  align-items: center;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.memory-row {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  color: var(--color-text);
+  display: grid;
+  flex: 1 1 260px;
+  font: inherit;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 10px 12px;
+  text-align: left;
+}
+
+button.memory-row { cursor: pointer; }
+button.memory-row:hover { background: var(--color-surface-raised); }
+.memory-row small { color: var(--color-text-muted); }
+.memory-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 6px; }
+.memory-list .memory-actions { padding: 6px 10px; }
+.memory-confirm { align-items: center; color: var(--color-text-muted); display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.memory-screen .memory-danger { border-color: var(--color-danger); }
+.memory-screen .memory-error { color: var(--color-quota-over); margin: 12px 0 0; overflow-wrap: anywhere; }
+.memory-editor { display: grid; gap: 12px; }
+.memory-editor label { color: var(--color-text-muted); display: grid; gap: 4px; min-width: 0; }
+.memory-editor textarea.customization-text-input { height: auto; resize: vertical; }
+.memory-editor .shared-select-trigger { height: 44px; }
+.memory-editor-row { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.memory-editor .memory-check { align-items: center; display: flex; gap: 8px; }
+
+.memory-screen button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (max-width: 860px) {
+  .memory-columns { grid-template-columns: minmax(0, 1fr); }
+  .memory-main { order: -1; }
+}
+
+@media (max-width: 720px) {
+  .memory-screen .customization-content { max-width: 100%; width: 100%; }
+}

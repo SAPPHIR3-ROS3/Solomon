@@ -331,6 +331,10 @@ func main(){
  check(sdk.Forget(link.ID,false,"Unlink"))
  found,err=sdk.Recall(sdk.RecallOptions{Query:"sqlite"},"Find it");check(err)
  fmt.Println("after",len(found.Memories))
+ now,err:=sdk.ReadChatsNow(3,"Read now");check(err)
+ fmt.Println(now)
+ progress,err:=sdk.MemoryProgress("Follow it");check(err)
+ fmt.Println("enabled",progress.Enabled)
 }`})
 	if err != nil {
 		t.Fatal(err)
@@ -347,7 +351,7 @@ func main(){
 	if err != nil || done.Error != "" {
 		t.Fatalf("SDK result = %+v, %v", done, err)
 	}
-	for _, want := range []string{"Use SQLite 3", "before: Use SQLite", "why: matches sqlite", "rule waiting for the user's approval", "wing habits, room tests", "| every project |", "l1 | d1 -> d2 | both matter", "(2 memories)", "after 1"} {
+	for _, want := range []string{"Use SQLite 3", "before: Use SQLite", "why: matches sqlite", "rule waiting for the user's approval", "wing habits, room tests", "| every project |", "l1 | d1 -> d2 | both matter", "(2 memories)", "after 1", "to read immediately: 3", "waiting: not started yet", "enabled false"} {
 		if !strings.Contains(done.Output, want) {
 			t.Errorf("printed result misses %q:\n%s", want, done.Output)
 		}

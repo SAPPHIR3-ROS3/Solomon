@@ -3,6 +3,8 @@ package whisper
 import (
 	"context"
 	"math"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/neural"
 )
 
 type textMemory struct {
@@ -35,8 +37,8 @@ func (m *Model) decode(ctx context.Context, steps []step, audio *crossMemory, la
 	size, heads := int(m.shape.TextState), int(m.shape.TextHeads)
 	x := make([]float32, len(steps)*size)
 	for i, s := range steps {
-		m.embedding.row(x[i*size:][:size], s.token)
-		add(x[i*size:][:size], m.textPosition[s.position*size:])
+		m.embedding.Row(x[i*size:][:size], s.token)
+		neural.Add(x[i*size:][:size], m.textPosition[s.position*size:])
 	}
 	normed, out := make([]float32, len(x)), make([]float32, len(x))
 	query, key, value := make([]float32, len(x)), make([]float32, len(x)), make([]float32, len(x))
@@ -54,28 +56,28 @@ func (m *Model) decode(ctx context.Context, steps []step, audio *crossMemory, la
 			copy(s.memory.keys[i][s.position*size:][:size], key[j*size:])
 			copy(s.memory.values[i][s.position*size:][:size], value[j*size:])
 		}
-		parallel(threads, len(steps), func(first, last int) {
+		neural.Parallel(threads, len(steps), func(first, last int) {
 			for j := first; j < last; j++ {
 				s := steps[j]
 				attendPast(out[j*size:][:size], query[j*size:][:size], s.memory.keys[i], s.memory.values[i], s.position+1, heads)
 			}
 		})
 		l.self.last.apply(normed, out, threads)
-		add(x, normed)
+		neural.Add(x, normed)
 
 		l.cross.norm.apply(normed, x)
 		l.cross.query.apply(query, normed, threads)
 		attendAll(out, query, audio.keys[i], audio.values[i], size, heads, threads)
 		l.cross.last.apply(normed, out, threads)
-		add(x, normed)
+		neural.Add(x, normed)
 		l.feedForward(x, normed, wide, threads)
 	}
 	if lastOnly {
 		x = x[len(x)-size:]
 	}
 	m.decoderNorm.apply(normed[:len(x)], x)
-	logits := make([]float32, len(x)/size*m.embedding.rows)
-	m.embedding.mul(logits, normed[:len(x)], threads)
+	logits := make([]float32, len(x)/size*m.embedding.Rows)
+	m.embedding.Mul(logits, normed[:len(x)], threads)
 	return logits, nil
 }
 
@@ -88,9 +90,9 @@ func attendPast(dst, query, keys, values []float32, count, heads int) {
 	for h := range heads {
 		q, out := query[h*width:][:width], dst[h*width:][:width]
 		for i := range weights {
-			weights[i] = dot(q, keys[i*size+h*width:][:width]) * scale
+			weights[i] = neural.Dot(q, keys[i*size+h*width:][:width]) * scale
 		}
-		softmax(weights)
+		neural.Softmax(weights)
 		for i, weight := range weights {
 			for j, v := range values[i*size+h*width:][:width] {
 				out[j] += weight * v

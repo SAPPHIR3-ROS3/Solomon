@@ -14,6 +14,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon/console"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/database"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory/meaning"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memoryprofile"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
@@ -182,6 +183,8 @@ func Run(ctx context.Context, options Options) error {
 		return map[string]any{"server_port": port, "server.dev_mode": current.Mode == "dev", "server.dev_directory": current.DevDir}
 	}
 	defer chatAPI.browsers.Close()
+	go chatAPI.memoryQueue().Run(serviceCtx)
+	go (&meaning.Index{Config: memoryQueueConfig}).Run(serviceCtx)
 	defer broker.Close()
 	projectAPI := newProjectAPI()
 	customizationAPI := customization.New()
@@ -220,6 +223,7 @@ func Run(ctx context.Context, options Options) error {
 	mux.HandleFunc("POST /__solomon/client-page-load", handleClientPageLoad)
 	registerVaultAPI(mux)
 	registerVaultSecretsAPI(mux)
+	RegisterMemories(mux)
 	mux.HandleFunc("GET /__solomon/memory", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		writeJSON(w, http.StatusOK, memoryprofile.Default.Report())

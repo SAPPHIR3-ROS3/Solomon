@@ -29,6 +29,7 @@ const SOLOMON_NATIVE_ENTRY_TOOLS = [
   "update",
   "link",
   "forget",
+  "memoryProgress",
   "fetchWeb",
   "webSearch",
   "deepResearch",

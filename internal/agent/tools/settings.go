@@ -6,8 +6,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory/capture"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory/meaning"
 	"github.com/openai/openai-go/v2"
 )
 
@@ -61,6 +64,10 @@ func execSettings(ctx context.Context, env *Env, raw json.RawMessage, audit map[
 		root, err := config.UpdateSetting(args.Key, args.Value, args.Expected, audit)
 		if err != nil {
 			return nil, err
+		}
+		if strings.HasPrefix(args.Key, "memory.") {
+			capture.Wake()
+			meaning.Wake()
 		}
 		if spec.GUIChat {
 			return map[string]any{"ok": true, "key": args.Key, "value": config.SettingsValues(root)[args.Key], "persisted": true, "restart_required": false}, nil

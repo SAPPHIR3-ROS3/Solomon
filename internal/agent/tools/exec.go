@@ -94,7 +94,7 @@ func resolveToolInvocation(ctx context.Context, env *Env, mode string, inv tooli
 func isInternalToolName(name string) bool {
 	switch name {
 	case "docsRetrieval", "readChat", "searchCompaction", "listChats", "searchChats", "queryChats", "chatStats",
-		"remember", "recall", "update", "link", "forget",
+		"remember", "recall", "update", "link", "forget", "memoryProgress",
 		"createPlan", "editPlan", "buildPlan", "addTodo", "todoList", "checkTodo", "removeTodo", "checkPlan", "deletePlan",
 		"shell", "readFile", "readBigMedia", "readVideo", "transcribeVideo", "generateImage", "listImageModels", "generateVideo", "listVideoModels", "cropImage", "createWidget", "listWidgets", "exportMedia", "analyzePDFFast", "analyzePDFFull", "readPDFPage", "readPDFPages", "searchInPDF", "extractPDFImages", "annotatePDF", "editPDFPages", "mergePDFs", "deletePDFPages", "editFile", "find", "listDir", "tree", "subagent", "fetchWeb", "webSearch",
 		"deepResearch", "researchStatus", "cloakBrowser", "httpRequest", "stat", "copyFile", "createDir", "languageServer", "fileLock", "virtualization", "requestSecret", "ssh",
@@ -177,7 +177,7 @@ func dispatchInternal(ctx context.Context, env *Env, mode string, inv tooling.In
 		return execSearchCompaction(ctx, env, inv.Args)
 	case "listChats", "searchChats", "queryChats", "chatStats":
 		return execSavedChats(ctx, env, inv)
-	case "remember", "recall", "update", "link", "forget":
+	case "remember", "recall", "update", "link", "forget", "memoryProgress":
 		return execMemory(ctx, env, inv)
 	case "createPlan":
 		return execCreatePlan(env, inv.Args)

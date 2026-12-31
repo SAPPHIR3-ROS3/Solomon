@@ -9,7 +9,7 @@ const TEXTBOX_SIDE_PANEL_GAP = 36;
 const LEFT_SIDE_PANEL_WIDTH_KEY = "solomon.left-side-panel-width";
 const RIGHT_SIDE_PANEL_WIDTH_KEY = "solomon.right-side-panel-width";
 
-export function useLayout({ isSidePanelOpen, isRightSidePanelOpen, isCustomizationOpen, isSettingsOpen, activeView }: { isSidePanelOpen: boolean; isRightSidePanelOpen: boolean; isCustomizationOpen: boolean; isSettingsOpen: boolean; activeView: View }) {
+export function useLayout({ isSidePanelOpen, isRightSidePanelOpen, isWidePageOpen, isSettingsOpen, activeView }: { isSidePanelOpen: boolean; isRightSidePanelOpen: boolean; isWidePageOpen: boolean; isSettingsOpen: boolean; activeView: View }) {
   const [leftSidePanelWidth, setLeftSidePanelWidth] = useState(() => loadPanelWidth(LEFT_SIDE_PANEL_WIDTH_KEY));
   const [rightSidePanelWidth, setRightSidePanelWidth] = useState(() => loadPanelWidth(RIGHT_SIDE_PANEL_WIDTH_KEY));
   const [composerBounds, setComposerBounds] = useState<{ left: number; right: number } | null>(null);
@@ -54,7 +54,7 @@ export function useLayout({ isSidePanelOpen, isRightSidePanelOpen, isCustomizati
   }, []);
 
   const preferredLeftWidth = isSidePanelOpen ? leftSidePanelWidth : 0;
-  const preferredRightWidth = isRightSidePanelOpen && !isCustomizationOpen ? rightSidePanelWidth : 0;
+  const preferredRightWidth = isRightSidePanelOpen && !isWidePageOpen ? rightSidePanelWidth : 0;
   // Match --central-column-width, including before the composer is measured.
   const composerWidth = Math.max(0, Math.min(
     MAX_COMPOSER_WIDTH,
@@ -65,17 +65,17 @@ export function useLayout({ isSidePanelOpen, isRightSidePanelOpen, isCustomizati
     0,
     Math.floor((viewportWidth - composerWidth) / 2) - TEXTBOX_SIDE_PANEL_GAP,
   );
-  const maximumLeftPanelWidth = !isCustomizationOpen && composerBounds
+  const maximumLeftPanelWidth = !isWidePageOpen && composerBounds
     ? Math.max(0, Math.floor(composerBounds.left) - TEXTBOX_SIDE_PANEL_GAP)
     : fallbackMaximumPanelWidth;
-  const maximumRightPanelWidth = !isCustomizationOpen && composerBounds
+  const maximumRightPanelWidth = !isWidePageOpen && composerBounds
     ? Math.max(0, Math.floor(viewportWidth - composerBounds.right) - TEXTBOX_SIDE_PANEL_GAP)
     : fallbackMaximumPanelWidth;
   const leftPanelOverlay = maximumLeftPanelWidth < MIN_SIDE_PANEL_WIDTH;
   const rightPanelOverlay = maximumRightPanelWidth < MIN_SIDE_PANEL_WIDTH;
   const drawerWidth = Math.max(0, viewportWidth - 48);
   const renderedLeftPanelWidth = Math.min(preferredLeftWidth, leftPanelOverlay ? drawerWidth : maximumLeftPanelWidth);
-  const rightPanelVisible = isRightSidePanelOpen && !isCustomizationOpen && !(isSidePanelOpen && leftPanelOverlay);
+  const rightPanelVisible = isRightSidePanelOpen && !isWidePageOpen && !(isSidePanelOpen && leftPanelOverlay);
   const renderedRightPanelWidth = rightPanelVisible
     ? Math.min(preferredRightWidth, rightPanelOverlay ? drawerWidth : maximumRightPanelWidth)
     : 0;

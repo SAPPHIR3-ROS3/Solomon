@@ -19,7 +19,9 @@ const (
 	matchEnd     = "\x03"
 )
 
-const commonWords = " a ad ai al alla alle allo anche che chi ci col come con cosa cui da dal dalla dei del della delle di dove e ed era fa gli ha ho i il in io è la le lo ma mi ne nei nel nella no noi non o per perché più poi qual quale quando quello questa questo se sei si sia sono su sul sulla ti tra tu un una uno vi " +
+const commonWords = " ancora adesso allora bene capisco così devi devo dopo fai fare fatto già grazie ok ora perfetto poi posso prima puoi quindi scusa sempre solo tutti tutto usa usare vai voglio vorrei " +
+	"also go just let like make need now okay please thanks want " +
+	"a ad ai al alla alle allo anche che chi ci col come con cosa cui da dal dalla dei del della delle di dove e ed era fa gli ha ho i il in io è la le lo ma mi ne nei nel nella no noi non o per perché più poi qual quale quando quello questa questo se sei si sia sono su sul sulla ti tra tu un una uno vi " +
 	"an and are as at be but by can did do does for from had has have how if is it its me my not of on or our so that the their them then there these they this to us was we were what when where which who why will with you your "
 
 type Query struct {
@@ -58,15 +60,33 @@ func Recall(ctx context.Context, scope Scope, query Query) (*Recollection, error
 		return nil, fmt.Errorf("the query %q has no words to search", query.Text)
 	}
 	result := &Recollection{}
+	var questions []question
+	if len(terms) > 0 {
+		var err error
+		if questions, err = ask(ctx, query.Text); err != nil {
+			return nil, err
+		}
+	}
 	err := read(ctx, func(tx *sql.Tx) (err error) {
 		if len(terms) == 0 {
 			if result.Memories, err = latest(tx, scope, query); err != nil {
 				return err
 			}
-			result.Rooms, err = rooms(tx, scope)
+			result.Rooms, err = rooms(tx, scope, maximumLimit)
 			return err
 		}
-		if result.Memories, err = matching(tx, scope, query, terms); err != nil {
+		hits, err := matching(tx, scope, query, terms)
+		if err != nil {
+			return err
+		}
+		for _, question := range questions {
+			similar, err := nearest(tx, scope, query, question, searchLikeness, true)
+			if err != nil {
+				return err
+			}
+			hits = blend(query.Limit, hits, similar)
+		}
+		if result.Memories, err = loadHits(tx, hits); err != nil {
 			return err
 		}
 		return follow(tx, scope, result, query.Depth, query.Limit)
@@ -87,10 +107,10 @@ func latest(tx *sql.Tx, scope Scope, query Query) ([]Drawer, error) {
 	return queryDrawers(tx, "WHERE"+selected+"ORDER BY d.updated_ns DESC, d.id DESC LIMIT ?1", selection(scope, query)...)
 }
 
-func rooms(tx *sql.Tx, scope Scope) ([]Room, error) {
+func rooms(tx *sql.Tx, scope Scope, limit int) ([]Room, error) {
 	rows, err := tx.Query(`
 SELECT r.id, r.wing, r.name, count(*) FROM room r JOIN drawer d ON d.room_id = r.id
-WHERE ?1 OR d.project IN ('', ?2) GROUP BY r.id ORDER BY max(d.updated_ns) DESC LIMIT ?3`, scope.AllProjects, scope.Project, maximumLimit)
+WHERE ?1 OR d.project IN ('', ?2) GROUP BY r.id ORDER BY max(d.updated_ns) DESC LIMIT ?3`, scope.AllProjects, scope.Project, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -108,7 +128,7 @@ WHERE ?1 OR d.project IN ('', ?2) GROUP BY r.id ORDER BY max(d.updated_ns) DESC 
 	return found, rows.Err()
 }
 
-func matching(tx *sql.Tx, scope Scope, query Query, terms []string) ([]Drawer, error) {
+func matching(tx *sql.Tx, scope Scope, query Query, terms []string) ([]hit, error) {
 	marked := make([]string, 4)
 	for column := range marked {
 		marked[column] = fmt.Sprintf("highlight(drawer_index, %d, char(2), char(3))", column)
@@ -121,29 +141,26 @@ WHERE drawer_index MATCH ?7 AND`+selected+"ORDER BY bm25(drawer_index, 3.0, 1.0,
 		return nil, err
 	}
 	defer rows.Close()
-	type hit struct {
-		id    int64
-		words string
-	}
 	var hits []hit
 	for rows.Next() {
-		var id int64
-		var text string
-		if err := rows.Scan(&id, &text); err != nil {
+		var found hit
+		if err := rows.Scan(&found.id, &found.why); err != nil {
 			return nil, err
 		}
-		hits = append(hits, hit{id, markedWords(text)})
+		found.why = "matches " + markedWords(found.why)
+		hits = append(hits, found)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
+	return hits, rows.Err()
+}
+
+func loadHits(tx *sql.Tx, hits []hit) ([]Drawer, error) {
 	var drawers []Drawer
 	for _, hit := range hits {
 		drawer, err := loadDrawer(tx, hit.id)
 		if err != nil {
 			return nil, err
 		}
-		drawer.Why = "matches " + hit.words
+		drawer.Why = hit.why
 		drawers = append(drawers, drawer)
 	}
 	return drawers, nil
@@ -249,17 +266,28 @@ func drawersAt(tx *sql.Tx, scope Scope, id string) ([]Drawer, error) {
 }
 
 func searchTerms(text string) []string {
-	words := strings.FieldsFunc(strings.ToLower(text), func(char rune) bool {
+	all := words(text)
+	if useful := usefulWords(all); len(useful) > 0 {
+		return stems(useful)
+	}
+	return stems(all)
+}
+
+func words(text string) []string {
+	return strings.FieldsFunc(strings.ToLower(text), func(char rune) bool {
 		return !unicode.IsLetter(char) && !unicode.IsDigit(char) && !unicode.IsMark(char)
 	})
-	useful := slices.DeleteFunc(slices.Clone(words), func(word string) bool {
+}
+
+func usefulWords(all []string) []string {
+	return slices.DeleteFunc(slices.Clone(all), func(word string) bool {
 		return strings.Contains(commonWords, " "+word+" ")
 	})
-	if len(useful) == 0 {
-		useful = words
-	}
+}
+
+func stems(words []string) []string {
 	var terms []string
-	for _, word := range useful {
+	for _, word := range words {
 		if term := stem(word); !slices.Contains(terms, term) && len(terms) < maximumTerms {
 			terms = append(terms, term)
 		}

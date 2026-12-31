@@ -14,6 +14,7 @@ import (
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/checkpoint"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory"
 )
 
 const (
@@ -59,15 +60,17 @@ func (r *Runtime) deliverPostedMessages(ctx context.Context, posted []runs.Messa
 	progress := r.runProgress(r.agentIdentity(ctx))
 	messages := make([]chatstore.Message, 0, len(posted))
 	expanded := make([]string, len(posted))
+	memories := make([][]memory.Note, len(posted))
 	for i, message := range posted {
 		expanded[i] = r.expandAtMentions(ctx, message.Text)
+		memories[i] = r.relevantMemories(ctx, message.Text)
 	}
 	r.mutateSession(func(s *chatstore.Session) {
 		if progress != "" {
 			s.Messages = append(s.Messages, chatstore.Message{Role: "user", Content: progress, GUIHidden: true, CreatedAt: time.Now()})
 		}
 		for i, message := range posted {
-			messages = append(messages, appendUserMessage(s, message.Text, expanded[i], message.RequestID))
+			messages = append(messages, appendUserMessage(s, message.Text, expanded[i], message.RequestID, memories[i]))
 		}
 	})
 	r.postedMessageSeq = messages[len(messages)-1].CheckpointSeq
@@ -119,7 +122,7 @@ func (r *Runtime) expandAtMentions(ctx context.Context, line string) string {
 	return expanded
 }
 
-func appendUserMessage(s *chatstore.Session, line, apiContent, requestID string) chatstore.Message {
+func appendUserMessage(s *chatstore.Session, line, apiContent, requestID string, memories []memory.Note) chatstore.Message {
 	line = images.CanonicalizeUserLineForStorage(line, s.ImageFiles)
 	if strings.TrimSpace(apiContent) != "" {
 		apiContent = images.CanonicalizeUserLineForStorage(apiContent, s.ImageFiles)
@@ -127,7 +130,7 @@ func appendUserMessage(s *chatstore.Session, line, apiContent, requestID string)
 	apiContent = atmention.ExpandTerminalClips(line, apiContent, s.TerminalClips)
 	apiContent = atmention.ExpandAttachments(line, apiContent, s.FileAttachments)
 	seq := checkpoint.Bump(s)
-	message := chatstore.Message{CreatedAt: time.Now(), Role: "user", Content: line, APIContent: apiContent, RequestID: requestID}
+	message := chatstore.Message{CreatedAt: time.Now(), Role: "user", Content: line, APIContent: apiContent, RequestID: requestID, Memories: s.UnseenMemories(memories)}
 	checkpoint.StampMsg(&message, s, seq)
 	s.Messages = append(s.Messages, message)
 	s.Capabilities.CaptureUser(message)

@@ -60,6 +60,8 @@ func LoadStartup() (*Root, bool, error) {
 
 func LoadOptional() (*Root, error) { return loadOptional(Load) }
 
+func LoadOptionalWithoutSecrets() (*Root, error) { return loadOptionalWithoutSecrets() }
+
 func loadOptionalWithoutSecrets() (*Root, error) { return loadOptional(loadWithoutSecrets) }
 
 func loadOptional(load func() (*Root, error)) (*Root, error) {

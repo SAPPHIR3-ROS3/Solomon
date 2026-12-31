@@ -1,4 +1,4 @@
-package whisper
+package neural
 
 func Vectors() bool { return vectors }
 

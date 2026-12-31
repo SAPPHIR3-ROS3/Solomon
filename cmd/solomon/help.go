@@ -31,6 +31,7 @@ Usage:
   solomon access [<interface> <ipv4> <on|off>]
   solomon server <command>
   solomon vault <command>
+  solomon memory [<command>]
   solomon support [--note <text>] [--print]
   solomon debug profile [options]
   solomon image [options] <file>
@@ -52,6 +53,7 @@ Commands:
   remove skill <name>             Remove a skill
   server start|status|stop|...    Manage the local server
   vault status|lock|unlock|...    Manage the stored secrets and the master password
+  memory [help]                   Browse and manage the memories from earlier chats
   support                         Send an anonymous diagnostic report (--print shows it only)
   debug profile                   Capture CPU, memory and lock profiles of the daemon
 

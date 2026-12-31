@@ -78,9 +78,11 @@ func compactBeforeRequest(ctx context.Context, h Host, msgs []chatstore.Message,
 		}
 	}
 	deps := h.SlashDeps(ctx)
-	deps.MutateSession = func(fn func(*chatstore.Session)) {
-		fn(&chatstore.Session{Messages: msgs[:end]})
-	}
+	var compacted chatstore.Session
+	h.MutateSession(func(s *chatstore.Session) {
+		compacted = chatstore.Session{ID: s.ID, CreatedAt: s.CreatedAt, UncompactedRaw: s.UncompactedRaw, Messages: msgs[:end]}
+	})
+	deps.MutateSession = func(fn func(*chatstore.Session)) { fn(&compacted) }
 	body, err := commands.SummarizeBody(deps)
 	if err != nil {
 		return false, fmt.Errorf("auto-compact: %w", err)

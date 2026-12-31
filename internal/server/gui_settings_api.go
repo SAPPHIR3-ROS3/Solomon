@@ -5,10 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory/capture"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory/meaning"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 )
 
@@ -64,6 +67,12 @@ func handleGUISettings(w http.ResponseWriter, r *http.Request, updateSettingsCha
 			if _, ok := request.Advanced[key]; ok {
 				updateSettingsChanged()
 				break
+			}
+		}
+		for key := range request.Advanced {
+			if strings.HasPrefix(key, "memory.") {
+				capture.Wake()
+				meaning.Wake()
 			}
 		}
 		writeJSON(w, http.StatusOK, gui)

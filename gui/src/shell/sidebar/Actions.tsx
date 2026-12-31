@@ -1,14 +1,15 @@
-import { ActiveAgentsIcon, SearchIcon, CustomizationIcon } from "./elements";
+import type { AgentPage } from "../agentLocation";
+import { ActiveAgentsIcon, SearchIcon, CustomizationIcon, MemoryIcon } from "./elements";
 
-type Props = { isSearchOpen: boolean; onToggleSearch: () => void; isActiveAgentsOpen: boolean; isCustomizationOpen: boolean; onToggleActiveAgents: () => void; onToggleCustomization: () => void };
+type Props = { isSearchOpen: boolean; onToggleSearch: () => void; agentPage: AgentPage | null; onToggleAgentPage: (page: AgentPage) => void };
 
-export function Actions({ isActiveAgentsOpen, isCustomizationOpen, onToggleActiveAgents, onToggleCustomization, isSearchOpen, onToggleSearch }: Props) {
+export function Actions({ agentPage, onToggleAgentPage, isSearchOpen, onToggleSearch }: Props) {
   return (
       <div className="side-panel-actions">
         <button
-          aria-pressed={isActiveAgentsOpen}
-          className={`side-panel-action${isActiveAgentsOpen ? " is-active" : ""}`}
-          onClick={onToggleActiveAgents}
+          aria-pressed={agentPage === "/agents"}
+          className={`side-panel-action${agentPage === "/agents" ? " is-active" : ""}`}
+          onClick={() => onToggleAgentPage("/agents")}
           type="button"
         >
           <span aria-hidden="true" className="side-panel-action-icon">
@@ -23,15 +24,26 @@ export function Actions({ isActiveAgentsOpen, isCustomizationOpen, onToggleActiv
           <span className="side-panel-action-label">Search</span>
         </button>
         <button
-          aria-pressed={isCustomizationOpen}
-          className={`side-panel-action${isCustomizationOpen ? " is-active" : ""}`}
-          onClick={onToggleCustomization}
+          aria-pressed={agentPage === "/agents/customization"}
+          className={`side-panel-action${agentPage === "/agents/customization" ? " is-active" : ""}`}
+          onClick={() => onToggleAgentPage("/agents/customization")}
           type="button"
         >
           <span aria-hidden="true" className="side-panel-action-icon">
             <CustomizationIcon />
           </span>
           <span className="side-panel-action-label">Agents Customization</span>
+        </button>
+        <button
+          aria-pressed={agentPage === "/memory"}
+          className={`side-panel-action${agentPage === "/memory" ? " is-active" : ""}`}
+          onClick={() => onToggleAgentPage("/memory")}
+          type="button"
+        >
+          <span aria-hidden="true" className="side-panel-action-icon">
+            <MemoryIcon />
+          </span>
+          <span className="side-panel-action-label">Memory</span>
         </button>
       </div>
   );

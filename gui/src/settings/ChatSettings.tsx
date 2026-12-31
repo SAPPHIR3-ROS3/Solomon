@@ -1,5 +1,5 @@
 import { AutoSaveSetting } from "./AutoSaveSetting";
-import { setCompleteChatsAfterDays, setInboxSidebar, setShowFileChanges, setFloatingLettersDensity, setFloatingLetters, setAutoCollapseToolCalls, setStartToolCallsCollapsed, setStartReasoningCollapsed, setComposerQuotaBars, useGUIChatPreferencesState, refreshChatPreferences } from "./chatPreferences";
+import { setCompleteChatsAfterDays, setInboxSidebar, setMemoryCapture, setMemoryByMeaning, setShowFileChanges, setFloatingLettersDensity, setFloatingLetters, setAutoCollapseToolCalls, setStartToolCallsCollapsed, setStartReasoningCollapsed, setComposerQuotaBars, useGUIChatPreferencesState, refreshChatPreferences } from "./chatPreferences";
 import "./chat-settings.css";
 
 const completion = {
@@ -48,6 +48,20 @@ export function ChatSettings({ query }: { query: string }) {
       description: "Collapse the whole tool-call sequence from the start. Each call still opens only its intent until you expand it.",
       enabled: startCollapsed,
       setEnabled: setStartToolCallsCollapsed,
+    },
+    {
+      id: "memory-capture",
+      label: "Automatic memories",
+      description: "Read completed chats, from the newest to the oldest, and save what is worth remembering. Choose the reading model and pace in Memory. Uses provider quota, no local download.",
+      enabled: preferences.advanced["memory.capture"] === true,
+      setEnabled: setMemoryCapture,
+    },
+    {
+      id: "memory-by-meaning",
+      label: "Search memories by meaning",
+      description: "Find memories even when they use other words or another language. Turning it on downloads a 310 MB model once; it runs on this computer and uses about as much memory while searching.",
+      enabled: preferences.advanced["memory.search_by_meaning"] === true,
+      setEnabled: setMemoryByMeaning,
     },
     {
       id: "composer-quota-bars",

@@ -7,12 +7,13 @@ flowchart LR
   home["~/.solomon/<br/><small>Solomon user data root</small>"]
 
   dataDB["data.db<br/><small>projects, chats, subagents,<br/>research records, ACP sessions,<br/>global instruction backup</small>"]
-  memoryDB["memory.db<br/><small>memories from earlier chats</small>"]
+  memoryDB["memory.db<br/><small>memories from earlier chats,<br/>reading progress, search vectors</small>"]
   logDB["logs.db<br/><small>application and process logs</small>"]
   config["config.toml<br/><small>providers, model, user name,<br/>reasoning, language, logging,<br/>token caps, compaction,<br/>[tools] legacy XML</small>"]
   mcpConfig["mcp.json<br/><small>optional MCP servers</small>"]
   cloakDir["cloakbrowser/<br/><small>official npm wrapper + browser cache</small>"]
   speechDir["speech/<br/><small>downloaded speech model</small>"]
+  embeddingDir["embedding/<br/><small>downloaded model for the memory<br/>search by meaning</small>"]
   vmsDir["vms/<br/><small>QEMU virtual machines and their disks</small>"]
   webUsage["websearch-usage.json<br/><small>monthly Exa/Parallel balance</small>"]
   projectMap["projectsId.json<br/><small>legacy project-map import</small>"]
@@ -58,6 +59,7 @@ flowchart LR
   home --> mcpConfig
   home --> cloakDir
   home --> speechDir
+  home --> embeddingDir
   home --> vmsDir
   home --> webUsage
   home --> projectMap
@@ -93,7 +95,7 @@ flowchart LR
 
   classDef folder fill:#eef6ff,stroke:#5b8def,color:#102a43
   classDef file fill:#fff7e6,stroke:#d9822b,color:#3d2b1f
-  class home,logs,exported,cloakDir,speechDir,vmsDir,globalSkillsDir,globalRules,promptTemplates,subagents,projects,projectNode,chats,research,subchats,plans,temp,projectSkills,projectRules,workspaceRoot,workspaceSkills folder
+  class home,logs,exported,cloakDir,speechDir,embeddingDir,vmsDir,globalSkillsDir,globalRules,promptTemplates,subagents,projects,projectNode,chats,research,subchats,plans,temp,projectSkills,projectRules,workspaceRoot,workspaceSkills folder
   class dataDB,memoryDB,logDB,config,mcpConfig,webUsage,projectMap,skillsRegistry,chatFile,researchJob,researchReport,subchatFile,scheduledSubagent,activeSubagents,planFile,exportFile,localMirror,localFiles,globalAgents,repoAgents,repoSubAgents file
 ```
 

@@ -10,6 +10,7 @@ import { ProjectMenu } from "./sidebar/ProjectMenu";
 import { RemovalDialog } from "./sidebar/RemovalDialog";
 import { useProjectScroll } from "./sidebar/useProjectScroll";
 import { Search } from "./sidebar/Search";
+import type { AgentPage } from "./agentLocation";
 import { Actions } from "./sidebar/Actions";
 import { formatRelativeTime, FolderIcon, PlusIcon, ProjectTerminalIcon } from "./sidebar/elements";
 export { ChatListButton } from "./sidebar/elements";
@@ -40,8 +41,7 @@ type SidePanelProps = {
   armedTerminalProjectIds: string[];
   bottomInset: number;
   focusedChatID: string | null;
-  isActiveAgentsOpen: boolean;
-  isCustomizationOpen: boolean;
+  agentPage: AgentPage | null;
   onNewProjectChat: (project: Project) => void;
   onOpenNewProject: () => void;
   onOpenTemporaryWorkspace: () => void;
@@ -51,8 +51,7 @@ type SidePanelProps = {
   onDeleteChat: (projectID: string, chatID: string, title: string) => void;
   onOpenChatContextMenu: OpenChatContextMenu;
   onOpenSettings: () => void;
-  onToggleActiveAgents: () => void;
-  onToggleCustomization: () => void;
+  onToggleAgentPage: (page: AgentPage) => void;
   onWidthChange: (width: number) => void;
   runningTerminalProjectIds: string[];
   streamingChatIDs?: ReadonlySet<string>;
@@ -66,8 +65,7 @@ export function SidePanel({
   armedTerminalProjectIds,
   bottomInset,
   focusedChatID,
-  isActiveAgentsOpen,
-  isCustomizationOpen,
+  agentPage,
   onNewProjectChat,
   onOpenNewProject,
   onOpenTemporaryWorkspace,
@@ -77,8 +75,7 @@ export function SidePanel({
   onDeleteChat,
   onOpenChatContextMenu,
   onOpenSettings,
-  onToggleActiveAgents,
-  onToggleCustomization,
+  onToggleAgentPage,
   onWidthChange,
   runningTerminalProjectIds,
   streamingChatIDs,
@@ -276,7 +273,7 @@ export function SidePanel({
     >
       <SidePanelResizeHandle onWidthChange={onWidthChange} side="left" width={width} />
       <div className="side-panel-head" />
-      <Actions isSearchOpen={isSearchOpen} onToggleSearch={() => setIsSearchOpen((open) => !open)} isActiveAgentsOpen={isActiveAgentsOpen} isCustomizationOpen={isCustomizationOpen} onToggleActiveAgents={onToggleActiveAgents} onToggleCustomization={onToggleCustomization} />
+      <Actions isSearchOpen={isSearchOpen} onToggleSearch={() => setIsSearchOpen((open) => !open)} agentPage={agentPage} onToggleAgentPage={onToggleAgentPage} />
       {isSearchOpen ? <Search projects={projects} onClose={() => setIsSearchOpen(false)} onOpenChat={onOpenProjectChat} /> : null}
       <div
         className="side-panel-section-label"

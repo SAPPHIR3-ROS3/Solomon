@@ -1,8 +1,6 @@
-package whisper
+package neural
 
-import "golang.org/x/sys/cpu"
-
-var vectors = cpu.X86.HasAVX2 && cpu.X86.HasFMA
+var vectors = true
 
 //go:noescape
 func dotBlocks(rows *uint8, scales *blockScale, values *int8, factors, totals *float32, blocks int, out *[packedRows]float32)

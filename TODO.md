@@ -4,14 +4,6 @@ Task ordinate con questa **priorità**: (1) **indipendenza** — prima le voci c
 
 ---
 
-## 1 — Memoria interna (struttura MemPalace, gestione Cortex)
-
-- **Stato:** non integrato; sessioni e contesto restano chat + file progetto come oggi.
-- **Cosa manca:** layer di **memoria interno a Solomon**, senza installare MemPalace: struttura mnemonica ispirata a **[MemPalace](https://github.com/MemPalace/mempalace)** (progetto → argomento → testo originale) e gestione ispirata a **Cortex** ([LifeOS](https://github.com/danielmiessler/LifeOS) di Daniel Miessler), in tandem: memoria tipizzata, cattura, richiamo e digestione degli apprendimenti. Servono regole di lettura/scrittura, recupero e salvataggio automatici nel ciclo della chat e confini tra memoria di progetto e memoria personale.
-- **Base esistente:** chat salvate in SQLite e ricerca BM25 (`searchChats`). La ricerca per significato (embeddings) va valutata solo se BM25 non basta.
-
----
-
 ## LOW PRIORITY
 
 - **Integrazione Obsidian:** vault path, note come artefatti, sync delle convenzioni per link e path. Separata dalla memoria interna (voce 1).

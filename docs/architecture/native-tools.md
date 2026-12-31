@@ -61,7 +61,7 @@ Built-in Go tools with agent/chat native schemas and a deferred catalog for `orc
 | `loadSkill`, `searchSkill`, `installSkill` | agent native tools; `installSkill` runs only at the user's request |
 | `docsRetrieval`, `readChat`, `searchCompaction` | native in agent and chat; also available through SDK helpers |
 | `listChats`, `searchChats`, `chatStats`, `queryChats` | chat native; agent deferred through `orchestrate` |
-| `remember`, `recall`, `update`, `link`, `forget` | chat native; agent deferred through `orchestrate`; see [Memory](#memory) |
+| `remember`, `recall`, `update`, `link`, `forget`, `memoryProgress` | chat native; agent deferred through `orchestrate`; see [Memory](#memory) |
 | `settings` | agent and chat native; read first, then update one supported key with its expected previous value |
 | `generateImage`, `listImageModels`, `cropImage` | deferred (orchestrate / legacy XML); one image per call, default model from `image_model` in config |
 | `generateVideo`, `listVideoModels` | deferred (orchestrate / legacy XML); one video per call, waits for the job, default model from `video_model` in config |
@@ -422,17 +422,19 @@ Chats still stored only as JSON files, not yet imported, are not included.
 
 ## Memory
 
-Five tools keep lasting memories in `~/.solomon/memory.db` (`internal/memory`).
+Six tools keep lasting memories in `~/.solomon/memory.db` (`internal/memory`).
 They are available like the chat tools above: `sdk.Remember`, `sdk.Recall`,
-`sdk.Update`, `sdk.Link` and `sdk.Forget` in agent mode, native in chat mode.
+`sdk.Update`, `sdk.Link`, `sdk.Forget`, `sdk.MemoryProgress` and
+`sdk.ReadChatsNow` in agent mode, native in chat mode.
 
 | Tool | Purpose |
 | --- | --- |
 | `remember` | Save a fact, decision, preference or rule in a room of a wing |
-| `recall` | Find memories by words, then follow links and tunnels up to 3 steps; without a query, list the latest memories, wings and rooms |
+| `recall` | Find memories by words and, when enabled, by meaning, then follow links and tunnels up to 3 steps; without a query, list the latest memories, wings and rooms |
 | `update` | Correct or move a memory; the previous version is kept |
 | `link` | Connect two memories or rooms, with a text that says how they are related |
 | `forget` | Delete a memory, a room or a link |
+| `memoryProgress` | Follow the automatic reading of past chats, or read some immediately |
 
 The structure follows MemPalace. A wing is a person, a project or a broad
 subject; a room is a topic inside it; a drawer is one memory with its original
@@ -448,6 +450,78 @@ user approves it.
 `recall` ranks with SQLite FTS5 and ignores accents and most Italian and English
 endings. `why` tells which words, link or tunnel led to each result. Links and
 tunnels show memories of other projects only with `allProjects=true`.
+
+**Search by meaning.** Off by default (`memory.search_by_meaning`). When enabled:
+
+- **Model:** the daemon downloads EmbeddingGemma 2 (text, 8 bit, 310 MB, checked
+  by SHA-256, Apache 2.0) to `~/.solomon/embedding/`. `internal/embedding` runs it
+  in Go on the processor, in a separate `embedding-worker` process that ends after
+  10 idle minutes. After a crash it is tried again without vector instructions.
+- **Check:** each time the worker starts, one vector must match the one of the
+  original model. Otherwise the search uses only words and links, and the model
+  is checked again later.
+- **Index:** `internal/memory/meaning` stores 256 numbers per memory in
+  `drawer_vector`, with the name of the model. The part common to every text is
+  removed first, because it hides the differences. A changed text loses its
+  vector and is indexed again within about 30 seconds.
+- **Ranking:** the order by words and the order by meaning are joined by
+  position (reciprocal rank fusion). `why` then says `similar meaning`. In user
+  messages the likeness must be higher, and at most 5 results come from it.
+
+**In every chat.** Memories also arrive without a tool call:
+
+- **System prompt:** approved rules, then preferences, newest first: at most 20
+  and about 3000 characters (`memory.Pinned`). The list is saved with the chat
+  in `Session.PinnedMemories` and read again only after a compaction, so new
+  memories do not break the provider cache. Subagents and `/btw` get it too.
+- **Messages:** `memory.Relevant` searches the words of each user message, and its
+  meaning when enabled, on this computer, without a provider call. A match in the keywords counts twice; one weak
+  match is not enough, long messages need more, and words found in many memories
+  do not count. Up to 5 results are saved in `Message.Memories`. Only
+  `chatstore.ModelUserText` adds them to the text for the model, as reference
+  data, so `Content` and `APIContent` stay as the user wrote them.
+- **No repeats:** a memory already in the system prompt or in the visible
+  conversation is not added again, until a compaction removes it.
+
+Pending rules and memories of other projects never arrive this way. If the
+memory database cannot be read, the chat goes on and the log has a warning.
+
+**Automatic reading.** `internal/memory/capture` saves memories without a tool
+call. The daemon runs one queue:
+
+- **Order:** completed chats of open projects, newest first. Chats with one or
+  two user messages are skipped. New activity brings a chat back, and only its
+  new messages are read. Long chats are read in parts.
+- **Model:** the provider and model of the chat. The answer is JSON; Solomon
+  saves facts, decisions and preferences, and rules stay pending. Preferences
+  and rules need a quote written by the user. Text that looks like a password,
+  token or key is refused, here and in `remember`.
+- **Dates:** a memory has the date of the message, so an older chat cannot
+  replace what a newer one said.
+- **Pace and quota:** `memory.chats_per_hour`, `memory.five_hour_limit` and
+  `memory.weekly_limit`. An unreadable quota makes the queue wait. Providers
+  without a quota API follow only the pace.
+- **Errors:** a failed chat goes to the end of the queue. After three attempts
+  it waits for new activity.
+- **Compaction:** the summary request also asks for the memories, in a separate
+  block. If the block is missing or unreadable, the summary is kept and the
+  queue reads the chat later.
+- **Cleanup:** every 20 new memories in a project, the current model proposes
+  the duplicates to merge. Versions, source chats and links are kept.
+
+`memoryProgress` shows chats read and remaining, pace and the reason of a wait.
+`readNow` reads that many chats immediately, without pace and quota limits. The
+`settings` tool changes the pace or pauses the queue, and the change applies at
+once.
+
+**For the user.** The GUI page **Memory** (`gui/src/memory`), `/memory` and
+`solomon memory` (`internal/memory/console`) use the same functions of
+`internal/memory` as the tools, over every project. They browse wings, rooms and
+links, approve rules, edit, restore an earlier version, delete, and control the
+reading. The page uses `/__solomon/memories`, which answers only to the
+interface. A rule is approved with the text the user saw: if it changed
+meanwhile, the approval is refused. `solomon memory` changes something only from
+an interactive terminal, so a script or an agent cannot approve its own rule.
 
 Deleting a chat deletes the memories that came only from it. Memories confirmed
 in another chat stay. Removing a project with its data also deletes its

@@ -212,6 +212,14 @@ export function SearchIcon() {
   );
 }
 
+export function MemoryIcon() {
+  return (
+    <svg viewBox="3 3 18 18">
+      <path d="M4 20V10L12 4L20 10V20M4 20H20M9 20V14H15V20" />
+    </svg>
+  );
+}
+
 export function CustomizationIcon() {
   return (
     <svg viewBox="4 7 15 17">

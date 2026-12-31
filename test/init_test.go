@@ -14,6 +14,7 @@ import (
 	sandboxworker "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/worker"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/speech"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sshclient"
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vectors"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/video"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge/tunnel"
@@ -68,6 +69,16 @@ func TestMain(m *testing.M) {
 	}
 	if len(os.Args) >= 2 && os.Args[1] == "sandbox-worker" {
 		sandboxworker.Main()
+		return
+	}
+	if len(os.Args) >= 2 && os.Args[1] == vectors.WorkerCommand {
+		if os.Getenv(speechCrashEnv) != "" {
+			crashSpeechWorker()
+		}
+		if err := vectors.Work(os.Stdin, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 		return
 	}
 	if len(os.Args) >= 2 && os.Args[1] == speech.WorkerCommand {

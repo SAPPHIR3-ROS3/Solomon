@@ -143,6 +143,7 @@ type Root struct {
 	ResearchMaxURLsPerRound      int                             `toml:"research_max_urls_per_round,omitempty"`
 	ResearchMaxContentChars      int                             `toml:"research_max_content_chars,omitempty"`
 	ToolOutput                   ToolOutput                      `toml:"tool_output,omitempty"`
+	Memory                       MemorySettings                  `toml:"memory,omitempty"`
 	APIResilience                APIResilienceConfig             `toml:"api_resilience,omitempty"`
 	WebFetch                     WebFetchConfig                  `toml:"web_fetch,omitempty"`
 	Export                       Export                          `toml:"export,omitempty"`

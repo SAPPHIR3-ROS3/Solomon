@@ -112,7 +112,11 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/imagegen/` | Image generation through provider image APIs | [LLM layer](llm-layer.md) |
 | `internal/videogen/` | Video generation through asynchronous video APIs and video model detection | [LLM layer](llm-layer.md) |
 | `internal/speech/` | Speech model download, transcription queue and `speech-worker` process | [LLM layer](llm-layer.md#videos) |
-| `internal/whisper/` | Whisper speech recognition in Go, with AVX2 and NEON assembly | [LLM layer](llm-layer.md#videos) |
+| `internal/whisper/` | Whisper speech recognition in Go | [LLM layer](llm-layer.md#videos) |
+| `internal/embedding/` | EmbeddingGemma 2 text model in Go: file reader, tokenizer and layers | [Native tools](native-tools.md#memory) |
+| `internal/neural/` | Matrix and vector kernels shared by the local models, with AVX2 and NEON assembly | [LLM layer](llm-layer.md#videos) |
+| `internal/localmodel/` | Download checked by SHA-256 and worker process shared by the local models | [LLM layer](llm-layer.md#videos) |
+| `internal/vectors/` | Text in, vector out: model download, check and `embedding-worker` process | [Native tools](native-tools.md#memory) |
 | `internal/video/` | Video reading: frames, sound peaks, contact sheets and transcripts | [LLM layer](llm-layer.md#videos) |
 | `internal/widgets/pages/` | HTML pages for charts, forms, mockups, calculators, explainers and comparisons | [Sessions and storage](sessions-and-storage.md#ready-made-pages) |
 | `internal/widgets/standalone/` | Exported HTML widgets that open on their own, without network access | [Chat media](sessions-and-storage.md#chat-media) |
@@ -179,7 +183,10 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/support/delivery/` | Sends anonymous reports, saves the undelivered ones and sends them later | [Report delivery](server.md#report-delivery) |
 | `internal/support/launcher/` | Runs the support report as a separate process | [Local server](server.md#lifecycle) |
 | `internal/musl/` | Tells musl systems such as Alpine from glibc ones, for the desktop asset and the browser | [Supporting packages](supporting-packages.md) |
-| `internal/memory/` | Lasting memories: rooms, links, versions, sources and word search | [Native tools](native-tools.md#memory) |
+| `internal/memory/` | Lasting memories: rooms, links, versions, sources, search by words and meaning | [Native tools](native-tools.md#memory) |
+| `internal/memory/capture/` | Queue that reads past chats into memories, extraction, cleanup and progress | [Native tools](native-tools.md#memory) |
+| `internal/memory/console/` | `/memory` and `solomon memory` commands | [Native tools](native-tools.md#memory) |
+| `internal/memory/meaning/` | Daemon loop that prepares the model and indexes memories by meaning | [Native tools](native-tools.md#memory) |
 | `internal/memoryprofile/` | Bounded anonymous memory metrics for the daemon and verified Solomon desktop processes | [Memory diagnostics](../development/memory-diagnostics.md) |
 | `internal/profiling/` | On-demand pprof captures of the daemon: HTTP handler and client | [Profiling](../development/profiling.md) |
 | `internal/systemlanguage/` | Detects the operating system language used as the default reply language | [Configuration](../user-guide/configuration.md) |
@@ -303,6 +310,7 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/database/` | Core |
 | `internal/desktopgit/` | Support |
 | `internal/docs/` | Feature |
+| `internal/embedding/` | Feature |
 | `internal/fifolock/` | Support |
 | `internal/readable/` | Support |
 | `internal/secretrequest/` | Feature |
@@ -332,11 +340,15 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/llm/stream/` | Core |
 | `internal/llm/streamio/` | Core |
 | `internal/llm/transport/` | Core |
+| `internal/localmodel/` | Feature |
 | `internal/logging/` | Support |
 | `internal/logo/` | Support |
 | `internal/mcp/` | Feature |
 | `internal/mediaartifact/` | Feature |
 | `internal/memory/` | Core |
+| `internal/memory/capture/` | Core |
+| `internal/memory/console/` | Core |
+| `internal/memory/meaning/` | Core |
 | `internal/memoryprofile/` | Support |
 | `internal/modelreasoning/` | Core |
 | `internal/modelsapi/` | Support |
@@ -344,6 +356,7 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/musl/` | Support |
 | `internal/networkhttp/` | Support |
 | `internal/networkpolicy/` | Support |
+| `internal/neural/` | Feature |
 | `internal/pathglob/` | Feature |
 | `internal/paths/` | Core |
 | `internal/pdfinspect/` | Feature |
@@ -407,6 +420,7 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/vault/keeper/` | Feature |
 | `internal/vault/proxyca/` | Feature |
 | `internal/vault/vaultfile/` | Feature |
+| `internal/vectors/` | Feature |
 | `internal/versionkey/` | Feature |
 | `internal/video/` | Feature |
 | `internal/videogen/` | Feature |

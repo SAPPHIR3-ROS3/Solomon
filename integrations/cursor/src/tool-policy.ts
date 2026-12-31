@@ -83,6 +83,7 @@ export const SOLOMON_CANONICAL_TOOLS = new Set([
   "update",
   "link",
   "forget",
+  "memoryProgress",
   "searchTools",
   "loadSkill",
   "searchSkill",
@@ -131,6 +132,7 @@ export const DEFERRED_SOLOMON_TOOL_NAMES = new Set([
   "update",
   "link",
   "forget",
+  "memoryProgress",
   "createPlan",
   "editPlan",
   "buildPlan",
@@ -224,7 +226,7 @@ export function isExposedNativePolicyException(
     return true;
   }
   return isChatToolSurface(surfaceNames) &&
-    ["fetchWeb", "webSearch", "listChats", "searchChats", "queryChats", "chatStats", "remember", "recall", "update", "link", "forget"].includes(trimmed);
+    ["fetchWeb", "webSearch", "listChats", "searchChats", "queryChats", "chatStats", "remember", "recall", "update", "link", "forget", "memoryProgress"].includes(trimmed);
 }
 
 export function shouldBlockDeferredSolomonTool(name: string): boolean {
@@ -363,7 +365,7 @@ export function isChatToolSurface(names: Set<string> | null): boolean {
   if (!names || ["orchestrate", "searchTools", "subagent", "listSubAgents", "searchSkill", "loadSkill"].some((n) => names.has(n))) {
     return false;
   }
-  return ["docsRetrieval", "readChat", "searchCompaction", "listChats", "searchChats", "queryChats", "chatStats", "remember", "recall", "update", "link", "forget", "fetchWeb", "webSearch", "deepResearch", "researchStatus", "switchMode"].some((n) => names.has(n));
+  return ["docsRetrieval", "readChat", "searchCompaction", "listChats", "searchChats", "queryChats", "chatStats", "remember", "recall", "update", "link", "forget", "memoryProgress", "fetchWeb", "webSearch", "deepResearch", "researchStatus", "switchMode"].some((n) => names.has(n));
 }
 
 function chatCorrectionHintForBlockedTool(toolName: string, allowedNames: Set<string> | null): string | null {

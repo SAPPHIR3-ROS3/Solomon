@@ -245,6 +245,12 @@ Persisted REPL settings map to `config.toml` and slash commands: `/name` and `/l
 
 These entries are **not** ranked by fame. They describe behavior that is implemented today and either has no close equivalent among Claude Code, Codex, OpenCode, OpenClaw, Pi, Hermes-style agents, and Cursor CLI, or stitches together workflows that elsewhere live in separate products. If a capability also appears in the [Features](#features) list above, this section explains what is different about Solomon’s version.
 
+### Persistent memory
+
+In Memory, export notes to Obsidian and apply edits by ID, or preview memories from Claude Code, Codex, ChatGPT and Claude before saving them across projects.
+
+Solomon remembers facts, decisions, preferences and rules from earlier chats, without external services. The structure follows [MemPalace](https://github.com/MemPalace/mempalace): a wing is a person, a project or a subject, a room is a topic, and each memory keeps its original words, links, earlier versions and source chats. Completed chats are read automatically at a chosen pace, and a rule applies only after the user approves it. An optional model, which runs on this computer, also finds memories by meaning, in other words or languages. Browse and correct everything in **Memory** in the GUI, with `/memory`, or with `solomon memory`. See [Memory](architecture/native-tools.md#memory).
+
 ### Encrypted secrets vault
 
 API keys, OAuth tokens, web search keys, MCP credentials and, on Windows, the proxy CA key live in an encrypted vault served by the `solomonh` helper only to the daemon it started, on Windows, Linux and macOS. Other Solomon processes see placeholders. Each secret is bound to the address it was entered for, so editing a configuration file cannot send it elsewhere. Manage it with `solomon vault` or Settings > Advanced. See [Vault](architecture/vault.md).
@@ -326,10 +332,6 @@ The editor offers go to definition, references and rename through the same daemo
 ### macOS Cmd+V image paste **(in the future)**
 
 Ctrl+V image paste works today; universal `Cmd+V` would need a macOS event-tap helper and Accessibility permission, documented as opt-in. Terminal emulators often swallow `Cmd` before the PTY sees it.
-
-### Persistent memory **(in the future)**
-
-A memory layer built into Solomon, without external services: the structure follows [MemPalace](https://github.com/MemPalace/mempalace) (project, topic, original text) and the management follows Cortex from [LifeOS](https://github.com/danielmiessler/LifeOS) (typed memories, capture, recall and digestion). Project and personal memories stay separate. Obsidian integration is a separate, low-priority item.
 
 ### Semantic code search **(in the future)**
 

@@ -72,6 +72,9 @@ A message sent in the GUI while the model works waits above the composer. Its ar
 | Legacy storage verification | `solomon storage verify-legacy-projects\|verify-legacy-chats` |
 | Permission helper setup | `solomon install-permission-helper`; `--local-test` is for development |
 | Secrets vault | `solomon vault status\|lock\|unlock\|delete\|password\|export\|import`; see [Vault](../architecture/vault.md#management) |
+| Memories | `solomon memory [command]`; `solomon memory help` lists the commands. Changes need an interactive terminal |
+| Obsidian | `solomon memory obsidian export /absolute/new-folder` writes Markdown by wing and room across projects. Use a fresh folder each time. Edit the body above the links, keeping the marker and ID. `solomon memory obsidian import /absolute/new-folder` applies edits, not deletions or link changes. |
+| Import | `solomon memory import claude-code` or `codex` previews local Markdown. For `chatgpt` or `claude`, use `solomon memory import prompt` and paste the reply in Memory → Import memories. In the CLI, pass the quoted reply after the app name. Repeat with `--confirm TOKEN` immediately after the app name to save for all projects. Review the preview for private data. Rules still need approval. |
 | Profile the daemon | `solomon debug profile`; see [Profiling](../development/profiling.md) |
 
 `solomonh version` prints the helper version and revision. Global permission changes use `solomonh permission <files|web|usage|backend> <level> [default|maximum]` from an administrator terminal; prefer `/agent-permissions` for guided changes. `solomonh services restart` restarts its services. Helper service entry points are managed by Solomon, not normal chat commands.
@@ -183,6 +186,7 @@ Highlights:
 | `/resume`, `/new`, `/temp` | Session switching (`/temp` = ephemeral, empty chat only) |
 | `/export` | Export a chat transcript to markdown under `~/.solomon/exported/` (or `[export].path`) — see below |
 | `/summarize`, `/compact` | Long-context hygiene |
+| `/memory` | Browse, search, edit, approve and delete memories; follow, pause or change the pace of the automatic reading; turn the search by meaning on or off (`/memory help`) |
 | `/connect`, `/disconnect` | Add a provider and models; remove a provider after confirmation |
 | `/legacytools`, `/legacy` | Legacy XML tool calling — see below |
 | `/btw <question>` | Temporary side question while the assistant is already streaming; not saved to the transcript |

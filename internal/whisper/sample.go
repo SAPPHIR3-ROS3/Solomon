@@ -4,6 +4,8 @@ import (
 	"math"
 	"math/rand/v2"
 	"slices"
+
+	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/neural"
 )
 
 const (
@@ -62,7 +64,7 @@ func (s *sequence) entropy() float64 {
 func (s *sequence) repeats() bool { return s.kept > entropySpan && s.entropy() < entropyLimit }
 
 func (t tokenSet) filter(s *sequence, logits []float32, temperature float32) {
-	s.scores = grow(s.scores, len(logits))
+	s.scores = neural.Grow(s.scores, len(logits))
 	scores := s.scores
 	copy(scores, logits)
 	if temperature > 0 {
@@ -113,7 +115,7 @@ func logSoftmax(scores []float32) {
 	peak := slices.Max(scores)
 	sum := 0.0
 	for _, x := range scores {
-		if x > peak+expFloor {
+		if x > peak+neural.ExpFloor {
 			sum += math.Exp(float64(x - peak))
 		}
 	}
