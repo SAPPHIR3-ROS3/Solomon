@@ -22,6 +22,7 @@ import (
 
 	helperinstall "solomon/cmd/solomonh/install"
 	"solomon/internal/lifecycle"
+	"solomon/internal/npmdeps"
 	"solomon/internal/paths"
 	"solomon/internal/processconsole"
 	serverruntime "solomon/internal/server"
@@ -83,11 +84,7 @@ func main() {
 	p := plan{Target: target, Root: root, Make: os.Args[2], BinDir: os.Args[3], Stage: stage, CursorStage: cursorStage, WaitIdle: waitIdle}
 	state, _ := serverruntime.LoadState()
 	p.StopBeforePrepare = lifecycle.SourceInstallNeedsStoppedPreparation(runtime.GOOS, filepath.Join(root, "gui"), state, func() bool {
-		command := exec.CommandContext(ctx, "npm", "ls", "--depth=0", "--silent")
-		processconsole.ConfigureBackground(command)
-		command.Dir = filepath.Join(root, "gui")
-		command.Stdout, command.Stderr = io.Discard, io.Discard
-		return command.Run() == nil
+		return npmdeps.Ready(ctx, "npm", filepath.Join(root, "gui"))
 	})
 	if inside {
 		// Started by the rebuild coordinator, which is already detached.

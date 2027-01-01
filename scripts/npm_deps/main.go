@@ -2,13 +2,14 @@
 package main
 
 import (
+	"context"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 
 	"solomon/internal/installprogress"
+	"solomon/internal/npmdeps"
 	"solomon/internal/processconsole"
 )
 
@@ -38,7 +39,7 @@ func main() {
 		fail("npm not found in PATH; install Node.js and npm before continuing")
 	}
 
-	if npmDependenciesReady(npm, dir) {
+	if npmdeps.Ready(context.Background(), npm, dir) {
 		fmt.Printf("npm dependencies ready: %s\n", dir)
 		return
 	}
@@ -54,15 +55,6 @@ func main() {
 		fail("npm ci failed in %s: %v", dir, err)
 	}
 	fmt.Printf("npm dependencies ready: %s\n", dir)
-}
-
-func npmDependenciesReady(npm, dir string) bool {
-	cmd := exec.Command(npm, "ls", "--depth=0", "--silent")
-	processconsole.ConfigureBackground(cmd)
-	cmd.Dir = dir
-	cmd.Stdout = io.Discard
-	cmd.Stderr = io.Discard
-	return cmd.Run() == nil
 }
 
 func fail(format string, values ...any) {
