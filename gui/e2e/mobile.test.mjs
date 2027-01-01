@@ -17,7 +17,7 @@ const guiRoot = fileURLToPath(new URL("..", import.meta.url));
 const cli = process.env.SOLOMON_TEST_BINARY || "solomon";
 const mode = process.env.SOLOMON_TEST_MODE || "dev";
 const executablePath = process.env.SOLOMON_TEST_BROWSER || ["/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome"].find(existsSync);
-let browser, daemon, home, url, lanUrl, folder, project, chat;
+let browser, daemon, home, url, lan, folder, project, chat;
 let daemonLog = "";
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const modelCatalog = {
@@ -56,7 +56,7 @@ before(async () => {
   }
   assert.ok(ready, `Test daemon did not become ready: ${daemonLog}`);
   const health = await api("/health");
-  lanUrl = health.server.addresses?.find((address) => address.kind === "local" && /^(en|wl)/.test(address.interface || ""))?.url;
+  lan = health.server.addresses?.find((address) => address.kind === "local" && /^(en|wl)/.test(address.interface || ""));
   project = (await api("/__solomon/projects", { path: folder })).project;
   chat = await api(`/__solomon/projects/${project.id}/chats`, { title: "Mobile chat" });
   browser = await chromium.launch({ executablePath, headless: true, args: ["--no-sandbox"] });
@@ -287,8 +287,11 @@ test("desktop navigation still works with the responsive additions", async () =>
 });
 
 test("phone access uses the LAN host for API and terminal connections", async (context) => {
-  if (!lanUrl) { context.skip("No LAN interface available"); return; }
-  const { page, errors } = await mobilePage(390, 844, lanUrl);
+  if (!lan) { context.skip("No LAN interface available"); return; }
+  assert.equal((await fetch(lan.url)).status, 403);
+  const allowed = await fetch(url + "/__solomon/device-links", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ interface: lan.interface, ip: new URL(lan.url).hostname, allowed: true }) });
+  assert.equal(allowed.status, 204);
+  const { page, errors } = await mobilePage(390, 844, lan.url);
   try {
     assert.equal(await page.evaluate(() => isSecureContext), false);
     const data = await page.evaluate(async () => (await fetch("/__solomon/projects")).json());
