@@ -21,8 +21,8 @@ export function syntaxAssetsPlugin(): Plugin {
 
       const path = id.split("?", 1)[0];
       if (isWasm) {
-        const { wasmBinary } = await import(pathToFileURL(path).href);
-        const asset = this.emitFile({ type: "asset", name: "oniguruma.wasm", source: wasmBinary });
+        const { wasmBinaryPromise } = await import(pathToFileURL(path).href);
+        const asset = this.emitFile({ type: "asset", name: "oniguruma.wasm", source: await wasmBinaryPromise });
         return `
           export async function getWasmInstance(imports) {
             const response = await fetch(import.meta.ROLLUP_FILE_URL_${asset});

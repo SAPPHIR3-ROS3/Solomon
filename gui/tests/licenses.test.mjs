@@ -15,7 +15,7 @@ const { forgetRequestedLicense, isSettingsPath, requestedLicense, showLicenses }
 const catalog = {
   entries: [
     { name: "Headroom", group: "component", license: "Apache-2.0", link: "https://example.test/headroom", text: 0 },
-    { name: "github.com/openai/openai-go/v2", group: "go", license: "Apache-2.0", text: 0 },
+    { name: "github.com/openai/openai-go/v3", group: "go", license: "Apache-2.0", text: 0 },
     { name: "@types/react", group: "npm", license: "MIT", text: 1 },
     { name: "react", group: "npm", license: "MIT", text: 1 },
   ],
@@ -26,7 +26,7 @@ const render = (filter, opened) => renderToStaticMarkup(createElement(LicenseLis
 
 test("licenses are filtered by project and license", () => {
   assert.equal(names("").length, 4);
-  assert.deepEqual(names("APACHE"), ["Headroom", "github.com/openai/openai-go/v2"]);
+  assert.deepEqual(names("APACHE"), ["Headroom", "github.com/openai/openai-go/v3"]);
   assert.deepEqual(names("nothing"), []);
   assert.equal(isNamed(catalog.entries[1], "openai-go"), true);
   assert.equal(isNamed(catalog.entries[1], "openai"), false);

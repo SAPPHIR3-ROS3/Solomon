@@ -1,6 +1,6 @@
 import { themeDiagram } from "./diagramTheme";
 
-const storageKey = "solomon.mermaid.svg.v6";
+const storageKey = "solomon.mermaid.svg.v10";
 const diagrams = new Map<string, string>();
 let loaded = false;
 let chars = 0;
@@ -33,16 +33,12 @@ export function cachedDiagram(code: string) {
     loaded = true;
     window.addEventListener("pagehide", save);
     try {
-      window.localStorage.removeItem("solomon.mermaid.svg.v1");
-      window.localStorage.removeItem("solomon.mermaid.svg.v2");
-      window.localStorage.removeItem("solomon.mermaid.svg.v3");
-      window.localStorage.removeItem("solomon.mermaid.svg.v4");
-      window.localStorage.removeItem("solomon.mermaid.svg.v5");
+      for (let version = 1; version < 10; version++) window.localStorage.removeItem(`solomon.mermaid.svg.v${version}`);
       const entries: unknown = JSON.parse(window.localStorage.getItem(storageKey) || "[]");
       if (Array.isArray(entries)) for (const entry of entries) {
         if (!Array.isArray(entry) || entry.length !== 2 || !entry.every(value => typeof value === "string")) continue;
         const [source, originalSVG] = entry as [string, string];
-        const svg = themeDiagram(source, originalSVG);
+        const svg = themeDiagram(originalSVG);
         if (diagrams.has(source)) continue;
         diagrams.set(source, svg);
         chars += source.length + svg.length;

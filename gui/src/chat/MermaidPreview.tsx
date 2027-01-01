@@ -9,11 +9,12 @@ import { themeDiagram } from "./diagramTheme";
 import { normalizeMermaidSource } from "./mermaidSource";
 
 let renderer: Promise<typeof import("mermaid")["default"]> | undefined;
-let zenUML: Promise<void> | undefined;
 let nextID = 0;
 const rendering = new Map<string, Promise<string>>();
 function loadRenderer() {
-  renderer ??= import("mermaid").then(({ default: mermaid }) => {
+  renderer ??= Promise.all([import("mermaid"), import("@mermaid-js/layout-elk"), import("@mermaid-js/plugin-math")]).then(async ([{ default: mermaid }, { default: elkLayouts }, { math }]) => {
+    mermaid.registerLayoutLoaders(elkLayouts);
+    await mermaid.registerPlugins([math]);
     const styles = getComputedStyle(document.documentElement);
     const color = (name: string, fallback: string) => styles.getPropertyValue(`--color-${name}`).trim() || fallback;
     const surface = color("surface", "#082a54");
@@ -58,9 +59,16 @@ function loadRenderer() {
         noteBkgColor: raised,
         noteTextColor: text,
         noteBorderColor: accent,
+        erMarkerFill: surface,
+        zenumlActivationBkg: raised,
+        zenumlActivationBorder: accent,
+        zenumlMessageColor: accent,
       },
-      htmlLabels: false,
-      elk: { mergeEdges: false, straightenEdges: false, lineHops: "gap" },
+      flowchart: { layout: "elk" },
+      state: { layout: "elk" },
+      class: { layout: "elk" },
+      er: { layout: "elk" },
+      lineHops: "gap",
       sankey: { linkColor: "target" },
       suppressErrorRendering: true,
       maxTextSize: 50_000,
@@ -98,17 +106,8 @@ export function MermaidPreview({ code, source, isStreaming = false }: { code: st
           if (!task) {
             task = (async () => {
               const mermaid = await loadRenderer();
-              if (/^\s*zenuml\b/i.test(code)) {
-                zenUML ??= import("@mermaid-js/mermaid-zenuml").then(async ({ default: diagram }) => {
-                  await mermaid.registerExternalDiagrams([diagram]);
-                }).catch(error => {
-                  zenUML = undefined;
-                  throw error;
-                });
-                await zenUML;
-              }
               const rendered = await mermaid.render(`solomon-mermaid-${++nextID}`, normalizeMermaidSource(code));
-              const svg = themeDiagram(code, rendered.svg);
+              const svg = themeDiagram(rendered.svg);
               cacheDiagram(code, svg);
               return svg;
             })().finally(() => rendering.delete(code));

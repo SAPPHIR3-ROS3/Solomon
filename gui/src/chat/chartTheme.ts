@@ -31,35 +31,6 @@ export function themeRadar(svg: string) {
   return new XMLSerializer().serializeToString(documentSVG.documentElement);
 }
 
-export function themeSankey(svg: string) {
-  const { series, text } = chartPalette();
-  const documentSVG = new DOMParser().parseFromString(svg, "image/svg+xml");
-  const colors = new Map<string, string>();
-  documentSVG.querySelectorAll(".nodes .node rect").forEach((node, index) => {
-    const previous = node.getAttribute("fill");
-    const next = series[index % series.length];
-    if (previous) colors.set(previous, next);
-    node.setAttribute("fill", next);
-  });
-  documentSVG.querySelectorAll(".links path").forEach(path => {
-    const stroke = path.getAttribute("stroke") || "";
-    const gradientID = stroke.match(/#([^)'"\s]+)/)?.[1];
-    const gradient = gradientID ? documentSVG.getElementById(gradientID) : null;
-    const target = gradient?.querySelector("stop:last-child")?.getAttribute("stop-color") || stroke;
-    path.setAttribute("stroke", colors.get(target) || target);
-  });
-  documentSVG.querySelectorAll(".links linearGradient, style[data-solomon-sankey-theme]").forEach(element => element.remove());
-  const style = documentSVG.createElementNS("http://www.w3.org/2000/svg", "style");
-  style.setAttribute("data-solomon-sankey-theme", "2");
-  style.textContent = `
-    .links .link { mix-blend-mode: normal !important; }
-    .links { stroke-opacity: 1 !important; }
-    .node-labels text { fill: ${text} !important; }
-  `;
-  documentSVG.documentElement.appendChild(style);
-  return new XMLSerializer().serializeToString(documentSVG.documentElement);
-}
-
 export function themeKanban(svg: string) {
   const palette = getComputedStyle(document.documentElement);
   const color = (name: string, fallback: string) => palette.getPropertyValue(`--color-${name}`).trim() || fallback;
