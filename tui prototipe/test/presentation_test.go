@@ -13,7 +13,7 @@ import (
 
 func presentation(t *testing.T, kind string) string {
 	t.Helper()
-	cmd := exec.Command("../atelier", "--snapshot", "120", "40", kind)
+	cmd := exec.Command("../mission", "--snapshot", "120", "40", kind)
 	cmd.Env = append(os.Environ(), "CLICOLOR_FORCE=1", "COLORTERM=truecolor", "TERM=xterm-256color")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -70,7 +70,7 @@ func TestActualImagePixels(t *testing.T) {
 }
 func TestSlashSuggestions(t *testing.T) {
 	output := presentation(t, "slash")
-	for _, label := range []string{"/agent", "/artifacts", "/chat", "/clear", "/demo", "Tab complete", "Enter run"} {
+	for _, label := range []string{"/agent-permissions", "/agent", "/artifacts", "/chat", "/clear", "Tab complete", "Enter run"} {
 		if !strings.Contains(output, label) {
 			t.Errorf("missing slash suggestion %s", label)
 		}
@@ -140,84 +140,74 @@ func TestCompleteToolCallComponent(t *testing.T) {
 
 func TestWrappedStringsKeepSyntaxColor(t *testing.T) {
 	sgr := regexp.MustCompile("\\x1b\\[[0-9;]*m")
-	for _, name := range []string{"atelier", "paper", "mission"} {
-		for _, width := range []string{"42", "80", "120"} {
-			out, err := exec.Command("../"+name, "--snapshot", width, "80", "wrapped_strings").Output()
-			if err != nil {
-				t.Fatal(err)
+	for _, width := range []string{"42", "80", "120"} {
+		out, err := exec.Command("../mission", "--snapshot", width, "80", "wrapped_strings").Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		checked := 0
+		for _, row := range strings.Split(string(out), "\n") {
+			target := "xxxxxxxx"
+			index := strings.Index(row, target)
+			if index < 0 {
+				target = "RAW-SECOND"
+				index = strings.Index(row, target)
 			}
-			checked := 0
-			for _, row := range strings.Split(string(out), "\n") {
-				target := "xxxxxxxx"
-				index := strings.Index(row, target)
-				if index < 0 {
-					target = "RAW-SECOND"
-					index = strings.Index(row, target)
-				}
-				if index < 0 {
-					continue
-				}
-				active := ""
-				for _, code := range sgr.FindAllString(row[:index], -1) {
-					if code == "\x1b[0m" {
-						active = ""
-					} else if strings.Contains(code, "38;") {
-						active = code
-					}
-				}
-				if !strings.Contains(active, "38;2;227;148;220") {
-					t.Errorf("%s width %s: continuation lost string color before %q", name, width, target)
-				}
-				checked++
+			if index < 0 {
+				continue
 			}
-			if checked < 3 {
-				t.Errorf("%s width %s: insufficient wrapped lines tested (%d)", name, width, checked)
+			active := ""
+			for _, code := range sgr.FindAllString(row[:index], -1) {
+				if code == "\x1b[0m" {
+					active = ""
+				} else if strings.Contains(code, "38;") {
+					active = code
+				}
 			}
+			if !strings.Contains(active, "38;2;227;148;220") {
+				t.Errorf("width %s: continuation lost string color before %q", width, target)
+			}
+			checked++
+		}
+		if checked < 3 {
+			t.Errorf("width %s: insufficient wrapped lines tested (%d)", width, checked)
 		}
 	}
 }
 
 func TestWrappedCodeKeepsTwoSpaceIndentation(t *testing.T) {
 	strip := regexp.MustCompile("\\x1b\\[[0-9;]*m")
-	for _, name := range []string{"atelier", "paper", "mission"} {
-		out, err := exec.Command("../"+name, "--snapshot", "80", "100", "wrapped_strings").Output()
-		if err != nil {
-			t.Fatal(err)
+	out, err := exec.Command("../mission", "--snapshot", "80", "100", "wrapped_strings").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	continued := 0
+	for _, row := range strings.Split(strip.ReplaceAllString(string(out), ""), "\n") {
+		index := strings.Index(row, "xxxxxxxx")
+		if index < 0 {
+			continue
 		}
-		continued := 0
-		for _, row := range strings.Split(strip.ReplaceAllString(string(out), ""), "\n") {
-			index := strings.Index(row, "xxxxxxxx")
-			if index < 0 {
-				continue
-			}
-			codeStart := strings.Index(row, "│ ")
-			if name == "mission" {
-				codeStart = strings.Index(row, "┃ ")
-			}
-			prefix := 0
-			if codeStart >= 0 {
-				prefix = codeStart + len("│ ")
-				if name == "mission" {
-					prefix = codeStart + len("┃ ")
-				}
-			} else {
-				prefix = 3
-			}
-			content := row[prefix:]
-			if strings.Contains(content, "value :=") {
-				if !strings.Contains(content, "  value :=") {
-					t.Errorf("%s: source indentation is not two spaces", name)
-				}
-				continue
-			}
-			if !strings.HasPrefix(content, "      x") {
-				t.Errorf("%s: wrapped code is not aligned after gutter and two spaces: %q", name, content)
-			}
-			continued++
+		codeStart := strings.Index(row, "│ ")
+		prefix := 0
+		if codeStart >= 0 {
+			prefix = codeStart + len("│ ")
+		} else {
+			prefix = 3
 		}
-		if continued < 2 {
-			t.Errorf("%s: expected multiple continuations, got %d", name, continued)
+		content := row[prefix:]
+		if strings.Contains(content, "value :=") {
+			if !strings.Contains(content, "  value :=") {
+				t.Error("source indentation is not two spaces")
+			}
+			continue
 		}
+		if !strings.HasPrefix(content, "      x") {
+			t.Errorf("wrapped code is not aligned after gutter and two spaces: %q", content)
+		}
+		continued++
+	}
+	if continued < 2 {
+		t.Errorf("expected multiple continuations, got %d", continued)
 	}
 }
 

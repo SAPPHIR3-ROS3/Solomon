@@ -95,6 +95,9 @@ func (m model) mouseClick(event tea.MouseMsg) (tea.Model, tea.Cmd) {
 		case "mode":
 			m.selected = (m.selected + 1) % 2
 		case "send":
+			if m.backend.active {
+				return m.stopBackend()
+			}
 			if len(m.streaming) > 0 {
 				m.streaming = nil
 				m.revealed = 0

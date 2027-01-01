@@ -8,6 +8,7 @@ import tempfile
 import termios
 import time
 import unittest
+import chat_daemon
 import terminal as terminal_support
 from screen import Screen
 
@@ -21,7 +22,8 @@ class ResponsivenessTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="solomon-stream-input-") as folder:
             master, slave = pty.openpty()
             fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 120, 0, 0))
-            env = dict(os.environ, SOLOMON_TUI_CONFIG=str(Path(folder) / "interface.json"), TERM="xterm-256color", COLORTERM="truecolor")
+            chat_daemon.start(self, folder)
+            env = dict(os.environ, SOLOMON_HOME=folder, SOLOMON_TUI_CONFIG=str(Path(folder) / "interface.json"), TERM="xterm-256color", COLORTERM="truecolor")
             process = subprocess.Popen([str(ROOT / "mission"), "--demo"], stdin=slave, stdout=slave, stderr=slave, env=env)
             screen = Screen()
             try:
@@ -45,6 +47,10 @@ class ResponsivenessTests(unittest.TestCase):
                 self.assertIn("Chat", screen.text())
                 self.assertIn("Working", screen.text())
                 self.assertIn("TYPE-NOW", screen.text())
+                x, y = screen.find("■ │")
+                os.write(master, f"\x1b[<0;{x+1};{y+1}M\x1b[<0;{x+1};{y+1}m".encode())
+                screen.feed(self.drain(master))
+                self.assertNotIn("Working", screen.text())
                 os.write(master, b"\x03")
                 self.drain(master)
                 process.wait(timeout=3)

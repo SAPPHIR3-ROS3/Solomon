@@ -13,68 +13,49 @@ import (
 )
 
 func TestSnapshots(t *testing.T) {
-	for _, name := range []string{"atelier", "paper", "mission"} {
-		for _, size := range [][2]int{{42, 24}, {80, 24}, {100, 32}, {160, 48}, {220, 60}} {
-			for _, state := range []string{"home", "demo", "stream", "gallery", "palette", "slash", "image", "search", "code", "user"} {
-				t.Run(fmt.Sprintf("%s/%dx%d/%s", name, size[0], size[1], state), func(t *testing.T) {
-					cmd := exec.Command("../"+name, "--snapshot", fmt.Sprint(size[0]), fmt.Sprint(size[1]), state)
-					cmd.Env = append(os.Environ(), "CLICOLOR_FORCE=1", "COLORTERM=truecolor", "TERM=xterm-256color")
-					out, err := cmd.CombinedOutput()
-					if err != nil {
-						t.Fatalf("snapshot failed: %v %s", err, out)
+	for _, size := range [][2]int{{42, 24}, {80, 24}, {100, 32}, {160, 48}, {220, 60}} {
+		for _, state := range []string{"home", "demo", "stream", "gallery", "palette", "slash", "image", "search", "code", "user"} {
+			t.Run(fmt.Sprintf("%dx%d/%s", size[0], size[1], state), func(t *testing.T) {
+				cmd := exec.Command("../mission", "--snapshot", fmt.Sprint(size[0]), fmt.Sprint(size[1]), state)
+				cmd.Env = append(os.Environ(), "CLICOLOR_FORCE=1", "COLORTERM=truecolor", "TERM=xterm-256color")
+				out, err := cmd.CombinedOutput()
+				if err != nil {
+					t.Fatalf("snapshot failed: %v %s", err, out)
+				}
+				if lipgloss.Width(string(out)) > size[0] {
+					t.Errorf("width overflow: %d", lipgloss.Width(string(out)))
+				}
+				if lipgloss.Height(string(out)) > size[1] {
+					t.Errorf("height overflow: %d", lipgloss.Height(string(out)))
+				}
+				if hasUnexpectedBackground(out) && state != "image" {
+					t.Error("explicit background color detected")
+				}
+				labels := []string{"Ask Solomon anything", "F4 Mission", "╭", "╰"}
+				if state == "slash" {
+					labels = []string{"/agent", "/artifacts", "Tab complete"}
+				}
+				if state == "palette" {
+					labels = []string{"COMMAND CENTER", "New thread"}
+				}
+				for _, label := range labels {
+					if !strings.Contains(string(out), label) {
+						t.Errorf("missing %q", label)
 					}
-					if lipgloss.Width(string(out)) > size[0] {
-						t.Errorf("width overflow: %d", lipgloss.Width(string(out)))
-					}
-					if lipgloss.Height(string(out)) > size[1] {
-						t.Errorf("height overflow: %d", lipgloss.Height(string(out)))
-					}
-					if hasUnexpectedBackground(out) && state != "image" {
-						t.Error("explicit background color detected")
-					}
-					labels := []string{"Ask anything", "F1 Atelier", "╭", "╰"}
-					if name == "mission" {
-						labels[0] = "Ask Solomon anything"
-					}
-					if state == "slash" {
-						labels = []string{"/agent", "/artifacts", "Tab complete"}
-					}
-					if state == "palette" {
-						labels = []string{"COMMAND CENTER", "New thread"}
-					}
-					for _, label := range labels {
-						if !strings.Contains(string(out), label) {
-							t.Errorf("missing %q", label)
-						}
-					}
-					if state == "home" && !strings.Contains(string(out), "new thread") {
-						t.Error("missing new thread banner context")
-					}
-					if state == "home" && strings.Contains(string(out), "Read 34 lines") {
-						t.Error("new thread contains demo messages")
-					}
-				})
-			}
+				}
+				if state == "home" && !strings.Contains(string(out), "new thread") {
+					t.Error("missing new thread banner context")
+				}
+				if state == "home" && strings.Contains(string(out), "Read 34 lines") {
+					t.Error("new thread contains demo messages")
+				}
+			})
 		}
-	}
-}
-
-func TestLayoutsAreDistinct(t *testing.T) {
-	seen := map[string]bool{}
-	for _, name := range []string{"atelier", "paper", "mission"} {
-		out, err := exec.Command("../"+name, "--snapshot", "120", "40").Output()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if seen[string(out)] {
-			t.Fatalf("duplicate layout: %s", name)
-		}
-		seen[string(out)] = true
 	}
 }
 
 func TestSmallTerminal(t *testing.T) {
-	out, err := exec.Command("../atelier", "--snapshot", "30", "10").Output()
+	out, err := exec.Command("../mission", "--snapshot", "30", "10").Output()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,21 +70,19 @@ func TestOriginalBanner(t *testing.T) {
 		t.Fatal(err)
 	}
 	escape := regexp.MustCompile("\\x1b\\[[0-9;]*m")
-	for _, name := range []string{"atelier", "paper", "mission"} {
-		for _, size := range [][2]int{{42, 24}, {100, 32}, {160, 48}} {
-			out, err := exec.Command("../"+name, "--snapshot", fmt.Sprint(size[0]), fmt.Sprint(size[1])).Output()
-			if err != nil {
-				t.Fatal(err)
+	for _, size := range [][2]int{{42, 24}, {100, 32}, {160, 48}} {
+		out, err := exec.Command("../mission", "--snapshot", fmt.Sprint(size[0]), fmt.Sprint(size[1])).Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		plain := escape.ReplaceAllString(string(out), "")
+		for rowIndex, row := range strings.Split(strings.TrimRight(string(raw), "\n"), "\n") {
+			if rowIndex == 5 {
+				continue
 			}
-			plain := escape.ReplaceAllString(string(out), "")
-			for rowIndex, row := range strings.Split(strings.TrimRight(string(raw), "\n"), "\n") {
-				if name == "mission" && rowIndex == 5 {
-					continue
-				}
-				row = strings.TrimRight(row, " \u2800")
-				if !strings.Contains(plain, row) {
-					t.Errorf("%s %v: original banner row missing: %s", name, size, row)
-				}
+			row = strings.TrimRight(row, " \u2800")
+			if !strings.Contains(plain, row) {
+				t.Errorf("%v: original banner row missing: %s", size, row)
 			}
 		}
 	}
@@ -111,26 +90,24 @@ func TestOriginalBanner(t *testing.T) {
 
 func TestComposerPinnedToBottom(t *testing.T) {
 	escape := regexp.MustCompile("\\x1b\\[[0-9;]*m")
-	for _, name := range []string{"atelier", "paper", "mission"} {
-		for _, size := range [][2]int{{42, 24}, {80, 24}, {100, 32}, {160, 48}, {220, 60}} {
-			for _, state := range []string{"demo", "stream", "gallery"} {
-				out, err := exec.Command("../"+name, "--snapshot", fmt.Sprint(size[0]), fmt.Sprint(size[1]), state).Output()
-				if err != nil {
-					t.Fatal(err)
-				}
-				lines := strings.Split(escape.ReplaceAllString(string(out), ""), "\n")
-				if len(lines) != size[1] {
-					t.Fatalf("%s %v %s: got %d rows", name, size, state, len(lines))
-				}
-				if !strings.Contains(lines[size[1]-3], "╰") {
-					t.Errorf("%s %v %s: composer is not pinned to the bottom", name, size, state)
-				}
-				if !strings.Contains(lines[size[1]-2], "enter send") {
-					t.Errorf("%s %v %s: metadata is not directly below composer", name, size, state)
-				}
-				if state == "demo" && size[0] >= 80 && !strings.Contains(string(out), "━") && !strings.Contains(string(out), "─") {
-					t.Errorf("%s: missing Solomon gold separator", name)
-				}
+	for _, size := range [][2]int{{42, 24}, {80, 24}, {100, 32}, {160, 48}, {220, 60}} {
+		for _, state := range []string{"demo", "stream", "gallery"} {
+			out, err := exec.Command("../mission", "--snapshot", fmt.Sprint(size[0]), fmt.Sprint(size[1]), state).Output()
+			if err != nil {
+				t.Fatal(err)
+			}
+			lines := strings.Split(escape.ReplaceAllString(string(out), ""), "\n")
+			if len(lines) != size[1] {
+				t.Fatalf("%v %s: got %d rows", size, state, len(lines))
+			}
+			if !strings.Contains(lines[size[1]-3], "╰") {
+				t.Errorf("%v %s: composer is not pinned to the bottom", size, state)
+			}
+			if !strings.Contains(lines[size[1]-2], "enter send") {
+				t.Errorf("%v %s: metadata is not directly below composer", size, state)
+			}
+			if state == "demo" && size[0] >= 80 && !strings.Contains(string(out), "━") && !strings.Contains(string(out), "─") {
+				t.Error("missing Solomon gold separator")
 			}
 		}
 	}
@@ -138,61 +115,47 @@ func TestComposerPinnedToBottom(t *testing.T) {
 
 func TestFrameGeometry(t *testing.T) {
 	escape := regexp.MustCompile("\\x1b\\[[0-9;]*m")
-	for _, name := range []string{"atelier", "paper", "mission"} {
-		for _, size := range [][2]int{{42, 24}, {80, 24}, {120, 40}, {180, 60}} {
-			out, err := exec.Command("../"+name, "--snapshot", fmt.Sprint(size[0]), fmt.Sprint(size[1])).Output()
-			if err != nil {
-				t.Fatal(err)
-			}
-			rows := strings.Split(escape.ReplaceAllString(string(out), ""), "\n")
-			frameRight := -1
-			frameBottom := -1
-			composerTop := -1
-			composerRight := -1
-			for i, row := range rows {
-				trimmed := strings.TrimLeft(row, " ")
-				end := lipgloss.Width(strings.TrimRight(row, " "))
-				if strings.HasPrefix(trimmed, "┌") {
-					frameRight = end
-					if size[0] >= 80 && !strings.Contains(row, "┬") {
-						t.Errorf("%s: missing top column junction", name)
-					}
-				}
-				if strings.HasPrefix(trimmed, "│") && frameBottom < 0 && frameRight > 0 && end != frameRight {
-					t.Errorf("%s %v row %d: banner border ends at %d, want %d", name, size, i, end, frameRight)
-				}
-				if strings.HasPrefix(trimmed, "└") {
-					frameBottom = i
-					if end != frameRight {
-						t.Errorf("%s: banner bottom is misaligned", name)
-					}
-				}
-				if strings.HasPrefix(trimmed, "╭") {
-					composerTop = i
-					composerRight = end
+	for _, size := range [][2]int{{42, 24}, {80, 24}, {120, 40}, {180, 60}} {
+		out, err := exec.Command("../mission", "--snapshot", fmt.Sprint(size[0]), fmt.Sprint(size[1])).Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows := strings.Split(escape.ReplaceAllString(string(out), ""), "\n")
+		frameRight := -1
+		frameBottom := -1
+		for i, row := range rows {
+			trimmed := strings.TrimLeft(row, " ")
+			end := lipgloss.Width(strings.TrimRight(row, " "))
+			if strings.HasPrefix(trimmed, "┌") {
+				frameRight = end
+				if size[0] >= 80 && !strings.Contains(row, "┬") {
+					t.Error("missing top column junction")
 				}
 			}
-			if name != "mission" && (frameBottom < 0 || composerTop != frameBottom+1) {
-				t.Errorf("%s %v: composer must directly follow banner", name, size)
+			if strings.HasPrefix(trimmed, "│") && frameBottom < 0 && frameRight > 0 && end != frameRight {
+				t.Errorf("%v row %d: banner border ends at %d, want %d", size, i, end, frameRight)
 			}
-			if name != "mission" && composerRight != frameRight {
-				t.Errorf("%s %v: composer right edge %d differs from banner %d", name, size, composerRight, frameRight)
+			if strings.HasPrefix(trimmed, "└") {
+				frameBottom = i
+				if end != frameRight {
+					t.Error("banner bottom is misaligned")
+				}
 			}
-			demo, err := exec.Command("../"+name, "--snapshot", fmt.Sprint(size[0]), fmt.Sprint(size[1]), "demo").Output()
-			if err != nil {
-				t.Fatal(err)
-			}
-			demoRows := strings.Split(escape.ReplaceAllString(string(demo), ""), "\n")
-			end := lipgloss.Width(strings.TrimRight(demoRows[size[1]-3], " "))
-			if end != size[0]-1 {
-				t.Errorf("%s %v: composer ends at %d, want %d", name, size, end, size[0]-1)
-			}
+		}
+		demo, err := exec.Command("../mission", "--snapshot", fmt.Sprint(size[0]), fmt.Sprint(size[1]), "demo").Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		demoRows := strings.Split(escape.ReplaceAllString(string(demo), ""), "\n")
+		end := lipgloss.Width(strings.TrimRight(demoRows[size[1]-3], " "))
+		if end != size[0]-1 {
+			t.Errorf("%v: composer ends at %d, want %d", size, end, size[0]-1)
 		}
 	}
 }
 
 func TestLongArchivedTranscript(t *testing.T) {
-	out, err := exec.Command("../atelier", "--transcript").Output()
+	out, err := exec.Command("../mission", "--transcript").Output()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,11 +167,11 @@ func TestLongArchivedTranscript(t *testing.T) {
 			t.Errorf("missing real archive artifact %q", label)
 		}
 	}
-	gallery, err := exec.Command("../atelier", "--transcript", "gallery").Output()
+	gallery, err := exec.Command("../mission", "--transcript", "gallery").Output()
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, label := range []string{"Artifact gallery", "Subagent", "Checkpoint", "Permission request", "Image attachment", "Markdown", "Usage", "Tool failure", "/btw"} {
+	for _, label := range []string{"Artifact gallery", "Subagent", "Checkpoint", "Permission request", "Image attachment", "double_all", "Usage", "Tool failure", "/btw"} {
 		if !strings.Contains(string(gallery), label) {
 			t.Errorf("missing gallery artifact %q", label)
 		}

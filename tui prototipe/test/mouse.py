@@ -8,7 +8,9 @@ import signal
 import subprocess
 import tempfile
 import termios
+import time
 import unittest
+import chat_daemon
 import terminal as terminal_support
 from screen import Screen
 
@@ -31,48 +33,45 @@ class MouseTests(unittest.TestCase):
         self.update_screen(master, screen)
 
     def test_card_click_after_scrolling_and_resize(self):
-        for name in ("atelier", "paper", "mission"):
-            with self.subTest(layout=name), tempfile.TemporaryDirectory(prefix="solomon-tui-mouse-") as folder:
-                env = dict(os.environ, SOLOMON_TUI_CONFIG=str(Path(folder) / "interface.json"), TERM="xterm-256color", COLORTERM="truecolor")
-                master, slave = pty.openpty()
-                fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 120, 0, 0))
-                process = subprocess.Popen([str(ROOT / name), "--artifacts"], stdin=slave, stdout=slave, stderr=slave, env=env)
-                screen = Screen()
-                try:
-                    self.update_screen(master, screen, 0.4)
-                    for _ in range(8):
-                        if "Decision summary" in screen.text():
-                            break
-                        os.write(master, b"\x1b[<65;40;15M")
-                        self.update_screen(master, screen)
-                    self.assertIn("Decision summary", screen.text())
-                    self.click(master, screen, "Decision summary")
-                    self.assertIn("Ctrl+D expand", screen.text())
-                    self.click(master, screen, "Decision summary")
-                    self.assertIn("existing binary file endpoint", screen.text())
-                    x, y = screen.find("F1 Atelier")
-                    pressed = b"\x1b[M" + bytes((32, x + 33, y + 33))
-                    released = b"\x1b[M" + bytes((35, x + 33, y + 33))
-                    os.write(master, pressed + released)
+        with tempfile.TemporaryDirectory(prefix="solomon-tui-mouse-") as folder:
+            env = dict(os.environ, SOLOMON_TUI_CONFIG=str(Path(folder) / "interface.json"), TERM="xterm-256color", COLORTERM="truecolor")
+            master, slave = pty.openpty()
+            fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 120, 0, 0))
+            process = subprocess.Popen([str(ROOT / "mission"), "--artifacts"], stdin=slave, stdout=slave, stderr=slave, env=env)
+            screen = Screen()
+            try:
+                self.update_screen(master, screen, 0.4)
+                for _ in range(8):
+                    if "Decision summary" in screen.text():
+                        break
+                    os.write(master, b"\x1b[<65;40;15M")
                     self.update_screen(master, screen)
-                    self.assertIn("You: ", screen.text())
-                    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 32, 100, 0, 0))
-                    process.send_signal(signal.SIGWINCH)
-                    screen = Screen(100, 32)
-                    self.update_screen(master, screen)
-                    self.click(master, screen, "F4 Mission")
-                    self.assertIn("gpt-6.1-sol", screen.text())
-                    self.assertNotIn("777;zone", screen.text())
-                    os.write(master, b"\x03")
-                    self.update_screen(master, screen)
-                    process.wait(timeout=3)
-                    self.assertEqual(process.returncode, 0)
-                finally:
-                    if process.poll() is None:
-                        process.kill()
-                        process.wait()
-                    os.close(master)
-                    os.close(slave)
+                self.assertIn("Decision summary", screen.text())
+                self.click(master, screen, "Decision summary")
+                self.assertIn("ctrl+d expand", screen.text())
+                x, y = screen.find("Decision summary")
+                pressed = b"\x1b[M" + bytes((32, x + 33, y + 33))
+                released = b"\x1b[M" + bytes((35, x + 33, y + 33))
+                os.write(master, pressed + released)
+                self.update_screen(master, screen)
+                self.assertIn("existing binary file endpoint", screen.text())
+                fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 32, 100, 0, 0))
+                process.send_signal(signal.SIGWINCH)
+                screen = Screen(100, 32)
+                self.update_screen(master, screen)
+                self.click(master, screen, "F4 Mission")
+                self.assertIn("gpt-6.1-sol", screen.text())
+                self.assertNotIn("777;zone", screen.text())
+                os.write(master, b"\x03")
+                self.update_screen(master, screen)
+                process.wait(timeout=3)
+                self.assertEqual(process.returncode, 0)
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                    process.wait()
+                os.close(master)
+                os.close(slave)
 
     def test_complete_tool_call_in_component_map(self):
         with tempfile.TemporaryDirectory(prefix="solomon-tool-card-") as folder:
@@ -148,7 +147,8 @@ class MouseTests(unittest.TestCase):
     def test_default_clicks_and_live_mouse_setting(self):
         with tempfile.TemporaryDirectory(prefix="solomon-tui-mouse-") as folder:
             config = Path(folder) / "interface.json"
-            env = dict(os.environ, SOLOMON_TUI_CONFIG=str(config), TERM="xterm-256color", COLORTERM="truecolor")
+            daemon = chat_daemon.start(self, folder)
+            env = dict(os.environ, SOLOMON_HOME=folder, SOLOMON_TUI_CONFIG=str(config), TERM="xterm-256color", COLORTERM="truecolor")
             subprocess.run([str(ROOT / "mission"), "--init-config"], env=env, capture_output=True, check=True)
             master, slave = pty.openpty()
             original = termios.tcgetattr(slave)
@@ -186,8 +186,18 @@ class MouseTests(unittest.TestCase):
                 self.assertIn("Working", screen.text())
                 self.click(master, screen, "■")
                 self.assertNotIn("Working", screen.text())
-                self.click(master, screen, "F1 Atelier")
-                self.assertIn("You: ", screen.text())
+                deadline = time.monotonic() + 5
+                while daemon.stops < 2:
+                    self.assertLess(time.monotonic(), deadline, "the stop was not confirmed")
+                    self.update_screen(master, screen, 0.05)
+                daemon.stopped.clear()
+                os.write(master, b"ESCAPE-STOP\r")
+                self.update_screen(master, screen)
+                self.assertIn("Working", screen.text())
+                os.write(master, b"\x1b")
+                self.update_screen(master, screen)
+                self.assertTrue(daemon.stopped.is_set())
+                self.assertNotIn("Working", screen.text())
                 self.click(master, screen, "F4 Mission")
                 self.assertIn("Codex ▾", screen.text())
                 settings = json.loads(config.read_text())

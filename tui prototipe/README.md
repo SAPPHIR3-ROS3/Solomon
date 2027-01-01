@@ -8,8 +8,6 @@ From this directory run `./mission`. The Linux amd64 executables are ignored by 
 
 | Prototype | Direction |
 | --- | --- |
-| Atelier | Original Solomon banner and classic artifact rails |
-| Paper | Compact left-aligned welcome and minimal artifact rails |
 | Mission | GUI-derived welcome: free crown with greeting overlay, workspace row, rounded composer with internal toolbar, branch controls and stats |
 
 The original crown, colors, split-banner junctions and gold framing remain Solomon's shared identity. Mission reproduces the structural layout of `gui/src/home/Welcome.tsx`, `gui/src/chat/ChatComposer.tsx` and `gui/src/home/welcome.css`: the original crown is unframed, the greeting overlays its middle, the workspace sits immediately above the rounded composer, model/reasoning/Agent/send controls sit inside it, and branch/worktree controls and stats sit below. The complete stage is centered and width-constrained like the GUI. After the first message the composer docks at the bottom. User messages have complete gold frames. Chat, normal artifacts and composer use the terminal's native background. Mockup-only controls use Solomon blue (#061c3b): layout/comparison toolbar, command-center comparison panel, fixture provenance, mockup slash commands and archive links/counters. Image pixels retain their own real colors. The redundant mode label under the composer and visible artifact/row counters have been removed.

@@ -329,6 +329,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "cancel":
 			if m.palette {
 				m.palette = false
+			} else if m.backend.active {
+				return m.stopBackend()
 			} else if len(m.streaming) > 0 {
 				m.streaming = nil
 				m.revealed = 0
