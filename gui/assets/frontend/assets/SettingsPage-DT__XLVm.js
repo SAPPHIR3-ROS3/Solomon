@@ -1,0 +1,1 @@
+import"./jsx-runtime-JK0cCKqD.js";import"./styles-DKWEOx8C.js";import"./location-C9nvpKEy.js";import{n as e,t}from"./app~SettingsPage-B9rbb9c7.js";e();export{t as SettingsPage};
