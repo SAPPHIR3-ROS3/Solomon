@@ -8,8 +8,8 @@ import (
 	"net/url"
 	"testing"
 
-	"github.com/openai/openai-go/v2"
-	"github.com/openai/openai-go/v2/option"
+	"github.com/openai/openai-go/v3"
+	"github.com/openai/openai-go/v3/option"
 	"solomon/internal/auth/openai/codex"
 	"solomon/internal/llm"
 )
@@ -61,7 +61,7 @@ func TestChatGPTSubFaultsAreRetried(t *testing.T) {
 				t.Fatal(err)
 			}
 			network := llm.NewResilientHTTPClient(faultPolicy()).Transport
-			client := openai.NewClient(option.WithAPIKey("offline-test"), option.WithMaxRetries(0), codex.WithChatGPTSubMiddleware("account"),
+			client := openai.NewClient(option.WithAPIKey("offline-test"), option.WithBaseURL(codex.ChatGPTSubAPIBase), option.WithMaxRetries(0), codex.WithChatGPTSubMiddleware("account"),
 				option.WithHTTPClient(&http.Client{Transport: codexNetworkRoundTrip(func(req *http.Request) (*http.Response, error) {
 					local := req.Clone(req.Context())
 					local.URL.Scheme, local.URL.Host = target.Scheme, target.Host

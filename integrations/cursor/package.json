@@ -9,12 +9,12 @@
     "start": "node dist/index.js"
   },
   "dependencies": {
-    "@connectrpc/connect-node": "^2.2.0",
-    "@cursor/sdk": "1.0.40"
+    "@connectrpc/connect-node": "^2.4.2",
+    "@cursor/sdk": "1.7.0"
   },
   "devDependencies": {
-    "@types/node": "^26.6.5",
+    "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   }
 }

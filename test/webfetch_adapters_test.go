@@ -2,6 +2,7 @@ package test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -75,6 +76,7 @@ func TestParallelWebFetcherMapsCurrentMCPContract(t *testing.T) {
 			"url":          "https://example.com/parallel",
 			"title":        "Parallel page",
 			"full_content": "Full markdown content.",
+			"status":       json.Number("203"),
 		}},
 	}}
 	fetcher, err := webfetch.NewParallelFetcher(caller, "parallel-web")
@@ -92,7 +94,7 @@ func TestParallelWebFetcherMapsCurrentMCPContract(t *testing.T) {
 	if caller.tool != webfetch.ParallelFetchToolName || caller.args["full_content"] != true || caller.args["session_id"] != "session-1" || caller.args["model_name"] != "test-model" {
 		t.Fatalf("call=%#v", caller.calls)
 	}
-	if caller.args["objective"] != "inspect Parallel docs" || result.Markdown != "Full markdown content." {
+	if caller.args["objective"] != "inspect Parallel docs" || result.Markdown != "Full markdown content." || result.Status != 203 {
 		t.Fatalf("call/result: %#v %+v", caller.args, result)
 	}
 }

@@ -7,9 +7,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/openai/openai-go/v2"
-	"github.com/openai/openai-go/v2/packages/param"
-	"github.com/openai/openai-go/v2/shared"
+	"github.com/openai/openai-go/v3"
+	"github.com/openai/openai-go/v3/packages/param"
+	"github.com/openai/openai-go/v3/shared"
 	"solomon/internal/atmention"
 	cursorauth "solomon/internal/auth/cursor"
 	"solomon/internal/chatstore"

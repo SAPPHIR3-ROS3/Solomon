@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/openai/openai-go/v2"
-	"github.com/openai/openai-go/v2/option"
+	"github.com/openai/openai-go/v3"
+	"github.com/openai/openai-go/v3/option"
 	cursorauth "solomon/internal/auth/cursor"
 	"solomon/internal/auth/openai/codex"
 	"solomon/internal/chatstore"
@@ -58,7 +58,7 @@ func NewCompletionBackend(ctx context.Context, cfg *config.Root, p *config.Provi
 			logging.Log(logging.ERROR_LOG_LEVEL, "claude sidecar ensure failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
 			return nil, err
 		}
-		client := openai.NewClient(option.WithAPIKey(token), option.WithBaseURL(base), option.WithHTTPClient(httpClient), option.WithMaxRetries(0), option.WithMiddleware(claudeint.Reach(cwd)))
+		client := NewProviderClient(claudeint.Reach{Dir: cwd, Client: httpClient}, option.WithAPIKey(token), option.WithBaseURL(base))
 		inner = &OpenAIBackend{Client: client, Sessions: claudeint.SessionStore{}, EndTurn: claudeint.EndTurn, Suggestion: claudeint.Suggestion}
 	case p.EffectiveAPIProtocol() == config.APIProtocolAnthropic:
 		bearer, err := config.ResolveProviderBearer(ctx, cfg, p)
@@ -142,13 +142,11 @@ func newOpenAIClient(ctx context.Context, cfg *config.Root, p *config.Provider, 
 	opts := []option.RequestOption{
 		option.WithAPIKey(bearer),
 		option.WithBaseURL(p.BaseURL),
-		option.WithHTTPClient(httpClient),
-		option.WithMaxRetries(0),
 	}
 	if p.IsChatGPTSub() {
 		opts = append(opts, codex.WithChatGPTSubMiddleware(p.OAuthAccountID))
 	}
-	return openai.NewClient(opts...), nil
+	return NewProviderClient(httpClient, opts...), nil
 }
 
 func OpenAIClientFromBackend(b CompletionBackend) (openai.Client, bool) {

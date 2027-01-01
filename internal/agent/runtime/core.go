@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	readline "github.com/chzyer/readline"
-	"github.com/openai/openai-go/v2"
+	"github.com/openai/openai-go/v3"
 	"os"
 	"path/filepath"
 	"solomon/cmd/solomonh/agentpermissions"

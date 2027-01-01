@@ -10,7 +10,7 @@ import (
 	"time"
 
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/openai/openai-go/v2"
+	"github.com/openai/openai-go/v3"
 	"solomon/internal/agent/runtime/multiline"
 	agenttools "solomon/internal/agent/tools"
 	"solomon/internal/cloak"

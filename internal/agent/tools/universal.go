@@ -1,6 +1,6 @@
 package tools
 
-import "github.com/openai/openai-go/v2"
+import "github.com/openai/openai-go/v3"
 
 func IsUniversalTool(name string) bool {
 	return name == "docsRetrieval" || name == "readChat" || name == "searchCompaction"

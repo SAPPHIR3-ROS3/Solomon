@@ -9,7 +9,7 @@ import (
 	"time"
 
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/openai/openai-go/v2"
+	"github.com/openai/openai-go/v3"
 	"solomon/internal/approvalwait"
 	"solomon/internal/imagepreview"
 	"solomon/internal/llm/images"

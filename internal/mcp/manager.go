@@ -263,6 +263,7 @@ func (m *Manager) openAndInstallSession(ctx context.Context, ss *serverSession, 
 			client.AddRoots(root)
 		}
 	}
+	stream := followListenStream(client)
 	transport, err := m.transportFor(connectCtx, ss.cfg, stderr)
 	if err != nil {
 		logging.Log(logging.WARNING_LOG_LEVEL, "MCP server transport setup failed", logging.LogOptions{Params: map[string]any{"server": ss.cfg.Name, "transport": ss.cfg.Type, "err": err.Error()}})
@@ -272,6 +273,7 @@ func (m *Manager) openAndInstallSession(ctx context.Context, ss *serverSession, 
 	if err != nil {
 		return nil, err
 	}
+	waitCatalogListener(connectCtx, ss.cfg.Name, clientOptions, session, stream)
 	// Installation and shutdown share the lock: Close must see every session,
 	// including one whose catalog is still being hydrated.
 	m.mu.Lock()

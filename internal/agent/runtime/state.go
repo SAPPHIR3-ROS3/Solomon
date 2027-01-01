@@ -5,7 +5,7 @@ import (
 	"solomon/internal/webaccess"
 
 	readline "github.com/chzyer/readline"
-	"github.com/openai/openai-go/v2"
+	"github.com/openai/openai-go/v3"
 	"io"
 	"solomon/internal/agent/cievents"
 	"solomon/internal/agent/runs"

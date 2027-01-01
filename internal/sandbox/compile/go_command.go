@@ -69,7 +69,8 @@ func orchestrateGoEnv() []string {
 	env := make([]string, 0, len(os.Environ())+2)
 	for _, entry := range os.Environ() {
 		key, _, _ := strings.Cut(entry, "=")
-		if strings.EqualFold(key, "GOTOOLCHAIN") || strings.EqualFold(key, "GOWORK") {
+		switch strings.ToUpper(key) {
+		case "GOTOOLCHAIN", "GOWORK", "GOROOT":
 			continue
 		}
 		env = append(env, entry)

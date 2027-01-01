@@ -6,7 +6,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/openai/openai-go/v2"
+	"github.com/openai/openai-go/v3"
+	"solomon/internal/llm/transport"
 )
 
 // openRouterRouterPrefix marks the routers, which choose a chat model and are
@@ -51,7 +52,7 @@ func (a *openRouterAPI) Generate(ctx context.Context, req Request) (Image, error
 	}
 	var res imagesResponse
 	if err := a.client.Post(ctx, "images", body, &res); err != nil {
-		return Image{}, err
+		return Image{}, transport.DescribeOpenAIError(err)
 	}
 	return (&imagesAPI{httpClient: a.httpClient}).decode(ctx, res, req.Model)
 }
@@ -71,7 +72,7 @@ func (a *openRouterAPI) generateInChat(ctx context.Context, req Request) (Image,
 	}
 	var res openRouterResponse
 	if err := a.client.Post(ctx, "chat/completions", body, &res); err != nil {
-		return Image{}, err
+		return Image{}, transport.DescribeOpenAIError(err)
 	}
 	model := res.Model
 	if model == "" {

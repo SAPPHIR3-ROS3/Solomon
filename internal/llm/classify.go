@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	openai "github.com/openai/openai-go/v2"
+	openai "github.com/openai/openai-go/v3"
 	cursorauth "solomon/internal/auth/cursor"
 	"solomon/internal/config"
 	"solomon/internal/llm/transport"

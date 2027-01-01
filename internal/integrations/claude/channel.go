@@ -76,20 +76,23 @@ func relay(line []byte) {
 
 // Reach sends each request to the running sidecar, so a chat survives a sidecar that stopped
 // after its backend was created.
-func Reach(cwd string) func(*http.Request, func(*http.Request) (*http.Response, error)) (*http.Response, error) {
-	return func(req *http.Request, next func(*http.Request) (*http.Response, error)) (*http.Response, error) {
-		base, token, err := Ensure(req.Context(), cwd)
-		if err != nil {
-			return nil, err
-		}
-		target, err := url.Parse(base)
-		if err != nil {
-			return nil, err
-		}
-		req.URL.Scheme, req.URL.Host, req.Host = target.Scheme, target.Host, target.Host
-		req.Header.Set("Authorization", "Bearer "+token)
-		return next(req)
+type Reach struct {
+	Dir    string
+	Client *http.Client
+}
+
+func (r Reach) Do(req *http.Request) (*http.Response, error) {
+	base, token, err := Ensure(req.Context(), r.Dir)
+	if err != nil {
+		return nil, err
 	}
+	target, err := url.Parse(base)
+	if err != nil {
+		return nil, err
+	}
+	req.URL.Scheme, req.URL.Host, req.Host = target.Scheme, target.Host, target.Host
+	req.Header.Set("Authorization", "Bearer "+token)
+	return r.Client.Do(req)
 }
 
 // EndTurn tells the sidecar that no more tool results will come for this turn.

@@ -16,8 +16,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/openai/openai-go/v2/option"
+	"github.com/openai/openai-go/v3/option"
 	"solomon/internal/imagegen"
+	"solomon/internal/llm/transport"
 )
 
 // job is the state shared by the OpenAI and OpenRouter video APIs.
@@ -65,7 +66,7 @@ func (g *Generator) submit(ctx context.Context, req Request) (job, error) {
 	}
 	var out job
 	err = g.client.Post(ctx, "videos", body, &out)
-	return out, err
+	return out, transport.DescribeOpenAIError(err)
 }
 
 func (g *Generator) poll(ctx context.Context, current job) (job, error) {
@@ -74,7 +75,7 @@ func (g *Generator) poll(ctx context.Context, current job) (job, error) {
 		path = current.PollingURL
 	}
 	var out job
-	if err := g.client.Get(ctx, path, nil, &out); err != nil {
+	if err := g.get(ctx, path, &out); err != nil {
 		return job{}, err
 	}
 	out.ID = current.ID
@@ -120,9 +121,17 @@ func (g *Generator) download(ctx context.Context, done job) ([]byte, error) {
 	return nil, err
 }
 
+func (g *Generator) get(ctx context.Context, path string, res any, opts ...option.RequestOption) error {
+	if target, err := url.Parse(path); err == nil && target.IsAbs() {
+		opts = append(opts, option.WithBaseURL(target.Scheme+"://"+target.Host+"/"))
+		path = target.RequestURI()
+	}
+	return transport.DescribeOpenAIError(g.client.Get(ctx, path, nil, res, opts...))
+}
+
 func (g *Generator) fetch(ctx context.Context, path string) ([]byte, error) {
 	var res *http.Response
-	if err := g.client.Get(ctx, path, nil, &res, option.WithHeader("Accept", "*/*")); err != nil {
+	if err := g.get(ctx, path, &res, option.WithHeader("Accept", "*/*")); err != nil {
 		return nil, err
 	}
 	defer res.Body.Close()

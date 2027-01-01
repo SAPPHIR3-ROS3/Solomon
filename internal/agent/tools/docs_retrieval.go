@@ -6,7 +6,7 @@ import (
 	"solomon/internal/config"
 	"solomon/internal/docs"
 
-	"github.com/openai/openai-go/v2"
+	"github.com/openai/openai-go/v3"
 )
 
 func signatureDocsRetrieval(query string) {}

@@ -10,7 +10,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/openai/openai-go/v2/option"
+	"github.com/openai/openai-go/v3/option"
 	"solomon/internal/llm/transport"
 )
 
@@ -80,7 +80,7 @@ func (o *responseObserver) verdict(err error, chunks int, closed bool) error {
 		if errors.As(err, &syntax) || errors.As(err, &mismatch) {
 			return &transport.StreamError{Message: "the provider sent a malformed answer: " + err.Error(), Err: err}
 		}
-		return err
+		return transport.DescribeOpenAIError(err)
 	}
 	if closed || !o.attached || o.done {
 		return nil

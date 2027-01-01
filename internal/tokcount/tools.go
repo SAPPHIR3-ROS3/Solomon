@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/openai/openai-go/v2"
+	"github.com/openai/openai-go/v3"
 )
 
 func toolSchemaOverhead(model string) (funcInit, propInit, propKey, enumInit, enumItem, funcEnd int) {

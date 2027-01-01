@@ -15,8 +15,8 @@ import (
 	"solomon/internal/termcolor"
 	"solomon/internal/tooling"
 
-	"github.com/openai/openai-go/v2"
-	"github.com/openai/openai-go/v2/option"
+	"github.com/openai/openai-go/v3"
+	"github.com/openai/openai-go/v3/option"
 )
 
 func stopCursorSidecar(t *testing.T) {

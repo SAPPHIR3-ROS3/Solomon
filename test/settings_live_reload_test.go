@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/openai/openai-go/v2"
+	"github.com/openai/openai-go/v3"
 	agentruntime "solomon/internal/agent/runtime"
 	"solomon/internal/agent/runtime/toolbatch"
 	"solomon/internal/agent/tools"

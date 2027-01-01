@@ -38,6 +38,7 @@ func TestOrchestrateSelectsProjectToolchain(t *testing.T) {
 	// Neither a globally pinned old release nor an unrelated workspace may
 	// override the toolchain selected from Solomon's embedded go.mod.
 	t.Setenv("GOTOOLCHAIN", "go1.27.0")
+	t.Setenv("GOROOT", t.TempDir())
 	t.Setenv("GOWORK", filepath.Join(t.TempDir(), "missing.work"))
 	wasm, err := compile.BuildWASM(compile.Options{Source: "package main\nfunc main() {}\n"})
 	if err != nil {

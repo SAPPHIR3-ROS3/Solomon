@@ -4,7 +4,7 @@ How to install Solomon and ensure `solomon` is on your shell `PATH`.
 
 ## Requirements
 
-- [Go](https://go.dev/) **1.27.3+** ([`go.mod`](../../go.mod))
+- [Go](https://go.dev/) **1.27.5+** ([`go.mod`](../../go.mod))
 - Node.js **22+** and npm for the native CloakBrowser fallback (the standard installer ensures them)
 - Network access for the install script
 - Desktop runtime: WebView2 on Windows; GTK3 and WebKit2GTK 4.1 on Linux.
@@ -40,7 +40,7 @@ drives the Chromium of the system, because the CloakBrowser build needs glibc.
 
 ## Install script (recommended)
 
-Installs Go **1.27.3+** and Node.js **22+** if needed, ensures `make` is available, configures your shell `PATH`, installs Solomon, and provisions the official CloakBrowser fallback.
+Installs Go **1.27.5+** and Node.js **22+** if needed, ensures `make` is available, configures your shell `PATH`, installs Solomon, and provisions the official CloakBrowser fallback.
 
 On macOS, missing Node.js/npm and `make` are installed through Homebrew. On Apple Silicon, the installer starts by detecting Homebrew, or runs its official installer if missing, even when the other dependencies are already available. On Intel Macs it does this only when Node.js/npm or `make` is missing. Homebrew may require administrator credentials and Xcode Command Line Tools; if its setup fails, resolve the reported error and rerun the Solomon installer. The installed Node runtime is added to the current and future shell PATH without forcing links or using MacPorts.
 
@@ -125,7 +125,8 @@ make build
 Produces `./solomon` (Unix/macOS) or `./solomon.exe` (Windows). Release workflow and CI checks: [Building and releases](../development/building-and-releases.md).
 
 For GUI development from a clone, `make hot-install` verifies the locked npm
-dependencies for `gui` and installs them when they are missing or incomplete.
+dependencies for `gui` and installs them when they are missing, incomplete or
+different from `package-lock.json`.
 It prepares the CLI, native desktop and dependencies before stopping the server,
 then verifies the replacement and reopens native clients. On Windows, if the
 development server uses this checkout and its npm dependencies are not ready, it

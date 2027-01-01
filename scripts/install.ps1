@@ -24,7 +24,7 @@ if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
     }
 }
 
-$GoRequired = '1.27.3'
+$GoRequired = '1.27.5'
 $NodeRequired = '22.0.0'
 $DefaultServerPort = 64000
 $GoRoot = Join-Path $env:USERPROFILE '.local\go'
@@ -335,8 +335,8 @@ function Get-GoArch {
 function Get-GoWindowsArchive {
     param([string]$Arch, [string]$Destination)
     $checksums = @{
-        'go1.27.3.windows-amd64.zip' = 'f26081f438319757f8a1b46d7d0b2c5ec7583d4038e485e0aa725cfde7885fff'
-        'go1.27.3.windows-arm64.zip' = 'c507872ff21f8a7cd3c1c217b059c6f7271a4a9d8e692810ef9dd3e1f601197c'
+        'go1.27.5.windows-amd64.zip' = 'd32fac0b088b92c35df5c230fd5e8a71f3b68c5196c5c53dd349cbcb989e1847'
+        'go1.27.5.windows-arm64.zip' = 'b7e41817ec8dac63a69df507c489b0ea4d958e7fd14fd16e2cf3656b14abf2ef'
     }
     $zip = "go$GoRequired.windows-$Arch.zip"
     $expected = $checksums[$zip]

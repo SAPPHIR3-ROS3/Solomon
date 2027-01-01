@@ -99,7 +99,7 @@ func TestLicenseCatalogIsSortedByLibraryName(t *testing.T) {
 		previous[entry.Group] = name
 	}
 	for name, want := range map[string]string{
-		"github.com/openai/openai-go/v2": "openai-go",
+		"github.com/openai/openai-go/v3": "openai-go",
 		"@xterm/xterm":                   "xterm",
 		"react":                          "react",
 		"VS Code grammars":               "VS Code grammars",
@@ -112,16 +112,16 @@ func TestLicenseCatalogIsSortedByLibraryName(t *testing.T) {
 
 func TestLicenseCatalogFind(t *testing.T) {
 	catalog := licenses.Catalog{Entries: []licenses.Entry{
-		{Name: "react"}, {Name: "react-dom"}, {Name: "github.com/openai/openai-go/v2"}, {Name: "VS Code grammars"},
+		{Name: "react"}, {Name: "react-dom"}, {Name: "github.com/openai/openai-go/v3"}, {Name: "VS Code grammars"},
 	}}
 	for query, want := range map[string][]string{
 		"React":              {"react"},
-		"openai-go":          {"github.com/openai/openai-go/v2"},
+		"openai-go":          {"github.com/openai/openai-go/v3"},
 		"vs  code":           {"VS Code grammars"},
 		"rea":                {"react", "react-dom"},
 		"missing":            nil,
 		" ":                  nil,
-		"openai/openai-go/v": {"github.com/openai/openai-go/v2"},
+		"openai/openai-go/v": {"github.com/openai/openai-go/v3"},
 	} {
 		var got []string
 		for _, entry := range catalog.Find(query) {

@@ -8,7 +8,7 @@ import (
 	"solomon/internal/atmention"
 	"solomon/internal/skills"
 
-	"github.com/openai/openai-go/v2"
+	"github.com/openai/openai-go/v3"
 )
 
 func signatureLoadSkill(name, intent string) {}

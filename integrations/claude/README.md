@@ -31,7 +31,7 @@ Streaming requests receive `solomon_queue` with the position and the busy resour
 
 ## Verified dependency
 
-The only direct dependency is `@anthropic-ai/claude-agent-sdk` at exactly `0.3.357`, with a local package-lock. Its declared peer and optional packages are included in the lockfile. The package reports Claude Code `2.1.357`. Node.js 22.18 or newer is required by this sidecar. Capability tests check the installed version and public entrypoints without authenticated inference.
+The only direct dependency is `@anthropic-ai/claude-agent-sdk` at exactly `0.3.358`, with a local package-lock. Its declared peer and optional packages are included in the lockfile. The package reports Claude Code `2.1.358`. Node.js 22.18 or newer is required by this sidecar. Capability tests check the installed version and public entrypoints without authenticated inference.
 
 ## Public-interface evidence
 

@@ -5,11 +5,12 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/openai/openai-go/v2"
-	"github.com/openai/openai-go/v2/packages/param"
-	"github.com/openai/openai-go/v2/shared"
+	"github.com/openai/openai-go/v3"
+	"github.com/openai/openai-go/v3/packages/param"
+	"github.com/openai/openai-go/v3/shared"
 	"solomon/internal/config"
 	"solomon/internal/llm"
+	"solomon/internal/llm/transport"
 	"solomon/internal/logging"
 	"solomon/internal/prompt"
 )
@@ -89,6 +90,7 @@ func completeName(ctx context.Context, backend llm.CompletionBackend, client ope
 	llm.ApplyReasoningDisable(&p)
 	resp, err := client.Chat.Completions.New(ctx, p)
 	if err != nil {
+		err = transport.DescribeOpenAIError(err)
 		logging.Log(logging.WARNING_LOG_LEVEL, "title completions request failed", logging.LogOptions{Params: map[string]any{"err": err.Error()}})
 		return "", err
 	}

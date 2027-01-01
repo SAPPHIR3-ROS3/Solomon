@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/openai/openai-go/v2"
+	"github.com/openai/openai-go/v3"
 	agenttools "solomon/internal/agent/tools"
 	"solomon/internal/mcp"
 	"solomon/internal/tooling"

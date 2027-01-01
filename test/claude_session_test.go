@@ -11,8 +11,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/openai/openai-go/v2"
-	"github.com/openai/openai-go/v2/option"
+	"github.com/openai/openai-go/v3"
+	"github.com/openai/openai-go/v3/option"
 	"solomon/internal/agent/cievents"
 	agentruntime "solomon/internal/agent/runtime"
 	"solomon/internal/config"

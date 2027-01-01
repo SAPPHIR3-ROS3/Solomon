@@ -8,7 +8,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/openai/openai-go/v2"
+	"github.com/openai/openai-go/v3"
 	"solomon/internal/config"
 	"solomon/internal/memory/capture"
 	"solomon/internal/memory/meaning"

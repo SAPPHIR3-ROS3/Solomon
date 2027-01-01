@@ -10,7 +10,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/openai/openai-go/v3/option"
 	"solomon/internal/integrations/claude"
+	"solomon/internal/llm"
 	"solomon/internal/logging"
 )
 
@@ -90,13 +92,10 @@ func TestSolomonAndTheClaudeSidecarTellEachOtherWhatHappens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	client := llm.NewProviderClient(claude.Reach{Dir: home, Client: http.DefaultClient}, option.WithBaseURL(base), option.WithAPIKey("stale"))
 	send := func(path string) string {
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, base+path, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		resp, err := claude.Reach(home)(req, http.DefaultClient.Do)
-		if err != nil {
+		var resp *http.Response
+		if err := client.Get(t.Context(), path, nil, &resp); err != nil {
 			return ""
 		}
 		defer resp.Body.Close()

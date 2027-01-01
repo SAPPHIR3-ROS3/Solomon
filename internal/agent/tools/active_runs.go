@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/openai/openai-go/v2"
+	"github.com/openai/openai-go/v3"
 	"solomon/internal/agent/runs"
 	"solomon/internal/approvalwait"
 )

@@ -6,7 +6,7 @@ import (
 	"solomon/internal/config"
 	"solomon/internal/roles"
 
-	"github.com/openai/openai-go/v2"
+	"github.com/openai/openai-go/v3"
 )
 
 func signatureListSubAgents(intent string) {}

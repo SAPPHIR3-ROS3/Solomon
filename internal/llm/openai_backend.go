@@ -5,10 +5,11 @@ import (
 	"io"
 	"strings"
 
-	"github.com/openai/openai-go/v2"
-	"github.com/openai/openai-go/v2/packages/param"
-	"github.com/openai/openai-go/v2/shared"
+	"github.com/openai/openai-go/v3"
+	"github.com/openai/openai-go/v3/packages/param"
+	"github.com/openai/openai-go/v3/shared"
 	"solomon/internal/llm/stream"
+	"solomon/internal/llm/transport"
 	"solomon/internal/tooling"
 )
 
@@ -86,7 +87,7 @@ func (b *OpenAIBackend) CompleteText(ctx context.Context, req SimpleCompletionRe
 	ApplyPromptCache(&p, req.CacheKey)
 	resp, err := b.Client.Chat.Completions.New(ctx, p)
 	if err != nil {
-		return "", err
+		return "", transport.DescribeOpenAIError(err)
 	}
 	if req.OnUsage != nil && resp.JSON.Usage.Valid() {
 		req.OnUsage(stream.OpenAIUsage(resp.Usage))

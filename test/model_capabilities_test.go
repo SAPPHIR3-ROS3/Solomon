@@ -3,7 +3,7 @@ package test
 import (
 	"context"
 	"encoding/json"
-	"github.com/openai/openai-go/v2"
+	"github.com/openai/openai-go/v3"
 	"net/http"
 	"net/http/httptest"
 	"reflect"

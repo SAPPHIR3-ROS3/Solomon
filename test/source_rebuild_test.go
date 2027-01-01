@@ -29,7 +29,7 @@ func writeSourceCheckout(t *testing.T, module string) string {
 	if err := os.MkdirAll(filepath.Join(root, "internal", "server"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module "+module+"\n\ngo 1.27.3\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module "+module+"\n\ngo 1.27.5\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(root, "Makefile"), []byte("hot-install:\n"), 0o644); err != nil {

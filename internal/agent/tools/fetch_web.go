@@ -15,7 +15,7 @@ import (
 	"solomon/internal/tooling"
 	"solomon/internal/webfetch"
 
-	"github.com/openai/openai-go/v2"
+	"github.com/openai/openai-go/v3"
 )
 
 func signatureFetchWeb(targetURL, intent string) {}

@@ -2,7 +2,7 @@ package tools
 
 import (
 	"context"
-	"github.com/openai/openai-go/v2"
+	"github.com/openai/openai-go/v3"
 )
 
 func NativeToolParams(mode string) ([]openai.ChatCompletionToolUnionParam, error) {

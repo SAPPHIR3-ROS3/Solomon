@@ -426,6 +426,5 @@ func usesModernProtocol(ss *serverSession) bool {
 	if ss == nil {
 		return false
 	}
-	result := ss.sessionInfo()
-	return result != nil && result.ProtocolVersion >= "2026-07-28"
+	return modernResult(ss.sessionInfo())
 }

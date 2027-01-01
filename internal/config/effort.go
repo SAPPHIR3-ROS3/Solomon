@@ -2,7 +2,7 @@ package config
 
 import (
 	"fmt"
-	"github.com/openai/openai-go/v2/shared"
+	"github.com/openai/openai-go/v3/shared"
 	"strings"
 )
 

@@ -9,8 +9,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/openai/openai-go/v2"
-	"github.com/openai/openai-go/v2/option"
+	"github.com/openai/openai-go/v3"
+	"github.com/openai/openai-go/v3/option"
+	"solomon/internal/llm/transport"
 )
 
 type imagesAPI struct {
@@ -58,7 +59,7 @@ func (a *imagesAPI) post(ctx context.Context, path string, body any, res *images
 	if a.routeBase != "" {
 		opts = append(opts, option.WithBaseURL(a.routeBase))
 	}
-	return a.client.Post(ctx, path, body, res, opts...)
+	return transport.DescribeOpenAIError(a.client.Post(ctx, path, body, res, opts...))
 }
 
 func (a *imagesAPI) Generate(ctx context.Context, req Request) (Image, error) {
@@ -92,7 +93,7 @@ func (a *imagesAPI) Generate(ctx context.Context, req Request) (Image, error) {
 			Quality: openai.ImageEditParamsQuality(req.Quality),
 		})
 		if err != nil {
-			return Image{}, err
+			return Image{}, transport.DescribeOpenAIError(err)
 		}
 		res.Model = req.Model
 		for _, item := range edited.Data {

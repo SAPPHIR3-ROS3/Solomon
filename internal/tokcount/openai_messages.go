@@ -3,7 +3,7 @@ package tokcount
 import (
 	"encoding/json"
 
-	"github.com/openai/openai-go/v2"
+	"github.com/openai/openai-go/v3"
 )
 
 const videoTokens = 8000

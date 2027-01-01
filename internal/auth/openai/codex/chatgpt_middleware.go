@@ -10,7 +10,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/openai/openai-go/v2/option"
+	"github.com/openai/openai-go/v3/option"
 	codexchat "solomon/internal/auth/openai/codex/chat"
 )
 

@@ -10,7 +10,7 @@ import (
 	"solomon/internal/chatstore"
 	"solomon/internal/paths"
 
-	"github.com/openai/openai-go/v2"
+	"github.com/openai/openai-go/v3"
 )
 
 func signatureSubagent(sysPromptPath, task, intent string) {}

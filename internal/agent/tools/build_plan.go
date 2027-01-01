@@ -6,7 +6,7 @@ import (
 
 	"solomon/internal/plan"
 
-	"github.com/openai/openai-go/v2"
+	"github.com/openai/openai-go/v3"
 )
 
 func signatureBuildPlan(name string) {}

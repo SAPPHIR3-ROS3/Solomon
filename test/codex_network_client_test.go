@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/openai/openai-go/v2"
-	"github.com/openai/openai-go/v2/option"
+	"github.com/openai/openai-go/v3"
+	"github.com/openai/openai-go/v3/option"
 	"solomon/internal/auth/openai/codex"
 )
 
@@ -35,7 +35,7 @@ func TestCodexMiddlewareUsesConfiguredNetworkClient(t *testing.T) {
 
 	calls := 0
 	client := openai.NewClient(
-		option.WithAPIKey("offline-test"), option.WithMaxRetries(0),
+		option.WithAPIKey("offline-test"), option.WithBaseURL(codex.ChatGPTSubAPIBase), option.WithMaxRetries(0),
 		option.WithHTTPClient(&http.Client{Transport: codexNetworkRoundTrip(func(req *http.Request) (*http.Response, error) {
 			calls++
 			if req.URL.String() != codex.ChatGPTResponsesURL {

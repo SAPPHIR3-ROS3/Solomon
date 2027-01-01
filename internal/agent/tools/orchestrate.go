@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/openai/openai-go/v2"
+	"github.com/openai/openai-go/v3"
 	"solomon/internal/llm/images"
 	"solomon/internal/logging"
 	"solomon/internal/mediaartifact"

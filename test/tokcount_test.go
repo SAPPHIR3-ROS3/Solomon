@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/openai/openai-go/v2"
+	"github.com/openai/openai-go/v3"
 	"solomon/internal/chatstore"
 	"solomon/internal/llm"
 	"solomon/internal/tokcount"

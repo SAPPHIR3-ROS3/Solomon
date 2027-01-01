@@ -8,7 +8,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/openai/openai-go/v2"
+	"github.com/openai/openai-go/v3"
 	"solomon/internal/llm/apitype"
 	"solomon/internal/llm/streamio"
 	"solomon/internal/termcolor"

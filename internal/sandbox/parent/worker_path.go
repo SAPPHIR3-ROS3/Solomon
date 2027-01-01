@@ -74,7 +74,7 @@ func workerBuildEnv() []string {
 			continue
 		}
 		switch strings.ToUpper(key) {
-		case "CGO_ENABLED":
+		case "CGO_ENABLED", "GOROOT":
 			continue
 		case "GOFLAGS":
 			value = stripRaceFlag(value)

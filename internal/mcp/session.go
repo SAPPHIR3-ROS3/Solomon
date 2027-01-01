@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 	"solomon/internal/fifolock"
@@ -50,11 +51,15 @@ type serverSession struct {
 	subscriptionsMu      sync.Mutex
 	subscriptions        map[string]*resourceSubscription
 	desiredSubscriptions map[string]struct{}
+	recovering           map[string]struct{}
 }
 
 type resourceSubscription struct {
 	client  *sdkmcp.Client
 	session *sdkmcp.ClientSession
+	stream  *listenStream
+	started time.Time
+	delay   time.Duration
 }
 
 func newServerSession(cfg ServerConfig) *serverSession {
@@ -62,6 +67,7 @@ func newServerSession(cfg ServerConfig) *serverSession {
 		cfg:                  cfg,
 		subscriptions:        map[string]*resourceSubscription{},
 		desiredSubscriptions: map[string]struct{}{},
+		recovering:           map[string]struct{}{},
 	}
 }
 
@@ -169,6 +175,33 @@ func (ss *serverSession) subscriptionDesired(uri string) bool {
 	defer ss.subscriptionsMu.Unlock()
 	_, ok := ss.desiredSubscriptions[uri]
 	return ok
+}
+
+func (ss *serverSession) startRecovery(uri string) bool {
+	ss.subscriptionsMu.Lock()
+	defer ss.subscriptionsMu.Unlock()
+	if _, ok := ss.recovering[uri]; ok {
+		return false
+	}
+	ss.recovering[uri] = struct{}{}
+	return true
+}
+
+func (ss *serverSession) finishRecovery(uri string) bool {
+	ss.subscriptionsMu.Lock()
+	defer ss.subscriptionsMu.Unlock()
+	_, desired := ss.desiredSubscriptions[uri]
+	if _, subscribed := ss.subscriptions[uri]; desired && !subscribed {
+		return false
+	}
+	delete(ss.recovering, uri)
+	return true
+}
+
+func (ss *serverSession) abandonRecovery(uri string) {
+	ss.subscriptionsMu.Lock()
+	delete(ss.recovering, uri)
+	ss.subscriptionsMu.Unlock()
 }
 
 func (ss *serverSession) takeSubscriptions() []*resourceSubscription {

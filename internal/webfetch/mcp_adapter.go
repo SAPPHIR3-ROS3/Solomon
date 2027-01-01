@@ -332,6 +332,10 @@ func firstInt(value map[string]any, keys ...string) int {
 			return int(number)
 		case float64:
 			return int(number)
+		case json.Number:
+			if parsed, err := number.Float64(); err == nil {
+				return int(parsed)
+			}
 		case string:
 			parsed, _ := strconv.Atoi(strings.TrimSpace(number))
 			if parsed != 0 {

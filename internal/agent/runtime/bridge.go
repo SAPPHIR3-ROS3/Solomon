@@ -9,7 +9,7 @@ import (
 	"solomon/internal/prompt"
 	"solomon/internal/terminalmedia"
 
-	"github.com/openai/openai-go/v2"
+	"github.com/openai/openai-go/v3"
 	"solomon/internal/agent/cievents"
 	"solomon/internal/agent/commands"
 	"solomon/internal/agent/runtime/repl/editor"

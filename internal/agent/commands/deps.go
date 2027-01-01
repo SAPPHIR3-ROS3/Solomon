@@ -19,7 +19,7 @@ import (
 	"solomon/internal/termcolor"
 	"solomon/internal/updater"
 
-	"github.com/openai/openai-go/v2"
+	"github.com/openai/openai-go/v3"
 )
 
 type Deps struct {

@@ -4,7 +4,7 @@
 
 Load optional MCP servers from JSON, connect via stdio, legacy SSE, or streamable HTTP, and act as a complete MCP host/client for the core protocol surface. MCP tools are catalogued as deferred tools and invoked through Code Mode's `orchestrate` path; they are not projected into the model's native tool list. Resources, resource templates, prompts, completions, subscriptions, roots, multi-round-trip input requests, callbacks, and OAuth remain available through the manager API.
 
-The official Go SDK is pinned at `v1.8.0`, which supports MCP `2026-07-28` through the stateless `server/discover` flow and falls back to the legacy `2025-11-25` initialization flow for older servers.
+The official Go SDK is pinned at `v1.9.1`, which supports MCP `2026-07-28` through the stateless `server/discover` flow and falls back to the legacy `2025-11-25` initialization flow for older servers.
 
 ## Packages and files
 
@@ -14,6 +14,7 @@ The official Go SDK is pinned at `v1.8.0`, which supports MCP `2026-07-28` throu
 | `internal/mcp/secrets.go`, `secrets_sync.go`, `secrets_scan.go`, `config_file.go` | Resolve `${vault:...}` references; keep the vault in step with `mcp.json`; locked rewrite of `mcp.json` |
 | `internal/mcp/manager.go` | Connect servers, registry, tool calls, lifecycle |
 | `internal/mcp/session.go` | Ephemeral session replacement, recovery state and subscription bookkeeping |
+| `internal/mcp/listen.go` | Follow the `subscriptions/listen` stream that the SDK opens in the background: acknowledgment, rejection and end |
 | `internal/mcp/transport.go` | stdio, legacy SSE, and streamable-http |
 | `internal/mcp/adapter.go` | MCP tool → OpenAI function schema |
 | `internal/mcp/features.go` | Resources, prompts, completions, subscriptions, roots and negotiated server state |
@@ -88,6 +89,7 @@ Rules:
 - A legacy `internal` server with `adapter: "cloak"` is ignored, so an old community bridge cannot be started accidentally after upgrading. The native Cloak fallback creates and closes an isolated browser tab per request.
 - OAuth client registration is configured in `mcp.json`, while interactive authorization and token persistence are supplied by `ManagerOptions` or a custom `OAuthHandler`. No credential is embedded in Solomon's build.
 - With an HTTP server that supports MCP `2026-07-28`, the SDK uses `server/discover` and `subscriptions/listen`; older servers fall back to legacy initialization and resource subscription calls.
+- `Manager.Subscribe` returns after the server acknowledges the resource, and reports a rejection as an error. When the stream ends, the manager opens it again, waiting from 1 to 30 seconds between attempts if it keeps ending early. Connecting waits up to two seconds for the catalog listener to be acknowledged, so that a change made while the catalog is read is not missed.
 - A connected session is treated as ephemeral. Its server configuration, roots, catalog policy and desired subscriptions are retained by Solomon, so a lost session can be negotiated again without changing the deferred tool names exposed to Code Mode.
 - Catalog and request/response feature operations retry once after a detected session failure. Tool calls are conservative: a call rejected because the session is missing may be replayed, while a lost response is reported as an unknown outcome unless `ManagerOptions.RetryToolCall` explicitly authorizes replay.
 
