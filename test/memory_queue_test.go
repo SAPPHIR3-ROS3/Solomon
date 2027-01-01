@@ -9,14 +9,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory/capture"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/quota"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooloutput"
+	"solomon/internal/agent/commands"
+	"solomon/internal/chatstore"
+	"solomon/internal/config"
+	"solomon/internal/llm"
+	"solomon/internal/memory"
+	"solomon/internal/memory/capture"
+	"solomon/internal/server/quota"
+	"solomon/internal/tooloutput"
 )
 
 type queueRig struct {

@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
+	"solomon/internal/agent/runtime"
+	"solomon/internal/agent/tools"
+	"solomon/internal/chatstore"
+	"solomon/internal/llm"
 )
 
 func searchPayload(t *testing.T, sdk string, cards ...[2]string) string {

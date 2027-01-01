@@ -8,9 +8,9 @@ import (
 	"net/http"
 	"path/filepath"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
+	"solomon/internal/config"
+	"solomon/internal/mcp"
+	"solomon/internal/vault"
 )
 
 // MCP credentials live in the vault; the MCP configuration files hold references.

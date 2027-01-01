@@ -7,9 +7,9 @@ import (
 	"io"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory"
+	"solomon/internal/config"
+	"solomon/internal/llm"
+	"solomon/internal/memory"
 )
 
 const (

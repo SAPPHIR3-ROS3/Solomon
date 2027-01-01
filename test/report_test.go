@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/database"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/support"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/support/delivery"
+	"solomon/internal/database"
+	"solomon/internal/logging"
+	"solomon/internal/server"
+	"solomon/internal/support"
+	"solomon/internal/support/delivery"
 )
 
 func TestReportRedactsAndKeepsNewestLogs(t *testing.T) {

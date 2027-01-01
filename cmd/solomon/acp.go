@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/acp/bridge"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logo"
+	"solomon/internal/acp/bridge"
+	"solomon/internal/config"
+	"solomon/internal/logo"
 )
 
 func runACP() error {

@@ -12,11 +12,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/vaultsvc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
+	"solomon/cmd/solomonh/vaultsvc"
+	"solomon/internal/config"
+	"solomon/internal/networkhttp"
+	"solomon/internal/server"
+	"solomon/internal/vault"
 )
 
 // rewriteConfigText puts prefix before the text of the file and returns a

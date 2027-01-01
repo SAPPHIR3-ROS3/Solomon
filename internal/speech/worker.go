@@ -10,9 +10,9 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/localmodel"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/neural"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/whisper"
+	"solomon/internal/localmodel"
+	"solomon/internal/neural"
+	"solomon/internal/whisper"
 )
 
 const (

@@ -9,10 +9,10 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/bm25"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/ncruces/go-sqlite3"
+	"solomon/internal/bm25"
+	"solomon/internal/chatstore"
+	"solomon/internal/tooling"
 )
 
 const (

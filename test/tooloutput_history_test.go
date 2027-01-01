@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooloutput"
+	agentruntime "solomon/internal/agent/runtime"
+	"solomon/internal/chatstore"
+	"solomon/internal/llm"
+	"solomon/internal/tooling"
+	"solomon/internal/tooloutput"
 )
 
 func cutScript(steps ...llm.AssistantTurnResult) *turnScriptBackend {

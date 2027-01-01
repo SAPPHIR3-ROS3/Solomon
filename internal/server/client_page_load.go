@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"solomon/internal/logging"
 )
 
 var clientPageLoadReason = regexp.MustCompile(`^[a-z0-9-]{0,40}$`)

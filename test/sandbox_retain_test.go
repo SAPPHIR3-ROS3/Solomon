@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/compile"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/parent"
+	"solomon/internal/sandbox/compile"
+	"solomon/internal/sandbox/parent"
 )
 
 func TestRaceDetectorUsesSeparateSandboxWorker(t *testing.T) {

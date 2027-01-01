@@ -12,7 +12,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/tcppeer"
+	"solomon/internal/server/tcppeer"
 )
 
 var ErrRefused = errors.New("Solomon does not accept connections from virtual machines and containers on this computer")

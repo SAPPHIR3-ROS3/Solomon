@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/tui/syntax"
+	"solomon/tui/syntax"
 )
 
 func TestWrappedSyntaxRestoresColorAfterGutter(t *testing.T) {

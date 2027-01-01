@@ -19,8 +19,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkpolicy"
+	"solomon/internal/childproc"
+	"solomon/internal/networkpolicy"
 )
 
 const (

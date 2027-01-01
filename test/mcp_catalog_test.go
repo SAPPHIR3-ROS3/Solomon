@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
+	"solomon/internal/mcp"
 )
 
 // TestMCPStdioStartMarker is also used as a helper process by

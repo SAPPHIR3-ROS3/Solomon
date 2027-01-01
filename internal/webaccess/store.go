@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"github.com/gofrs/flock"
+	"solomon/internal/paths"
 )
 
 func updateGrants(ctx context.Context, edit func([]Grant) ([]Grant, bool)) error {

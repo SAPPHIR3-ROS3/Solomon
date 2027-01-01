@@ -1,9 +1,9 @@
 package promptparts
 
 import (
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/apitype"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tokcount"
+	"solomon/internal/chatstore"
+	"solomon/internal/llm/apitype"
+	"solomon/internal/tokcount"
 )
 
 func lastUserMessageIndex(msgs []chatstore.Message) int {

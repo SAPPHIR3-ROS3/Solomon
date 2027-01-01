@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/anthropic/claude"
+	"solomon/internal/auth/anthropic/claude"
 )
 
 func TestClaudeCodeVersion_FallbackWithoutCache(t *testing.T) {

@@ -8,11 +8,11 @@ import (
 	"strings"
 	"testing"
 
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets"
+	agentruntime "solomon/internal/agent/runtime"
+	"solomon/internal/agent/tools"
+	"solomon/internal/config"
+	"solomon/internal/llm"
+	"solomon/internal/widgets"
 )
 
 var visualToolCases = map[string]map[string]any{

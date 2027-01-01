@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/gitrun"
 	"github.com/gofrs/flock"
+	"solomon/internal/config"
+	"solomon/internal/gitrun"
 )
 
 type Worktree struct {

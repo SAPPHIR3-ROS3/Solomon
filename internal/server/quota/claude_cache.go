@@ -15,8 +15,8 @@ import (
 	"sync"
 	"time"
 
-	claudeint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/claude"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	claudeint "solomon/internal/integrations/claude"
+	"solomon/internal/paths"
 )
 
 const claudeResetsURL = claudeAPIBaseURL + "/api/oauth/usage?" + claudeResetProgram + "=1&skip_spend=1"

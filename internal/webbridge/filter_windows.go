@@ -9,11 +9,11 @@ import (
 	"syscall"
 	"unsafe"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/wfp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 	"golang.org/x/sys/windows"
+	"solomon/cmd/solomonh/wfp"
+	"solomon/internal/childproc"
+	"solomon/internal/logging"
+	"solomon/internal/webaccess"
 )
 
 var procCreateRestrictedToken = windows.NewLazySystemDLL("advapi32.dll").NewProc("CreateRestrictedToken")

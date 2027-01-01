@@ -7,8 +7,8 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secureinput"
+	"solomon/internal/approvalwait"
+	"solomon/internal/secureinput"
 )
 
 var ErrNotPending = errors.New("the secret request is no longer pending")

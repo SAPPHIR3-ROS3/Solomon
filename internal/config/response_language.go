@@ -3,7 +3,7 @@ package config
 import (
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/systemlanguage"
+	"solomon/internal/systemlanguage"
 )
 
 func DefaultResponseLanguage() string {

@@ -1,7 +1,7 @@
 package webfetch
 
 import (
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"solomon/internal/webaccess"
 
 	"context"
 	"errors"
@@ -14,8 +14,8 @@ import (
 	"time"
 
 	htmltomarkdown "github.com/JohannesKaufmann/html-to-markdown/v2"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/transport"
+	"solomon/internal/config"
+	"solomon/internal/llm/transport"
 )
 
 const (

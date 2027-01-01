@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/database"
+	"solomon/internal/chatstore"
+	"solomon/internal/database"
 )
 
 func TestDatabaseMigrationRetriesBusyWrites(t *testing.T) {

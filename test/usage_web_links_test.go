@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"solomon/internal/usage"
+	"solomon/internal/webaccess"
 )
 
 func waitUsagePending(t *testing.T, broker *webaccess.Broker) webaccess.Pending {

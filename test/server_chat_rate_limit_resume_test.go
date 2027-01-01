@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/chatstore"
+	"solomon/internal/llm"
+	serverruntime "solomon/internal/server"
 )
 
 func TestRateLimitResumeUsesProviderResetAndSavedSessions(t *testing.T) {

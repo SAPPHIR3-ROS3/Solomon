@@ -3,7 +3,7 @@ package test
 import (
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/sdk"
+	"solomon/internal/sandbox/sdk"
 )
 
 func TestSDKResultTypesCompile(t *testing.T) {

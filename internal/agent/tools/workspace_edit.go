@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming/session"
+	"solomon/internal/programming/session"
 )
 
 func (q *languageQuery) apply(ctx context.Context, operations []session.Operation) error {

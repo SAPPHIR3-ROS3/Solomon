@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/profiling"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/profiling"
+	serverruntime "solomon/internal/server"
 )
 
 const Usage = `usage: solomon debug profile [options]

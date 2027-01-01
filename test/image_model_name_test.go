@@ -8,12 +8,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	cursorauth "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/cursor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagegen"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/agent/tools"
+	cursorauth "solomon/internal/auth/cursor"
+	"solomon/internal/auth/openai/codex"
+	"solomon/internal/config"
+	"solomon/internal/imagegen"
+	serverruntime "solomon/internal/server"
 )
 
 func TestAutoImageModelNameFollowsReportedModel(t *testing.T) {

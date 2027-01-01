@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/videogen"
+	"solomon/internal/config"
+	"solomon/internal/videogen"
 )
 
 const listVideoModelsDescription = "List video generation models available from the configured providers, marking the default chosen in the model picker's Video tab, if any. OpenRouter models also carry their accepted aspect ratios, seconds, resolutions and frames, and their prices in US dollars per unit named by the key (for example per second of video). Pass a listed provider and model to generateVideo. VideoModels fields: Models []VideoModel{Provider, Model, Default, AspectRatios, Seconds, Resolutions, Frames, Audio, Requires, Pricing map[string]string}, Count, Default *VideoModel."

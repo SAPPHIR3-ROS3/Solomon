@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/repl"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/repl/editor"
 	"github.com/chzyer/readline"
+	"solomon/internal/agent/runtime/repl"
+	"solomon/internal/agent/runtime/repl/editor"
 )
 
 func terminalInputPipe(t *testing.T) (*os.File, *os.File) {

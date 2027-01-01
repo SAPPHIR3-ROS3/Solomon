@@ -1,6 +1,6 @@
 package acp
 
-import "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logo"
+import "solomon/internal/logo"
 
 func (s *Server) agentInfo() map[string]any {
 	info := map[string]any{"name": "solomon", "title": "Solomon", "version": s.version}

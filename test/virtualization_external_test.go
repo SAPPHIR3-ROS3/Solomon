@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/virtualization/qemu"
+	"solomon/internal/agent/tools"
+	"solomon/internal/virtualization/qemu"
 )
 
 type externalVM struct {

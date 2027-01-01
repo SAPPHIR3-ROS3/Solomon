@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	terminal "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/terminal"
+	terminal "solomon/internal/server/terminal"
 )
 
 func TestWindowsTerminalRedirectedDaemon(t *testing.T) {

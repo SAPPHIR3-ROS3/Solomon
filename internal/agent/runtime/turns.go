@@ -7,14 +7,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/multiline"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/checkpoint"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/title"
+	"solomon/internal/agent/runtime/multiline"
+	"solomon/internal/chatstore"
+	"solomon/internal/checkpoint"
+	"solomon/internal/config"
+	"solomon/internal/llm/images"
+	"solomon/internal/logging"
+	"solomon/internal/termcolor"
+	"solomon/internal/title"
 )
 
 func flushWriter(w io.Writer) {

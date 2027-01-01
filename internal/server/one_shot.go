@@ -8,14 +8,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon/console"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/prompt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"solomon/cmd/solomonh/agentpermissions"
+	"solomon/internal/agent/cievents"
+	agentruntime "solomon/internal/agent/runtime"
+	"solomon/internal/chatstore"
+	"solomon/internal/config"
+	"solomon/internal/daemon/console"
+	"solomon/internal/prompt"
+	"solomon/internal/webaccess"
 )
 
 type oneShotSink struct {

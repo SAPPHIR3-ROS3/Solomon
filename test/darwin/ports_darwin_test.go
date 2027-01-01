@@ -17,10 +17,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/portrelay"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"solomon/internal/isolation"
+	"solomon/internal/portrelay"
+	"solomon/internal/usage"
+	"solomon/internal/webaccess"
 )
 
 func TestDarwinPortChild(t *testing.T) {

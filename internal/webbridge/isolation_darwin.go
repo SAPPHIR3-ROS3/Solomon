@@ -7,8 +7,8 @@ import (
 	"os/exec"
 	"path/filepath"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/portrelay"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge/tunnel"
+	"solomon/internal/portrelay"
+	"solomon/internal/webbridge/tunnel"
 )
 
 func isolateNetwork(cmd *exec.Cmd, socket string, mode namespace, ports portrelay.Access) error {

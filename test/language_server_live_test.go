@@ -10,12 +10,12 @@ import (
 	"strings"
 	"testing"
 
-	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming/broker"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming/session"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	agenttools "solomon/internal/agent/tools"
+	"solomon/internal/config"
+	"solomon/internal/programming"
+	"solomon/internal/programming/broker"
+	"solomon/internal/programming/session"
+	"solomon/internal/tooling"
 )
 
 type languageResult struct {

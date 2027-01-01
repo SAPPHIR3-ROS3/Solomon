@@ -3,13 +3,13 @@ package config
 import (
 	"context"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"path/filepath"
+	"solomon/internal/logging"
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"github.com/gofrs/flock"
+	"solomon/internal/paths"
 )
 
 // UpdateCurrentModel atomically persists the selected provider and model.

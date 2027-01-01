@@ -1,7 +1,7 @@
 package tools
 
 import (
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"solomon/internal/webaccess"
 
 	"context"
 	"encoding/json"
@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/cloak"
+	"solomon/internal/cloak"
 )
 
 type cloakBrowserArgs struct {

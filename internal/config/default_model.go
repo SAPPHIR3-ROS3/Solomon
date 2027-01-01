@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"runtime"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	toml "github.com/pelletier/go-toml/v2"
+	"solomon/internal/logging"
 )
 
 type modelDefaults struct {

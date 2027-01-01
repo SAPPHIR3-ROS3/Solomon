@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
+	"solomon/internal/chatstore"
+	"solomon/internal/llm"
 )
 
 func TestMessageParamsEncryptedReasoningIsProviderScoped(t *testing.T) {

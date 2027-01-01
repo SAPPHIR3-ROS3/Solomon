@@ -6,8 +6,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	cursorint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/cursor"
+	"solomon/internal/config"
+	cursorint "solomon/internal/integrations/cursor"
 )
 
 func Thinking(d Deps, parts []string) error {

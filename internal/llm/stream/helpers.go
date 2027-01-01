@@ -8,10 +8,10 @@ import (
 	"io"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/apitype"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/streamio"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
 	"github.com/openai/openai-go/v2"
+	"solomon/internal/llm/apitype"
+	"solomon/internal/llm/streamio"
+	"solomon/internal/termcolor"
 )
 
 var ErrStreamAccumulatorRejected = errors.New("chat completion stream accumulator rejected chunk")

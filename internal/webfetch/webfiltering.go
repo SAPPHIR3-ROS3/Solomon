@@ -1,6 +1,6 @@
 package webfetch
 
-import "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+import "solomon/internal/webaccess"
 
 func DomainBlockedForTest(host string, rules []string) (bool, string) {
 	return webaccess.DomainBlocked(host, rules)

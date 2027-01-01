@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkpolicy"
+	"solomon/internal/daemon"
+	"solomon/internal/networkpolicy"
 )
 
 const networkInterfacesPath = "/__solomon/network-interfaces"

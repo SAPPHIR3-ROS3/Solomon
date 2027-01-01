@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	claudeint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/claude"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/httpx"
+	"solomon/internal/auth/openai/codex"
+	"solomon/internal/config"
+	claudeint "solomon/internal/integrations/claude"
+	"solomon/internal/server/httpx"
 )
 
 func HandleQuotaReset(w http.ResponseWriter, r *http.Request) {

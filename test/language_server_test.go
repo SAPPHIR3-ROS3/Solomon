@@ -10,13 +10,13 @@ import (
 	"syscall"
 	"testing"
 
-	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming/broker"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/compile"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/run"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	agenttools "solomon/internal/agent/tools"
+	"solomon/internal/filechanges"
+	"solomon/internal/programming/broker"
+	"solomon/internal/sandbox/compile"
+	"solomon/internal/sandbox/run"
+	"solomon/internal/tooling"
+	"solomon/internal/usage"
 )
 
 func fixtureText(t *testing.T, root, name string) string {

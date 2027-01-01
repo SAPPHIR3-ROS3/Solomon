@@ -4,10 +4,10 @@ import (
 	"context"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vectors"
+	"solomon/internal/config"
+	"solomon/internal/logging"
+	"solomon/internal/memory"
+	"solomon/internal/vectors"
 )
 
 const (

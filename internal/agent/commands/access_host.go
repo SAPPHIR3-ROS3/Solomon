@@ -7,7 +7,7 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
+	"solomon/internal/daemon"
 )
 
 const allowedHostsPath = "/__solomon/allowed-hosts"

@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/lifecycle"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sourcebuild"
+	"solomon/internal/lifecycle"
+	serverruntime "solomon/internal/server"
+	"solomon/internal/sourcebuild"
 )
 
 func writeSourceCheckout(t *testing.T, module string) string {

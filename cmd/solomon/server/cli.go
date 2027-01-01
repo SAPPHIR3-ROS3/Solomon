@@ -13,12 +13,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/guicustom"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault/keeper"
+	"solomon/internal/config"
+	"solomon/internal/guicustom"
+	"solomon/internal/logging"
+	"solomon/internal/paths"
+	serverruntime "solomon/internal/server"
+	"solomon/internal/vault/keeper"
 )
 
 func Run(args []string) error {

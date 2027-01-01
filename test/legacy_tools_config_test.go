@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"solomon/internal/config"
 )
 
 func TestEnsureDefaultFileCreatesConfig(t *testing.T) {

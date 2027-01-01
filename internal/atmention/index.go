@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/gitignore"
+	"solomon/internal/gitignore"
 )
 
 const defaultIndexTTL = 30 * time.Second

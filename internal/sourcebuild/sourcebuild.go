@@ -17,12 +17,12 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
+	"solomon/internal/paths"
+	"solomon/internal/processidentity"
 )
 
 // ModulePath identifies a Solomon source checkout by its go.mod module.
-const ModulePath = "github.com/SAPPHIR3-ROS3/Solomon/v2026"
+const ModulePath = "solomon"
 
 // Phases reported in Status.Phase.
 const (

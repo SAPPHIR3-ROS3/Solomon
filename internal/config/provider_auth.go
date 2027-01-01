@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/anthropic/claude"
-	cursorauth "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/cursor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex"
+	"solomon/internal/auth/anthropic/claude"
+	cursorauth "solomon/internal/auth/cursor"
+	"solomon/internal/auth/openai/codex"
 )
 
 const (

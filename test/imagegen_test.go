@@ -17,11 +17,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagegen"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsdev"
 	"github.com/openai/openai-go/v2"
 	"github.com/openai/openai-go/v2/option"
+	"solomon/internal/config"
+	"solomon/internal/imagegen"
+	"solomon/internal/modelsdev"
 )
 
 func testPNG(t *testing.T) []byte {

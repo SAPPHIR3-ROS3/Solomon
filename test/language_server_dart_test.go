@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming/session"
+	agenttools "solomon/internal/agent/tools"
+	"solomon/internal/programming/session"
 )
 
 func TestLanguageServerLiveDart(t *testing.T) {

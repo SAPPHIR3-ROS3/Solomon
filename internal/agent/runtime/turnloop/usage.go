@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
+	"solomon/internal/chatstore"
+	"solomon/internal/llm"
+	"solomon/internal/termcolor"
 )
 
 func printTurnUsage(h Host, out io.Writer, system string, messages []chatstore.Message, usages []llm.UsageStats, contextEstimate int64) {

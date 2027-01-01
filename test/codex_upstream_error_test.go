@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	codexchat "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex/chat"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
+	codexchat "solomon/internal/auth/openai/codex/chat"
+	"solomon/internal/llm"
 )
 
 func TestUserFacingAPIError_chatGPTSubUsageJSON(t *testing.T) {

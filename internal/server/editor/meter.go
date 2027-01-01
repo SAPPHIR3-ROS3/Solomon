@@ -5,10 +5,10 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/acp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsdev"
+	"solomon/internal/acp"
+	"solomon/internal/chatstore"
+	"solomon/internal/llm"
+	"solomon/internal/modelsdev"
 )
 
 type sessionMeter struct {

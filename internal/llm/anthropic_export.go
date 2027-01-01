@@ -3,7 +3,7 @@ package llm
 import (
 	"net/http"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/anthropic"
+	"solomon/internal/llm/anthropic"
 )
 
 const AnthropicAPIVersion = anthropic.APIVersion

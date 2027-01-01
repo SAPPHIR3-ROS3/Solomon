@@ -12,13 +12,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/filelocks"
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	. "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"solomon/internal/agent/filelocks"
+	agentruntime "solomon/internal/agent/runtime"
+	. "solomon/internal/agent/tools"
+	"solomon/internal/chatstore"
+	"solomon/internal/config"
+	"solomon/internal/llm"
+	"solomon/internal/tooling"
 )
 
 func lockingAgent(root, id string, ancestors ...string) *Env {

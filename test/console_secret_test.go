@@ -12,10 +12,10 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon/console"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secretrequest"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secureinput"
+	"solomon/internal/daemon"
+	"solomon/internal/daemon/console"
+	"solomon/internal/secretrequest"
+	"solomon/internal/secureinput"
 )
 
 type screenWriter struct {

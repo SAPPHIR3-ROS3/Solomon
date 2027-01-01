@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/vaultsvc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/test/wfptest"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/mgr"
+	"solomon/cmd/solomonh/vaultsvc"
+	"solomon/internal/vault"
+	"solomon/test/wfptest"
 )
 
 const hardenedServiceArg = "hardened-service"

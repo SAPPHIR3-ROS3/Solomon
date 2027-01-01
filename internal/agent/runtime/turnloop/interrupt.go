@@ -8,9 +8,9 @@ import (
 	"os/signal"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/checkpoint"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"solomon/internal/chatstore"
+	"solomon/internal/checkpoint"
+	"solomon/internal/tooling"
 )
 
 func interruptedDuringGeneration(parent, runCtx context.Context, opErr, stopErr error) bool {

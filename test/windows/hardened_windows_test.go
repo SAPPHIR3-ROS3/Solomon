@@ -11,11 +11,11 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/vaultsvc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/terminal"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
 	"golang.org/x/sys/windows"
+	"solomon/cmd/solomonh/vaultsvc"
+	"solomon/internal/childproc"
+	"solomon/internal/server/terminal"
+	"solomon/internal/vault"
 )
 
 const (

@@ -10,7 +10,7 @@ import (
 	"regexp"
 	"strings"
 
-	guibundle "github.com/SAPPHIR3-ROS3/Solomon/v2026/gui"
+	guibundle "solomon/gui"
 )
 
 const sources = "src/chat/widgets/"

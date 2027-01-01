@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	agentruntime "solomon/internal/agent/runtime"
+	agenttools "solomon/internal/agent/tools"
+	"solomon/internal/chatstore"
+	"solomon/internal/tooling"
 )
 
 func TestSandboxAllowedPathsIncludeChatFileAttachments(t *testing.T) {

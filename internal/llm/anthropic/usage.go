@@ -1,6 +1,6 @@
 package anthropic
 
-import "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/apitype"
+import "solomon/internal/llm/apitype"
 
 type UsagePayload struct {
 	InputTokens              int64 `json:"input_tokens"`

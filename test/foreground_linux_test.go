@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
 	"github.com/gorilla/websocket"
+	serverruntime "solomon/internal/server"
 )
 
 func TestTerminalForegroundActivityAndExecutable(t *testing.T) {

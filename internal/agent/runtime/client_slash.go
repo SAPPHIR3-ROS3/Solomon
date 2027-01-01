@@ -6,11 +6,11 @@ import (
 	"io"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/btw"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/slash"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
+	"solomon/internal/agent/commands"
+	"solomon/internal/agent/runtime/btw"
+	"solomon/internal/agent/slash"
+	"solomon/internal/config"
+	"solomon/internal/llm"
 )
 
 func (r *Runtime) RunClientSlash(ctx context.Context, line string, readLine func(string) (string, error)) error {

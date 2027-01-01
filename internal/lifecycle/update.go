@@ -13,14 +13,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processconsole"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 	"github.com/gofrs/flock"
+	"solomon/internal/childproc"
+	"solomon/internal/logging"
+	"solomon/internal/networkhttp"
+	"solomon/internal/paths"
+	"solomon/internal/processconsole"
+	serverruntime "solomon/internal/server"
+	"solomon/internal/updater"
 )
 
 func RunUpdateCommand(args []string) bool {

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/claude"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/quota"
+	"solomon/internal/integrations/claude"
+	"solomon/internal/server/quota"
 )
 
 type claudeUsageStub struct {

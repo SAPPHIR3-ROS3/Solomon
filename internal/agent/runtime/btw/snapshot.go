@@ -1,6 +1,6 @@
 package btw
 
-import "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
+import "solomon/internal/chatstore"
 
 func CompleteMessages(msgs []chatstore.Message) []chatstore.Message {
 	out := append([]chatstore.Message(nil), msgs...)

@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands/connect"
-	cursorauth "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/cursor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagegen"
+	"solomon/internal/agent/commands/connect"
+	cursorauth "solomon/internal/auth/cursor"
+	"solomon/internal/config"
+	"solomon/internal/imagegen"
 )
 
 type lockedBuffer struct {

@@ -7,11 +7,11 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/prompt"
+	"solomon/internal/auth/openai/codex"
+	"solomon/internal/chatstore"
+	"solomon/internal/config"
+	"solomon/internal/llm"
+	"solomon/internal/prompt"
 )
 
 const (

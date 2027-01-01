@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/database"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/chatstore"
+	"solomon/internal/database"
+	serverruntime "solomon/internal/server"
 )
 
 func ledgerSessionForTest(id string) *chatstore.Session {

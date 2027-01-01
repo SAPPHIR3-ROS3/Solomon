@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"solomon/internal/childproc"
+	"solomon/internal/isolation"
+	"solomon/internal/logging"
 )
 
 const connectionFailed = 255

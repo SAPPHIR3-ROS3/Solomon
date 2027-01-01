@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/processidentity"
+	serverruntime "solomon/internal/server"
 )
 
 func TestServerRuntime_forceStopCleansViteProcessGroup(t *testing.T) {

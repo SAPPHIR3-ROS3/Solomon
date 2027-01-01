@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/paths"
+	serverruntime "solomon/internal/server"
 )
 
 type projectFileOperationRequest struct {

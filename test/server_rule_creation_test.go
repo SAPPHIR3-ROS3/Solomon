@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/instructions"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/instructions"
+	serverruntime "solomon/internal/server"
 )
 
 func TestServerRuntime_CreateRule(t *testing.T) {

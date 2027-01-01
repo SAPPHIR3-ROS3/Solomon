@@ -9,14 +9,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/database"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/embedding"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory/capture"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory/meaning"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/neural"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vectors"
+	"solomon/internal/config"
+	"solomon/internal/database"
+	"solomon/internal/embedding"
+	"solomon/internal/memory"
+	"solomon/internal/memory/capture"
+	"solomon/internal/memory/meaning"
+	"solomon/internal/neural"
+	"solomon/internal/vectors"
 )
 
 type topicEmbedder struct {

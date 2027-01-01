@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
+	"solomon/internal/config"
+	"solomon/internal/vault"
 )
 
 // A key that is in the vault but cannot be read now is not a missing setup.

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"solomon/internal/logging"
 )
 
 func baselineGitFixture(t *testing.T, root string, args ...string) {

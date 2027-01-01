@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/database"
+	"solomon/internal/database"
 )
 
 func TestDatabaseArtifactCollectionKeepsLiveAndBackupReferences(t *testing.T) {

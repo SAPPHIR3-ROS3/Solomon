@@ -5,8 +5,8 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/shellscope"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
+	"solomon/internal/agent/shellscope"
+	"solomon/internal/filechanges"
 )
 
 type changeOwner struct {

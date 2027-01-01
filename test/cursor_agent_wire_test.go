@@ -4,9 +4,9 @@ import (
 	"encoding/binary"
 	"testing"
 
-	cursorauth "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/cursor"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
+	cursorauth "solomon/internal/auth/cursor"
 )
 
 func TestDecodeAgentWireEvents(t *testing.T) {

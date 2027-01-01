@@ -1,8 +1,8 @@
 package app
 
 import (
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 	"os"
+	"solomon/internal/updater"
 )
 
 func desktopRestartArgs() []string {

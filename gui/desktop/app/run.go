@@ -8,9 +8,9 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/lifecycle"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/lifecycle"
+	"solomon/internal/logging"
+	serverruntime "solomon/internal/server"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"

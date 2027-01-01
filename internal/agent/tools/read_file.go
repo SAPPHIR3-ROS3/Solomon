@@ -13,9 +13,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mediaartifact"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/video"
+	"solomon/internal/llm/images"
+	"solomon/internal/mediaartifact"
+	"solomon/internal/video"
 
 	_ "golang.org/x/image/webp"
 )

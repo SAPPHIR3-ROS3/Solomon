@@ -9,11 +9,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon/release"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"solomon/cmd/solomonh/install"
+	"solomon/internal/config"
+	"solomon/internal/daemon/release"
+	"solomon/internal/logging"
+	"solomon/internal/updater"
 )
 
 const (

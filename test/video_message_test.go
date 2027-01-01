@@ -12,13 +12,13 @@ import (
 	"strings"
 	"testing"
 
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/speech"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/video"
+	agentruntime "solomon/internal/agent/runtime"
+	"solomon/internal/chatstore"
+	"solomon/internal/llm"
+	"solomon/internal/llm/images"
+	"solomon/internal/paths"
+	"solomon/internal/speech"
+	"solomon/internal/video"
 )
 
 func TestVideoMessageCarriesPathAndSpeech(t *testing.T) {

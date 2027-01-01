@@ -6,21 +6,21 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/lifecycle"
 	"io"
 	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
+	"solomon/internal/lifecycle"
 	"strings"
 	"time"
 
-	servercli "github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomon/server"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/speech"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vectors"
 	"github.com/gorilla/websocket"
 	terminal "golang.org/x/term"
+	servercli "solomon/cmd/solomon/server"
+	serverruntime "solomon/internal/server"
+	"solomon/internal/speech"
+	"solomon/internal/vectors"
 )
 
 var errDaemonTerminalExited = errors.New("daemon terminal exited")

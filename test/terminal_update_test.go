@@ -11,11 +11,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon/release"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"solomon/cmd/solomonh/install"
+	"solomon/internal/daemon"
+	"solomon/internal/daemon/release"
+	serverruntime "solomon/internal/server"
+	"solomon/internal/updater"
 )
 
 func TestTerminalUpgradeRunsInTheDaemon(t *testing.T) {

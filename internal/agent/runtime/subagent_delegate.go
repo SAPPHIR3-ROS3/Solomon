@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"solomon/internal/chatstore"
+	"solomon/internal/termcolor"
+	"solomon/internal/tooling"
 )
 
 func (r *Runtime) delegateSubagentFromNested(ctx context.Context, cfg NestedRunConfig, st activeNestedState) (NestedRunResult, error) {

@@ -9,10 +9,10 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/catalog"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/catalog"
+	"solomon/internal/config"
+	"solomon/internal/daemon"
+	serverruntime "solomon/internal/server"
 )
 
 func TestModelCatalogIsSharedByTheDaemon(t *testing.T) {

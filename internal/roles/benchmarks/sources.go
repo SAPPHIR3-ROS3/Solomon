@@ -2,7 +2,7 @@
 
 package benchmarks
 
-import "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/roles"
+import "solomon/internal/roles"
 
 type sourceField struct {
 	keys   []string

@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/gitrun"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/filechanges"
+	"solomon/internal/gitrun"
+	"solomon/internal/isolation"
+	"solomon/internal/server"
 )
 
 type programRepository struct {

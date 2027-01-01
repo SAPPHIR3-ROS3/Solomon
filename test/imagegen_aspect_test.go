@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagegen"
+	"solomon/internal/config"
+	"solomon/internal/imagegen"
 )
 
 func TestParseAspectAcceptsOnlyListedRatios(t *testing.T) {

@@ -7,17 +7,17 @@ import (
 	"os"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/atmention"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/checkpoint"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/research"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/search"
+	"solomon/internal/atmention"
+	"solomon/internal/chatstore"
+	"solomon/internal/checkpoint"
+	"solomon/internal/config"
+	"solomon/internal/research"
+	"solomon/internal/search"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
+	"solomon/internal/llm"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"solomon/internal/termcolor"
+	"solomon/internal/updater"
 
 	"github.com/openai/openai-go/v2"
 )

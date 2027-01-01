@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
+	"solomon/internal/filechanges"
+	"solomon/internal/termcolor"
 )
 
 func WriteFileChanges(out io.Writer, changes []filechanges.Change) {

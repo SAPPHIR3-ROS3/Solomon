@@ -8,12 +8,12 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/service"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault/proxyca"
 	"golang.org/x/term"
+	"solomon/cmd/solomonh/agentpermissions"
+	"solomon/cmd/solomonh/install"
+	"solomon/cmd/solomonh/service"
+	"solomon/internal/vault"
+	"solomon/internal/vault/proxyca"
 )
 
 var (

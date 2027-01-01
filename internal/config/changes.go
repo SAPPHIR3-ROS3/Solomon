@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"slices"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	"solomon/internal/paths"
 )
 
 var sessionFields = []string{"Providers", "Current", "RecentModels", "ModelModes", "ReasoningEffort", "FastMode"}

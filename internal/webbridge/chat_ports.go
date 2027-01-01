@@ -8,8 +8,8 @@ import (
 	"net/url"
 	"strconv"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/portrelay"
+	"solomon/internal/networkhttp"
+	"solomon/internal/portrelay"
 )
 
 func chatPort(policy context.Context, target *url.URL) func(context.Context, string, string) (net.Conn, error) {

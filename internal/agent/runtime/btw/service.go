@@ -6,9 +6,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/btw/listener"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secretrequest"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
+	"solomon/internal/agent/runtime/btw/listener"
+	"solomon/internal/secretrequest"
+	"solomon/internal/termcolor"
 )
 
 type request struct {

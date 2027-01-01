@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory/capture"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory/meaning"
+	"solomon/internal/config"
+	"solomon/internal/memory"
+	"solomon/internal/memory/capture"
+	"solomon/internal/memory/meaning"
 )
 
 const Usage = `memory                               wings, rooms, rules to approve and reading progress

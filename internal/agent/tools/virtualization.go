@@ -8,10 +8,10 @@ import (
 	"slices"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/virtualization"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"solomon/internal/tooling"
+	"solomon/internal/usage"
+	"solomon/internal/virtualization"
+	"solomon/internal/webaccess"
 )
 
 const virtualizationDescription = "Manage containers and virtual machines on the user's computer. Sandboxed commands cannot reach these engines. Engines: docker and podman (containers); libvirt, virtualbox and vmware (existing and new VMs of those programs); qemu (VMs that Solomon creates and keeps, without other software, and every other QEMU VM of the user: running ones are listed by their -name, stopped ones once registered). VMs always run without a window. " +

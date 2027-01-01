@@ -15,10 +15,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/lifecycle"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 	"github.com/gorilla/websocket"
+	"solomon/internal/lifecycle"
+	serverruntime "solomon/internal/server"
+	"solomon/internal/updater"
 )
 
 func TestCoordinatedUpdateInstallsBeforeRestartAndRollsBackFailures(t *testing.T) {
@@ -116,7 +116,7 @@ func testCoordinatedDaemonUpdate(t *testing.T, mode string) {
 		name += ".exe"
 	}
 	target, staged := filepath.Join(dir, name), filepath.Join(dir, "staged")
-	build := exec.Command("go", "build", "-buildvcs=false", "-ldflags=-X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.version="+tag, "-o", target, "./cmd/solomon")
+	build := exec.Command("go", "build", "-buildvcs=false", "-ldflags=-X solomon/internal/agent/commands.version="+tag, "-o", target, "./cmd/solomon")
 	build.Dir = ".."
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build fixture: %v %s", err, output)

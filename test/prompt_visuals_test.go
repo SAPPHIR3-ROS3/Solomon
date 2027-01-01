@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/prompt"
+	"solomon/internal/prompt"
 )
 
 func TestAgentPromptSuggestsVisualToolsOnlyWhereTheyRender(t *testing.T) {

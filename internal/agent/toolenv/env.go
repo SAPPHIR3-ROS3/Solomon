@@ -3,20 +3,20 @@ package toolenv
 import (
 	"context"
 	"encoding/json"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/filelocks"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runs"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/cloak"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"os"
+	"solomon/internal/agent/filelocks"
+	"solomon/internal/agent/runs"
+	"solomon/internal/cloak"
+	"solomon/internal/filechanges"
+	"solomon/internal/tooling"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	solomonmcp "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/research"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/search"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webfetch"
+	"solomon/internal/chatstore"
+	"solomon/internal/config"
+	solomonmcp "solomon/internal/mcp"
+	"solomon/internal/research"
+	"solomon/internal/search"
+	"solomon/internal/webfetch"
 )
 
 type SubagentRequest struct {

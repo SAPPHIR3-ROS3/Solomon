@@ -9,11 +9,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
+	"solomon/internal/approvalwait"
+	"solomon/internal/logging"
+	"solomon/internal/tooling"
 )
 
 const (

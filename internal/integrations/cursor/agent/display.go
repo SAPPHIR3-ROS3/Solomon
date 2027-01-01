@@ -6,7 +6,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
+	"solomon/internal/termcolor"
 )
 
 type cursorNativeToolEvent struct {

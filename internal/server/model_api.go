@@ -8,11 +8,11 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/catalog"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagegen"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/providerui"
+	"solomon/internal/auth/openai/codex"
+	"solomon/internal/catalog"
+	"solomon/internal/config"
+	"solomon/internal/imagegen"
+	"solomon/internal/providerui"
 )
 
 type modelAPI struct{}

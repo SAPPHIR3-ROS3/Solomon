@@ -19,10 +19,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/peercred"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
+	"solomon/internal/childproc"
+	"solomon/internal/peercred"
+	"solomon/internal/processidentity"
+	"solomon/internal/vault"
 )
 
 const imageName = "solomon"

@@ -17,9 +17,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	"solomon/internal/config"
+	"solomon/internal/logging"
+	"solomon/internal/paths"
 )
 
 // The MCP configuration files decide which MCP keys the vault holds. A secret

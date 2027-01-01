@@ -2,7 +2,7 @@
 
 package main
 
-import "github.com/SAPPHIR3-ROS3/Solomon/v2026/gui/desktop/app"
+import "solomon/gui/desktop/app"
 
 func prepareDesktop() (string, error) {
 	return "", nil

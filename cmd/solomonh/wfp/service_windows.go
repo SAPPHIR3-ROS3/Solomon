@@ -14,10 +14,10 @@ import (
 	"sync"
 	"unsafe"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/vaultsvc"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
+	"solomon/cmd/solomonh/agentpermissions"
+	"solomon/cmd/solomonh/vaultsvc"
 )
 
 const (

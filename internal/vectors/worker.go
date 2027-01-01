@@ -10,9 +10,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/embedding"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/localmodel"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/neural"
+	"solomon/internal/embedding"
+	"solomon/internal/localmodel"
+	"solomon/internal/neural"
 )
 
 const (

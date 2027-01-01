@@ -1,10 +1,10 @@
 package test
 
 import (
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"solomon/internal/networkhttp"
 	"testing"
 )
 

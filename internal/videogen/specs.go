@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
+	"solomon/internal/networkhttp"
 )
 
 // Spec is what a provider declares about a video model.

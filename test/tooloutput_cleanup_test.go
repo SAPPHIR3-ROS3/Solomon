@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooloutput"
+	agentruntime "solomon/internal/agent/runtime"
+	"solomon/internal/chatstore"
+	"solomon/internal/config"
+	serverruntime "solomon/internal/server"
+	"solomon/internal/tooloutput"
 )
 
 func createTestSpill(t *testing.T, projectID, chatID string) string {

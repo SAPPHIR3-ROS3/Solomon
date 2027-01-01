@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	"solomon/internal/mcp"
+	"solomon/internal/paths"
 )
 
 func (a *API) handleSkills(w http.ResponseWriter, r *http.Request) {

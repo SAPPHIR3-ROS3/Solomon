@@ -2,13 +2,13 @@ package server
 
 import (
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/video"
 	"net/url"
 	"path/filepath"
+	"solomon/internal/agent/commands"
+	"solomon/internal/chatstore"
+	"solomon/internal/llm/images"
+	"solomon/internal/tooling"
+	"solomon/internal/video"
 	"strconv"
 	"strings"
 	"time"

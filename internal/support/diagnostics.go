@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/config"
+	"solomon/internal/logging"
+	"solomon/internal/processidentity"
+	serverruntime "solomon/internal/server"
 )
 
 const serverLogTailBytes = 8 * 1024
@@ -25,7 +25,7 @@ func Diagnostics(ctx context.Context) string {
 	line := func(format string, args ...any) {
 		out.WriteString("[support] " + logging.RedactReport(fmt.Sprintf(format, args...)) + "\n")
 	}
-	line("report collected by solomon support version=%s os=%s/%s at=%s", Version(), runtime.GOOS, runtime.GOARCH, logging.ReportStamp())
+	line("report collected by solomon support version=%s os=%s/%s at=%s", reportVersion(), runtime.GOOS, runtime.GOARCH, logging.ReportStamp())
 	state, err := serverruntime.LoadState()
 	switch {
 	case errors.Is(err, os.ErrNotExist):

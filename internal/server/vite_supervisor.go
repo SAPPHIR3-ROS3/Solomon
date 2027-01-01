@@ -17,8 +17,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
+	"solomon/internal/childproc"
+	"solomon/internal/networkhttp"
 )
 
 const viteSupervisorArg = "--solomon-vite-supervisor"

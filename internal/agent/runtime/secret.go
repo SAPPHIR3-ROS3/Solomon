@@ -7,11 +7,11 @@ import (
 	"io"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secretrequest"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secureinput"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"solomon/internal/approvalwait"
+	"solomon/internal/secretrequest"
+	"solomon/internal/secureinput"
+	"solomon/internal/termcolor"
+	"solomon/internal/webaccess"
 )
 
 const terminalSecretChat = "terminal"

@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming"
+	"solomon/internal/programming"
 )
 
 type Operation struct {

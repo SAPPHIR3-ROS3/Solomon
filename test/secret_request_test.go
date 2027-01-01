@@ -19,14 +19,14 @@ import (
 	"testing/synctest"
 	"time"
 
-	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon/console"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secretrequest"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secureinput"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	agenttools "solomon/internal/agent/tools"
+	"solomon/internal/config"
+	"solomon/internal/daemon"
+	"solomon/internal/daemon/console"
+	"solomon/internal/secretrequest"
+	"solomon/internal/secureinput"
+	serverruntime "solomon/internal/server"
+	"solomon/internal/tooling"
 )
 
 const requestedSecret = "hunter2-swordfish"

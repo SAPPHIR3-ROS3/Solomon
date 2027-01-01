@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/compile"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	agenttools "solomon/internal/agent/tools"
+	"solomon/internal/sandbox/compile"
+	"solomon/internal/tooling"
 )
 
 func TestRewriteSDKImports_sdkOnly(t *testing.T) {
@@ -27,7 +27,7 @@ func main() {}`
 
 func TestRewriteSDKImports_ignoresLegacyAliases(t *testing.T) {
 	legacy := `package main
-import "SAPPHIR3ROS3/Solomon/v2026/sdk"
+import "SAPPHIR3ROS3/Solomon/sdk"
 func main() {}`
 	got, err := compile.RewriteSDKImports(legacy)
 	if err != nil {
@@ -36,7 +36,7 @@ func main() {}`
 	if strings.Contains(got, compile.SDKImportCanonical) {
 		t.Fatalf("legacy alias should not be rewritten:\n%s", got)
 	}
-	if !strings.Contains(got, `SAPPHIR3ROS3/Solomon/v2026/sdk`) {
+	if !strings.Contains(got, `SAPPHIR3ROS3/Solomon/sdk`) {
 		t.Fatalf("legacy import path changed unexpectedly:\n%s", got)
 	}
 }

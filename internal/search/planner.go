@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/weblimit"
+	"solomon/internal/logging"
+	"solomon/internal/weblimit"
 )
 
 type BalancePlanner struct {

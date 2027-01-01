@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/skills"
+	"solomon/internal/skills"
 )
 
 func (a *API) addSkill(w http.ResponseWriter, r *http.Request) {

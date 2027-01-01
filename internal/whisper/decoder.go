@@ -4,7 +4,7 @@ import (
 	"context"
 	"math"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/neural"
+	"solomon/internal/neural"
 )
 
 type textMemory struct {

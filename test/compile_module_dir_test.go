@@ -7,7 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/compile"
+	"solomon/internal/sandbox/compile"
+	"solomon/internal/sourcebuild"
 )
 
 func TestBuildWASM_desktopPATH(t *testing.T) {
@@ -31,7 +32,7 @@ func TestBuildWASM_desktopPATH(t *testing.T) {
 			}
 			t.Setenv("GOROOT", root)
 			t.Setenv("PATH", t.TempDir())
-			testBuildWASMReadOnlyModule(t, filepath.Join(t.TempDir(), "Solomon module"))
+			buildScript(t)
 		})
 	}
 }
@@ -73,7 +74,7 @@ func TestBuildWASM_fromNonModuleCWD(t *testing.T) {
 
 	src := `package main
 
-import "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/sdk"
+import "solomon/internal/sandbox/sdk"
 
 func main() {
 	_, _ = sdk.Glob("**/*", "list project files")
@@ -84,61 +85,87 @@ func main() {
 	}
 }
 
-func TestBuildWASM_readOnlyModule(t *testing.T) {
-	for _, inModuleCache := range []bool{false, true} {
-		name := "source-tree"
-		if inModuleCache {
-			name = "module-cache"
+func TestBuildWASM_usesEmbeddedSDK(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("GOPROXY", "off")
+	dir, err := compile.SDKModuleDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := filepath.Join(repoRoot(t), "internal", "sandbox", "sdk")
+	entries, err := os.ReadDir(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		want, err := os.ReadFile(filepath.Join(source, entry.Name()))
+		if err != nil {
+			t.Fatal(err)
 		}
-		t.Run(name, func(t *testing.T) {
-			cacheRoot := t.TempDir()
-			if inModuleCache {
-				t.Setenv("GOMODCACHE", cacheRoot)
-			}
-			testBuildWASMReadOnlyModule(t, filepath.Join(cacheRoot, "Solomon module"))
-		})
+		got, err := os.ReadFile(filepath.Join(dir, "internal", "sandbox", "sdk", entry.Name()))
+		if err != nil || string(got) != string(want) {
+			t.Fatalf("embedded %s differs from its source: %v", entry.Name(), err)
+		}
+	}
+	buildScript(t)
+
+	damaged := filepath.Join(dir, "internal", "sandbox", "sdk", "rpc.go")
+	if err := os.WriteFile(damaged, []byte("broken"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(dir, "go.mod")); err != nil {
+		t.Fatal(err)
+	}
+	buildScript(t)
+	left, err := os.ReadDir(filepath.Dir(dir))
+	if err != nil || len(left) != 1 {
+		t.Fatalf("SDK cache holds %v: %v", left, err)
 	}
 }
 
-func testBuildWASMReadOnlyModule(t *testing.T, root string) {
-	t.Helper()
-	sdkDir := filepath.Join(root, "internal", "sandbox", "sdk")
-	if err := os.MkdirAll(sdkDir, 0o755); err != nil {
-		t.Fatal(err)
+func TestSDKModuleDir_concurrent(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	failures := make(chan error, 8)
+	for range cap(failures) {
+		go func() {
+			_, err := compile.SDKModuleDir()
+			failures <- err
+		}()
 	}
-	files := map[string]string{
-		"go.mod":                      "module " + compile.SolomonModulePath + "\n\ngo 1.25.0\n",
-		"internal/sandbox/sdk/sdk.go": "package sdk\nconst Value = 42\n",
-		// Also prevent writes on platforms where directory modes are ignored.
-		".solomon": "module contents must not be modified\n",
-	}
-	for name, content := range files {
-		if err := os.WriteFile(filepath.Join(root, name), []byte(content), 0o444); err != nil {
-			t.Fatal(err)
+	for range cap(failures) {
+		if err := <-failures; err != nil {
+			t.Error(err)
 		}
 	}
-	if err := os.Chmod(root, 0o555); err != nil {
-		t.Fatal(err)
+}
+
+func TestModulePathCannotBeInstalledByGo(t *testing.T) {
+	first, _, _ := strings.Cut(compile.SolomonModulePath, "/")
+	if strings.Contains(first, ".") {
+		t.Fatalf("go install accepts the module path %s", compile.SolomonModulePath)
 	}
-	t.Cleanup(func() { _ = os.Chmod(root, 0o755) })
-	wasm, err := compile.BuildWASM(compile.Options{
-		ModuleRoot: root,
-		Source: `package main
+	if compile.SolomonModulePath != sourcebuild.ModulePath {
+		t.Fatalf("source builds expect module %s, Code Mode %s", sourcebuild.ModulePath, compile.SolomonModulePath)
+	}
+}
+
+func buildScript(t *testing.T) {
+	t.Helper()
+	wasm, err := compile.BuildWASM(compile.Options{Source: `package main
 import ("fmt"; "sdk")
-func main() { fmt.Println(sdk.Value) }
-`,
-	})
+func main() {
+	_, err := sdk.Glob("**/*", "list project files")
+	fmt.Println(err)
+}
+`})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(wasm) < 4 || string(wasm[:4]) != "\x00asm" {
 		t.Fatal("expected a compiled WASM module")
-	}
-	entries, err := os.ReadDir(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(entries) != 3 {
-		t.Fatalf("module directory was modified: %v", entries)
 	}
 }

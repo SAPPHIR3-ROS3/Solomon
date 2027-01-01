@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images/token"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/video"
+	"solomon/internal/llm/images/token"
+	"solomon/internal/logging"
+	"solomon/internal/video"
 )
 
 func ParseUserMediaSegments(content string, files map[int]string, native func(path string) bool) []UserSegment {

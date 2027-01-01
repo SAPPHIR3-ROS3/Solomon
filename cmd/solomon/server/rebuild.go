@@ -8,7 +8,7 @@ import (
 	"os/signal"
 	"strconv"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sourcebuild"
+	"solomon/internal/sourcebuild"
 )
 
 const rebuildUsage = "usage: solomon server rebuild [directory] [--now] [--follow] | rebuild status | rebuild logs [interactive] | rebuild history [count]"

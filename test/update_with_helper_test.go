@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"solomon/cmd/solomonh/install"
+	serverruntime "solomon/internal/server"
+	"solomon/internal/updater"
 )
 
 func TestGUIUpdateIncludesOutdatedHelper(t *testing.T) {

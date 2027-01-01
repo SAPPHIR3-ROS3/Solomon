@@ -3,15 +3,15 @@ package test
 import (
 	"context"
 	"encoding/json"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"os"
+	"solomon/internal/logging"
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"solomon/internal/agent/tools"
+	"solomon/internal/config"
+	"solomon/internal/paths"
+	"solomon/internal/tooling"
 )
 
 func TestSettingsValidatedPersistence(t *testing.T) {

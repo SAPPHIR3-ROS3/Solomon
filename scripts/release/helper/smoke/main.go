@@ -15,9 +15,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"solomon/cmd/solomonh/agentpermissions"
+	"solomon/cmd/solomonh/install"
+	"solomon/internal/updater"
 )
 
 const usage = "usage: smoke candidate <assets-dir> <tag> | smoke published <tag> <revision> | smoke nightly <tag>"

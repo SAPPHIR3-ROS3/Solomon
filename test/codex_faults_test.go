@@ -8,10 +8,10 @@ import (
 	"net/url"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
 	"github.com/openai/openai-go/v2"
 	"github.com/openai/openai-go/v2/option"
+	"solomon/internal/auth/openai/codex"
+	"solomon/internal/llm"
 )
 
 func TestChatGPTSubFaultsAreRetried(t *testing.T) {

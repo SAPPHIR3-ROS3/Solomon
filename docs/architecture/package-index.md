@@ -100,6 +100,7 @@ Deep dives stay in linked articles; this file is the single checklist.
 | `internal/agent/commands/connect/` | `/connect` provider wizard | [Startup and CLI](startup-and-cli.md) |
 | `internal/agent/cievents/` | JSON/JSONL event schema for `exec --json` | [Runtime — orchestration](runtime-orchestration.md) |
 | `internal/tooling/` | `Invocation` type, legacy `<tool_calls>` XML | [Native tools](native-tools.md) |
+| `internal/sandbox/` | SDK sources embedded in the binary | [Plan vs build](plan-vs-build.md) |
 | `internal/sandbox/compile/` | Go source → WASM for `orchestrate` scripts | [Plan vs build](plan-vs-build.md) |
 | `internal/sandbox/host/` | wazero host module, SDK RPC bridge | [Plan vs build](plan-vs-build.md) |
 | `internal/sandbox/ipc/` | JSON line protocol for worker ↔ parent | [Plan vs build](plan-vs-build.md) |
@@ -383,6 +384,7 @@ When adding a tool that needs runtime state, extend `toolenv.Env` first, wire fi
 | `internal/roles/` | Feature |
 | `internal/roles/benchmarks/` | Feature |
 | `internal/roles/scoring/` | Feature |
+| `internal/sandbox/` | SDK sources embedded in the binary | [Plan vs build](plan-vs-build.md) |
 | `internal/sandbox/compile/` | Feature |
 | `internal/sandbox/host/` | Feature |
 | `internal/sandbox/ipc/` | Feature |

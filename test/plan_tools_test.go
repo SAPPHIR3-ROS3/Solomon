@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/plan"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"solomon/internal/agent/tools"
+	"solomon/internal/chatstore"
+	"solomon/internal/plan"
+	"solomon/internal/tooling"
 )
 
 const testProjHex = "93619f1ceceeb7a95e04d2d628313536bbde0774ac260359b480be61e04b58d2"

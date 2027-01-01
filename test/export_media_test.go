@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets"
+	"solomon/internal/agent/tools"
+	"solomon/internal/config"
+	"solomon/internal/widgets"
 )
 
 func chatMediaTestPath(t *testing.T, chatID, path string) string {

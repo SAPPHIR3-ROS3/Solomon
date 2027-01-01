@@ -7,17 +7,17 @@ import (
 	"net/http/httputil"
 	"net/url"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/catalog"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
-	cursorint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/cursor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault/keeper"
+	"solomon/cmd/solomonh/install"
+	"solomon/internal/catalog"
+	"solomon/internal/config"
+	"solomon/internal/daemon"
+	cursorint "solomon/internal/integrations/cursor"
+	"solomon/internal/logging"
+	"solomon/internal/mcp"
+	"solomon/internal/networkhttp"
+	"solomon/internal/paths"
+	"solomon/internal/vault"
+	"solomon/internal/vault/keeper"
 )
 
 var (

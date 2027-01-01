@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runs"
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
+	"solomon/internal/agent/runs"
+	agentruntime "solomon/internal/agent/runtime"
+	"solomon/internal/chatstore"
 )
 
 func nodeCommand(t *testing.T, script string) string {

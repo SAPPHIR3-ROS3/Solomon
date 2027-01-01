@@ -8,7 +8,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
+	"solomon/internal/childproc"
 )
 
 var ErrNoImage = errors.New("no supported image in the clipboard: copy the image itself as PNG, JPEG, WebP, or GIF, or attach it by file path")

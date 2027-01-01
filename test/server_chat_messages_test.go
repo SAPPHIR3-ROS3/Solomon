@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
+	serverruntime "solomon/internal/server"
 )
 
 func TestServerRuntime_sendChatMessageKeepsServerAlive(t *testing.T) {

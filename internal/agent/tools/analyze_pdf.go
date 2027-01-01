@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/pdfinspect"
+	"solomon/internal/pdfinspect"
 )
 
 const analyzePDFFastDescription = "Inspect a local PDF for document-level security indicators and report statistics for the first 25 pages. No rendering, OCR, or text extraction."

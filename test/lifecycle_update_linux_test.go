@@ -2,10 +2,10 @@ package test
 
 import (
 	"context"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/lifecycle"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"solomon/internal/lifecycle"
 	"testing"
 	"time"
 )

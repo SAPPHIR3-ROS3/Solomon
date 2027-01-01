@@ -8,14 +8,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/filedigest"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory/capture"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/prompt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
+	"solomon/internal/agent/filedigest"
+	"solomon/internal/chatstore"
+	"solomon/internal/config"
+	"solomon/internal/llm"
+	"solomon/internal/logging"
+	"solomon/internal/memory/capture"
+	"solomon/internal/prompt"
+	"solomon/internal/termcolor"
 )
 
 func Threshold(d Deps, parts []string) error {

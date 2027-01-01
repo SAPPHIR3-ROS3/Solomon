@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/filelocks"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/portrelay"
+	"solomon/internal/agent/filelocks"
+	"solomon/internal/portrelay"
 )
 
 type Kind string

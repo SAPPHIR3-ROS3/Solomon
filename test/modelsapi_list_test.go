@@ -4,8 +4,8 @@ import (
 	"net"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsapi"
+	"solomon/internal/logging"
+	"solomon/internal/modelsapi"
 )
 
 func TestOfflineLocalModelCatalogDoesNotNotify(t *testing.T) {

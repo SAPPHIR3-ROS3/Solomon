@@ -129,20 +129,17 @@ The GUI's Vite configuration runs the generator before serving or building, so
 the favicon and Wails platform icons stay in sync. Treat generated icon files as
 outputs; edit the two source maps instead.
 
-## Install from module path
+## Module path
 
-Module path: `github.com/SAPPHIR3-ROS3/Solomon/v2026`
+The Go module is called `solomon`, with no address and no year. `go install` and
+`go get` therefore refuse every version that uses this path: Solomon is installed
+only with the [install scripts](../user-guide/installation.md), a release binary or
+a source build.
 
-```bash
-go install github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomon@latest
-go install github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomon@v2026.527.2
-```
+Release tags use the date, `vYYYY.MDD.N` (month×100+day in the middle component, e.g. `v2026.527.2` = 2026, May 27, revision 2). A new year needs no change in the code.
 
-Release tags use calendar semver `vYYYY.MDD.N` (month×100+day in the middle component, e.g. `v2026.527.2` = 2026, May 27, revision 2).
-
-## Yearly module path updates
-
-When the calendar year advances, create a new major module path (e.g. `.../Solomon/v2027`) and update imports. Older paths remain installable via their existing tags (`@v2026.527.2` on `/v2026`, etc.).
+Code Mode does not download Solomon's sources either: every binary embeds the
+script SDK and unpacks it in `~/.solomon/cache/orchestrate-sdk/`.
 
 ## Releases
 
@@ -161,10 +158,10 @@ When the calendar year advances, create a new major module path (e.g. `.../Solom
 
 **Actions → Release → Run workflow** creates tag `vYYYY.MDD.N`, GitHub release assets, and a GitHub release. The release starts as a prerelease, which no client follows:
 
-1. `candidate_smoke` installs the real assets on Linux, Windows and macOS, by tag: the install command, the desktop, `go install`, and the signed helper (see [Helper revisions](#helper-revisions)). It also builds a development Solomon from the tag and checks that it stores and uses keys in the vault through the release (see [Vault keeper](../architecture/vault.md#vault-keeper)); `nightly_smoke` does the same.
+1. `candidate_smoke` installs the real assets on Linux, Windows and macOS, by tag: the install command, the desktop, the first launch of a downloaded binary, and the signed helper (see [Helper revisions](#helper-revisions)). It also builds a development Solomon from the tag and checks that it stores and uses keys in the vault through the release (see [Vault keeper](../architecture/vault.md#vault-keeper)); `nightly_smoke` does the same.
 2. `promote` makes it the latest release only when every platform passed.
 3. `post_release_smoke` upgrades earlier versions, which can only reach the latest release.
-4. `rollback` withdraws the release and restores the previous one when any of these steps fails. It records the number in `refs/withdrawn/<tag>`, and the next release takes the following one: Go keeps the contents of a version forever, so a reused number would install the withdrawn code. `candidate_smoke` also checks that the assets report the version of the release and that its source is the one Go recorded.
+4. `rollback` withdraws the release and restores the previous one when any of these steps fails. It records the number in `refs/withdrawn/<tag>`, and the next release takes the following one: a client that already installed the withdrawn version would not see a reused number as an update. `candidate_smoke` also checks that the assets report the version of the release.
 
 Prebuilt binaries are attached per platform; the install scripts download those assets by default.
 
@@ -173,7 +170,7 @@ Linux, and macOS runners for amd64 and arm64. macOS assets contain a
 `Solomon.app` bundle; Linux and Windows assets contain the desktop executable.
 All desktop artifacts must build successfully before the release tag and
 checksums are published. The first CLI launch completes GUI installation using
-these assets, including when the CLI was built with plain `go install`.
+these assets, including when the CLI binary was downloaded by hand.
 
 The release tag points to a commit containing the generated Cursor and frontend
 bundles. These assets stay out of the development branch. Before pushing the tag,

@@ -11,13 +11,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"solomon/cmd/solomonh/agentpermissions"
+	agenttools "solomon/internal/agent/tools"
+	"solomon/internal/config"
+	"solomon/internal/isolation"
+	"solomon/internal/tooling"
+	"solomon/internal/usage"
+	"solomon/internal/webaccess"
 )
 
 func TestUsagePolicy(t *testing.T) {

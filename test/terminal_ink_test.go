@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tokcount"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/charmbracelet/lipgloss"
+	"solomon/internal/termcolor"
+	"solomon/internal/tokcount"
+	"solomon/internal/tooling"
 )
 
 func TestTerminalInksMatchLipgloss(t *testing.T) {

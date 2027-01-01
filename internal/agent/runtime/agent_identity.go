@@ -7,9 +7,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/filelocks"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"solomon/internal/agent/filelocks"
+	"solomon/internal/chatstore"
+	"solomon/internal/logging"
 )
 
 type agentIdentityKey struct{}

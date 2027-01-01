@@ -9,9 +9,9 @@ import (
 	"unicode/utf16"
 	"unsafe"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
 	"golang.org/x/sys/windows"
+	"solomon/internal/childproc"
+	"solomon/internal/processidentity"
 )
 
 func processIdentity(pid int) string { return processidentity.Read(pid) }

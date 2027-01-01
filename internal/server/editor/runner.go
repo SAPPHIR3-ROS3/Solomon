@@ -10,14 +10,14 @@ import (
 	"slices"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/acp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/acp/bridge"
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/catalog"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/project"
+	"solomon/cmd/solomonh/agentpermissions"
+	"solomon/internal/acp"
+	"solomon/internal/acp/bridge"
+	agentruntime "solomon/internal/agent/runtime"
+	"solomon/internal/catalog"
+	"solomon/internal/chatstore"
+	"solomon/internal/config"
+	"solomon/internal/project"
 )
 
 type runner struct {

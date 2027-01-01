@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets/pages"
+	"solomon/internal/tooling"
+	"solomon/internal/widgets"
+	"solomon/internal/widgets/pages"
 )
 
 const visualEmbedNote = " The intent of the call is saved with the widget and shown to the user, so say what the widget is for. Returns a Widget; print Embed and write that block on its own lines in your reply, otherwise the user sees nothing. It renders in the web and desktop apps, not in the terminal."

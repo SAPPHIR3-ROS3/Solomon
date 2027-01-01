@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/research"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webfetch"
+	"solomon/internal/research"
+	"solomon/internal/webfetch"
 )
 
 func TestRobotsRulesFollowLongestMatch(t *testing.T) {

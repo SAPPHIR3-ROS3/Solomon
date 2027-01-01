@@ -3,10 +3,10 @@ package server
 import (
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/project"
+	"solomon/internal/isolation"
+	"solomon/internal/logging"
+	"solomon/internal/paths"
+	"solomon/internal/project"
 )
 
 // prepareProjectSandboxes applies the one-time sandbox grants for the tool

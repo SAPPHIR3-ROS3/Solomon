@@ -19,10 +19,10 @@ import (
 	"github.com/gorilla/websocket"
 	"golang.org/x/sys/unix"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/btw/listener"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secureinput"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/agent/runtime/btw/listener"
+	"solomon/internal/config"
+	"solomon/internal/secureinput"
+	serverruntime "solomon/internal/server"
 )
 
 const secureInputChildEnv = "SOLOMON_TEST_SECURE_INPUT_CHILD"

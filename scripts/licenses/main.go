@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/licenses"
+	"solomon/internal/licenses"
 )
 
 const catalogPath = "internal/licenses/catalog.json"

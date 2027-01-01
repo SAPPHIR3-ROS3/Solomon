@@ -4,9 +4,9 @@ import (
 	"path/filepath"
 	"sort"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"solomon/internal/chatstore"
+	"solomon/internal/filechanges"
+	"solomon/internal/tooling"
 )
 
 func (r *Runtime) recordChatFileChanges(seq int, changes []filechanges.Change, committed []filechanges.Commit, process string) {

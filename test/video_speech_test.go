@@ -18,13 +18,13 @@ import (
 	"testing"
 	"time"
 
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/localmodel"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/neural"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/speech"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/video"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/whisper"
+	agentruntime "solomon/internal/agent/runtime"
+	"solomon/internal/llm"
+	"solomon/internal/localmodel"
+	"solomon/internal/neural"
+	"solomon/internal/speech"
+	"solomon/internal/video"
+	"solomon/internal/whisper"
 )
 
 const realSpeechModelEnv = "SOLOMON_TEST_SPEECH_MODEL"

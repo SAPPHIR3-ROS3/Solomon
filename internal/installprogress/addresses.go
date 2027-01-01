@@ -4,8 +4,8 @@ import (
 	"net/netip"
 	"net/url"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkpolicy"
+	"solomon/internal/daemon"
+	"solomon/internal/networkpolicy"
 )
 
 func AddressFacts(state daemon.State, policy networkpolicy.Policy) []Fact {

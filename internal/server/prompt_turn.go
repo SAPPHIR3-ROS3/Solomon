@@ -7,14 +7,14 @@ import (
 	"net/http/httptrace"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secretrequest"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"solomon/internal/agent/cievents"
+	agentruntime "solomon/internal/agent/runtime"
+	"solomon/internal/chatstore"
+	"solomon/internal/config"
+	"solomon/internal/logging"
+	"solomon/internal/secretrequest"
+	"solomon/internal/usage"
+	"solomon/internal/webaccess"
 )
 
 type promptTurn struct {

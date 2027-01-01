@@ -9,7 +9,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/database"
+	"solomon/internal/database"
 )
 
 func (s *Server) SetDatabaseStorage(ctx context.Context, home string) error {

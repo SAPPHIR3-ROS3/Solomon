@@ -6,10 +6,10 @@ import (
 	"os"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/installprogress"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkpolicy"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sourcebuild"
+	"solomon/internal/installprogress"
+	"solomon/internal/networkpolicy"
+	serverruntime "solomon/internal/server"
+	"solomon/internal/sourcebuild"
 )
 
 const (

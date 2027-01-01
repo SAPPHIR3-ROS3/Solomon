@@ -5,19 +5,19 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	"io"
 	"net/http"
 	"net/url"
+	"solomon/internal/networkhttp"
 	"strconv"
 	"strings"
 	"time"
 
-	anthropicclaude "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/anthropic/claude"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	claudeint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/claude"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/quota/announced"
+	anthropicclaude "solomon/internal/auth/anthropic/claude"
+	"solomon/internal/auth/openai/codex"
+	"solomon/internal/config"
+	claudeint "solomon/internal/integrations/claude"
+	"solomon/internal/server/quota/announced"
 )
 
 type apiQuotaBar struct {

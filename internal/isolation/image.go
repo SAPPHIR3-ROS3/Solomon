@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
+	"solomon/internal/childproc"
 )
 
 const containerImage = "solomon-sandbox:local"

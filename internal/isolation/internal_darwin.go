@@ -12,12 +12,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/portrelay"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge/tunnel"
+	"solomon/internal/childproc"
+	"solomon/internal/portrelay"
+	"solomon/internal/usage"
+	"solomon/internal/vault"
+	"solomon/internal/webbridge"
+	"solomon/internal/webbridge/tunnel"
 )
 
 func internal(ctx context.Context, cmd *exec.Cmd, policy usage.Policy, socket string) (func(), error) {

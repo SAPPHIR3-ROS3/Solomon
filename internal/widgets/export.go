@@ -4,8 +4,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagegen"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets/standalone"
+	"solomon/internal/imagegen"
+	"solomon/internal/widgets/standalone"
 )
 
 // ExportItem returns the file name and contents of an item saved outside the

@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"solomon/internal/config"
 )
 
 var releaseListAPI = "https://api.github.com/repos/SAPPHIR3-ROS3/Solomon/releases"

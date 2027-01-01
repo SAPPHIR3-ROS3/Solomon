@@ -3,16 +3,16 @@ package claude
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
+	"solomon/internal/networkhttp"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	"solomon/internal/paths"
 )
 
 const FallbackVersion = "2.1.305"

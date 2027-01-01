@@ -10,8 +10,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
+	"solomon/internal/config"
+	"solomon/internal/vault"
 )
 
 // mcp.json names a secret with ${vault:mcp.<server>.<name>}. The value lives in

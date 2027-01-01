@@ -6,10 +6,10 @@ import (
 	"io"
 	"sort"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/skills"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
+	"solomon/internal/config"
+	"solomon/internal/paths"
+	"solomon/internal/skills"
+	"solomon/internal/termcolor"
 )
 
 func Registry(cfg *config.Root) [][]string {

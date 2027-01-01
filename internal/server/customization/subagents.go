@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/roles"
+	"solomon/internal/config"
+	"solomon/internal/roles"
 )
 
 func (a *API) handleSubagents(w http.ResponseWriter, r *http.Request) {

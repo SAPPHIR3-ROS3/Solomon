@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
+	agentruntime "solomon/internal/agent/runtime"
+	"solomon/internal/llm"
 )
 
 func TestReadBigMediaOrchestrate(t *testing.T) {

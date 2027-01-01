@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
+	"solomon/internal/childproc"
+	"solomon/internal/isolation"
 	"strings"
 	"time"
 
@@ -18,10 +18,10 @@ import (
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
 
-	providertransport "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/transport"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/weblimit"
+	providertransport "solomon/internal/llm/transport"
+	"solomon/internal/logging"
+	"solomon/internal/networkhttp"
+	"solomon/internal/weblimit"
 )
 
 type commandTransport struct {

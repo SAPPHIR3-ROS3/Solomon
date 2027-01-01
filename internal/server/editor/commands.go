@@ -11,11 +11,11 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/acp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/replcomplete"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"solomon/internal/acp"
+	"solomon/internal/agent/cievents"
+	"solomon/internal/agent/commands"
+	"solomon/internal/agent/runtime/replcomplete"
+	"solomon/internal/config"
 )
 
 var terminalSequence = regexp.MustCompile(`\x1b\[[0-?]*[ -/]*[@-~]`)

@@ -6,12 +6,12 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/anthropic/claude"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/apitype"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsapi"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	sdk "github.com/anthropics/anthropic-sdk-go"
 	"github.com/anthropics/anthropic-sdk-go/option"
+	"solomon/internal/auth/anthropic/claude"
+	"solomon/internal/llm/apitype"
+	"solomon/internal/modelsapi"
+	"solomon/internal/networkhttp"
 )
 
 type Backend struct {

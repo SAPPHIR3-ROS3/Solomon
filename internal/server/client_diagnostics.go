@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"solomon/internal/logging"
 )
 
 var clientDiagnosticSource = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,160}$`)

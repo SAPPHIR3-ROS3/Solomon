@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/chatstore"
+	"solomon/internal/llm/images"
+	"solomon/internal/paths"
+	serverruntime "solomon/internal/server"
 )
 
 func TestServerRuntime_chatDisplayKeepsVisibleImageTags(t *testing.T) {

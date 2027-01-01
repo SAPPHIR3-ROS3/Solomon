@@ -15,12 +15,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault/proxyca"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
+	"solomon/internal/isolation"
+	"solomon/internal/networkhttp"
+	"solomon/internal/usage"
+	"solomon/internal/vault/proxyca"
+	"solomon/internal/webaccess"
+	"solomon/internal/webbridge"
 )
 
 // TestWindowsSmoke runs ordinary developer commands in every Windows shell

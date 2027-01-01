@@ -11,11 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processconsole"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 	"github.com/gofrs/flock"
+	"solomon/internal/childproc"
+	"solomon/internal/processconsole"
+	"solomon/internal/processidentity"
+	"solomon/internal/updater"
 )
 
 const coordinatorCommand = "__rebuild-source"

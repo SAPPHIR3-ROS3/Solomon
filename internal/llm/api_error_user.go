@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/transport"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhealth"
+	"solomon/internal/llm/transport"
+	"solomon/internal/networkhealth"
 )
 
 type codexAPIErrorBody struct {

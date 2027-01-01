@@ -5,9 +5,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/research"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/chatstore"
+	"solomon/internal/research"
+	serverruntime "solomon/internal/server"
 )
 
 func TestServerDeleteResearchRemovesOnlySelectedJobAndReport(t *testing.T) {

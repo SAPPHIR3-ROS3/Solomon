@@ -2,9 +2,9 @@ package isolation
 
 import (
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"os"
 	"path/filepath"
+	"solomon/internal/paths"
 )
 
 func attachmentPaths(items []string) ([]string, error) {

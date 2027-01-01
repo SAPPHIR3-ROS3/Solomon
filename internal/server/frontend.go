@@ -7,8 +7,8 @@ import (
 	"os/exec"
 	"strings"
 
-	guibundle "github.com/SAPPHIR3-ROS3/Solomon/v2026/gui"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	guibundle "solomon/gui"
+	"solomon/internal/logging"
 )
 
 // The pattern allows every address: the header only turns WebRTC off, also in

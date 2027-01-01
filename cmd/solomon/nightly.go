@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon/release"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"solomon/internal/agent/commands"
+	"solomon/internal/daemon/release"
+	"solomon/internal/updater"
 )
 
 func runNightlyCLI(args []string) error {

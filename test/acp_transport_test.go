@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/acp"
+	"solomon/internal/acp"
 )
 
 type brokenACPWriter struct{}

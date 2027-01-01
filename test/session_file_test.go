@@ -2,10 +2,10 @@ package test
 
 import (
 	"encoding/json"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"os"
 	"path/filepath"
+	"solomon/internal/chatstore"
+	"solomon/internal/paths"
 	"strings"
 	"sync"
 	"testing"

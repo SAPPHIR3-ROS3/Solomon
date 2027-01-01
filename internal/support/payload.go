@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"runtime"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memoryprofile"
+	"solomon/internal/logging"
+	"solomon/internal/memoryprofile"
 )
 
 func BuildPayload(note, logs string, memory memoryprofile.Report) ([]byte, error) {
@@ -16,7 +16,7 @@ func BuildPayload(note, logs string, memory memoryprofile.Report) ([]byte, error
 	}
 	payload := map[string]string{
 		"sentAt":  logging.ReportStamp(),
-		"version": Version(),
+		"version": reportVersion(),
 		"os":      runtime.GOOS + "/" + runtime.GOARCH,
 		"note":    note,
 		"logs":    logs,

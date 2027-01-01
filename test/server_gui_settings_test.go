@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/config"
+	"solomon/internal/paths"
+	serverruntime "solomon/internal/server"
 )
 
 func TestServerRuntime_GUISettingsArePersistedAndDoNotExposeSecrets(t *testing.T) {

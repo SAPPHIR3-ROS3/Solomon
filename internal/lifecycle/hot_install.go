@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 	"github.com/gofrs/flock"
+	"solomon/internal/paths"
+	serverruntime "solomon/internal/server"
+	"solomon/internal/updater"
 )
 
 // HotInstall replaces the local installation while its daemon and native clients

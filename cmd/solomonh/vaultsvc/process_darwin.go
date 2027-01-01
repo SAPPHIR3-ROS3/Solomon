@@ -11,10 +11,10 @@ import (
 	"syscall"
 	"unsafe"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/vaultsvc/machosign"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/peercred"
 	"golang.org/x/sys/unix"
+	"solomon/cmd/solomonh/vaultsvc/machosign"
+	"solomon/internal/childproc"
+	"solomon/internal/peercred"
 )
 
 // DaemonDirectory is the directory of the daemon copies, next to solomonh in

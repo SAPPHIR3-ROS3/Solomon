@@ -3,8 +3,8 @@ package guest
 import (
 	"net/netip"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/tcppeer"
 	"golang.org/x/sys/unix"
+	"solomon/internal/server/tcppeer"
 )
 
 func carried(client, server netip.AddrPort) bool {

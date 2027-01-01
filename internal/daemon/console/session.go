@@ -6,13 +6,13 @@ import (
 	"io"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mediaartifact"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secretrequest"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secureinput"
 	"github.com/gorilla/websocket"
+	"solomon/internal/agent/cievents"
+	"solomon/internal/approvalwait"
+	"solomon/internal/llm/images"
+	"solomon/internal/mediaartifact"
+	"solomon/internal/secretrequest"
+	"solomon/internal/secureinput"
 )
 
 const maxRequestBytes = 16 << 20

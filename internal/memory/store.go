@@ -11,8 +11,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/database"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	"solomon/internal/database"
+	"solomon/internal/paths"
 )
 
 const (

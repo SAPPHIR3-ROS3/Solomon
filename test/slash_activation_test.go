@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/slash"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/instructions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/skills"
+	"solomon/internal/agent/slash"
+	"solomon/internal/instructions"
+	"solomon/internal/paths"
+	"solomon/internal/skills"
 )
 
 func TestSlashActivateDeactivateRulesAndSkills(t *testing.T) {

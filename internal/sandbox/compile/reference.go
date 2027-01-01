@@ -31,15 +31,10 @@ func EnsureReferenceWASM(version string) ([]byte, error) {
 	if b, err := os.ReadFile(path); err == nil && len(b) > 0 {
 		return b, nil
 	}
-	modRoot, err := ModuleDir()
-	if err != nil {
-		return nil, err
-	}
 	cacheDir, _ := CacheDir()
 	b, err := BuildWASM(Options{
-		Source:     "package main\n\nfunc main() {}\n",
-		ModuleRoot: modRoot,
-		CacheDir:   cacheDir,
+		Source:   "package main\n\nfunc main() {}\n",
+		CacheDir: cacheDir,
 	})
 	if err != nil {
 		return nil, err

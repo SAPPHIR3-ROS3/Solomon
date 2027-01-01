@@ -4,9 +4,9 @@ import (
 	"context"
 	"io"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/stream"
 	"github.com/openai/openai-go/v2"
+	"solomon/internal/chatstore"
+	"solomon/internal/llm/stream"
 )
 
 var ErrStreamAccumulatorRejected = stream.ErrStreamAccumulatorRejected

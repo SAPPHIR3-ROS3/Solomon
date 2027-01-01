@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"syscall"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
+	"solomon/internal/childproc"
+	"solomon/internal/processidentity"
 )
 
 const detachedProcess = 0x00000008

@@ -11,10 +11,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/compile"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/run"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"solomon/internal/agent/tools"
+	"solomon/internal/sandbox/compile"
+	"solomon/internal/sandbox/run"
+	"solomon/internal/tooling"
 )
 
 type operationsCaller struct{ env *tools.Env }

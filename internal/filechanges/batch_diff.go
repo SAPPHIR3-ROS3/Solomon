@@ -14,8 +14,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"solomon/internal/childproc"
+	"solomon/internal/logging"
 )
 
 func Compare(before, after *Snapshot) ([]Change, error) {

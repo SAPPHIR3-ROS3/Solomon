@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/cloak"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/search"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webfetch"
+	"solomon/internal/cloak"
+	"solomon/internal/search"
+	"solomon/internal/webfetch"
 )
 
 type cloakBrowserTestDouble struct {

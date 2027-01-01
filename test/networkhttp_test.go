@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkpolicy"
+	"solomon/internal/networkhttp"
+	"solomon/internal/networkpolicy"
 )
 
 type fixtureTransport func(*http.Request) (*http.Response, error)

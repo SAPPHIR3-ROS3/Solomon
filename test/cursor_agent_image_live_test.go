@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagegen"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
+	"solomon/internal/chatstore"
+	"solomon/internal/config"
+	"solomon/internal/imagegen"
+	"solomon/internal/llm"
+	"solomon/internal/llm/images"
 )
 
 func TestCursorAgentImageLive(t *testing.T) {

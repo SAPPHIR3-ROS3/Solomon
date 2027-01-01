@@ -2,9 +2,9 @@ package mcp
 
 import (
 	"context"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp/argtypes"
+	"solomon/internal/approvalwait"
+	"solomon/internal/logging"
+	"solomon/internal/mcp/argtypes"
 	"strings"
 
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"

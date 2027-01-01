@@ -3,19 +3,19 @@ package test
 import (
 	"context"
 	"encoding/json"
-	. "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	. "solomon/internal/agent/tools"
+	"solomon/internal/logging"
+	"solomon/internal/tooling"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
+	"solomon/internal/filechanges"
 )
 
 func TestFileChangesShellIgnoresOverlongPathCandidates(t *testing.T) {

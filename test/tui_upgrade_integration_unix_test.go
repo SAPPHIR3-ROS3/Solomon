@@ -19,16 +19,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/database"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/lifecycle"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/project"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/creack/pty"
 	"github.com/gofrs/flock"
+	"solomon/internal/chatstore"
+	"solomon/internal/database"
+	"solomon/internal/lifecycle"
+	"solomon/internal/processidentity"
+	"solomon/internal/project"
+	serverruntime "solomon/internal/server"
+	"solomon/internal/updater"
 )
 
 // Real CLI, PTY, REPL commands, checksum verification, installation and detached
@@ -40,7 +40,7 @@ func TestTUIUpgradeReturnsToSameTerminalAndChat(t *testing.T) {
 	root := t.TempDir()
 	repo, _ := filepath.Abs("..")
 	hook := `package main
-import("net/http";"net/url";"os";"context";"io";"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater")
+import("net/http";"net/url";"os";"context";"io";"solomon/internal/updater")
 type fixtureTransport struct { base *url.URL; next http.RoundTripper }
 func(t fixtureTransport) RoundTrip(r *http.Request)(*http.Response,error){
  if r.URL.Host != "github.com" && r.URL.Host != "api.github.com" { return t.next.RoundTrip(r) }; c:=r.Clone(r.Context()); u:=*r.URL; c.URL=&u
@@ -87,7 +87,7 @@ func init(){ if address:=os.Getenv("SOLOMON_UPGRADE_FIXTURE"); address!="" { bas
 	}
 	build := func(tag, path string) {
 		t.Helper()
-		cmd := exec.Command("go", "build", "-buildvcs=false", "-overlay", overlayPath, "-ldflags=-X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.version="+tag, "-o", path, "./cmd/solomon")
+		cmd := exec.Command("go", "build", "-buildvcs=false", "-overlay", overlayPath, "-ldflags=-X solomon/internal/agent/commands.version="+tag, "-o", path, "./cmd/solomon")
 		cmd.Dir = repo
 		if output, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("build: %v\n%s", err, output)

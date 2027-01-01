@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/multiline"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/replcomplete"
+	"solomon/internal/agent/runtime/multiline"
+	"solomon/internal/agent/runtime/replcomplete"
 
 	readline "github.com/chzyer/readline"
 )

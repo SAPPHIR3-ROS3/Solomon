@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory/capture"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 	"github.com/openai/openai-go/v2"
+	"solomon/internal/memory"
+	"solomon/internal/memory/capture"
+	"solomon/internal/tooling"
+	"solomon/internal/usage"
 )
 
 const (

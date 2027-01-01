@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"net/url"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/oauthutil"
+	"solomon/internal/auth/oauthutil"
 )
 
 type PKCE = oauthutil.PKCE

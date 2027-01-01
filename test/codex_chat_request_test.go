@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	codexchat "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex/chat"
+	codexchat "solomon/internal/auth/openai/codex/chat"
 )
 
 func TestBuildCodexInputLongCallIDs(t *testing.T) {

@@ -9,11 +9,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/btw/input"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/multiline"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secretrequest"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secureinput"
 	"golang.org/x/term"
+	"solomon/internal/agent/runtime/btw/input"
+	"solomon/internal/agent/runtime/multiline"
+	"solomon/internal/secretrequest"
+	"solomon/internal/secureinput"
 )
 
 type Listener struct {

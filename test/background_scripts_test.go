@@ -14,14 +14,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/filelocks"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runs"
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"solomon/internal/agent/filelocks"
+	"solomon/internal/agent/runs"
+	agentruntime "solomon/internal/agent/runtime"
+	agenttools "solomon/internal/agent/tools"
+	"solomon/internal/chatstore"
+	"solomon/internal/llm"
+	"solomon/internal/tooling"
+	"solomon/internal/usage"
 )
 
 func pauseCommand(seconds int) string {

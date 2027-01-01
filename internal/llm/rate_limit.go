@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/ratelimit"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/transport"
+	"solomon/internal/llm/ratelimit"
+	"solomon/internal/llm/transport"
 )
 
 var legacyResetTime = regexp.MustCompile(`(?im)(?:^reset:\s*|\bresets?\s+)(\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?)`)

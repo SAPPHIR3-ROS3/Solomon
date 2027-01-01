@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	agenttools "solomon/internal/agent/tools"
+	"solomon/internal/config"
+	"solomon/internal/tooling"
+	"solomon/internal/usage"
+	"solomon/internal/webaccess"
 )
 
 func TestUsageOrchestrateShell(t *testing.T) {

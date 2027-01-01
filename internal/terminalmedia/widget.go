@@ -9,8 +9,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagepreview"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets"
+	"solomon/internal/imagepreview"
+	"solomon/internal/widgets"
 )
 
 const (

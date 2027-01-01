@@ -14,13 +14,13 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secureinput"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
+	"solomon/cmd/solomonh/agentpermissions"
+	"solomon/internal/childproc"
+	"solomon/internal/config"
+	"solomon/internal/daemon"
+	"solomon/internal/secureinput"
+	serverruntime "solomon/internal/server"
+	"solomon/internal/vault"
 )
 
 const vaultUsage = `usage: solomon vault <command>

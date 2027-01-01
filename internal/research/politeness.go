@@ -6,10 +6,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/search"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webfetch"
+	"solomon/internal/config"
+	"solomon/internal/search"
+	"solomon/internal/webaccess"
+	"solomon/internal/webfetch"
 )
 
 const (

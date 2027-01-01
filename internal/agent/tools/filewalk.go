@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/gitignore"
+	"solomon/internal/gitignore"
 )
 
 const binaryProbeSize = 8192

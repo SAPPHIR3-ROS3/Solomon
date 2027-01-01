@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/checkpoint"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon/console"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"solomon/internal/agent/cievents"
+	"solomon/internal/checkpoint"
+	"solomon/internal/daemon/console"
+	"solomon/internal/termcolor"
+	"solomon/internal/tooling"
 )
 
 // promptView prints the events of one prompt for a person.

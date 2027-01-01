@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming"
+	"solomon/internal/programming"
 )
 
 func markup(raw json.RawMessage) string {

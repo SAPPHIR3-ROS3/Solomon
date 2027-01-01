@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/support"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/support/delivery"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/support/launcher"
+	"solomon/internal/logging"
+	"solomon/internal/server"
+	"solomon/internal/support"
+	"solomon/internal/support/delivery"
+	"solomon/internal/support/launcher"
 )
 
 func reportService(t *testing.T, answer func(attempt int64) int) *atomic.Int64 {

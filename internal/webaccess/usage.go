@@ -7,8 +7,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/readable"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"solomon/internal/readable"
+	"solomon/internal/usage"
 )
 
 func (b *Broker) UsageApprover(chat string) usage.Approver {

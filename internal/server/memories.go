@@ -5,9 +5,9 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory/capture"
+	"solomon/internal/chatstore"
+	"solomon/internal/memory"
+	"solomon/internal/memory/capture"
 )
 
 const memoriesPath = "/__solomon/memories"

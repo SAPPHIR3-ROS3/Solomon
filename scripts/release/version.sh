@@ -13,8 +13,8 @@ D=$((10#$(date -u +%d)))
 MD=$((M * 100 + D))
 PREFIX="v${Y}.${MD}"
 
-# A withdrawn release has no tag anymore, but Go keeps its contents forever:
-# the same number would install the old code.
+# A withdrawn release has no tag anymore, but it may already be installed: the
+# same number would not reach those clients as an update.
 withdrawn=$(git ls-remote origin "refs/withdrawn/${PREFIX}.*" | sed 's|.*refs/withdrawn/||')
 
 MAX_REV=-1

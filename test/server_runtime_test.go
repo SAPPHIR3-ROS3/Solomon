@@ -18,11 +18,11 @@ import (
 	"testing"
 	"time"
 
-	servercli "github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomon/server"
-	guibundle "github.com/SAPPHIR3-ROS3/Solomon/v2026/gui"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	cursorint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/cursor"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	servercli "solomon/cmd/solomon/server"
+	guibundle "solomon/gui"
+	"solomon/internal/config"
+	cursorint "solomon/internal/integrations/cursor"
+	serverruntime "solomon/internal/server"
 )
 
 func TestServerRuntime_normalHealth(t *testing.T) {

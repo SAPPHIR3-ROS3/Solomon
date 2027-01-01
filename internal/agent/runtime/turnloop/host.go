@@ -5,16 +5,16 @@ import (
 	"encoding/json"
 	"io"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mediaartifact"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/terminalmedia"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/openai/openai-go/v2"
+	"solomon/internal/agent/cievents"
+	"solomon/internal/agent/commands"
+	"solomon/internal/chatstore"
+	"solomon/internal/config"
+	"solomon/internal/llm"
+	"solomon/internal/llm/images"
+	"solomon/internal/mediaartifact"
+	"solomon/internal/terminalmedia"
+	"solomon/internal/tooling"
 )
 
 type Host interface {

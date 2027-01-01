@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/instructions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/prompt"
+	"solomon/internal/instructions"
+	"solomon/internal/prompt"
 )
 
 func TestInstructionsPromptSectionsConditional(t *testing.T) {

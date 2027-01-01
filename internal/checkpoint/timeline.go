@@ -1,6 +1,6 @@
 package checkpoint
 
-import "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
+import "solomon/internal/chatstore"
 
 type Timeline struct {
 	target int

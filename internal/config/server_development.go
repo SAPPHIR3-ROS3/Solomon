@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	toml "github.com/pelletier/go-toml/v2"
+	"solomon/internal/logging"
+	"solomon/internal/paths"
 )
 
 var ErrInvalidServerDevelopment = errors.New("invalid dev server settings")

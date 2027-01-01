@@ -5,14 +5,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands/connect"
-	cursorauth "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/cursor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelreasoning"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsdev"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/videogen"
+	"solomon/internal/agent/commands/connect"
+	cursorauth "solomon/internal/auth/cursor"
+	"solomon/internal/auth/openai/codex"
+	"solomon/internal/config"
+	"solomon/internal/logging"
+	"solomon/internal/modelreasoning"
+	"solomon/internal/modelsdev"
+	"solomon/internal/videogen"
 )
 
 type Metadata struct {

@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/anthropic/claude"
+	"solomon/internal/auth/anthropic/claude"
 )
 
 const APIVersion = claude.APIVersion

@@ -1,7 +1,7 @@
 package chatstore
 
 import (
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tokcount"
+	"solomon/internal/tokcount"
 )
 
 type turnUsageCall struct {

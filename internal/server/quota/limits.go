@@ -5,9 +5,9 @@ import (
 	"errors"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	claudeint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/claude"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory/capture"
+	"solomon/internal/config"
+	claudeint "solomon/internal/integrations/claude"
+	"solomon/internal/memory/capture"
 )
 
 func Limits(ctx context.Context, cfg *config.Root, p *config.Provider) ([]capture.Limit, error) {

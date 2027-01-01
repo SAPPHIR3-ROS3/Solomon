@@ -6,10 +6,10 @@ import (
 	"io"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/apitype"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"solomon/internal/config"
+	"solomon/internal/llm"
+	"solomon/internal/llm/apitype"
+	"solomon/internal/logging"
 )
 
 type backendLLM struct {

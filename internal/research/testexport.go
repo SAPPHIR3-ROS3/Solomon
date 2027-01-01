@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webfetch"
+	"solomon/internal/config"
+	"solomon/internal/webfetch"
 )
 
 func ParseJSONArrayForTest(s string) []string { return parseJSONArray(s) }

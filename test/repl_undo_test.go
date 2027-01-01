@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/repl/editor"
+	"solomon/internal/agent/runtime/repl/editor"
 )
 
 func TestReplUndoRedoEdits(t *testing.T) {

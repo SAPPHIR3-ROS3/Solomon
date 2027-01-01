@@ -12,7 +12,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
+	"solomon/internal/isolation"
 )
 
 var (

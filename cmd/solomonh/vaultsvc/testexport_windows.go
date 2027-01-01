@@ -5,8 +5,8 @@ package vaultsvc
 import (
 	"os"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
 	"golang.org/x/sys/windows"
+	"solomon/internal/vault"
 )
 
 // LockDirForTest opens path as vaultDir does and returns the close function.

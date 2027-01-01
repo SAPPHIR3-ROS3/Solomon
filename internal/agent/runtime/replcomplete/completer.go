@@ -5,9 +5,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/checkpoint"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"solomon/internal/chatstore"
+	"solomon/internal/checkpoint"
+	"solomon/internal/config"
 
 	readline "github.com/chzyer/readline"
 )

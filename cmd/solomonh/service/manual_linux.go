@@ -12,8 +12,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
+	"solomon/cmd/solomonh/agentpermissions"
+	"solomon/internal/vault"
 )
 
 // Without a known service manager solomonh starts its own service: Solomon

@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sourcebuild"
+	"solomon/internal/sourcebuild"
 )
 
 // The daemon launches source rebuilds so that the detached coordinator never

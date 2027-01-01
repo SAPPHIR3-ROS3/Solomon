@@ -11,11 +11,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"solomon/internal/logging"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"solomon/internal/updater"
 
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	serverruntime "solomon/internal/server"
 )
 
 func desktopCLI() (string, error) {

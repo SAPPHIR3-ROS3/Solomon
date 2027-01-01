@@ -95,7 +95,6 @@
           <div class="install-tabs" role="tablist" aria-label="Install method">
             <button type="button" id="install-tab-unix" role="tab" aria-controls="install-command" aria-selected="true" tabindex="0" data-cmd="curl -fsSL https://raw.githubusercontent.com/SAPPHIR3-ROS3/Solomon/main/scripts/install.sh | bash">macOS / Linux</button>
             <button type="button" id="install-tab-windows" role="tab" aria-controls="install-command" aria-selected="false" tabindex="-1" data-cmd="irm https://raw.githubusercontent.com/SAPPHIR3-ROS3/Solomon/main/scripts/install.ps1 | iex">Windows</button>
-            <button type="button" id="install-tab-go" role="tab" aria-controls="install-command" aria-selected="false" tabindex="-1" data-cmd="go install github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomon@latest">Go</button>
           </div>
           <div class="install-cmd" role="tabpanel" id="install-command" aria-labelledby="install-tab-unix">
             <span class="prompt" aria-hidden="true">$</span>
@@ -457,7 +456,7 @@
           <div><dt>Can I limit what Solomon does on my computer?</dt><dd>Yes. Files, web access and commands have separate limits, from read only to full access. By default, the model's commands run in a sandbox and need your approval to leave it. See the <a href="wiki/user-guide/configuration.html">permission settings</a>.</dd></div>
           <div><dt>Where are sessions and configuration stored?</dt><dd>Configuration, sessions, plans and logs live under <code>~/.solomon</code>, partitioned by workspace. API keys and login tokens go in an encrypted vault once its helper is installed. When you choose a cloud model, your prompts and relevant context are sent to that provider.</dd></div>
           <div><dt>Is Solomon free and open source?</dt><dd>Solomon is available under the MIT license. Your chosen model provider may charge for API usage or require a subscription. Local models run on your own hardware.</dd></div>
-          <div><dt>How do I install Solomon?</dt><dd>Use the installer for macOS, Linux or Windows, or install the CLI with Go. Follow the <a href="getting-started/">Solomon installation and quickstart guide</a> to start your first session.</dd></div>
+          <div><dt>How do I install Solomon?</dt><dd>Use the installer for macOS, Linux or Windows. Follow the <a href="getting-started/">Solomon installation and quickstart guide</a> to start your first session.</dd></div>
         </dl>
       </div>
     </section>

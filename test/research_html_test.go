@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	researchhtml "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/research/html"
+	researchhtml "solomon/internal/research/html"
 )
 
 func TestHTMLRenderContainsTLDR(t *testing.T) {

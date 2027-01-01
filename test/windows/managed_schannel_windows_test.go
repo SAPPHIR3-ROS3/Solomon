@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 	"golang.org/x/sys/windows"
+	"solomon/internal/networkhttp"
+	"solomon/internal/webaccess"
+	"solomon/internal/webbridge"
 )
 
 // TestWindowsManagedSchannel runs the curl.exe shipped with Windows under the

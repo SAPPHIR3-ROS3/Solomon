@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/cloak"
+	agentruntime "solomon/internal/agent/runtime"
+	"solomon/internal/cloak"
 )
 
 func TestWebPolicyClientAcceptsObscuraOnPath(t *testing.T) {

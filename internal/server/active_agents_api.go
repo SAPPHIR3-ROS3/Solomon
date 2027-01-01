@@ -11,10 +11,10 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/project"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/research"
+	"solomon/internal/chatstore"
+	"solomon/internal/paths"
+	"solomon/internal/project"
+	"solomon/internal/research"
 )
 
 type apiActiveAgentProject struct {

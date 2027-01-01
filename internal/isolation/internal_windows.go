@@ -12,12 +12,12 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/portrelay"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 	"golang.org/x/sys/windows"
+	"solomon/internal/childproc"
+	"solomon/internal/paths"
+	"solomon/internal/portrelay"
+	"solomon/internal/usage"
+	"solomon/internal/webbridge"
 )
 
 var userenv = windows.NewLazySystemDLL("userenv.dll")

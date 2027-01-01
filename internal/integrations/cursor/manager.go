@@ -3,20 +3,20 @@ package cursor
 import (
 	"context"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
 	"io"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"solomon/internal/childproc"
+	"solomon/internal/networkhttp"
+	"solomon/internal/vault"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	"solomon/internal/logging"
+	"solomon/internal/paths"
 )
 
 var (

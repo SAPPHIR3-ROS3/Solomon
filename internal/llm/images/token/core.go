@@ -9,7 +9,7 @@ import (
 	"regexp"
 	"strconv"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/video"
+	"solomon/internal/video"
 )
 
 const PayloadSep = '\u200b'

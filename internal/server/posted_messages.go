@@ -6,10 +6,10 @@ import (
 	"os"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/slash"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
+	"solomon/cmd/solomonh/agentpermissions"
+	agentruntime "solomon/internal/agent/runtime"
+	"solomon/internal/agent/slash"
+	"solomon/internal/chatstore"
 )
 
 type turnAccess struct{ file, web, usage string }

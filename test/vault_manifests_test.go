@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/vaultsvc"
+	"solomon/cmd/solomonh/vaultsvc"
 )
 
 func TestVaultManifestsKeepSignedReleases(t *testing.T) {

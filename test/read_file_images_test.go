@@ -15,13 +15,13 @@ import (
 	"strings"
 	"testing"
 
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooloutput"
+	agentruntime "solomon/internal/agent/runtime"
+	agenttools "solomon/internal/agent/tools"
+	"solomon/internal/chatstore"
+	"solomon/internal/llm"
+	"solomon/internal/llm/images"
+	"solomon/internal/tooling"
+	"solomon/internal/tooloutput"
 )
 
 func readImageFixtures(t *testing.T) map[string][]byte {

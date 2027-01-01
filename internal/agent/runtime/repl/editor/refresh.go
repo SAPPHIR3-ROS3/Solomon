@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/repl/replhl"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
 	"github.com/charmbracelet/x/ansi"
+	"solomon/internal/agent/runtime/repl/replhl"
+	"solomon/internal/termcolor"
 )
 
 const replGhostANSI = "\x1b[2m\x1b[90m"

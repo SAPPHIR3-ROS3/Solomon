@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
+	"solomon/internal/chatstore"
 )
 
 const discoveredToolsHeader = "Deferred tools already found with searchTools. Call them from orchestrate with their sdk_call; search again only for tools not listed here."

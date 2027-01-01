@@ -10,11 +10,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/virtualization"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/virtualization/qemu"
+	"solomon/internal/agent/tools"
+	"solomon/internal/config"
+	"solomon/internal/tooling"
+	"solomon/internal/virtualization"
+	"solomon/internal/virtualization/qemu"
 )
 
 func virtualizationState(t *testing.T, env *tools.Env, engine, name string) string {

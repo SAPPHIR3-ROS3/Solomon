@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/gitrun"
+	"solomon/internal/gitrun"
 )
 
 type gitBranchCacheEntry struct {

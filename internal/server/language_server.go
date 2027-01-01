@@ -11,12 +11,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming/broker"
 	"github.com/gorilla/websocket"
+	"solomon/internal/agent/tools"
+	"solomon/internal/config"
+	"solomon/internal/daemon"
+	"solomon/internal/programming"
+	"solomon/internal/programming/broker"
 )
 
 const languageQueryPath = "/__solomon/language-query"

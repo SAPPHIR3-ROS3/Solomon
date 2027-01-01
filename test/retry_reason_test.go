@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"solomon/internal/llm"
+	"solomon/internal/logging"
 )
 
 func TestRetryReasonShowsTheProviderMessage(t *testing.T) {

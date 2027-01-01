@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/filelocks"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/shellscope"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"solomon/internal/agent/filelocks"
+	"solomon/internal/agent/shellscope"
+	"solomon/internal/logging"
 )
 
 const (

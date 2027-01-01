@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/video"
+	"solomon/internal/llm/images"
+	"solomon/internal/video"
 )
 
 const readVideoDescription = "Read a local MP4, MOV, WebM, or MKV video (H.264, HEVC, VP8, VP9, or AV1) and attach contact sheets of time-labelled frames, chosen regularly and at sudden sounds and scene changes. Optional start and end in seconds limit the range for closer frames; 0 and 0 cover the whole video. For the words spoken in it use transcribeVideo. Accepts project-relative or absolute paths."

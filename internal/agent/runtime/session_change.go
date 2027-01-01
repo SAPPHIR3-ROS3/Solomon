@@ -1,6 +1,6 @@
 package agentruntime
 
-import "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
+import "solomon/internal/chatstore"
 
 func (r *Runtime) saveMainMessageChange(fn func(*chatstore.Session) int) error {
 	r.chatPersistMu.Lock()

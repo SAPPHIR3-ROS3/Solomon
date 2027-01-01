@@ -16,10 +16,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon/console"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/config"
+	"solomon/internal/daemon"
+	"solomon/internal/daemon/console"
+	serverruntime "solomon/internal/server"
 )
 
 func TestTerminalPromptsAnswerApprovalsOfTheDaemon(t *testing.T) {

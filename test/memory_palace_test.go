@@ -9,15 +9,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/project"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/compile"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/parent"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooloutput"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"solomon/internal/agent/tools"
+	"solomon/internal/chatstore"
+	"solomon/internal/memory"
+	"solomon/internal/project"
+	"solomon/internal/sandbox/compile"
+	"solomon/internal/sandbox/parent"
+	"solomon/internal/tooling"
+	"solomon/internal/tooloutput"
+	"solomon/internal/usage"
 )
 
 func save(t *testing.T, project, chat string, entry memory.Entry) memory.Drawer {

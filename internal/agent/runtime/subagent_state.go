@@ -5,8 +5,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/subagent"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
+	"solomon/internal/agent/subagent"
+	"solomon/internal/chatstore"
 )
 
 type NestedRunConfig struct {

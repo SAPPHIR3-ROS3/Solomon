@@ -1,9 +1,9 @@
 package main
 
 import (
-	sharedsyntax "github.com/SAPPHIR3-ROS3/Solomon/v2026/tui/syntax"
 	"go/scanner"
 	"go/token"
+	sharedsyntax "solomon/tui/syntax"
 	"strings"
 	"unicode/utf8"
 

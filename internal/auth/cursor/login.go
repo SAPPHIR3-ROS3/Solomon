@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/oauthutil"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"solomon/internal/auth/oauthutil"
+	"solomon/internal/logging"
 )
 
 func Login(ctx context.Context, out io.Writer) (ts TokenSet, err error) {

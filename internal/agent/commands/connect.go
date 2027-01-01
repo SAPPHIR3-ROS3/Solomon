@@ -1,8 +1,8 @@
 package commands
 
 import (
-	connectcmd "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands/connect"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	connectcmd "solomon/internal/agent/commands/connect"
+	"solomon/internal/config"
 )
 
 func Connect(d Deps) error {

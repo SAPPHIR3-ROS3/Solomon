@@ -10,12 +10,12 @@ import (
 	"strings"
 	"testing"
 
-	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/cloak"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/compile"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/run"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/sdk"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	agenttools "solomon/internal/agent/tools"
+	"solomon/internal/cloak"
+	"solomon/internal/sandbox/compile"
+	"solomon/internal/sandbox/run"
+	"solomon/internal/sandbox/sdk"
+	"solomon/internal/tooling"
 )
 
 func TestCloakToolsDiscovery(t *testing.T) {

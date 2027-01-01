@@ -5,9 +5,9 @@ import (
 	"os"
 	"slices"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/acp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/plan"
+	"solomon/internal/acp"
+	"solomon/internal/chatstore"
+	"solomon/internal/plan"
 )
 
 type planView struct {

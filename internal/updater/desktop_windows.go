@@ -6,7 +6,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
+	"solomon/internal/childproc"
 )
 
 //go:embed desktop_registration.ps1

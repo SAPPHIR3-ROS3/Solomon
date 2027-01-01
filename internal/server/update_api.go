@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon/release"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"solomon/internal/daemon/release"
+	"solomon/internal/updater"
 )
 
 type updateStatus = release.Update

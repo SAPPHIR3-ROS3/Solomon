@@ -13,9 +13,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/peercred"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
 	"golang.org/x/sys/unix"
+	"solomon/internal/peercred"
+	"solomon/internal/vault"
 )
 
 // requestTimeout is how long a client may take to send its request.

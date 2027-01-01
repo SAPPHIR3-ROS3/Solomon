@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/pdfinspect"
+	"solomon/internal/llm/images"
+	"solomon/internal/pdfinspect"
 )
 
 const readPDFPageDescription = "Extract native text from one local PDF page (1-based). Set includeImage to also attach the rendered page for vision. No OCR."

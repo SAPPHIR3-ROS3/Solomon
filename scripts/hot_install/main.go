@@ -20,14 +20,14 @@ import (
 	"strings"
 	"time"
 
-	helperinstall "github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/lifecycle"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processconsole"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sourcebuild"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault/keeper"
+	helperinstall "solomon/cmd/solomonh/install"
+	"solomon/internal/lifecycle"
+	"solomon/internal/paths"
+	"solomon/internal/processconsole"
+	serverruntime "solomon/internal/server"
+	"solomon/internal/sourcebuild"
+	"solomon/internal/updater"
+	"solomon/internal/vault/keeper"
 )
 
 const handoffCommand = "__handoff"

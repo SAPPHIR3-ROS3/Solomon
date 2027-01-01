@@ -11,15 +11,15 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/database"
-	claudeint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/claude"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/openai/openai-go/v2"
 	"github.com/openai/openai-go/v2/option"
+	"solomon/internal/agent/cievents"
+	agentruntime "solomon/internal/agent/runtime"
+	"solomon/internal/config"
+	"solomon/internal/database"
+	claudeint "solomon/internal/integrations/claude"
+	"solomon/internal/llm"
+	"solomon/internal/tooling"
 )
 
 type endedTurns struct {

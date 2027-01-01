@@ -1,22 +1,22 @@
 package agentruntime
 
 import (
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"solomon/internal/webaccess"
 
 	"context"
 	"encoding/json"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"os"
 	"slices"
+	"solomon/internal/agent/cievents"
+	"solomon/internal/filechanges"
+	"solomon/internal/logging"
 	"strings"
 	"time"
 
-	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/research"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	agenttools "solomon/internal/agent/tools"
+	"solomon/internal/chatstore"
+	"solomon/internal/research"
+	"solomon/internal/tooling"
 )
 
 func (r *Runtime) toolEnv(inv tooling.Invocation) *agenttools.Env {

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
+	"solomon/internal/chatstore"
 )
 
 var multiDashRe = regexp.MustCompile(`-+`)

@@ -9,17 +9,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/multiline"
-	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/cloak"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	solomonmcp "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	sandboxparent "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/parent"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/search"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webfetch"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/openai/openai-go/v2"
+	"solomon/internal/agent/runtime/multiline"
+	agenttools "solomon/internal/agent/tools"
+	"solomon/internal/cloak"
+	"solomon/internal/logging"
+	solomonmcp "solomon/internal/mcp"
+	"solomon/internal/paths"
+	sandboxparent "solomon/internal/sandbox/parent"
+	"solomon/internal/search"
+	"solomon/internal/webfetch"
 )
 
 func (r *Runtime) InitMCP(ctx context.Context) {

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"solomon/internal/config"
 )
 
 func Timeout(d Deps, parts []string) error {

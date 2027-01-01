@@ -13,9 +13,9 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/muesli/termenv"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/installprogress"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkpolicy"
+	"solomon/internal/daemon"
+	"solomon/internal/installprogress"
+	"solomon/internal/networkpolicy"
 )
 
 type progressFixture struct {

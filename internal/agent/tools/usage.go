@@ -4,9 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"solomon/internal/isolation"
+	"solomon/internal/tooling"
+	"solomon/internal/usage"
 )
 
 func checkUsage(ctx context.Context, env *Env, inv tooling.Invocation) error {

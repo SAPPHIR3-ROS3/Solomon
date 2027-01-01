@@ -1,16 +1,16 @@
 package server
 
 import (
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"solomon/internal/webaccess"
 
 	"context"
 	"crypto/sha256"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/atmention"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/cloak"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secretrequest"
+	"solomon/internal/atmention"
+	"solomon/internal/cloak"
+	"solomon/internal/config"
+	"solomon/internal/logging"
+	"solomon/internal/secretrequest"
 	"strings"
 	"sync"
 	"time"

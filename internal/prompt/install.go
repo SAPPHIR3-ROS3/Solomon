@@ -5,7 +5,7 @@ import (
 	"os"
 	"sort"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"solomon/internal/config"
 )
 
 func InstallTemplates(cfg *config.Root, out io.Writer, readLine func(string) (string, error)) error {

@@ -7,8 +7,8 @@ import (
 	"os"
 	"unicode/utf8"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/multiline"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/atmention"
+	"solomon/internal/agent/runtime/multiline"
+	"solomon/internal/atmention"
 
 	readline "github.com/chzyer/readline"
 	"golang.org/x/term"

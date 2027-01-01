@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/vaultsvc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault/vaultfile"
+	"solomon/cmd/solomonh/vaultsvc"
+	"solomon/internal/vault"
+	"solomon/internal/vault/vaultfile"
 )
 
 func newVaultForTest(t *testing.T) (*vaultsvc.Service, vaultsvc.Caller, *vault.Client) {

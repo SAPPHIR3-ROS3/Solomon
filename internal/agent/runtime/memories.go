@@ -3,8 +3,8 @@ package agentruntime
 import (
 	"context"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory"
+	"solomon/internal/logging"
+	"solomon/internal/memory"
 )
 
 func (r *Runtime) relevantMemories(ctx context.Context, line string) []memory.Note {

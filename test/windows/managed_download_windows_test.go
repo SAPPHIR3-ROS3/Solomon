@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
+	"solomon/internal/networkhttp"
+	"solomon/internal/webaccess"
+	"solomon/internal/webbridge"
 )
 
 func TestWindowsManagedWebDownload(t *testing.T) {

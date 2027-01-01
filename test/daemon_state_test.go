@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
+	"solomon/internal/daemon"
 )
 
 func TestDaemonStateIsReplacedWhileBeingRead(t *testing.T) {

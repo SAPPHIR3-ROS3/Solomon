@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/toolbatch"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"solomon/internal/agent/runtime/toolbatch"
+	"solomon/internal/tooling"
 )
 
 var errSkippedForMessage = errors.New("not executed: the user sent a new message, which follows")

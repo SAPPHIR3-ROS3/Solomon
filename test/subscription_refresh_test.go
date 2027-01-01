@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/anthropic/claude"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"solomon/internal/auth/anthropic/claude"
+	"solomon/internal/auth/openai/codex"
+	"solomon/internal/config"
 )
 
 func subscriptionRefreshFixture(t *testing.T, name string) (*config.Root, *atomic.Int32) {

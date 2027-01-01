@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
+	"solomon/internal/processidentity"
 )
 
 type Process struct {

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/clipboard"
+	"solomon/internal/clipboard"
 )
 
 func TestReadDroppedImagesReturnsBytesForThreePaths(t *testing.T) {

@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/terminalmedia"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets"
+	"solomon/internal/agent/commands"
+	"solomon/internal/terminalmedia"
+	"solomon/internal/widgets"
 )
 
 func streamThroughWidgetWriter(t *testing.T, scope terminalmedia.WidgetScope, text string) string {

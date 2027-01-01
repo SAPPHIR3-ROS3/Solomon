@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	cursorauth "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/cursor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelreasoning"
+	cursorauth "solomon/internal/auth/cursor"
+	"solomon/internal/config"
+	"solomon/internal/modelreasoning"
 )
 
 func TestCursorAuthParamsLoginURL(t *testing.T) {

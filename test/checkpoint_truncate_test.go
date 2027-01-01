@@ -7,9 +7,9 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/checkpoint"
+	"solomon/internal/agent/commands"
+	"solomon/internal/chatstore"
+	"solomon/internal/checkpoint"
 )
 
 func TestFormatCheckpointContinuationPlain(t *testing.T) {

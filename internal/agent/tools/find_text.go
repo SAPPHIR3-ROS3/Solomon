@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/pathglob"
+	"solomon/internal/pathglob"
 )
 
 func execFindText(ctx context.Context, env *Env, root string, a *findArgs) (any, error) {

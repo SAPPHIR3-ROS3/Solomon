@@ -2,16 +2,16 @@ package test
 
 import (
 	"bytes"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/terminalmedia"
 	"io"
 	"runtime"
+	"solomon/internal/terminalmedia"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
+	"solomon/internal/agent/commands"
+	"solomon/internal/chatstore"
+	"solomon/internal/termcolor"
 )
 
 func TestCompactSummaryBodyPlainText(t *testing.T) {

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/replcomplete"
+	"solomon/internal/agent/runtime/replcomplete"
 )
 
 func TestReplComplete_quotedPathWithSpace(t *testing.T) {

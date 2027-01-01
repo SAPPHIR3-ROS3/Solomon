@@ -6,11 +6,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/search"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webfetch"
+	"solomon/internal/approvalwait"
+	"solomon/internal/config"
+	"solomon/internal/logging"
+	"solomon/internal/search"
+	"solomon/internal/webfetch"
 )
 
 func runSearch(ctx context.Context, cfg *config.Root, engine, query string, maxResults int, internalEngine search.Engine) (search.Response, error) {

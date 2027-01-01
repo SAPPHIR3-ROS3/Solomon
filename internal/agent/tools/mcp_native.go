@@ -3,7 +3,7 @@ package tools
 import (
 	"strings"
 
-	solomonmcp "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
+	solomonmcp "solomon/internal/mcp"
 )
 
 func mcpToolAllowed(env *Env, name string) bool {

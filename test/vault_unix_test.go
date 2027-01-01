@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/vaultsvc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
+	"solomon/cmd/solomonh/vaultsvc"
+	"solomon/internal/childproc"
 )
 
 func TestVaultDirectoryIsHeldAndRefusesReplacements(t *testing.T) {

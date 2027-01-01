@@ -2,12 +2,12 @@ package app
 
 import (
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
+	"solomon/internal/isolation"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	helperinstall "github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
+	"solomon/cmd/solomonh/agentpermissions"
+	helperinstall "solomon/cmd/solomonh/install"
 )
 
 var permissionDialog sync.Mutex

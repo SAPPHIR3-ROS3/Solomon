@@ -8,10 +8,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets"
+	"solomon/internal/chatstore"
+	"solomon/internal/llm/images"
+	serverruntime "solomon/internal/server"
+	"solomon/internal/widgets"
 )
 
 func TestServerRuntime_chatDisplayServesGeneratedToolImages(t *testing.T) {

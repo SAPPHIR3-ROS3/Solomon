@@ -1,8 +1,8 @@
 package memory
 
 import (
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/project"
+	"solomon/internal/paths"
+	"solomon/internal/project"
 )
 
 func NameProjects(projects ...*string) error {

@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/turnloop"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/research"
+	"solomon/internal/agent/runtime/turnloop"
+	"solomon/internal/research"
 )
 
 func (r *Runtime) StartResearchJob(query, category string) (research.JobRecord, error) {

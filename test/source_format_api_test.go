@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	serverruntime "solomon/internal/server"
 )
 
 func TestFormatGo_displayFormatsCompactSourceWithoutChangingInvalidFallback(t *testing.T) {

@@ -12,12 +12,12 @@ import (
 	"strings"
 	"time"
 
-	cursorauth "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/cursor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/transport"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhealth"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	openai "github.com/openai/openai-go/v2"
+	cursorauth "solomon/internal/auth/cursor"
+	"solomon/internal/config"
+	"solomon/internal/llm/transport"
+	"solomon/internal/networkhealth"
+	"solomon/internal/networkhttp"
 )
 
 type ErrorClass int

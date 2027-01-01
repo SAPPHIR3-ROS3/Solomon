@@ -6,12 +6,12 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomon/server/detach"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
 	"github.com/gofrs/flock"
+	"solomon/cmd/solomon/server/detach"
+	"solomon/internal/childproc"
+	"solomon/internal/config"
+	"solomon/internal/paths"
+	serverruntime "solomon/internal/server"
 )
 
 // ensureDaemon starts the daemon with starter unless one runs. Commands started

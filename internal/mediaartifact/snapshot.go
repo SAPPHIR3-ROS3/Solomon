@@ -12,9 +12,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagepreview"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	"solomon/internal/imagepreview"
+	"solomon/internal/llm/images"
+	"solomon/internal/paths"
 )
 
 func previewBytes(data []byte) ([]byte, string, error) {

@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming"
+	"solomon/internal/programming"
 )
 
 var ErrClosed = errors.New("language server connection closed")

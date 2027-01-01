@@ -10,8 +10,8 @@ import (
 	"sync"
 	"unsafe"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 	"golang.org/x/sys/windows"
+	"solomon/internal/usage"
 )
 
 // windowsPrivateCapability is in every sandbox token and is used only for

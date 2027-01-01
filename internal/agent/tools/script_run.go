@@ -10,16 +10,16 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/filelocks"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runs"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/ipc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/parent"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"solomon/internal/agent/filelocks"
+	"solomon/internal/agent/runs"
+	"solomon/internal/approvalwait"
+	"solomon/internal/isolation"
+	"solomon/internal/llm/images"
+	"solomon/internal/logging"
+	"solomon/internal/sandbox/ipc"
+	"solomon/internal/sandbox/parent"
+	"solomon/internal/tooling"
+	"solomon/internal/webaccess"
 )
 
 const (

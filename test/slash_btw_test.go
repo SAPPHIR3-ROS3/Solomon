@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/skills"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
+	"solomon/internal/agent/commands"
+	"solomon/internal/config"
+	"solomon/internal/skills"
+	"solomon/internal/termcolor"
 )
 
 func TestBtwInHelpRegistry(t *testing.T) {

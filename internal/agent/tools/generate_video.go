@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagegen"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/videogen"
+	"solomon/internal/config"
+	"solomon/internal/imagegen"
+	"solomon/internal/llm"
+	"solomon/internal/llm/images"
+	"solomon/internal/videogen"
 )
 
 const generateVideoDescription = "Generate one video from a prompt, optionally starting from images. Uses the default video model chosen in the model picker's Video tab unless provider/model are given; without a default, call listVideoModels and pass one. Videos are billed by the provider, usually per second and far more than images: generate one only when the user asks for it, keep it as short as the task allows and never retry a paid job by submitting it again. " +

@@ -5,19 +5,19 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
 	"net/http"
 	"regexp"
+	"solomon/cmd/solomonh/agentpermissions"
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/replcomplete"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/slash"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"solomon/internal/agent/commands"
+	agentruntime "solomon/internal/agent/runtime"
+	"solomon/internal/agent/runtime/replcomplete"
+	"solomon/internal/agent/slash"
+	"solomon/internal/chatstore"
+	"solomon/internal/config"
+	"solomon/internal/logging"
 )
 
 func (a *chatAPI) handleProjectSlashCommands(w http.ResponseWriter, r *http.Request, projectID, root string) {

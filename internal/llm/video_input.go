@@ -11,11 +11,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsdev"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/video"
 	"github.com/openai/openai-go/v2"
 	"github.com/openai/openai-go/v2/packages/param"
+	"solomon/internal/llm/images"
+	"solomon/internal/modelsdev"
+	"solomon/internal/video"
 )
 
 const (

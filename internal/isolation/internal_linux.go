@@ -2,13 +2,13 @@ package isolation
 
 import (
 	"context"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/portrelay"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"solomon/internal/childproc"
+	"solomon/internal/portrelay"
+	"solomon/internal/usage"
+	"solomon/internal/webbridge"
 	"strings"
 )
 

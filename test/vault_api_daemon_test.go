@@ -10,8 +10,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/vaultsvc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/cmd/solomonh/vaultsvc"
+	"solomon/internal/server"
 )
 
 func TestVaultAPIServesTheCurrentUserOnly(t *testing.T) {

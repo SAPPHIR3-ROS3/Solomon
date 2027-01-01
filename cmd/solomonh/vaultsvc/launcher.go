@@ -16,8 +16,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
+	"solomon/internal/updater"
+	"solomon/internal/vault"
 )
 
 // Launcher starts Solomon daemons from verified, protected copies and

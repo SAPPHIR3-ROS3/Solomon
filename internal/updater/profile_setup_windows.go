@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
+	"solomon/internal/childproc"
 )
 
 // UpdateShellProfile refreshes the PowerShell functions the installer added.

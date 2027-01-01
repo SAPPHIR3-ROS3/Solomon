@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/tui/interaction"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/tui/live"
 	tea "github.com/charmbracelet/bubbletea"
+	"solomon/tui/interaction"
+	"solomon/tui/live"
 )
 
 type tickMsg time.Time

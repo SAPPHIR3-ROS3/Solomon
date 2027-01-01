@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/fifolock"
-	sandboxworker "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/worker"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"solomon/internal/approvalwait"
+	"solomon/internal/fifolock"
+	sandboxworker "solomon/internal/sandbox/worker"
+	"solomon/internal/usage"
+	"solomon/internal/webaccess"
 )
 
 func waitPending(t *testing.T, broker *webaccess.Broker, chat string, n int) []webaccess.Pending {

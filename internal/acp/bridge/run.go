@@ -9,8 +9,8 @@ import (
 	"io"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
 	"github.com/gorilla/websocket"
+	"solomon/internal/daemon"
 )
 
 const finishTimeout = 15 * time.Second

@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	claudeint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/claude"
+	claudeint "solomon/internal/integrations/claude"
 )
 
 const (

@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomon/debug"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/profiling"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/cmd/solomon/debug"
+	"solomon/internal/profiling"
+	"solomon/internal/server"
 )
 
 func TestProfiling_commandSavesEveryKind(t *testing.T) {

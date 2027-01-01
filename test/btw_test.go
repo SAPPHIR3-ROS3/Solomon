@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/btw"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/btw/listener"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
+	"solomon/internal/agent/runtime/btw"
+	"solomon/internal/agent/runtime/btw/listener"
+	"solomon/internal/chatstore"
+	"solomon/internal/termcolor"
 )
 
 func TestParseBtwSubmit(t *testing.T) {

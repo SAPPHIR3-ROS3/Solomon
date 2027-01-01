@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
+	"solomon/internal/agent/tools"
+	"solomon/internal/chatstore"
 )
 
 func nestedRunConfigFromToolArgs(r *Runtime, args map[string]json.RawMessage) (NestedRunConfig, error) {

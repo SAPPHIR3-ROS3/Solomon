@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/skills"
 	"github.com/openai/openai-go/v2"
+	"solomon/internal/skills"
 )
 
 func signatureInstallSkill(args []string, intent string) {}

@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/database"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/project"
+	"solomon/internal/chatstore"
+	"solomon/internal/config"
+	"solomon/internal/database"
+	"solomon/internal/paths"
+	"solomon/internal/project"
 )
 
 func (a *chatAPI) loadProjectSidebarData(limit int) (apiProjectSidebar, error) {

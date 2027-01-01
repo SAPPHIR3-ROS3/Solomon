@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkpolicy"
+	"solomon/internal/networkpolicy"
 )
 
 // NewDefaultTransport follows the standard client's current default transport,

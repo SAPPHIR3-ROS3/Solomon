@@ -6,8 +6,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	toml "github.com/pelletier/go-toml/v2"
+	"solomon/internal/paths"
 )
 
 func Decode(data []byte) (Settings, error) {

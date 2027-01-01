@@ -3,18 +3,18 @@ package commands
 import (
 	"context"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	"io"
 	"net/http"
+	"solomon/internal/networkhttp"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/search"
+	"solomon/internal/agent/tools"
+	"solomon/internal/config"
+	"solomon/internal/logging"
+	"solomon/internal/mcp"
+	"solomon/internal/search"
 )
 
 const (

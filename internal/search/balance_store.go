@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"github.com/gofrs/flock"
+	"solomon/internal/paths"
 )
 
 // BalanceState is the persisted scheduler state for the MCP-backed search

@@ -7,10 +7,10 @@ import (
 	"io"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secretrequest"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/terminalmedia"
+	"solomon/internal/agent/cievents"
+	"solomon/internal/daemon"
+	"solomon/internal/secretrequest"
+	"solomon/internal/terminalmedia"
 )
 
 const cancelTimeout = 5 * time.Second

@@ -5,9 +5,9 @@ import (
 	"context"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsapi"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsdev"
+	"solomon/internal/config"
+	"solomon/internal/modelsapi"
+	"solomon/internal/modelsdev"
 )
 
 // AutoModel lets the provider pick the image model. The ChatGPT subscription

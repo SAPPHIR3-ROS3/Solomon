@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/pdfinspect"
+	"solomon/internal/pdfinspect"
 )
 
 const extractPDFImagesDescription = "Extract embedded PDF images into a new local directory as PNG or JPEG, with source page numbers. Optional 1-based inclusive firstPage and lastPage; zero leaves that bound open. Refuses to overwrite the destination."

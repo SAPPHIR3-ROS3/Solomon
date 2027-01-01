@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"solomon/internal/agent/cievents"
+	"solomon/internal/config"
 )
 
 func TestParseExecCLIArgsFlagsAnyOrderPromptLast(t *testing.T) {

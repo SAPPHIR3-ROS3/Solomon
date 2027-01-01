@@ -14,8 +14,8 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	guibundle "github.com/SAPPHIR3-ROS3/Solomon/v2026/gui"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	guibundle "solomon/gui"
+	serverruntime "solomon/internal/server"
 )
 
 func TestDesktopRuntime_proxyExposesServerVersion(t *testing.T) {

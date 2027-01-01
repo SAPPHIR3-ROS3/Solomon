@@ -15,15 +15,15 @@ import (
 	"testing"
 	"time"
 
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	solomonmcp "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooloutput"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
+	agentruntime "solomon/internal/agent/runtime"
+	agenttools "solomon/internal/agent/tools"
+	"solomon/internal/chatstore"
+	"solomon/internal/llm"
+	"solomon/internal/llm/images"
+	solomonmcp "solomon/internal/mcp"
+	"solomon/internal/tooling"
+	"solomon/internal/tooloutput"
 )
 
 func TestMediaArtifactsMCPOrchestrateSurviveTruncation(t *testing.T) {

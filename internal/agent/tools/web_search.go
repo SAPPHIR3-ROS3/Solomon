@@ -1,8 +1,8 @@
 package tools
 
 import (
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"solomon/internal/approvalwait"
+	"solomon/internal/webaccess"
 
 	"context"
 	"encoding/json"
@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/search"
+	"solomon/internal/config"
+	"solomon/internal/search"
 
 	"github.com/openai/openai-go/v2"
 )

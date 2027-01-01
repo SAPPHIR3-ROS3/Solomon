@@ -11,8 +11,8 @@ import (
 	"net"
 	"os"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/peercred"
 	"golang.org/x/sys/unix"
+	"solomon/internal/peercred"
 )
 
 // InstallCommand is the solomonh command that installs and starts its service.

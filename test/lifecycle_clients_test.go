@@ -3,11 +3,11 @@ package test
 import (
 	"context"
 	"encoding/json"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/lifecycle"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"solomon/internal/lifecycle"
 	"strings"
 	"testing"
 	"time"

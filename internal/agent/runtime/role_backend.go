@@ -6,8 +6,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
+	"solomon/internal/config"
+	"solomon/internal/llm"
 )
 
 type roleBackendCache struct {

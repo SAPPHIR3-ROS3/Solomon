@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/search"
+	"solomon/internal/search"
 )
 
 var ErrNoContent = errors.New("fetch returned no content")

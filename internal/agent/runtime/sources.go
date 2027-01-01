@@ -11,10 +11,10 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/gitrun"
-	solomonmcp "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/research"
+	agenttools "solomon/internal/agent/tools"
+	"solomon/internal/gitrun"
+	solomonmcp "solomon/internal/mcp"
+	"solomon/internal/research"
 )
 
 type researchCandidate struct {

@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"solomon/internal/logging"
 )
 
 // slowApproval is long enough for a program to report the wait as a network timeout.

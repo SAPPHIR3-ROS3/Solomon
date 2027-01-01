@@ -1,11 +1,11 @@
 package server
 
 import (
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
 	"net/http"
+	"solomon/internal/isolation"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"solomon/internal/agent/commands"
+	"solomon/internal/updater"
 )
 
 func handleAgentPermissionReleaseVerification(w http.ResponseWriter, r *http.Request) {

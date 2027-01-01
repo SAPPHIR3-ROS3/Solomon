@@ -4,8 +4,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/replcomplete"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
+	"solomon/internal/agent/runtime/replcomplete"
+	"solomon/internal/termcolor"
 )
 
 func HighlightSlash(line string, env replcomplete.ReplCompleteEnv) string {

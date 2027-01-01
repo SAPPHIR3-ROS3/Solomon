@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"solomon/internal/agent/commands"
+	"solomon/internal/childproc"
+	"solomon/internal/logging"
+	"solomon/internal/updater"
 )
 
 func prepareDesktop() (string, error) {

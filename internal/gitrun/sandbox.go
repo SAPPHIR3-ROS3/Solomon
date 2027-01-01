@@ -10,9 +10,9 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"solomon/internal/childproc"
+	"solomon/internal/isolation"
+	"solomon/internal/usage"
 )
 
 var userKeys = regexp.MustCompile(`(?i)^(filter\..*|commit\.cleanup|i18n\..*|core\.(autocrlf|eol|safecrlf|whitespace|commentchar|commentstring|longpaths|precomposeunicode|quotepath))$`)

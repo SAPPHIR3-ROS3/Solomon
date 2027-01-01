@@ -3,9 +3,9 @@ package broker
 import (
 	"context"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming/session"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"solomon/internal/programming/session"
+	"solomon/internal/usage"
+	"solomon/internal/webaccess"
 )
 
 type Request struct {

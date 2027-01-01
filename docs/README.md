@@ -36,7 +36,7 @@ Development: [Testing](development/testing.md), [Cookbook](development/cookbook.
 
 1. [Installation and PATH](user-guide/installation.md)
 2. [Usage and commands — Quickstart](user-guide/usage-and-commands.md#quickstart)
-3. [Installation and PATH — PATH setup](user-guide/installation.md#binary-location) — if `solomon` is not on PATH after `go install`
+3. [Installation and PATH — PATH setup](user-guide/installation.md#binary-location) — if `solomon` is not on PATH after the installation
 4. [Configuration](user-guide/configuration.md)
 5. [Usage and commands](user-guide/usage-and-commands.md)
 6. [Interface and terminal](user-guide/interface-and-terminal.md) — where to find each operation

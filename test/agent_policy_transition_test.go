@@ -3,7 +3,7 @@ package test
 import (
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
+	"solomon/cmd/solomonh/agentpermissions"
 )
 
 func TestAgentFilePermissionsRevision(t *testing.T) {

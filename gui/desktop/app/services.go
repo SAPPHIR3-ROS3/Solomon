@@ -11,12 +11,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/support"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/support/delivery"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/support/launcher"
+	"solomon/cmd/solomonh/agentpermissions"
+	"solomon/internal/logging"
+	serverruntime "solomon/internal/server"
+	"solomon/internal/support"
+	"solomon/internal/support/delivery"
+	"solomon/internal/support/launcher"
 )
 
 var servicesRestart sync.Mutex

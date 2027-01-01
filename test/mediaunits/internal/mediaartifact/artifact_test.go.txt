@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagepreview"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
+	"solomon/internal/imagepreview"
+	"solomon/internal/llm/images"
 )
 
 func fixture(t *testing.T) []byte {

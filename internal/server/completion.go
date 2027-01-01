@@ -8,9 +8,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/database"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	"solomon/internal/chatstore"
+	"solomon/internal/database"
+	"solomon/internal/paths"
 )
 
 const chatCompletionPanel = "chat-completion"

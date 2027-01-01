@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
+	"solomon/internal/daemon"
 )
 
 func FromDaemon(ctx context.Context, providers []string, refresh bool) ([]Provider, error) {

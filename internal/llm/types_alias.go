@@ -1,6 +1,6 @@
 package llm
 
-import "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/apitype"
+import "solomon/internal/llm/apitype"
 
 type Protocol = apitype.Protocol
 

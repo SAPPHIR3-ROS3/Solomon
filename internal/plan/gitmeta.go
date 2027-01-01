@@ -2,9 +2,9 @@ package plan
 
 import (
 	"context"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/gitrun"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"path/filepath"
+	"solomon/internal/gitrun"
+	"solomon/internal/logging"
 	"strings"
 	"time"
 )

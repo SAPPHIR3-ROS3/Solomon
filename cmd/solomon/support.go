@@ -8,9 +8,9 @@ import (
 	"io"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/support"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/support/launcher"
+	"solomon/internal/logging"
+	"solomon/internal/support"
+	"solomon/internal/support/launcher"
 )
 
 const supportUsage = "usage: solomon support [--note <text> | --request-stdin] [--print]"

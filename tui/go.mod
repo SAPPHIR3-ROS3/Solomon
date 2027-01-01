@@ -1,3 +1,3 @@
-module github.com/SAPPHIR3-ROS3/Solomon/v2026/tui
+module solomon/tui
 
 go 1.24.0

@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mediaartifact"
+	"solomon/internal/llm/images"
+	"solomon/internal/mediaartifact"
 )
 
 func pngFixture(t *testing.T) []byte {

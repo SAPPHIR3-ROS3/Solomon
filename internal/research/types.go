@@ -5,7 +5,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/apitype"
+	"solomon/internal/llm/apitype"
 )
 
 const (

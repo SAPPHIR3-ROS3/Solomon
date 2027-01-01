@@ -17,12 +17,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelreasoning"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processconsole"
+	"solomon/internal/childproc"
+	"solomon/internal/logging"
+	"solomon/internal/modelreasoning"
+	"solomon/internal/networkhttp"
+	"solomon/internal/paths"
+	"solomon/internal/processconsole"
 )
 
 var (

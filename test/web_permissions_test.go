@@ -11,21 +11,21 @@ import (
 
 	"context"
 	"fmt"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
 	"slices"
+	serverruntime "solomon/internal/server"
 	"sync/atomic"
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/search"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webfetch"
+	"solomon/internal/agent/tools"
+	"solomon/internal/config"
+	"solomon/internal/search"
+	"solomon/internal/tooling"
+	"solomon/internal/webaccess"
+	"solomon/internal/webfetch"
 )
 
 func TestWebPermissionDefaultsAndCeiling(t *testing.T) {

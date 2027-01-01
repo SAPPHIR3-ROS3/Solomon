@@ -2,7 +2,7 @@ package agentpermissions
 
 import (
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"solomon/internal/config"
 )
 
 func (state State) withUsage(category, value string, changeDefault bool) (State, error) {

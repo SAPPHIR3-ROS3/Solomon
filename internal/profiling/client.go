@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
+	"solomon/internal/networkhttp"
 )
 
 var ErrUnsupported = errors.New("the running Solomon daemon does not support profiling")

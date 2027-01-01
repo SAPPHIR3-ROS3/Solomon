@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/quota"
+	"solomon/internal/server/quota"
 )
 
 type resetQuotaTransport func(*http.Request) (*http.Response, error)

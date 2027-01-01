@@ -9,13 +9,13 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/acp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/slash"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"solomon/internal/acp"
+	"solomon/internal/agent/slash"
+	"solomon/internal/llm"
+	"solomon/internal/paths"
+	"solomon/internal/tooling"
+	"solomon/internal/usage"
+	"solomon/internal/webaccess"
 )
 
 func (r *runner) Prompt(ctx context.Context, text string, emit func(acp.Update)) error {

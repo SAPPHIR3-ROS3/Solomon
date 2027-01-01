@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/parent"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	agenttools "solomon/internal/agent/tools"
+	"solomon/internal/logging"
+	"solomon/internal/sandbox/parent"
+	"solomon/internal/tooling"
 )
 
 func TestExecWritesCorrelatedToolCallLifecycleLog(t *testing.T) {

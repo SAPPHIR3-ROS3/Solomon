@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
+	"solomon/internal/childproc"
 )
 
 func shim(dir, executable, tool string) (string, string, os.FileMode) {

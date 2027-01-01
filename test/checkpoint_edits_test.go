@@ -11,14 +11,14 @@ import (
 	"testing"
 	"time"
 
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/checkpoint"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/checkpoint/staging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	agentruntime "solomon/internal/agent/runtime"
+	"solomon/internal/agent/tools"
+	"solomon/internal/chatstore"
+	"solomon/internal/checkpoint"
+	"solomon/internal/checkpoint/staging"
+	"solomon/internal/config"
+	"solomon/internal/llm"
+	"solomon/internal/tooling"
 )
 
 const editsProject = "checkpoint-edits"

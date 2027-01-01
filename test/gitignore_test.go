@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/gitignore"
+	"solomon/internal/gitignore"
 )
 
 func TestGitignoreStack_ignoresPattern(t *testing.T) {

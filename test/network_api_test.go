@@ -3,14 +3,14 @@ package test
 import (
 	"context"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkpolicy"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"solomon/internal/networkpolicy"
+	"solomon/internal/paths"
+	"solomon/internal/server"
 	"strings"
 	"testing"
 )

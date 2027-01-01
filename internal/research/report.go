@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	researchhtml "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/research/html"
+	researchhtml "solomon/internal/research/html"
 )
 
 const (

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets"
+	"solomon/internal/widgets"
 )
 
 const createWidgetDescription = "Create a widget shown to the user inside your reply from media files or from a page you write. For common pages prefer the dedicated tools, which need only data: createChart, createForm, createMockup, createCalculator, createExplainer and createComparison. Give either HTML or Items, plus an optional title. " +

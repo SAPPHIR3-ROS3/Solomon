@@ -8,12 +8,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/clipboard"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/video"
+	"solomon/internal/chatstore"
+	"solomon/internal/clipboard"
+	"solomon/internal/llm"
+	"solomon/internal/llm/images"
+	"solomon/internal/paths"
+	"solomon/internal/video"
 )
 
 const maxPastedImageBytes = 5 << 20

@@ -4,10 +4,10 @@ import (
 	"context"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/atmention"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/instructions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
+	"solomon/internal/atmention"
+	"solomon/internal/chatstore"
+	"solomon/internal/instructions"
+	"solomon/internal/termcolor"
 )
 
 func (r *Runtime) atIncludeNotifier() *atmention.Notifier {

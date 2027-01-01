@@ -3,7 +3,7 @@ package replcomplete
 import (
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/licenses"
+	"solomon/internal/licenses"
 )
 
 func reasoningCompletionArgs(line []rune, start, end int) (int, []string) {

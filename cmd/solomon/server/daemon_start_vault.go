@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
+	"solomon/internal/agent/commands"
+	serverruntime "solomon/internal/server"
+	"solomon/internal/vault"
 )
 
 // startDaemon asks solomonh to start the daemon from a verified, protected

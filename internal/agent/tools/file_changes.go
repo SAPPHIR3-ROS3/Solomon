@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/shellscope"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/fifolock"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/gitrun"
 	"github.com/gofrs/flock"
+	"solomon/internal/agent/shellscope"
+	"solomon/internal/fifolock"
+	"solomon/internal/filechanges"
+	"solomon/internal/gitrun"
 )
 
 // Solomon edits and the shell commands that may write share this lock,

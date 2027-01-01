@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	serverruntime "solomon/internal/server"
 )
 
 // cliHome gives commands under test a Solomon home and a daemon of their own.

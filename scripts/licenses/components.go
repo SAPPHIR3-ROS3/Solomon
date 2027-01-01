@@ -4,7 +4,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/licenses"
+	"solomon/internal/licenses"
 )
 
 const textDirectory = "scripts/licenses/texts/"

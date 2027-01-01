@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/roles"
+	"solomon/internal/roles"
 )
 
 var RolesModelLister func(context.Context, *Root, *Provider) ([]string, error)

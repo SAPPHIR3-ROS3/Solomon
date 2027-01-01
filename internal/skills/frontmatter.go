@@ -7,8 +7,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/atmention"
 	"gopkg.in/yaml.v3"
+	"solomon/internal/atmention"
 )
 
 func ParseSkillBytes(b []byte) (fm map[string]any, body []byte, err error) {

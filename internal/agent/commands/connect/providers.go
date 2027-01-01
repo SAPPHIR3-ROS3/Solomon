@@ -3,18 +3,18 @@ package connect
 import (
 	"context"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelreasoning"
 	"os"
 	"slices"
+	"solomon/internal/modelreasoning"
 	"strings"
 
-	cursorauth "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/cursor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagegen"
-	claudeint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/claude"
-	cursorint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/cursor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsapi"
+	cursorauth "solomon/internal/auth/cursor"
+	"solomon/internal/auth/openai/codex"
+	"solomon/internal/config"
+	"solomon/internal/imagegen"
+	claudeint "solomon/internal/integrations/claude"
+	cursorint "solomon/internal/integrations/cursor"
+	"solomon/internal/modelsapi"
 )
 
 func listChatGPTSubModels(ctx context.Context, cfg *config.Root, p *config.Provider) ([]string, error) {

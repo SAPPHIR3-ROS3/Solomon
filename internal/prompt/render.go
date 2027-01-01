@@ -9,8 +9,8 @@ import (
 	"sync"
 	"text/template"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/atmention"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/prompt/shellutils"
+	"solomon/internal/atmention"
+	"solomon/internal/prompt/shellutils"
 )
 
 //go:embed templates/agent.tmpl
@@ -272,14 +272,12 @@ func sanitizeAnonymizePrompt(s string) string {
 		"chains multiple deferred tool steps", "chains multiple tool steps",
 		"when a task needs several deferred tools", "when a task needs several tools",
 		"searching the deferred catalog", "searching the tool catalog",
-		`importing the sandbox SDK (sdk, SAPPHIR3ROS3/Solomon/sdk, or SAPPHIR3ROS3/Solomon/v2026/sdk)`, `importing the sandbox SDK via import "sdk" only`,
 		`importing the sandbox SDK via import "sdk" only.`, `importing the sandbox SDK via import "sdk" only`,
 	)
 	s = r.Replace(s)
 	for _, pair := range [][2]string{
 		{"SAPPHIR3ROS3/Solomon/sdk", "sdk"},
-		{"SAPPHIR3ROS3/Solomon/v2026/sdk", "sdk"},
-		{"SAPPHIR3-ROS3/Solomon/v2026/sdk", "sdk"},
+		{"SAPPHIR3-ROS3/Solomon/sdk", "sdk"},
 	} {
 		s = strings.ReplaceAll(s, pair[0], pair[1])
 	}

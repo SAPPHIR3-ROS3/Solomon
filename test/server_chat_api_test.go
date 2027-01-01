@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/chatstore"
+	serverruntime "solomon/internal/server"
 )
 
 func TestServerRuntime_chatSnapshotDoesNotResurrectRejectedIntentCall(t *testing.T) {

@@ -55,7 +55,7 @@ import (
 	"runtime/cgo"
 	"unsafe"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/clipboard"
+	"solomon/internal/clipboard"
 )
 
 type clipboardResult struct {

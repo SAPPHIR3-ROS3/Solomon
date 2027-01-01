@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memoryprofile"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
+	"solomon/internal/memoryprofile"
+	"solomon/internal/processidentity"
 )
 
 func TestMemoryProfileDesktopHelper(t *testing.T) {

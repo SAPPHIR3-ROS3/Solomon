@@ -1,6 +1,6 @@
 package widgets
 
-import "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
+import "solomon/internal/chatstore"
 
 const maxChatDepth = 32
 

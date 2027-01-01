@@ -3,13 +3,13 @@ package app
 import (
 	"context"
 	"errors"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"net"
 	"net/http"
+	"solomon/internal/logging"
 	"time"
 
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/guest"
+	serverruntime "solomon/internal/server"
+	"solomon/internal/server/guest"
 )
 
 // ServerBridge exposes the loopback API gateway to the native WebView.

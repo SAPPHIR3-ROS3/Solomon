@@ -3,11 +3,11 @@ package test
 import (
 	"bytes"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
+	"solomon/cmd/solomonh/agentpermissions"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"solomon/internal/agent/commands"
+	"solomon/internal/config"
 )
 
 func TestAgentPermissionDefaultsPersist(t *testing.T) {

@@ -10,9 +10,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"github.com/muesli/termenv"
+	"solomon/internal/llm/images"
+	"solomon/internal/logging"
 )
 
 var replImgVisibleRE = regexp.MustCompile(`\[img-\d+\]`)

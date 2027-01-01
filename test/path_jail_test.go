@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	agenttools "solomon/internal/agent/tools"
+	"solomon/internal/tooling"
 )
 
 func readFileArgs(path string) []byte {

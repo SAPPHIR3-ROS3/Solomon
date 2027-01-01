@@ -6,12 +6,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runs"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secretrequest"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/title"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets"
+	"solomon/internal/agent/runs"
+	"solomon/internal/chatstore"
+	"solomon/internal/logging"
+	"solomon/internal/secretrequest"
+	"solomon/internal/title"
+	"solomon/internal/widgets"
 )
 
 func (r *Runtime) scheduleDeferredChatTitleFinalize(ctx context.Context) {

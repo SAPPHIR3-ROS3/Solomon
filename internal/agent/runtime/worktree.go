@@ -3,7 +3,7 @@ package agentruntime
 import (
 	"context"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/title"
+	"solomon/internal/title"
 )
 
 func (r *Runtime) GenerateWorktreeName(ctx context.Context, message string) (string, error) {

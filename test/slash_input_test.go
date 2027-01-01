@@ -3,7 +3,7 @@ package test
 import (
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/slash"
+	"solomon/internal/agent/slash"
 )
 
 func TestSlashInputDoesNotTreatAbsolutePathsAsCommands(t *testing.T) {

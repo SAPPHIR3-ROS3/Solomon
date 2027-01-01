@@ -6,10 +6,10 @@ import (
 	"os"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/apitype"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"solomon/internal/chatstore"
+	"solomon/internal/llm/apitype"
+	"solomon/internal/llm/images"
+	"solomon/internal/tooling"
 )
 
 type contentBlock map[string]any

@@ -22,14 +22,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/cloak"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
 	"github.com/gorilla/websocket"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
+	"solomon/internal/cloak"
+	"solomon/internal/isolation"
+	"solomon/internal/mcp"
+	"solomon/internal/usage"
+	"solomon/internal/webaccess"
+	"solomon/internal/webbridge"
 )
 
 func TestProxyCAIsScopedToCommand(t *testing.T) {

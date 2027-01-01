@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/compression"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"solomon/internal/compression"
+	"solomon/internal/logging"
 )
 
 const referenceBytes = 220

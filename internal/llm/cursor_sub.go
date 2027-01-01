@@ -12,11 +12,11 @@ import (
 	"strings"
 	"sync"
 
-	cursorauth "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/cursor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/streamio"
+	cursorauth "solomon/internal/auth/cursor"
+	"solomon/internal/chatstore"
+	"solomon/internal/config"
+	"solomon/internal/llm/images"
+	"solomon/internal/llm/streamio"
 )
 
 var cursorKeyMu sync.Mutex

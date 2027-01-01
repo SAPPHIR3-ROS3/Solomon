@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/apitype"
+	"solomon/internal/llm/apitype"
 )
 
 func (s *JobStats) recordUsage(u apitype.UsageStats) {

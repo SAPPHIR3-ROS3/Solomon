@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge/tunnel"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/test/sockstest"
+	"solomon/internal/isolation"
+	"solomon/internal/usage"
+	"solomon/internal/webaccess"
+	"solomon/internal/webbridge/tunnel"
+	"solomon/test/sockstest"
 )
 
 func TestWindowsSandboxTunnel(t *testing.T) {

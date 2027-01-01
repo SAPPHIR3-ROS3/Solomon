@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
+	"solomon/internal/networkhttp"
 )
 
 //go:embed release_key.pem

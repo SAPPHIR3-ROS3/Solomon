@@ -11,9 +11,9 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/peercred"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
+	"solomon/internal/childproc"
+	"solomon/internal/peercred"
+	"solomon/internal/vault"
 )
 
 // DaemonDirectory is the directory of the daemon copies, next to solomonh.

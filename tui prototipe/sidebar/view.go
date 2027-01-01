@@ -6,9 +6,9 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/tui/interaction"
 	"github.com/charmbracelet/x/ansi"
 	"solomon-tui-prototypes/surface"
+	"solomon/tui/interaction"
 )
 
 const maxIcons = 4

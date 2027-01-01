@@ -4,8 +4,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/skills"
+	"solomon/internal/paths"
+	"solomon/internal/skills"
 )
 
 func TestSkillActivationPersistsAndFiltersDiscovery(t *testing.T) {

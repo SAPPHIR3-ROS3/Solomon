@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	serverruntime "solomon/internal/server"
+	"solomon/internal/updater"
 )
 
 func TestGUIUpdateOffersOfficialReleaseForModifiedDevelopmentBuild(t *testing.T) {

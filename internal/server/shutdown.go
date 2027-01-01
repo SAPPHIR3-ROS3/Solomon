@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"github.com/gofrs/flock"
+	"solomon/internal/paths"
 )
 
 // WaitForShutdown waits until cleanup has released the daemon lock. HTTP

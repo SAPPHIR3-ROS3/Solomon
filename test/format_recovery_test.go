@@ -2,10 +2,10 @@ package test
 
 import (
 	"context"
-	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming/broker"
 	"os"
 	"path/filepath"
+	agenttools "solomon/internal/agent/tools"
+	"solomon/internal/programming/broker"
 	"testing"
 )
 

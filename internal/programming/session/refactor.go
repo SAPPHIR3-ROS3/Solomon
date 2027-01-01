@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming"
+	"solomon/internal/programming"
 )
 
 func (d Document) Rename(ctx context.Context, target Target, name string) (Plan, error) {

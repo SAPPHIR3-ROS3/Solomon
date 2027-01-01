@@ -5,10 +5,10 @@ import (
 	"os"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/multiline"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/repl/shellhist"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/replcomplete"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/atmention"
+	"solomon/internal/agent/runtime/multiline"
+	"solomon/internal/agent/runtime/repl/shellhist"
+	"solomon/internal/agent/runtime/replcomplete"
+	"solomon/internal/atmention"
 )
 
 func AutosuggestDisabled() bool {

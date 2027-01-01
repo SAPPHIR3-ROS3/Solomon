@@ -7,11 +7,11 @@ import (
 	"os"
 	"strings"
 
-	cursorauth "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/cursor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	cursorint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/cursor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsapi"
+	cursorauth "solomon/internal/auth/cursor"
+	"solomon/internal/config"
+	cursorint "solomon/internal/integrations/cursor"
+	"solomon/internal/logging"
+	"solomon/internal/modelsapi"
 )
 
 func RunProviderSetupByKind(ctx context.Context, pio config.PromptIO, cfg *config.Root, existing *config.Root, kind int, opts config.ProviderSetupOpts) (*config.ProviderSetupResult, error) {

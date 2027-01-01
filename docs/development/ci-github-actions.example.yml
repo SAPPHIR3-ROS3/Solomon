@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install Solomon
-        run: go install github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomon@latest
+        run: curl -fsSL https://raw.githubusercontent.com/SAPPHIR3-ROS3/Solomon/main/scripts/install.sh | bash
       - name: Stream JSONL events
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
@@ -25,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install Solomon
-        run: go install github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomon@latest
+        run: curl -fsSL https://raw.githubusercontent.com/SAPPHIR3-ROS3/Solomon/main/scripts/install.sh | bash
       - name: Write final JSON report
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}

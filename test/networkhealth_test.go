@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhealth"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkpolicy"
+	"solomon/internal/config"
+	"solomon/internal/llm"
+	"solomon/internal/logging"
+	"solomon/internal/networkhealth"
+	"solomon/internal/networkpolicy"
 )
 
 func lookupFailure(host string) error {

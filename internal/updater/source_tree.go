@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"solomon/internal/childproc"
+	"solomon/internal/logging"
 )
 
 // SnapshotSourceTree records the source inputs before release binaries and their

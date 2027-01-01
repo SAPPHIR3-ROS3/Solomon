@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/plan"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/project"
+	"solomon/internal/plan"
+	"solomon/internal/project"
 )
 
 func planAllowed(env *Env, tool string) bool {

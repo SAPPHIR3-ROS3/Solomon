@@ -14,8 +14,8 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/peercred"
 	"golang.org/x/sys/unix"
+	"solomon/internal/peercred"
 )
 
 func Supported() error {

@@ -7,11 +7,11 @@ import (
 	"os"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/anthropic/claude"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex"
-	claudeint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/claude"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsapi"
+	"solomon/internal/auth/anthropic/claude"
+	"solomon/internal/auth/openai/codex"
+	claudeint "solomon/internal/integrations/claude"
+	"solomon/internal/logging"
+	"solomon/internal/modelsapi"
 )
 
 const (

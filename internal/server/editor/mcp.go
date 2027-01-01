@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/acp"
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	solomonmcp "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
+	"solomon/internal/acp"
+	agentruntime "solomon/internal/agent/runtime"
+	solomonmcp "solomon/internal/mcp"
 )
 
 func connectMCP(ctx context.Context, rt *agentruntime.Runtime, cwd string, servers []json.RawMessage) error {

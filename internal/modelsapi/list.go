@@ -14,9 +14,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelreasoning"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
+	"solomon/internal/logging"
+	"solomon/internal/modelreasoning"
+	"solomon/internal/networkhttp"
 )
 
 type listResp struct {

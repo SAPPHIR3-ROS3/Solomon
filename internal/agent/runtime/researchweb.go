@@ -4,10 +4,10 @@ import (
 	"context"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/research"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/search"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webfetch"
+	"solomon/internal/chatstore"
+	"solomon/internal/research"
+	"solomon/internal/search"
+	"solomon/internal/webfetch"
 )
 
 func (r *Runtime) researchWebResources() (search.Engine, webfetch.Fetcher, research.SourceLoader, func()) {

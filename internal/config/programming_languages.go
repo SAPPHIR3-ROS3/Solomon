@@ -9,9 +9,9 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"github.com/gofrs/flock"
 	toml "github.com/pelletier/go-toml/v2"
+	"solomon/internal/paths"
 )
 
 type ProgrammingLanguage struct {

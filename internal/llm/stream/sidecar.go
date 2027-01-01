@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/apitype"
+	"solomon/internal/llm/apitype"
 )
 
 func reportSidecar(raw string, opts apitype.StreamOpts) {

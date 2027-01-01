@@ -2,8 +2,8 @@ package config
 
 import (
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelreasoning"
+	"solomon/internal/auth/openai/codex"
+	"solomon/internal/modelreasoning"
 	"strings"
 )
 

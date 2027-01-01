@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secretrequest"
+	"solomon/internal/secretrequest"
 )
 
 type secretPrompt struct {

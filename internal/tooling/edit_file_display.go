@@ -3,8 +3,8 @@ package tooling
 import (
 	"encoding/json"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooloutput"
+	"solomon/internal/termcolor"
+	"solomon/internal/tooloutput"
 )
 
 const editFileDisplayHeadTail = 10

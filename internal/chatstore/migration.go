@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"github.com/ncruces/go-sqlite3"
+	"solomon/internal/logging"
+	"solomon/internal/paths"
 )
 
 func RunChatMigration(ctx context.Context) {

@@ -8,11 +8,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	researchhtml "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/research/html"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/search"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webfetch"
+	"solomon/internal/config"
+	"solomon/internal/logging"
+	researchhtml "solomon/internal/research/html"
+	"solomon/internal/search"
+	"solomon/internal/webfetch"
 )
 
 type EngineConfig struct {

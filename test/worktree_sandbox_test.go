@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/project"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"solomon/internal/isolation"
+	"solomon/internal/project"
+	"solomon/internal/usage"
 )
 
 func worktreeCommand(t *testing.T, backend, root, files, command string) (string, error) {

@@ -13,12 +13,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagegen"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsapi"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsdev"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/videogen"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets"
+	"solomon/internal/config"
+	"solomon/internal/imagegen"
+	"solomon/internal/modelsapi"
+	"solomon/internal/modelsdev"
+	"solomon/internal/videogen"
+	"solomon/internal/widgets"
 )
 
 func testMP4() []byte {

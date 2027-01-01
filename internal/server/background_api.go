@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/sleepinhibitor"
+	"solomon/internal/config"
+	"solomon/internal/server/sleepinhibitor"
 )
 
 // The daemon owns the inhibitor, so closing a client does not release it.

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memoryprofile"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/memoryprofile"
+	"solomon/internal/server"
 )
 
 func TestServerRuntime_memoryDiagnostics(t *testing.T) {

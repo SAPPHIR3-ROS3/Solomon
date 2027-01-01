@@ -18,9 +18,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/vaultsvc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
+	"solomon/cmd/solomonh/agentpermissions"
+	"solomon/cmd/solomonh/vaultsvc"
+	"solomon/internal/vault"
 )
 
 // Commands of solomonh that run and install the service.

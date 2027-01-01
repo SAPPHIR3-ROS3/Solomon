@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/cursor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
+	"solomon/internal/auth/cursor"
+	"solomon/internal/llm"
 )
 
 func TestCursorAgentTrailerDiagnostics(t *testing.T) {

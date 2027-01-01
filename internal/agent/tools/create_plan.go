@@ -3,7 +3,7 @@ package tools
 import (
 	"encoding/json"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/plan"
+	"solomon/internal/plan"
 )
 
 func signatureCreatePlan(name, goal string) {}

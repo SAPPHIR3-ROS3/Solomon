@@ -12,9 +12,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault/vaultfile"
+	"solomon/internal/logging"
+	"solomon/internal/vault"
+	"solomon/internal/vault/vaultfile"
 )
 
 // SecretBackend keeps the secrets that config.toml must not hold. The daemon

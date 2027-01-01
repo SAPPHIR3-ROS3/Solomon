@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webfetch"
+	"solomon/internal/webfetch"
 )
 
 func (e *Engine) fetchAndExtract(ctx context.Context, question, pageURL, title string, canRetry bool) (Finding, int, bool) {

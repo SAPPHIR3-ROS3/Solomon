@@ -3,7 +3,7 @@ package test
 import (
 	"testing"
 
-	cursorauth "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/cursor"
+	cursorauth "solomon/internal/auth/cursor"
 )
 
 func TestRequestedModelCarriesReasoningEffort(t *testing.T) {

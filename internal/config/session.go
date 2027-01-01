@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	cursorauth "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/cursor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	cursorauth "solomon/internal/auth/cursor"
+	"solomon/internal/logging"
+	"solomon/internal/paths"
 )
 
 func ApplyCursorOAuthTokens(p *Provider, t cursorauth.TokenSet) {

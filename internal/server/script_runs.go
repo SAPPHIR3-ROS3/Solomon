@@ -1,7 +1,7 @@
 package server
 
 import (
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runs"
+	"solomon/internal/agent/runs"
 )
 
 func showScriptRun(tool *apiToolCall, args map[string]any, runActive bool) {

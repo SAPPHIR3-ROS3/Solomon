@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/compile"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/skills"
+	"solomon/internal/agent/commands"
+	"solomon/internal/sandbox/compile"
+	"solomon/internal/skills"
 )
 
 func skillSlashEntry(t *testing.T) skills.SkillEntry {
@@ -124,7 +124,7 @@ func TestOrchestrateBuildRejectsIncompatibleLocalToolchain(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	_, err := compile.BuildWASM(compile.Options{Source: "package main\n\nfunc main() {}\n", ModuleRoot: t.TempDir()})
+	_, err := compile.BuildWASM(compile.Options{Source: "package main\n\nfunc main() {}\n"})
 	if err == nil {
 		t.Fatal("build succeeded with an incompatible toolchain")
 	}

@@ -12,9 +12,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
+	"solomon/internal/config"
+	"solomon/internal/logging"
+	"solomon/internal/networkhttp"
 )
 
 var ErrCircuitOpen = errors.New("provider temporarily unavailable")

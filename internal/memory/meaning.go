@@ -10,8 +10,8 @@ import (
 	"math"
 	"slices"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vectors"
+	"solomon/internal/logging"
+	"solomon/internal/vectors"
 )
 
 const (

@@ -8,8 +8,8 @@ import (
 	"runtime"
 	"strconv"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	"solomon/internal/childproc"
+	"solomon/internal/paths"
 )
 
 // A detached coordinator must outlive the daemon-owned PTY requesting /upgrade.

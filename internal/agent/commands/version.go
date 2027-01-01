@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
+	"solomon/internal/termcolor"
 )
 
 var version = "dev"
@@ -120,11 +120,6 @@ func LocalVersionString() string {
 	if tag != "" {
 		base = tag
 	}
-	if base == "dev" && tag == "" && !modified && info != nil {
-		if v := strings.TrimSpace(info.Main.Version); v != "" && v != "(devel)" && !isGoPseudoVersion(v) {
-			return v
-		}
-	}
 	revision := BuildCommit()
 	if revision == "" {
 		if base == "dev" {
@@ -159,17 +154,6 @@ func developmentBase(raw string) (string, bool) {
 		return base, true
 	}
 	return raw, false
-}
-
-func isGoPseudoVersion(v string) bool {
-	if strings.HasPrefix(v, "v0.0.0-") {
-		return true
-	}
-	dash := strings.IndexByte(v, '-')
-	if dash <= 0 || !strings.HasPrefix(v[dash+1:], "0.") {
-		return false
-	}
-	return strings.Contains(v[dash+1:], "-")
 }
 
 func WriteVersion(w io.Writer) {

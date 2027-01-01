@@ -3,8 +3,8 @@ package test
 import (
 	"bytes"
 	"encoding/json"
-	. "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex/chat"
 	"io"
+	. "solomon/internal/auth/openai/codex/chat"
 	"strings"
 	"testing"
 )

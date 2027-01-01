@@ -10,11 +10,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	servercli "github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomon/server"
-	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	servercli "solomon/cmd/solomon/server"
+	agenttools "solomon/internal/agent/tools"
+	"solomon/internal/config"
+	serverruntime "solomon/internal/server"
+	"solomon/internal/tooling"
 )
 
 func TestServerRuntime_customizationToolKeepsDaemonAlive(t *testing.T) {

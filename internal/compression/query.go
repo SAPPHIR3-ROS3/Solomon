@@ -6,7 +6,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/bm25"
+	"solomon/internal/bm25"
 )
 
 const maxQueryPart = 4000

@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/musl"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
+	"solomon/internal/childproc"
+	"solomon/internal/logging"
+	"solomon/internal/musl"
+	"solomon/internal/webbridge"
 )
 
 type browserPolicy struct{ ctx context.Context }

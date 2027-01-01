@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	sharedsyntax "github.com/SAPPHIR3-ROS3/Solomon/v2026/tui/syntax"
+	sharedsyntax "solomon/tui/syntax"
 )
 
 const workedForMarker = "\x1b]777;worked-for\x1b\\worked for 0s"

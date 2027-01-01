@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/httpx"
 	"github.com/gorilla/websocket"
+	"solomon/internal/server/httpx"
 )
 
 type API struct {

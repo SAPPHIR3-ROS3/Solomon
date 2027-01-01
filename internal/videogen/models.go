@@ -4,9 +4,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagegen"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsdev"
+	"solomon/internal/config"
+	"solomon/internal/imagegen"
+	"solomon/internal/modelsdev"
 )
 
 const outputVideo = "video"

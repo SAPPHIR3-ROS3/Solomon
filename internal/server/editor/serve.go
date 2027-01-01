@@ -8,15 +8,15 @@ import (
 	"errors"
 	"io"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/acp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/acp/bridge"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 	"github.com/gorilla/websocket"
+	"solomon/internal/acp"
+	"solomon/internal/acp/bridge"
+	"solomon/internal/agent/commands"
+	agentruntime "solomon/internal/agent/runtime"
+	"solomon/internal/config"
+	"solomon/internal/logging"
+	"solomon/internal/paths"
+	"solomon/internal/webaccess"
 )
 
 // Host is what the daemon gives to the sessions of an editor.

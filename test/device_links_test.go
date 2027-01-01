@@ -7,8 +7,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkpolicy"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/networkpolicy"
+	"solomon/internal/server"
 )
 
 func TestDeviceLinksAccess(t *testing.T) {

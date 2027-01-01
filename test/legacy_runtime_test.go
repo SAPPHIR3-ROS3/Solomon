@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/prompt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	agentruntime "solomon/internal/agent/runtime"
+	"solomon/internal/config"
+	"solomon/internal/llm"
+	"solomon/internal/prompt"
+	"solomon/internal/tooling"
 )
 
 func TestResolveTurnInvocations_nativePreferredWhenOptional(t *testing.T) {

@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/agent/cievents"
+	"solomon/internal/chatstore"
+	serverruntime "solomon/internal/server"
 )
 
 func TestChatRunCompactionPublishesLiveSummarySnapshot(t *testing.T) {

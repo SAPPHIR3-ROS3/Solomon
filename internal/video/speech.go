@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/speech"
+	"solomon/internal/speech"
 )
 
 func ServeSpeech(input io.Reader, output io.Writer) error {

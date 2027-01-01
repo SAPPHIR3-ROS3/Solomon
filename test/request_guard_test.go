@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkpolicy"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/networkpolicy"
+	serverruntime "solomon/internal/server"
 )
 
 func guardedRequest(t *testing.T, method, url, origin, host, body string) int {

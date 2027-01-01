@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge/tunnel"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/test/sockstest"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/test/wfptest"
+	"solomon/internal/webaccess"
+	"solomon/internal/webbridge"
+	"solomon/internal/webbridge/tunnel"
+	"solomon/test/sockstest"
+	"solomon/test/wfptest"
 )
 
 const (

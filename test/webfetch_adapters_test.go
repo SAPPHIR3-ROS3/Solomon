@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/search"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webfetch"
+	"solomon/internal/search"
+	"solomon/internal/webfetch"
 )
 
 type webfetchMCPToolCallerTestDouble struct {

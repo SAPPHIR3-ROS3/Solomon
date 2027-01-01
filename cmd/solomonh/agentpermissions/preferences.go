@@ -1,6 +1,6 @@
 package agentpermissions
 
-import "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+import "solomon/internal/config"
 
 func SavePreferences() error {
 	root, err := config.LoadOptional()

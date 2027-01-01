@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
 	"golang.org/x/sys/windows"
+	"solomon/internal/isolation"
+	"solomon/internal/usage"
 )
 
 func TestWindowsProcessChild(t *testing.T) {

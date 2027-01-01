@@ -10,12 +10,12 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/speech"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vectors"
+	"solomon/internal/agent/commands"
+	"solomon/internal/childproc"
+	"solomon/internal/logging"
+	"solomon/internal/speech"
+	"solomon/internal/updater"
+	"solomon/internal/vectors"
 )
 
 // Older coordinators replaced only the CLI. Complete their desktop migration

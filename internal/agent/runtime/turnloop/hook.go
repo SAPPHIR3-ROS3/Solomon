@@ -5,8 +5,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"solomon/internal/termcolor"
+	"solomon/internal/tooling"
 )
 
 const maxToolExecutionsPerRun = 256

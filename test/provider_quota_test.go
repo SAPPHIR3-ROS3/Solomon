@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/quota"
+	"solomon/internal/server/quota"
 )
 
 func TestProviderQuotaParsers(t *testing.T) {

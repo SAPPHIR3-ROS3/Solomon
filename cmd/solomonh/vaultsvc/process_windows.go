@@ -11,9 +11,9 @@ import (
 	"strings"
 	"unsafe"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
 	"golang.org/x/sys/windows"
+	"solomon/internal/childproc"
+	"solomon/internal/vault"
 )
 
 // tokenIsAppContainer is TOKEN_INFORMATION_CLASS TokenIsAppContainer.

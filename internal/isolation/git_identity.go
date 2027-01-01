@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"solomon/internal/childproc"
+	"solomon/internal/usage"
 )
 
 func gitIdentityEnvironment(dir string, current func(string) string, withIdentity bool) map[string]string {

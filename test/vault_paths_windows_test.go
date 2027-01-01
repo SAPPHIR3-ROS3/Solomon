@@ -9,8 +9,8 @@ import (
 	"testing"
 	"unsafe"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/vaultsvc"
 	"golang.org/x/sys/windows"
+	"solomon/cmd/solomonh/vaultsvc"
 )
 
 func TestVaultLockDirRefusesRedirection(t *testing.T) {

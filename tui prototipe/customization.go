@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/tui/live"
 	tea "github.com/charmbracelet/bubbletea"
+	"solomon/tui/live"
 )
 
 var activeInterface = live.Default()

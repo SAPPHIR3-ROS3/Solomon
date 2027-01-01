@@ -4,10 +4,10 @@ import (
 	"encoding/json"
 	"slices"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooloutput"
+	"solomon/internal/chatstore"
+	"solomon/internal/config"
+	"solomon/internal/tooling"
+	"solomon/internal/tooloutput"
 )
 
 func (r *Runtime) applyToolOutput(result any, inv tooling.Invocation, messages []chatstore.Message, capabilities chatstore.CapabilityRegistry) (any, string) {

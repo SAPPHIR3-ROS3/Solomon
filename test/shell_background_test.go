@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
+	"solomon/internal/agent/tools"
 )
 
 // A command that starts a background process (a server) which inherits the

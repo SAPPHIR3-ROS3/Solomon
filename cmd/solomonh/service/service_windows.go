@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/wfp"
+	"solomon/cmd/solomonh/wfp"
 )
 
 // Commands of solomonh that run and install the service. The vault shares the

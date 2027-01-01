@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/tui/state"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"solomon-tui-prototypes/daemon"
 	"solomon-tui-prototypes/sidebar"
+	"solomon/tui/state"
 )
 
 const (

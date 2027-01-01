@@ -11,7 +11,7 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/tcppeer"
+	"solomon/internal/server/tcppeer"
 )
 
 const cgroupRoot = "/sys/fs/cgroup"

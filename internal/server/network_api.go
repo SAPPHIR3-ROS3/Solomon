@@ -3,10 +3,10 @@ package server
 import (
 	"errors"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkpolicy"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/guest"
 	"net"
 	"net/http"
+	"solomon/internal/networkpolicy"
+	"solomon/internal/server/guest"
 )
 
 func HandleNetworkInterfaces(w http.ResponseWriter, r *http.Request) {

@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/plan"
+	"solomon/internal/plan"
 )
 
 func signatureAddTodo(name, todo, intent string) {}

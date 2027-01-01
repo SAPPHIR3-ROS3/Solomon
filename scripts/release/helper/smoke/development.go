@@ -13,9 +13,9 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault/keeper"
+	"solomon/internal/paths"
+	"solomon/internal/updater"
+	"solomon/internal/vault/keeper"
 )
 
 const lastWithoutKeeper = "nightly-2026-12-28"
@@ -85,10 +85,22 @@ func developmentBuild(ctx context.Context, tag string) (string, error) {
 	if runtime.GOOS == "windows" {
 		path += ".exe"
 	}
-	const module = "github.com/SAPPHIR3-ROS3/Solomon/v2026"
-	command := exec.CommandContext(ctx, "go", "install",
-		"-ldflags=-X "+module+"/internal/agent/commands.version="+tag+"-dev-smoke", module+"/cmd/solomon@"+tag)
-	command.Env = append(os.Environ(), "GOBIN="+dir, "CGO_ENABLED=0")
+	source := filepath.Join(dir, "source")
+	clone := exec.CommandContext(ctx, "git", "clone", "--quiet", "--depth=1", "--branch="+tag,
+		"https://github.com/SAPPHIR3-ROS3/Solomon.git", source)
+	if output, err := clone.CombinedOutput(); err != nil {
+		return "", fmt.Errorf("get the source of %s: %w\n%s", tag, err, output)
+	}
+	list := exec.CommandContext(ctx, "go", "list", "-m")
+	list.Dir = source
+	module, err := list.Output()
+	if err != nil {
+		return "", fmt.Errorf("read the module of %s: %w", tag, err)
+	}
+	command := exec.CommandContext(ctx, "go", "build",
+		"-ldflags=-X "+strings.TrimSpace(string(module))+"/internal/agent/commands.version="+tag+"-dev-smoke", "-o", path, "./cmd/solomon")
+	command.Dir = source
+	command.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if output, err := command.CombinedOutput(); err != nil {
 		return "", fmt.Errorf("build a development Solomon: %w\n%s", err, output)
 	}

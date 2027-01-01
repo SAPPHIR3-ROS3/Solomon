@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	solomonmcp "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"solomon/internal/agent/tools"
+	solomonmcp "solomon/internal/mcp"
+	"solomon/internal/tooling"
 )
 
 func TestSearchToolsListsDeferredMCPTools(t *testing.T) {

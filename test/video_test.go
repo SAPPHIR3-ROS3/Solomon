@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/video"
+	"solomon/internal/video"
 )
 
 func videoFixture(name string) string { return filepath.Join("testdata", "video", name) }

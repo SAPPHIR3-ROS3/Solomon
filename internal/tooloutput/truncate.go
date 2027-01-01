@@ -3,7 +3,7 @@ package tooloutput
 import (
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/compression"
+	"solomon/internal/compression"
 )
 
 var toolPrimaryTextField = map[string]string{

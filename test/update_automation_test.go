@@ -6,9 +6,9 @@ import (
 	"io"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"solomon/internal/config"
+	serverruntime "solomon/internal/server"
+	"solomon/internal/updater"
 )
 
 type automationFixture struct {

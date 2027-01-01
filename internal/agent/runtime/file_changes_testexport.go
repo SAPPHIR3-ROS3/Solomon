@@ -1,7 +1,7 @@
 package agentruntime
 
 import (
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
+	"solomon/internal/filechanges"
 )
 
 func (r *Runtime) RecordChatFileChangesForTest(seq int, changes []filechanges.Change, commits []filechanges.Commit) {

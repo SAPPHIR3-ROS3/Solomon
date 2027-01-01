@@ -1,6 +1,6 @@
 package config
 
-import "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/roles"
+import "solomon/internal/roles"
 
 func TableCharacteristics(cfg *Root) []string {
 	if cfg == nil {

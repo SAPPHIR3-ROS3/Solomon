@@ -2,8 +2,8 @@ package test
 
 import (
 	"errors"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
 	"net/http/httptest"
+	"solomon/internal/server"
 	"strings"
 	"testing"
 )

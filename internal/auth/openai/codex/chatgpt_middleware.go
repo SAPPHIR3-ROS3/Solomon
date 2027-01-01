@@ -10,8 +10,8 @@ import (
 	"net/http"
 	"strings"
 
-	codexchat "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex/chat"
 	"github.com/openai/openai-go/v2/option"
+	codexchat "solomon/internal/auth/openai/codex/chat"
 )
 
 func WithChatGPTSubMiddleware(accountID string) option.RequestOption {

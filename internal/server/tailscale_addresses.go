@@ -3,10 +3,10 @@ package server
 import (
 	"context"
 	"encoding/json"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"net"
 	"net/url"
+	"solomon/internal/childproc"
+	"solomon/internal/logging"
 	"strconv"
 	"strings"
 	"time"

@@ -10,9 +10,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/compile"
+	"solomon/internal/childproc"
+	"solomon/internal/logging"
+	"solomon/internal/sandbox/compile"
 )
 
 var (

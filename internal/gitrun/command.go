@@ -5,7 +5,7 @@ import (
 	"os"
 	"os/exec"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
+	"solomon/internal/childproc"
 )
 
 func Read(ctx context.Context, dir string, args ...string) *exec.Cmd {

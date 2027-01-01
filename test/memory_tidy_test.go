@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory/capture"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"solomon/internal/agent/tools"
+	"solomon/internal/llm"
+	"solomon/internal/memory"
+	"solomon/internal/memory/capture"
+	"solomon/internal/usage"
 )
 
 func saveAt(t *testing.T, project, chat string, daysAgo int, entry memory.Entry) memory.Drawer {

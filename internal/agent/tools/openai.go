@@ -1,9 +1,9 @@
 package tools
 
 import (
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/openai/openai-go/v2"
 	"github.com/openai/openai-go/v2/shared"
+	"solomon/internal/tooling"
 )
 
 func nativeToolUnion(name, desc string, props map[string]any, required []string) openai.ChatCompletionToolUnionParam {

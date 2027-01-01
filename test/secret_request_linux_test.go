@@ -11,12 +11,12 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/repl"
-	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secretrequest"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"solomon/internal/agent/runtime/repl"
+	agenttools "solomon/internal/agent/tools"
+	"solomon/internal/llm"
+	"solomon/internal/secretrequest"
+	"solomon/internal/tooling"
+	"solomon/internal/webaccess"
 )
 
 const secretRequestChildEnv = "SOLOMON_TEST_SECRET_REQUEST_CHILD"

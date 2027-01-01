@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"path/filepath"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/video"
+	"solomon/internal/video"
 )
 
 func ReadDroppedFiles(paths []string) ([]DroppedImage, error) {

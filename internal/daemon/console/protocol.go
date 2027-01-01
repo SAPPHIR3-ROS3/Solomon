@@ -3,13 +3,13 @@ package console
 import (
 	"fmt"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mediaartifact"
+	"solomon/internal/llm/images"
+	"solomon/internal/mediaartifact"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secretrequest"
+	"solomon/internal/agent/cievents"
+	"solomon/internal/config"
+	"solomon/internal/filechanges"
+	"solomon/internal/secretrequest"
 )
 
 const Path = "/__solomon/console"

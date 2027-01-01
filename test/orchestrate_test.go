@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	solomonmcp "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/compile"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"solomon/internal/agent/tools"
+	solomonmcp "solomon/internal/mcp"
+	"solomon/internal/sandbox/compile"
+	"solomon/internal/tooling"
 )
 
 func TestAgentModeBlocksDirectMCP(t *testing.T) {
@@ -39,14 +39,7 @@ func TestOrchestrateSelectsProjectToolchain(t *testing.T) {
 	// override the toolchain selected from Solomon's embedded go.mod.
 	t.Setenv("GOTOOLCHAIN", "go1.27.0")
 	t.Setenv("GOWORK", filepath.Join(t.TempDir(), "missing.work"))
-	root, err := filepath.Abs("..")
-	if err != nil {
-		t.Fatal(err)
-	}
-	wasm, err := compile.BuildWASM(compile.Options{
-		Source:     "package main\nfunc main() {}\n",
-		ModuleRoot: root,
-	})
+	wasm, err := compile.BuildWASM(compile.Options{Source: "package main\nfunc main() {}\n"})
 	if err != nil {
 		t.Fatal(err)
 	}

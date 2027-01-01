@@ -4,7 +4,7 @@ import (
 	"context"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"solomon/internal/tooling"
 )
 
 // Result keeps the result for the invocation at the same index in the input

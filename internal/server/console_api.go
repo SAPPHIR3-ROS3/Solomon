@@ -11,13 +11,13 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon/console"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/project"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/editor"
 	"github.com/gorilla/websocket"
+	"solomon/internal/agent/commands"
+	agentruntime "solomon/internal/agent/runtime"
+	"solomon/internal/daemon/console"
+	"solomon/internal/logging"
+	"solomon/internal/project"
+	"solomon/internal/server/editor"
 )
 
 // localProcessRequest accepts programs of the same user on this computer, not

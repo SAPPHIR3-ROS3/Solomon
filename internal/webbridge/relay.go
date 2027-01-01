@@ -10,8 +10,8 @@ import (
 	"os"
 	"os/exec"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/portrelay"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge/tunnel"
+	"solomon/internal/portrelay"
+	"solomon/internal/webbridge/tunnel"
 )
 
 func RunProxyChild(args []string) int {

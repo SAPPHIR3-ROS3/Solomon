@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/openai/openai-go/v2"
+	"solomon/internal/config"
 )
 
 const maxImageBytes = 64 << 20

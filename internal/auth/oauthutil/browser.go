@@ -8,8 +8,8 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logo"
+	"solomon/internal/childproc"
+	"solomon/internal/logo"
 )
 
 func WriteOAuthHTML(w http.ResponseWriter, status int, title, body string, ok bool) {

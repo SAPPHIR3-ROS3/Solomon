@@ -9,8 +9,8 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/tcppeer"
+	"solomon/cmd/solomonh/agentpermissions"
+	"solomon/internal/server/tcppeer"
 )
 
 // vaultPeerIsCurrentUser finds the client end of a loopback connection in the

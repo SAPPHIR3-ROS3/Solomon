@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-const SDKImportCanonical = "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/sdk"
+const SDKImportCanonical = "solomon/internal/sandbox/sdk"
 
 var SDKImportPathsForModel = []string{
 	"sdk",

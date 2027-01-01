@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"solomon/internal/logging"
+	"solomon/internal/tooling"
+	"solomon/internal/webaccess"
 )
 
 func Exec(ctx context.Context, env *Env, mode string, inv tooling.Invocation) (result any, err error) {

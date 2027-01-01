@@ -11,12 +11,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/virtualization"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"solomon/cmd/solomonh/agentpermissions"
+	"solomon/internal/agent/tools"
+	"solomon/internal/tooling"
+	"solomon/internal/usage"
+	"solomon/internal/virtualization"
+	"solomon/internal/webaccess"
 )
 
 func callVirtualization(t *testing.T, ctx context.Context, env *tools.Env, args map[string]any) (map[string]any, error) {

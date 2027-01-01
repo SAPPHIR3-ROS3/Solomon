@@ -11,14 +11,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runs"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/portrelay"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/prompt/shellutils"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge"
+	"solomon/internal/agent/runs"
+	"solomon/internal/approvalwait"
+	"solomon/internal/isolation"
+	"solomon/internal/logging"
+	"solomon/internal/portrelay"
+	"solomon/internal/prompt/shellutils"
+	"solomon/internal/webaccess"
+	"solomon/internal/webbridge"
 )
 
 const (

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands/connect"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"solomon/internal/agent/commands/connect"
+	"solomon/internal/config"
 )
 
 type ConnectRequest struct {

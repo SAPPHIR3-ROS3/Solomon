@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/repl/replhl"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/repl/shelllex"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/replcomplete"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
+	"solomon/internal/agent/runtime/repl/replhl"
+	"solomon/internal/agent/runtime/repl/shelllex"
+	"solomon/internal/agent/runtime/replcomplete"
+	"solomon/internal/termcolor"
 )
 
 func TestShelllexSegments(t *testing.T) {

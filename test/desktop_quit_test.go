@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/lifecycle"
+	"solomon/internal/lifecycle"
 )
 
 func TestQuitRepeatsUntilTheAppStops(t *testing.T) {

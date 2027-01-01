@@ -9,12 +9,12 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon/console"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secretrequest"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
 	"golang.org/x/term"
+	"solomon/internal/agent/cievents"
+	"solomon/internal/config"
+	"solomon/internal/daemon/console"
+	"solomon/internal/secretrequest"
+	"solomon/internal/termcolor"
 )
 
 const exitInterrupted = 130

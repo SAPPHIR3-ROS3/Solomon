@@ -7,14 +7,14 @@ import (
 	"strings"
 	"testing"
 
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/toolbatch"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/openai/openai-go/v2"
+	agentruntime "solomon/internal/agent/runtime"
+	"solomon/internal/agent/runtime/toolbatch"
+	"solomon/internal/agent/tools"
+	"solomon/internal/config"
+	"solomon/internal/llm"
+	"solomon/internal/logging"
+	"solomon/internal/tooling"
 )
 
 func TestSettingsToolAppliesLiveSnapshot(t *testing.T) {

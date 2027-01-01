@@ -6,8 +6,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"solomon/internal/chatstore"
+	"solomon/internal/logging"
 )
 
 func (m *Manager) run(ctx context.Context, req StartRequest, jobID string, resume *EngineResumeState) {

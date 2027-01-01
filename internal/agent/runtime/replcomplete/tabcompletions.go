@@ -1,7 +1,7 @@
 package replcomplete
 
 import (
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/repl/shelllex"
+	"solomon/internal/agent/runtime/repl/shelllex"
 )
 
 type shellCompleteKind int

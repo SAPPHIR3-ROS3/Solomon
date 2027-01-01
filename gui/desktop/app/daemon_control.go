@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/logging"
+	serverruntime "solomon/internal/server"
 )
 
 var daemonControlMu sync.Mutex

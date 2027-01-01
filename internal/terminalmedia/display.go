@@ -13,10 +13,10 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagepreview"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mediaartifact"
 	"golang.org/x/term"
+	"solomon/internal/imagepreview"
+	"solomon/internal/llm/images"
+	"solomon/internal/mediaartifact"
 )
 
 func terminalFD(w io.Writer) (uintptr, bool) {

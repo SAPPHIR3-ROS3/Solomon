@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	guibundle "github.com/SAPPHIR3-ROS3/Solomon/v2026/gui"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/widgetframe"
+	guibundle "solomon/gui"
+	serverruntime "solomon/internal/server"
+	"solomon/internal/server/widgetframe"
 )
 
 func requireWebRTCBlocked(t *testing.T, handler http.Handler) {

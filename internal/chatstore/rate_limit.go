@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/ratelimit"
+	"solomon/internal/llm/ratelimit"
 )
 
 const RateLimitContextKind = "provider_rate_limit"

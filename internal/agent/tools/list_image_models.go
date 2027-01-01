@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/catalog"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"solomon/internal/catalog"
+	"solomon/internal/config"
 )
 
 const listImageModelsDescription = "List image generation models available from the configured providers, the chat model's provider first, marking the default chosen in the model picker's Image tab (or the first listed when unset). Pass a listed provider and model to generateImage to use a different model. ImageModels fields: Models []ImageModel{Provider, Model, Default}, Count, Default *ImageModel."

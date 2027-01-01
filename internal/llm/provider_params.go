@@ -1,8 +1,8 @@
 package llm
 
 import (
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/openai/openai-go/v2"
+	"solomon/internal/config"
 )
 
 func ApplyProviderTurnParamsWithEffort(proto Protocol, cfg *config.Root, openaiParams *openai.ChatCompletionNewParams, forceDisable bool, effort string) {

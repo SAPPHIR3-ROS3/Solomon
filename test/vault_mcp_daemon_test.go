@@ -11,12 +11,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/vaultsvc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
+	"solomon/cmd/solomonh/vaultsvc"
+	"solomon/internal/config"
+	"solomon/internal/mcp"
+	"solomon/internal/networkhttp"
+	"solomon/internal/server"
+	"solomon/internal/vault"
 )
 
 // The daemon and another process share this test process, so the relay backend

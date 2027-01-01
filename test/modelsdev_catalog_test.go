@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsdev"
+	"solomon/internal/modelsdev"
 )
 
 func TestLookupMatchesProviderNameAndExactModelID(t *testing.T) {

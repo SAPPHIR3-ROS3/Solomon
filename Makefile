@@ -72,7 +72,7 @@ export SOLOMON_BUILD_VERSION_RESOLVED := 1
 # Keep this lazy so targets that do not compile need no source snapshot.
 SOURCE_TREE = $(eval SOURCE_TREE := $(strip $(shell go run ./scripts/source_identity)))$(SOURCE_TREE)
 COMMIT_TREE = $(eval COMMIT_TREE := $(strip $(shell git rev-parse "HEAD^{tree}")))$(COMMIT_TREE)
-LDFLAGS = -s -w -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.version=$(VERSION) -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.commit=$(COMMIT) -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.commitTime=$(COMMIT_TIME) -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.sourceTree=$(SOURCE_TREE) -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.commitTree=$(COMMIT_TREE)
+LDFLAGS = -s -w -X solomon/internal/agent/commands.version=$(VERSION) -X solomon/internal/agent/commands.commit=$(COMMIT) -X solomon/internal/agent/commands.commitTime=$(COMMIT_TIME) -X solomon/internal/agent/commands.sourceTree=$(SOURCE_TREE) -X solomon/internal/agent/commands.commitTree=$(COMMIT_TREE)
 
 # Locally installed binaries use caller paths to find the orchestrate sources.
 LOCAL_BUILD_FLAGS = -ldflags="$(LDFLAGS)"

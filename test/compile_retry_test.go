@@ -3,7 +3,7 @@ package test
 import (
 	"testing"
 
-	turnloop "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/turnloop"
+	turnloop "solomon/internal/agent/runtime/turnloop"
 )
 
 func compileFailureForTest(hash, message string) map[string]any {

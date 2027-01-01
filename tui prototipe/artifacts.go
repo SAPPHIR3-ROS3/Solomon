@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	sharedsyntax "github.com/SAPPHIR3-ROS3/Solomon/v2026/tui/syntax"
 	"solomon-tui-prototypes/surface"
+	sharedsyntax "solomon/tui/syntax"
 )
 
 func artifactColor(role string) string {

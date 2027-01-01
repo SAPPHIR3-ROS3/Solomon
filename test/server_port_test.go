@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/config"
+	serverruntime "solomon/internal/server"
 )
 
 func TestServerRuntime_devUsesConfiguredServerPortForFallback(t *testing.T) {

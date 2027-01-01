@@ -4,7 +4,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"solomon/internal/config"
 )
 
 func (c *slashModelPickerCtx) buildDisplay() ([]slashPickerDisplayRow, bool) {

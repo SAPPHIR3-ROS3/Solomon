@@ -8,7 +8,7 @@ import (
 	"os/signal"
 	"path/filepath"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/tui/dev"
+	"solomon/tui/dev"
 )
 
 func main() {

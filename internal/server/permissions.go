@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
+	"solomon/cmd/solomonh/agentpermissions"
+	"solomon/internal/chatstore"
 )
 
 func (req *chatPermissionRequest) normalize() error {

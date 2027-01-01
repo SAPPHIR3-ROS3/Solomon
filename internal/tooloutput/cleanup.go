@@ -6,9 +6,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory"
+	"solomon/internal/chatstore"
+	"solomon/internal/logging"
+	"solomon/internal/memory"
 )
 
 func RemoveDeletedChat(projectHex string, chatIDs []string) error {

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/bm25"
+	"solomon/internal/bm25"
 )
 
 func classicBM25(documents, terms []string) []bm25.Match {

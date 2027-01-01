@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
+	"solomon/internal/chatstore"
 )
 
 func displaySession(projectID, chatID string) (*chatstore.Session, error) {

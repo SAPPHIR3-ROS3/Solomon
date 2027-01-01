@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/openai/openai-go/v2"
+	agenttools "solomon/internal/agent/tools"
+	"solomon/internal/mcp"
+	"solomon/internal/tooling"
 )
 
 func TestValidateToolIntent(t *testing.T) {

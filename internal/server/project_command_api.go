@@ -4,18 +4,18 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
 	"net/http"
 	"os"
 	"path/filepath"
+	"solomon/cmd/solomonh/agentpermissions"
 	"strings"
 	"time"
 
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/slash"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	agentruntime "solomon/internal/agent/runtime"
+	"solomon/internal/agent/slash"
+	"solomon/internal/chatstore"
+	"solomon/internal/config"
+	"solomon/internal/paths"
 )
 
 // Home commands have their own transcript, without creating a chat session.

@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	solomonmcp "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/weblimit"
 	"github.com/gofrs/flock"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
+	"solomon/internal/logging"
+	solomonmcp "solomon/internal/mcp"
+	"solomon/internal/weblimit"
 )
 
 func TestLazyInternalAdapterDoesNotDiscoverCatalogs(t *testing.T) {

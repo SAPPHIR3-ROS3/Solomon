@@ -11,10 +11,10 @@ import (
 	"runtime"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/portrelay"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge/tunnel"
+	"solomon/internal/childproc"
+	"solomon/internal/portrelay"
+	"solomon/internal/webaccess"
+	"solomon/internal/webbridge/tunnel"
 )
 
 type namespace int

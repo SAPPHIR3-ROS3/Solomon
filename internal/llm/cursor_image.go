@@ -3,8 +3,8 @@ package llm
 import (
 	"context"
 
-	cursorauth "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/cursor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagegen"
+	cursorauth "solomon/internal/auth/cursor"
+	"solomon/internal/imagegen"
 )
 
 // cursorImageGenerator uses the native image tool of the Cursor Agent, which

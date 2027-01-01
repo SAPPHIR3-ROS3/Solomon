@@ -9,10 +9,10 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"solomon/cmd/solomonh/install"
+	"solomon/internal/config"
+	"solomon/internal/daemon"
+	"solomon/internal/updater"
 )
 
 const (

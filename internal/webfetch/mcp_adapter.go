@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/search"
+	"solomon/internal/search"
 )
 
 // MCPToolCaller is the narrow host-side surface needed by MCP-backed fetch

@@ -8,10 +8,10 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkpolicy"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 	"github.com/gorilla/websocket"
+	"solomon/internal/config"
+	"solomon/internal/networkpolicy"
+	"solomon/internal/webaccess"
 )
 
 const socketFrameLimit = 1 << 20

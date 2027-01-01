@@ -6,9 +6,9 @@ import (
 	"io"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagepreview"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets"
 	"golang.org/x/term"
+	"solomon/internal/imagepreview"
+	"solomon/internal/widgets"
 )
 
 const (

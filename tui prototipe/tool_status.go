@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	sharedsyntax "github.com/SAPPHIR3-ROS3/Solomon/v2026/tui/syntax"
+	sharedsyntax "solomon/tui/syntax"
 )
 
 const runningToolMarker = "\x1b]777;tool-running\x1b\\·"

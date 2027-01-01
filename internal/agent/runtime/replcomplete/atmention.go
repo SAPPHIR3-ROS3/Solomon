@@ -3,7 +3,7 @@ package replcomplete
 import (
 	"context"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/atmention"
+	"solomon/internal/atmention"
 )
 
 var atIndexCache = atmention.NewIndexCache()

@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
+	"solomon/internal/chatstore"
+	"solomon/internal/filechanges"
 )
 
 func TestSnapshotExcludesOwnStorageAndAliases(t *testing.T) {

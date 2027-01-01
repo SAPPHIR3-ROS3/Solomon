@@ -8,16 +8,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagepreview"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp/argtypes"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mediaartifact"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/weblimit"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/openai/openai-go/v2"
+	"solomon/internal/approvalwait"
+	"solomon/internal/imagepreview"
+	"solomon/internal/llm/images"
+	"solomon/internal/logging"
+	"solomon/internal/mcp/argtypes"
+	"solomon/internal/mediaartifact"
+	"solomon/internal/tooling"
+	"solomon/internal/weblimit"
 )
 
 func (m *Manager) OpenAITools() []openai.ChatCompletionToolUnionParam {

@@ -3,11 +3,11 @@ package commands
 import (
 	"context"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
 	"io"
 	"os"
+	"solomon/cmd/solomonh/agentpermissions"
+	"solomon/internal/childproc"
+	"solomon/internal/isolation"
 	"strings"
 )
 

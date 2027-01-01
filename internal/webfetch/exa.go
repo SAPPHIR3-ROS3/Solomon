@@ -6,7 +6,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
+	"solomon/internal/approvalwait"
 )
 
 const (

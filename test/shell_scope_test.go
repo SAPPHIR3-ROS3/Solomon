@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/shellscope"
+	"solomon/internal/agent/shellscope"
 )
 
 func TestShellScope(t *testing.T) {

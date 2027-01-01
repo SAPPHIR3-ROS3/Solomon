@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/prompt"
+	"solomon/internal/agent/commands"
+	"solomon/internal/config"
+	"solomon/internal/prompt"
 )
 
 func TestEnsureTemplatesInstalled(t *testing.T) {

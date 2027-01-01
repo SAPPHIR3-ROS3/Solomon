@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
+	"solomon/internal/daemon"
 )
 
 // ErrDaemonUnavailable reports that no local daemon answered the request.

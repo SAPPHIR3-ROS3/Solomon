@@ -8,8 +8,8 @@ import (
 	"os"
 	"runtime"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
+	"solomon/internal/paths"
+	"solomon/internal/vault"
 )
 
 var RecoverVault func(context.Context) error

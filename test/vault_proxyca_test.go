@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/vaultsvc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault/proxyca"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault/vaultfile"
+	"solomon/cmd/solomonh/vaultsvc"
+	"solomon/internal/vault"
+	"solomon/internal/vault/proxyca"
+	"solomon/internal/vault/vaultfile"
 )
 
 type fakeTrustStore struct {

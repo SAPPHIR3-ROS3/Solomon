@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/clone"
+	"solomon/internal/server/clone"
 )
 
 func TestCloneIntoExistingBaseFolder(t *testing.T) {

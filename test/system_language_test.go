@@ -4,8 +4,8 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/systemlanguage"
+	"solomon/internal/config"
+	"solomon/internal/systemlanguage"
 )
 
 func TestSystemLanguageName(t *testing.T) {

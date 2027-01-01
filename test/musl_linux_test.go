@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/musl"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"solomon/internal/musl"
+	"solomon/internal/updater"
 )
 
 func TestDesktopAssetMatchesTheSystemLibrary(t *testing.T) {

@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"solomon/internal/logging"
 )
 
 // SettingSpec is the explicit allowlist for model-accessible, non-secret settings.

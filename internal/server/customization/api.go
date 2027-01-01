@@ -6,8 +6,8 @@ import (
 	"os"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/httpx"
+	"solomon/internal/paths"
+	"solomon/internal/server/httpx"
 )
 
 // API is deliberately daemon-owned. The mutex serializes file

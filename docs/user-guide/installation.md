@@ -6,14 +6,14 @@ How to install Solomon and ensure `solomon` is on your shell `PATH`.
 
 - [Go](https://go.dev/) **1.27.3+** ([`go.mod`](../../go.mod))
 - Node.js **22+** and npm for the native CloakBrowser fallback (the standard installer ensures them)
-- Network access for `go install` or the install script
+- Network access for the install script
 - Desktop runtime: WebView2 on Windows; GTK3 and WebKit2GTK 4.1 on Linux.
   macOS uses the system WebKit runtime. The Linux installers automatically install
   missing desktop libraries and Bubblewrap on Ubuntu/Debian (including Mint and Pop!_OS),
   Fedora, Arch/Manjaro, openSUSE and Alpine, provided the enabled repositories offer
   WebKitGTK 4.1. Source builds also install the development packages. Installing
-  system packages may require `sudo` or `doas` authorization. Manual `go install` does
-  not install desktop libraries.
+  system packages may require `sudo` or `doas` authorization. `go install` is
+  not supported and fails.
 
 The standard installer also installs the official CloakBrowser npm wrapper and
 its public browser build under `~/.solomon/cloakbrowser` (roughly a few hundred
@@ -22,8 +22,8 @@ megabytes), adds the no-key Exa and Parallel internal entries to
 persists the stable server port in `config.toml`, taking
 `SOLOMON_SERVER_PORT` (or, on macOS and Linux, a `.env` value in the current
 directory) when provided, then the port already configured, then `64000`. No API key is
-required. A manual `go install` only installs
-Solomon; run the following separately if you want the `internal` web backend:
+required. A binary that you download or
+build yourself comes without the browser; run the following separately if you want the `internal` web backend:
 
 ```bash
 mkdir -p "$HOME/.solomon/cloakbrowser"
@@ -93,7 +93,7 @@ All installation methods produce the same CLI and native desktop application.
 The first normal CLI launch (including `solomon init` or `solomon desktop`, but
 not `solomon version`) downloads the desktop asset for the CLI's release and CPU,
 checks its checksum, and registers it with the OS. Standard installers perform
-this step automatically through `solomon init`; `go install` users need only
+this step automatically through `solomon init`; with a downloaded binary, just
 run Solomon normally. No separate GUI installation command is required.
 
 The standard installers finish by trying to install the signed `solomonh` helper
@@ -113,16 +113,6 @@ Help and internal server/worker processes do not trigger installation.
 `solomon desktop install [release-tag]` remains available to reinstall manually.
 From a checkout, `make desktop-install` builds and installs the local GUI through
 the same coordinated runtime handoff as `make hot-install` on all three platforms.
-
-## `go install` (manual)
-
-```bash
-go install github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomon@latest
-```
-
-Pin a [release tag](https://github.com/SAPPHIR3-ROS3/Solomon/tags): `@v2026.527.2`
-
-If `solomon` is not found after install, the binary is in `$(go env GOBIN)` when `GOBIN` is set, otherwise `$(go env GOPATH)/bin` — see [Binary location](#binary-location) below.
 
 ## Build from a clone
 
@@ -163,7 +153,7 @@ solomon version
 
 ## Binary location
 
-`go install` places the binary in `$(go env GOBIN)` when `GOBIN` is set; otherwise it uses `$(go env GOPATH)/bin` — by default `~/go/bin` on macOS and Linux, and `%USERPROFILE%\go\bin` on Windows. Go does **not** add this directory to your PATH automatically.
+The installers and `make hot-install` place the binary in `$(go env GOBIN)` when `GOBIN` is set; otherwise it uses `$(go env GOPATH)/bin` — by default `~/go/bin` on macOS and Linux, and `%USERPROFILE%\go\bin` on Windows. The installers add this directory to your PATH; if that failed, add it as shown below.
 
 **Check that the binary exists:**
 
@@ -239,14 +229,14 @@ Restart the terminal, then run `solomon version`.
 
 ## Alternative: set `GOBIN`
 
-If you already have a directory on your PATH (e.g. `~/.local/bin` on macOS/Linux), you can tell Go to install binaries there instead:
+If you already have a directory on your PATH (e.g. `~/.local/bin` on macOS/Linux), you can install Solomon there instead:
 
 ```bash
 go env -w GOBIN="$HOME/.local/bin"
-go install github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomon@latest
+curl -fsSL https://raw.githubusercontent.com/SAPPHIR3-ROS3/Solomon/main/scripts/install.sh | bash
 ```
 
-On Windows, use a path already on your PATH (e.g. `%USERPROFILE%\.local\bin`) and set `GOBIN` accordingly before re-running `go install`.
+On Windows, use a path already on your PATH (e.g. `%USERPROFILE%\.local\bin`) and set `GOBIN` accordingly before running the installer again.
 
 ## See also
 

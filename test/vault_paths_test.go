@@ -3,7 +3,7 @@ package test
 import (
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/vaultsvc"
+	"solomon/cmd/solomonh/vaultsvc"
 )
 
 func TestVaultManifestAcceptsOnlySignedCLIBinaries(t *testing.T) {

@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagegen"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagepreview"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
+	"solomon/internal/imagegen"
+	"solomon/internal/imagepreview"
+	"solomon/internal/llm/images"
 )
 
 const cropImageDescription = "Crop an image (a local file or a chat:// path) to an aspect ratio (any W:H, e.g. 16:9); the source is never modified. Optional center [x, y] as fractions of the source width and height (default [0.5, 0.5], the source center); the window is shifted to stay inside the image. Optional width in pixels (default the largest that fits); height follows from the ratio. The result is kept in this conversation, not in the project, as chat://<name>-<W>x<H>; use exportMedia only when the user or the task needs the file elsewhere. The result is previewed in the tool call; to show it inside your reply, use createWidget. CropRequest fields: Path, AspectRatio, Center []float64, Width. CropResult fields: Path, Width, Height, X, Y, SourceWidth, SourceHeight."

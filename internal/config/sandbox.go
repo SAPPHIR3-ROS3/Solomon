@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	to "github.com/pelletier/go-toml/v2"
+	"solomon/internal/paths"
 )
 
 const sandboxEnvironmentKey = "sandbox.environment"

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
+	"solomon/internal/chatstore"
 )
 
 func FormatCheckpointTag(cpSeq int, branch string) string {

@@ -7,11 +7,11 @@ import (
 	"io"
 	"os"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/multiline"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/repl/editor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/terminalmedia"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets"
 	"golang.org/x/term"
+	"solomon/internal/agent/runtime/multiline"
+	"solomon/internal/agent/runtime/repl/editor"
+	"solomon/internal/terminalmedia"
+	"solomon/internal/widgets"
 )
 
 func (r *Runtime) widgetScope() terminalmedia.WidgetScope {

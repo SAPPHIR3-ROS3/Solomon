@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/prompt"
+	"solomon/internal/prompt"
 )
 
 func (a *API) handlePromptTemplates(w http.ResponseWriter, r *http.Request) {

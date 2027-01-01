@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/database"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/database"
+	"solomon/internal/logging"
+	serverruntime "solomon/internal/server"
 )
 
 func TestServerConfirmsStopWhileTheLogDatabaseIsBusy(t *testing.T) {

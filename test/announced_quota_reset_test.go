@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/quota/announced"
+	"solomon/internal/server/quota/announced"
 )
 
 const announcedPost = "2134162240869916889"

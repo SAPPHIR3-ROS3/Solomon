@@ -7,7 +7,7 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
+	"solomon/internal/chatstore"
 )
 
 func (a *chatAPI) writeHistoryPage(w http.ResponseWriter, r *http.Request, project, chat string) {

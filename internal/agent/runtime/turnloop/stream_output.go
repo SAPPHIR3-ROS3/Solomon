@@ -4,11 +4,11 @@ import (
 	"context"
 	"io"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mediaartifact"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/terminalmedia"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"solomon/internal/chatstore"
+	"solomon/internal/mediaartifact"
+	"solomon/internal/termcolor"
+	"solomon/internal/terminalmedia"
+	"solomon/internal/tooling"
 )
 
 func streamOutput(ctx context.Context, h Host, out io.Writer) (io.Writer, func()) {

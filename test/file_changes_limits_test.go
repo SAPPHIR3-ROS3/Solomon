@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
+	"solomon/internal/filechanges"
 )
 
 func sparseTestFile(t *testing.T, path string, size int64) {

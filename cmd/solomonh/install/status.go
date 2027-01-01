@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"solomon/cmd/solomonh/agentpermissions"
+	"solomon/internal/updater"
 )
 
 const maxHelperSize = 128 << 20

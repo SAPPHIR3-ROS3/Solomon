@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"os/exec"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/portrelay"
+	"solomon/internal/portrelay"
 )
 
 func isolateNetwork(*exec.Cmd, string, namespace, portrelay.Access) error {

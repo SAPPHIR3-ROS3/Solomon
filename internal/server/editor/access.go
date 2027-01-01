@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"solomon/cmd/solomonh/agentpermissions"
+	"solomon/internal/config"
 )
 
 type sessionAccess struct {

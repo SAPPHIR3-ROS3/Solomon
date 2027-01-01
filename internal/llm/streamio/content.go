@@ -5,8 +5,8 @@ import (
 	"io"
 	"regexp"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"solomon/internal/termcolor"
+	"solomon/internal/tooling"
 )
 
 var ErrLegacyEarlyStop = errors.New("legacy stream early stop")

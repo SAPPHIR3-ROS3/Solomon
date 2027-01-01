@@ -7,12 +7,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/apitype"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/promptparts"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/streamio"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/openai/openai-go/v2"
+	"solomon/internal/chatstore"
+	"solomon/internal/llm/apitype"
+	"solomon/internal/llm/promptparts"
+	"solomon/internal/llm/streamio"
+	"solomon/internal/tooling"
 )
 
 func StreamText(ctx context.Context, client openai.Client, params openai.ChatCompletionNewParams, contentOut io.Writer, opts apitype.StreamOpts) (string, apitype.UsageStats, error) {

@@ -8,8 +8,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"solomon/internal/config"
+	"solomon/internal/logging"
 )
 
 func RunOnboardProviderSetup(pio config.PromptIO, existing *config.Root, opts config.OnboardOpts, res *config.OnboardResult) error {

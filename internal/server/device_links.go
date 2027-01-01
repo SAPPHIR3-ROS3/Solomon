@@ -5,7 +5,7 @@ import (
 	"net"
 	"net/http"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkpolicy"
+	"solomon/internal/networkpolicy"
 )
 
 func HandleDeviceLinks(w http.ResponseWriter, r *http.Request) {

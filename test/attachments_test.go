@@ -11,10 +11,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/atmention"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/clipboard"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/atmention"
+	"solomon/internal/chatstore"
+	"solomon/internal/clipboard"
+	serverruntime "solomon/internal/server"
 )
 
 func TestFileAttachmentsReachAgentAndPersist(t *testing.T) {

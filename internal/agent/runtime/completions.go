@@ -7,13 +7,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/filelocks"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runs"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mediaartifact"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"solomon/internal/agent/cievents"
+	"solomon/internal/agent/filelocks"
+	"solomon/internal/agent/runs"
+	"solomon/internal/chatstore"
+	"solomon/internal/llm/images"
+	"solomon/internal/mediaartifact"
+	"solomon/internal/tooling"
 )
 
 const runStopTimeout = 15 * time.Second

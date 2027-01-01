@@ -14,12 +14,12 @@ import (
 	"testing"
 	"time"
 
-	sandboxparent "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/parent"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/search"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webfetch"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
+	sandboxparent "solomon/internal/sandbox/parent"
+	"solomon/internal/search"
+	serverruntime "solomon/internal/server"
+	"solomon/internal/webaccess"
+	"solomon/internal/webfetch"
 )
 
 func sendSurfaceGUIMessage(t *testing.T, serverURL, projectID, chatID string, content string, approvedLinks map[string]bool) []byte {

@@ -9,9 +9,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/fifolock"
+	"solomon/cmd/solomonh/agentpermissions"
+	"solomon/internal/approvalwait"
+	"solomon/internal/fifolock"
 )
 
 type Pending struct {

@@ -13,10 +13,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming/broker"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming/session"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming/textual"
+	"solomon/internal/programming"
+	"solomon/internal/programming/broker"
+	"solomon/internal/programming/session"
+	"solomon/internal/programming/textual"
 )
 
 const (

@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
 	"golang.org/x/term"
+	"solomon/cmd/solomonh/agentpermissions"
+	"solomon/internal/childproc"
+	"solomon/internal/paths"
+	"solomon/internal/vault"
 )
 
 // startVaultService starts the installed vault service on systems where no

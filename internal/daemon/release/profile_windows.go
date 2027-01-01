@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"solomon/internal/updater"
 )
 
 func updateShellProfile(ctx context.Context, out io.Writer) {

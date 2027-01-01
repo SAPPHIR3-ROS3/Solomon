@@ -3,11 +3,11 @@ package commands
 import (
 	"context"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
 	"net/http"
 	"os"
 	"path/filepath"
+	"solomon/internal/daemon"
+	"solomon/internal/termcolor"
 	"strings"
 	"time"
 )

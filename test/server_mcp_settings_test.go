@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/mcp"
+	serverruntime "solomon/internal/server"
 )
 
 func TestServerRuntime_McpTogglePersistsAndPreservesConfig(t *testing.T) {

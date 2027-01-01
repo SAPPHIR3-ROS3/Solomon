@@ -8,7 +8,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory"
+	"solomon/internal/memory"
 )
 
 const maximumUrgent = 500

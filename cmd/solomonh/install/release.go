@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"solomon/internal/updater"
 )
 
 var ErrNoSignedHelper = errors.New("the current release has no signed helper for this platform")

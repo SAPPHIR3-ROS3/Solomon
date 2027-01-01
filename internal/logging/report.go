@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/database"
+	"solomon/internal/database"
 )
 
 const ReportByteLimit = 48 * 1024

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	catalog "github.com/SAPPHIR3-ROS3/Solomon/v2026/tui/components"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	catalog "solomon/tui/components"
 )
 
 var componentNames = func() []string {

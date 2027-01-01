@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/claude"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/quota"
+	"solomon/internal/integrations/claude"
+	"solomon/internal/server/quota"
 )
 
 const claudeResetKey = "11111111-2222-4333-8444-555555555555"

@@ -5,7 +5,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	"solomon/internal/paths"
 )
 
 func GlobalMarkdown(id string, content *string, remove bool) (string, error) {

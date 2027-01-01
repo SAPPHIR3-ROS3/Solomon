@@ -8,13 +8,13 @@ import (
 	"os/exec"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/customization"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sourcebuild"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"solomon/cmd/solomonh/install"
+	"solomon/internal/agent/cievents"
+	"solomon/internal/chatstore"
+	"solomon/internal/config"
+	"solomon/internal/server/customization"
+	"solomon/internal/sourcebuild"
+	"solomon/internal/updater"
 )
 
 func ConcurrentChatRunSequencesForTest(emitters, perEmitter int) []int64 {

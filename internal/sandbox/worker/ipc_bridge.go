@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"sync/atomic"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/host"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/ipc"
+	"solomon/internal/sandbox/host"
+	"solomon/internal/sandbox/ipc"
 )
 
 var errIPCClosed = errors.New("sandbox ipc closed")

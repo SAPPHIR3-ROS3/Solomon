@@ -10,12 +10,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets"
+	"solomon/cmd/solomonh/agentpermissions"
+	"solomon/internal/chatstore"
+	"solomon/internal/config"
+	"solomon/internal/networkhttp"
+	"solomon/internal/webaccess"
+	"solomon/internal/widgets"
 )
 
 const (

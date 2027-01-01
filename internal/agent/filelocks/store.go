@@ -11,9 +11,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
 	"github.com/gofrs/flock"
+	"solomon/internal/paths"
+	"solomon/internal/processidentity"
 )
 
 const storeWait = 5 * time.Second

@@ -3,12 +3,12 @@ package test
 import (
 	"bytes"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkpolicy"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
 	"net/http"
 	"net/http/httptest"
+	"solomon/internal/agent/commands"
+	"solomon/internal/daemon"
+	"solomon/internal/networkpolicy"
+	"solomon/internal/server"
 	"strings"
 	"testing"
 )

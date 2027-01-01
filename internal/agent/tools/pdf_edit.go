@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/pdfinspect"
+	"solomon/internal/pdfinspect"
 )
 
 const editPDFPagesDescription = "Create a new PDF from an ordered list of source PDFs and selected 1-based pages. Omit pages to include an entire source. May omit document-level features such as bookmarks. Refuses to overwrite."

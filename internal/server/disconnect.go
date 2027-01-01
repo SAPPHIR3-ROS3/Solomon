@@ -2,9 +2,9 @@ package server
 
 import (
 	"errors"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/catalog"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"net/http"
+	"solomon/internal/catalog"
+	"solomon/internal/config"
 )
 
 func (a *modelAPI) handleDisconnectProvider(w http.ResponseWriter, r *http.Request) {

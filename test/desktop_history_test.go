@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/desktopgit"
+	"solomon/internal/desktopgit"
 )
 
 func TestParseDesktopGitHistory(t *testing.T) {

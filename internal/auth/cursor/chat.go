@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
+	"solomon/internal/networkhttp"
 )
 
 const chatURL = "https://api2.cursor.sh/aiserver.v1.InferenceService/Stream"

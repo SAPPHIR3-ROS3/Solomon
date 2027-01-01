@@ -8,11 +8,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/filelocks"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooloutput"
+	"solomon/internal/agent/filelocks"
+	"solomon/internal/chatstore"
+	"solomon/internal/logging"
+	"solomon/internal/processidentity"
+	"solomon/internal/tooloutput"
 )
 
 var processStart = sync.OnceValue(func() string { return processidentity.Read(os.Getpid()) })

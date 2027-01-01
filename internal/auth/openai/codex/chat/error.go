@@ -3,7 +3,7 @@ package chat
 import (
 	"encoding/json"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/transport"
+	"solomon/internal/llm/transport"
 )
 
 type UpstreamError struct {

@@ -1,6 +1,6 @@
 package docs
 
-import "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/bm25"
+import "solomon/internal/bm25"
 
 func BestTextMatches(documents []string, query string, limit int) []int {
 	if limit <= 0 {

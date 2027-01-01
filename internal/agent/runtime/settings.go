@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"solomon/internal/config"
+	"solomon/internal/llm"
+	"solomon/internal/logging"
 )
 
 // reloadSettings runs between completion requests, in a serialized tool batch.

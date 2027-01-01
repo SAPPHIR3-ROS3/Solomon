@@ -4,16 +4,16 @@ package terminal
 
 import (
 	"context"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"os"
 	"os/exec"
+	"solomon/internal/logging"
 	"sync"
 	"syscall"
 	"time"
 
 	"github.com/creack/pty"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secureinput"
+	"solomon/internal/secureinput"
 )
 
 type unixTerminalProcess struct {

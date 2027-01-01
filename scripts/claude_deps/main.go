@@ -7,7 +7,7 @@ import (
 	"os"
 	"os/signal"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/claude"
+	"solomon/internal/integrations/claude"
 )
 
 func main() {

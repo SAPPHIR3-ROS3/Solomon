@@ -3,7 +3,7 @@ package server
 import (
 	"net/http"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/licenses"
+	"solomon/internal/licenses"
 )
 
 func handleLicenses(w http.ResponseWriter, _ *http.Request) {

@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/slash"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/prompt"
+	"solomon/internal/agent/commands"
+	"solomon/internal/agent/slash"
+	"solomon/internal/chatstore"
+	"solomon/internal/config"
+	"solomon/internal/prompt"
 )
 
 func TestSlashDispatch_emptyWhitespace(t *testing.T) {

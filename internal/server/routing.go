@@ -11,11 +11,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/atmention"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/project"
+	"solomon/internal/atmention"
+	"solomon/internal/config"
+	"solomon/internal/logging"
+	"solomon/internal/paths"
+	"solomon/internal/project"
 )
 
 func (a *chatAPI) handleProjects(w http.ResponseWriter, r *http.Request) {

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	cursorauth "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/cursor"
+	cursorauth "solomon/internal/auth/cursor"
 )
 
 const cursorParameterizedCatalog = `{"models":[{"name":"grok-4.6","variants":[{"legacySlug":"cursor-grok-4.6-xhigh-fast","parameterValues":[{"id":"effort","value":"xhigh"},{"id":"fast","value":"true"}]}]},{"name":"composer-2.5","variants":[{"legacySlug":"composer-2.5","isDefaultNonMaxConfig":true,"parameterValues":[{"id":"fast","value":"false"}]}]}]}`

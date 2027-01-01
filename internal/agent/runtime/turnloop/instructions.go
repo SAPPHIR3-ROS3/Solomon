@@ -1,6 +1,6 @@
 package turnloop
 
-import "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
+import "solomon/internal/llm"
 
 func loadTurnInstructions(h Host) (string, []llm.ToolDef, bool, error) {
 	system, err := h.SystemPrompt(h.Config().ReasoningEffortIsNone())

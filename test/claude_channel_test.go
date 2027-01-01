@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/claude"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"solomon/internal/integrations/claude"
+	"solomon/internal/logging"
 )
 
 const channelSidecar = `

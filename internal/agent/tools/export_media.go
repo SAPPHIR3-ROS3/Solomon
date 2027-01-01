@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagegen"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets"
+	"solomon/internal/imagegen"
+	"solomon/internal/widgets"
 )
 
 const exportMediaDescription = "Save copies of this conversation's widgets, generated images or videos as files. Give either Widget, a widget ID (a gallery or video widget exports every item, an HTML widget exports a page that opens on its own in a browser, without network access: solomon.fetch fails there, so live data does not update), or Paths, a list of chat:// paths. " +

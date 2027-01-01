@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/tcppeer"
+	"solomon/internal/server/tcppeer"
 )
 
 type process struct {

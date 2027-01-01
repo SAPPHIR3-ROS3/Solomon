@@ -3,14 +3,14 @@ package server
 import (
 	"context"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"solomon/internal/logging"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/prompt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/guest"
+	"solomon/internal/prompt"
+	"solomon/internal/server/guest"
 )
 
 // DesktopProxy connects the native WebView to the shared daemon. It adapts the

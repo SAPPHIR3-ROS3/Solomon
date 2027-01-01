@@ -3,8 +3,8 @@ package tools
 import (
 	"encoding/json"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/docs"
+	"solomon/internal/config"
+	"solomon/internal/docs"
 
 	"github.com/openai/openai-go/v2"
 )

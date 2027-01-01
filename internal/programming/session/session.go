@@ -11,9 +11,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming"
+	"solomon/internal/childproc"
+	"solomon/internal/config"
+	"solomon/internal/programming"
 )
 
 type Launcher func(ctx context.Context, cmd *exec.Cmd) (start func() error, cleanup func(), err error)

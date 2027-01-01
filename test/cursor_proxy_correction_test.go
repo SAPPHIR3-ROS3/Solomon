@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	agentruntime "solomon/internal/agent/runtime"
+	"solomon/internal/config"
 )
 
 func TestNativeBridgeToolCorrectionUserMsg_orchestrateFirst(t *testing.T) {

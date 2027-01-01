@@ -10,11 +10,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets"
+	"solomon/internal/agent/tools"
+	"solomon/internal/config"
+	"solomon/internal/llm/images"
+	"solomon/internal/tooling"
+	"solomon/internal/widgets"
 )
 
 func imageToolEnv(t *testing.T, baseURL string, imageModel config.Current) *tools.Env {

@@ -3,7 +3,7 @@ package compression
 import (
 	"slices"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/bm25"
+	"solomon/internal/bm25"
 )
 
 const (

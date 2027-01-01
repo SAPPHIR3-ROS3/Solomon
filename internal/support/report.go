@@ -6,27 +6,29 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"runtime/debug"
 	"strings"
 	"time"
 	"unicode/utf8"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memoryprofile"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/support/delivery"
+	"solomon/internal/agent/commands"
+	"solomon/internal/logging"
+	"solomon/internal/memoryprofile"
+	"solomon/internal/networkhttp"
+	"solomon/internal/paths"
+	serverruntime "solomon/internal/server"
+	"solomon/internal/support/delivery"
 )
 
 var ErrNoteTooLong = fmt.Errorf("note is longer than %d characters", logging.ReportNoteLimit)
 
-func Version() string {
-	info, ok := debug.ReadBuildInfo()
-	if !ok || strings.TrimSpace(info.Main.Version) == "" || info.Main.Version == "(devel)" {
-		return "dev"
+func reportVersion() string {
+	version := commands.LocalVersionString()
+	if strings.HasPrefix(version, "dev") {
+		if running := serverruntime.RunningVersion(); running != "" {
+			return running
+		}
 	}
-	return info.Main.Version
+	return version
 }
 
 const clientErrorLimit = 30

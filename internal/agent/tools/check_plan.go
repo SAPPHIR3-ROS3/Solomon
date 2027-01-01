@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"os"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/plan"
+	"solomon/internal/plan"
 )
 
 func signatureCheckPlan(name string, full bool) {}

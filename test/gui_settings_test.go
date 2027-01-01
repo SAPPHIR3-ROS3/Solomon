@@ -10,8 +10,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	toml "github.com/pelletier/go-toml/v2"
+	"solomon/internal/config"
 )
 
 func guiConfigDocument(t *testing.T, path string) map[string]any {

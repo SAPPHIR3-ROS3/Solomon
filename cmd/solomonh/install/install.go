@@ -13,8 +13,8 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"solomon/cmd/solomonh/agentpermissions"
+	"solomon/internal/updater"
 )
 
 func PermissionHelper(ctx context.Context, output io.Writer) error {

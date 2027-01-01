@@ -3,13 +3,13 @@ package server
 import (
 	"net/http"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
-	cursorint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/cursor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault/keeper"
+	"solomon/internal/config"
+	"solomon/internal/daemon"
+	cursorint "solomon/internal/integrations/cursor"
+	"solomon/internal/mcp"
+	"solomon/internal/networkhttp"
+	"solomon/internal/vault"
+	"solomon/internal/vault/keeper"
 )
 
 // VaultHandlerForTest serves the vault routes with client in place of the

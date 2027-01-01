@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	"solomon/internal/paths"
 )
 
 var terminalIDPattern = regexp.MustCompile(`^terminal-[a-z0-9-]{1,64}$`)

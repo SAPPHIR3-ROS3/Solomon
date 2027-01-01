@@ -8,9 +8,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelreasoning"
+	"solomon/internal/config"
+	"solomon/internal/llm"
+	"solomon/internal/modelreasoning"
 )
 
 func anthropicReasoningServer(t *testing.T) (*httptest.Server, func() (thinking, effort string, limit float64)) {

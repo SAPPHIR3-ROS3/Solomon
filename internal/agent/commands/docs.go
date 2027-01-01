@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/docs"
+	"solomon/internal/config"
+	"solomon/internal/docs"
 )
 
 func RunDocsSlash(d Deps, line string) error {

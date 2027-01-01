@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
+	"solomon/internal/daemon"
 )
 
 func Request(ctx context.Context, mode, directory string) (map[string]any, error) {

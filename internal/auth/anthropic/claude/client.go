@@ -6,9 +6,9 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/transport"
 	sdk "github.com/anthropics/anthropic-sdk-go"
 	"github.com/anthropics/anthropic-sdk-go/option"
+	"solomon/internal/llm/transport"
 )
 
 const APIVersion = "2023-06-01"

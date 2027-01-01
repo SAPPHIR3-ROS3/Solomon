@@ -3,11 +3,11 @@
 package server
 
 import (
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"os/exec"
+	"solomon/internal/logging"
 	"syscall"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
+	"solomon/internal/processidentity"
 )
 
 func configureManagedProcess(cmd *exec.Cmd) {

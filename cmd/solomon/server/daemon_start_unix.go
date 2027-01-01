@@ -7,7 +7,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processidentity"
+	"solomon/internal/processidentity"
 )
 
 // umask returns the mode mask of this process, which the daemon keeps.

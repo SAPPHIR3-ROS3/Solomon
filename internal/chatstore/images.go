@@ -7,10 +7,10 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/video"
+	"solomon/internal/llm/images"
+	"solomon/internal/logging"
+	"solomon/internal/paths"
+	"solomon/internal/video"
 )
 
 var imgLiteralBracketRegexp = regexp.MustCompile(`\[img-[^\]]*\]?`)

@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/clipboard"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
+	"solomon/internal/clipboard"
+	"solomon/internal/llm/images"
 )
 
 // ClipboardImage is invoked only by a paste action in the native composer.

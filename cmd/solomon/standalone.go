@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomon/debug"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory/console"
 	"golang.org/x/term"
+	"solomon/cmd/solomon/debug"
+	"solomon/internal/memory/console"
 )
 
 func runStandaloneCommand(args []string) bool {

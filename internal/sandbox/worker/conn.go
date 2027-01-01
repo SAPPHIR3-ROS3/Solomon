@@ -7,8 +7,8 @@ import (
 	"io"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/ipc"
+	"solomon/internal/logging"
+	"solomon/internal/sandbox/ipc"
 )
 
 type pendingCall struct {

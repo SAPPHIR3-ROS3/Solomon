@@ -2,8 +2,8 @@ package server
 
 import (
 	"errors"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"net/http"
+	"solomon/internal/config"
 	"strings"
 )
 

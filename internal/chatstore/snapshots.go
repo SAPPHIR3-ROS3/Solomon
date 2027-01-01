@@ -1,6 +1,6 @@
 package chatstore
 
-import "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
+import "solomon/internal/filechanges"
 
 func removeInternalSnapshots(session *Session) bool {
 	changed := false

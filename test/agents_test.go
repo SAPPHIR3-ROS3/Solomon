@@ -2,11 +2,11 @@ package test
 
 import (
 	"bytes"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
 	"net/http"
 	"net/http/httptest"
+	"solomon/internal/agent/commands"
+	"solomon/internal/daemon"
+	"solomon/internal/termcolor"
 	"strings"
 	"testing"
 )

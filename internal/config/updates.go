@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	toml "github.com/pelletier/go-toml/v2"
+	"solomon/internal/paths"
 )
 
 const (

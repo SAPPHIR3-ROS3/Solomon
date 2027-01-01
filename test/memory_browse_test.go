@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory/console"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/agent/commands"
+	"solomon/internal/config"
+	"solomon/internal/memory"
+	"solomon/internal/memory/console"
+	"solomon/internal/server"
 )
 
 func openPage(t *testing.T, id string) *memory.Page {

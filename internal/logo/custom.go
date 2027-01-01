@@ -10,8 +10,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"github.com/charmbracelet/x/ansi"
+	"solomon/internal/paths"
 )
 
 const (

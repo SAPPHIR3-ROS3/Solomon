@@ -1,6 +1,6 @@
 package cursor
 
-import "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelreasoning"
+import "solomon/internal/modelreasoning"
 
 func captureVariantReasoning(flags []ModelFlag) {
 	levels := map[string][]string{}

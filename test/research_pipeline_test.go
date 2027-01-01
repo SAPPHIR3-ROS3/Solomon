@@ -6,10 +6,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/research"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/search"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webfetch"
+	"solomon/internal/config"
+	"solomon/internal/research"
+	"solomon/internal/search"
+	"solomon/internal/webfetch"
 )
 
 func TestResearchURLIdentityMergesVariantsAndMirrors(t *testing.T) {

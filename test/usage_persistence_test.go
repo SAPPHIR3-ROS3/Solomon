@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/database"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/cmd/solomonh/agentpermissions"
+	"solomon/internal/chatstore"
+	"solomon/internal/database"
+	serverruntime "solomon/internal/server"
 )
 
 func TestUsageDatabaseUpgrade(t *testing.T) {

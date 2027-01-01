@@ -3,14 +3,14 @@ package test
 import (
 	"context"
 	"encoding/json"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelreasoning"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsapi"
 	"github.com/openai/openai-go/v2"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"solomon/internal/config"
+	"solomon/internal/llm"
+	"solomon/internal/modelreasoning"
+	"solomon/internal/modelsapi"
 	"testing"
 )
 

@@ -9,9 +9,9 @@ import (
 	"image/png"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagepreview"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
 	"golang.org/x/image/draw"
+	"solomon/internal/imagepreview"
+	"solomon/internal/llm/images"
 )
 
 const readBigMediaDescription = "Read a local PNG, JPEG, WebP, or GIF image and attach a resized PNG copy within the 5 MiB vision attachment limit. GIFs use the first frame. Input limits are 32 MiB and 32 MiPixels. Accepts project-relative or absolute paths."

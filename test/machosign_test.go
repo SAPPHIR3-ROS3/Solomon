@@ -10,7 +10,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/vaultsvc/machosign"
+	"solomon/cmd/solomonh/vaultsvc/machosign"
 )
 
 // The Go linker signs arm64 programs itself and leaves amd64 ones unsigned:

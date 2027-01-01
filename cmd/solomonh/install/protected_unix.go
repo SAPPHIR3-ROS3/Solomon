@@ -12,8 +12,8 @@ import (
 	"runtime"
 	"strconv"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
+	"solomon/cmd/solomonh/agentpermissions"
+	"solomon/internal/vault"
 )
 
 func installProtected(ctx context.Context, source, digest string, localTest bool, elevation Elevation, output io.Writer) error {

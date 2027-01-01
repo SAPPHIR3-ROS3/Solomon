@@ -12,8 +12,8 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/wfp"
 	"golang.org/x/sys/windows"
+	"solomon/cmd/solomonh/wfp"
 )
 
 func quote(value string) string { return "'" + strings.ReplaceAll(value, "'", "''") + "'" }

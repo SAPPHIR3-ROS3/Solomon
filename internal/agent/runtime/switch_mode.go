@@ -10,9 +10,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
 	"golang.org/x/term"
+	"solomon/internal/agent/commands"
+	"solomon/internal/termcolor"
 )
 
 var (

@@ -9,8 +9,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"solomon/internal/config"
+	"solomon/internal/webaccess"
 )
 
 var remoteLinkPattern = regexp.MustCompile(`(?i)(?:(?:https?|wss?|hxxps?)://|www\.)[^\s<>"'\x60\\]+`)

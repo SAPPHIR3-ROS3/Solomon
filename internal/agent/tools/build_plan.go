@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/plan"
+	"solomon/internal/plan"
 
 	"github.com/openai/openai-go/v2"
 )

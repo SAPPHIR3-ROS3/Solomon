@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp/argtypes"
+	"solomon/internal/mcp/argtypes"
 )
 
 type MCPToolBinding = argtypes.Tool

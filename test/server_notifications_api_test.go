@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/logging"
+	"solomon/internal/server"
 )
 
 func TestNotificationsAPIAndSlashOutput(t *testing.T) {

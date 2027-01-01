@@ -1,8 +1,8 @@
 package chatstore
 
 import (
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/database"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
+	"solomon/internal/database"
+	"solomon/internal/llm/images"
 )
 
 type storedAttachment struct {

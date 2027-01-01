@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"os/exec"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming/session"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"solomon/internal/isolation"
+	"solomon/internal/programming/session"
+	"solomon/internal/usage"
+	"solomon/internal/webaccess"
 )
 
 func (p Policy) scope() string {

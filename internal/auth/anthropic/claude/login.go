@@ -7,7 +7,7 @@ import (
 	"net"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/oauthutil"
+	"solomon/internal/auth/oauthutil"
 )
 
 // Login keeps the browser -> authorization -> localhost redirect experience.

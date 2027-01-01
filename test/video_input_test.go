@@ -12,16 +12,16 @@ import (
 	"strings"
 	"testing"
 
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/clipboard"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/video"
 	"github.com/openai/openai-go/v2"
 	"github.com/openai/openai-go/v2/option"
+	agentruntime "solomon/internal/agent/runtime"
+	"solomon/internal/chatstore"
+	"solomon/internal/clipboard"
+	"solomon/internal/llm"
+	"solomon/internal/llm/images"
+	"solomon/internal/paths"
+	serverruntime "solomon/internal/server"
+	"solomon/internal/video"
 )
 
 func copyVideoFixture(t *testing.T, name, target string) []byte {

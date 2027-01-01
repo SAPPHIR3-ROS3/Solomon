@@ -6,9 +6,9 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memoryprofile"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/support"
+	"solomon/internal/logging"
+	"solomon/internal/memoryprofile"
+	"solomon/internal/support"
 )
 
 func TestReportBudgetKeepsNewestSamplesAndPeak(t *testing.T) {

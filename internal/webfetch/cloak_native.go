@@ -7,9 +7,9 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/cloak"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/weblimit"
+	"solomon/internal/approvalwait"
+	"solomon/internal/cloak"
+	"solomon/internal/weblimit"
 )
 
 const CloakAdapterName = "cloak"

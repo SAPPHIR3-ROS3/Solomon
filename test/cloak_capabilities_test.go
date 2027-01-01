@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/cloak"
+	"solomon/internal/cloak"
 )
 
 func TestCloakCapabilityCatalog(t *testing.T) {

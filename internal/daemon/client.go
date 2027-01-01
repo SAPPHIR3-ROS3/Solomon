@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"github.com/gorilla/websocket"
+	"solomon/internal/config"
 )
 
 var ErrRefused = errors.New("the Solomon daemon refused the request")

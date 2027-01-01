@@ -3,11 +3,11 @@ package server
 import (
 	"errors"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/slash"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/atmention"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
 	"net/http"
 	"os"
+	"solomon/internal/agent/slash"
+	"solomon/internal/atmention"
+	"solomon/internal/chatstore"
 	"strings"
 	"time"
 )

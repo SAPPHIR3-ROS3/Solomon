@@ -6,8 +6,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/tui/state"
 	tea "github.com/charmbracelet/bubbletea"
+	"solomon/tui/state"
 )
 
 func (m model) resumePath() string {

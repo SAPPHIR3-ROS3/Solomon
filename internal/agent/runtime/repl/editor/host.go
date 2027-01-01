@@ -3,8 +3,8 @@ package editor
 import (
 	"io"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/replcomplete"
 	readline "github.com/chzyer/readline"
+	"solomon/internal/agent/runtime/replcomplete"
 )
 
 type Host struct {

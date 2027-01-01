@@ -11,9 +11,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/host"
 	"github.com/tetratelabs/wazero"
+	"solomon/internal/approvalwait"
+	"solomon/internal/sandbox/host"
 )
 
 const (

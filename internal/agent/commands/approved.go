@@ -2,9 +2,9 @@ package commands
 
 import (
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/docs"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 	"io"
+	"solomon/internal/docs"
+	"solomon/internal/webaccess"
 	"strings"
 )
 

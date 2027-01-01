@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/lifecycle"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"solomon/internal/lifecycle"
+	serverruntime "solomon/internal/server"
+	"solomon/internal/updater"
 )
 
 func TestHotInstallClientHelper(t *testing.T) {
@@ -73,7 +73,7 @@ func runHotInstallWithRegisteredDesktop(t *testing.T, cancelDuringStop bool, fai
 		t.Fatal(err)
 	}
 	for _, build := range []struct{ file, tree string }{{target, "old-fixture"}, {staged, "new-fixture"}} {
-		command := exec.Command("go", "build", "-buildvcs=false", "-ldflags=-X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.sourceTree="+build.tree, "-o", build.file, "./cmd/solomon")
+		command := exec.Command("go", "build", "-buildvcs=false", "-ldflags=-X solomon/internal/agent/commands.sourceTree="+build.tree, "-o", build.file, "./cmd/solomon")
 		command.Dir = ".."
 		command.Env = buildEnv
 		if output, err := command.CombinedOutput(); err != nil {

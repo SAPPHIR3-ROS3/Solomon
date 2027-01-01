@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	servercli "github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomon/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	servercli "solomon/cmd/solomon/server"
+	"solomon/internal/config"
+	"solomon/internal/server"
 )
 
 // Commands start the daemon when it is off, once, without printing, and

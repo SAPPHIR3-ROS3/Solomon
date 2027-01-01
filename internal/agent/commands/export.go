@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"solomon/internal/chatstore"
+	"solomon/internal/config"
 )
 
 func Export(d Deps, parts []string) error {

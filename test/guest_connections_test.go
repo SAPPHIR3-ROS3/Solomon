@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/guest"
+	"solomon/internal/server"
+	"solomon/internal/server/guest"
 )
 
 func TestGuestConnectionClient(t *testing.T) {

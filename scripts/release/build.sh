@@ -15,7 +15,7 @@ for spec in linux/amd64 linux/arm64 windows/amd64 windows/arm64 darwin/amd64 dar
   if [ "$goos" = "windows" ]; then
     out="${out}.exe"
   fi
-  CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -trimpath -ldflags="-s -w -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.version=$VER -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.commit=$COMMIT -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.sourceTree=$SOURCE_TREE -X github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands.commitTree=$COMMIT_TREE" -o "$out" ./cmd/solomon
+  CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -trimpath -ldflags="-s -w -X solomon/internal/agent/commands.version=$VER -X solomon/internal/agent/commands.commit=$COMMIT -X solomon/internal/agent/commands.sourceTree=$SOURCE_TREE -X solomon/internal/agent/commands.commitTree=$COMMIT_TREE" -o "$out" ./cmd/solomon
   helper="dist/solomonh-${VER}-${goos}-${goarch}"
   if [ "$goos" = "windows" ]; then
     helper="${helper}.exe"

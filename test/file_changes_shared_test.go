@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	. "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	. "solomon/internal/agent/tools"
+	"solomon/internal/filechanges"
+	"solomon/internal/tooling"
 )
 
 func sharedProject(t *testing.T) string {

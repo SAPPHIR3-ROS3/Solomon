@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"solomon/internal/logging"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logo"
+	"solomon/internal/logo"
 )
 
 func registerDesktop(ctx context.Context, tag, cli, target string, progress io.Writer) error {

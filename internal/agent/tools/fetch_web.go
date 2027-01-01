@@ -1,7 +1,7 @@
 package tools
 
 import (
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"solomon/internal/webaccess"
 
 	"context"
 	"encoding/json"
@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/search"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webfetch"
+	"solomon/internal/config"
+	"solomon/internal/search"
+	"solomon/internal/tooling"
+	"solomon/internal/webfetch"
 
 	"github.com/openai/openai-go/v2"
 )

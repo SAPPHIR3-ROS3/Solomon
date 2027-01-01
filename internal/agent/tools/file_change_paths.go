@@ -12,7 +12,7 @@ import (
 	"syscall"
 	"unicode/utf16"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/gitrun"
+	"solomon/internal/gitrun"
 )
 
 func editInvocationPaths(env *Env, raw json.RawMessage) ([]string, error) {

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets"
+	"solomon/internal/widgets"
 )
 
 func exportedPage(t *testing.T, title, source, page string) (string, string) {

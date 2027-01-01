@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/instructions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/skills"
+	"solomon/internal/chatstore"
+	"solomon/internal/instructions"
+	"solomon/internal/skills"
 )
 
 func Activate(d Deps, parts []string) error {

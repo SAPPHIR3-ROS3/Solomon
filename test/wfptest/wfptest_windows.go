@@ -9,9 +9,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/wfp"
 	"golang.org/x/sys/windows"
+	"solomon/cmd/solomonh/agentpermissions"
+	"solomon/cmd/solomonh/wfp"
 )
 
 const PipeEnv = "SOLOMON_WFP_PIPE"

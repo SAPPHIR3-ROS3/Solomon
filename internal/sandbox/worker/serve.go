@@ -8,10 +8,10 @@ import (
 	"os"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/host"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/ipc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/run"
+	"solomon/internal/logging"
+	"solomon/internal/sandbox/host"
+	"solomon/internal/sandbox/ipc"
+	"solomon/internal/sandbox/run"
 )
 
 func Serve(ctx context.Context, in io.Reader, out io.Writer) error {

@@ -10,8 +10,8 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/portrelay"
+	"solomon/internal/childproc"
+	"solomon/internal/portrelay"
 )
 
 var namespaceLoopback = func(mode namespace) bool {

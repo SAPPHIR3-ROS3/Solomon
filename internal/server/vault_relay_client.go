@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/daemon"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
+	"solomon/internal/config"
+	"solomon/internal/daemon"
+	"solomon/internal/vault"
 )
 
 // RelayBackend is the config.SecretBackend of Solomon processes other than the

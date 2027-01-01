@@ -6,8 +6,8 @@ import (
 	"io"
 	"os"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
+	"solomon/internal/config"
+	"solomon/internal/termcolor"
 )
 
 type Deps struct {

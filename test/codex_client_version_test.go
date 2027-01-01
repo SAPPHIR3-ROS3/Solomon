@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex"
+	"solomon/internal/auth/openai/codex"
 )
 
 func TestCodexClientVersionRefreshAndFallback(t *testing.T) {

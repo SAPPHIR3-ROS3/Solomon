@@ -3,8 +3,8 @@ package editor
 import (
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/replcomplete"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
+	"solomon/internal/agent/runtime/replcomplete"
+	"solomon/internal/llm"
 )
 
 func (e *multilineEditor) insertPaste(s string) {

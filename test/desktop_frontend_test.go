@@ -1,13 +1,13 @@
 package test
 
 import (
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
 	"net/http/httptest"
+	"solomon/internal/server"
 	"strings"
 	"testing"
 	"time"
 
-	guibundle "github.com/SAPPHIR3-ROS3/Solomon/v2026/gui"
+	guibundle "solomon/gui"
 )
 
 func TestDesktopFrontendSurvivesUnavailableDaemon(t *testing.T) {

@@ -11,9 +11,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/docs"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"solomon/internal/docs"
+	"solomon/internal/paths"
+	"solomon/internal/webaccess"
 )
 
 func (a *chatAPI) webAccessRequestAllowed(w http.ResponseWriter, r *http.Request) bool {

@@ -1,9 +1,9 @@
 package turnloop
 
 import (
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"solomon/internal/chatstore"
+	"solomon/internal/llm"
+	"solomon/internal/logging"
 )
 
 func saveMainMessageChange(h Host, operation string, fn func(*chatstore.Session) int) {

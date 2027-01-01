@@ -7,8 +7,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/bm25"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	"solomon/internal/bm25"
+	"solomon/internal/paths"
 )
 
 func trySkillSearchPhase(docTexts []string, qterms []string, minNorm float64) (int, float64, bool) {

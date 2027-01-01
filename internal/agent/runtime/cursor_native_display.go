@@ -1,6 +1,6 @@
 package agentruntime
 
-import cursoragent "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/cursor/agent"
+import cursoragent "solomon/internal/integrations/cursor/agent"
 
 func (r *Runtime) PrintCursorNativeToolEvent(rawJSON string) {
 	r.printCursorNativeToolEvent(rawJSON)

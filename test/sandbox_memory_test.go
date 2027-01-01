@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/run"
+	"solomon/internal/sandbox/run"
 )
 
 type echoPathCaller struct{}

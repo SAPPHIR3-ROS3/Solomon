@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagegen"
 	"github.com/openai/openai-go/v2/option"
+	"solomon/internal/imagegen"
 )
 
 // job is the state shared by the OpenAI and OpenRouter video APIs.

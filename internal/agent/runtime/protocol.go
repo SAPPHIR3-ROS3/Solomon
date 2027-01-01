@@ -3,8 +3,8 @@ package agentruntime
 import (
 	"context"
 	"encoding/json"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	solomonmcp "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
+	"solomon/internal/chatstore"
+	solomonmcp "solomon/internal/mcp"
 )
 
 func (r *Runtime) WaitReady(ctx context.Context) error { return r.waitProviderReady(ctx) }

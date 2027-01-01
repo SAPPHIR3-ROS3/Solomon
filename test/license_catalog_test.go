@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/slash"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/licenses"
+	"solomon/internal/agent/slash"
+	"solomon/internal/licenses"
 )
 
 const licenseRefresh = "run go run ./scripts/licenses"

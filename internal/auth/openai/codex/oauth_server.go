@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/oauthutil"
+	"solomon/internal/auth/oauthutil"
 )
 
 // The fixed OpenAI callback port belongs to one attempt at a time. A retry

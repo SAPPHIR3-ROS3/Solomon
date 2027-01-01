@@ -9,8 +9,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/host"
+	"solomon/internal/approvalwait"
+	"solomon/internal/sandbox/host"
 )
 
 const (

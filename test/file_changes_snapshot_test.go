@@ -1,10 +1,10 @@
 package test
 
 import (
-	. "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/filechanges"
 	"os"
 	"os/exec"
 	"path/filepath"
+	. "solomon/internal/filechanges"
 	"testing"
 )
 

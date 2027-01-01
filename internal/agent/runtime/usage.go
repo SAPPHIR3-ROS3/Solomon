@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/repl"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/readable"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"solomon/cmd/solomonh/agentpermissions"
+	"solomon/internal/agent/runtime/repl"
+	"solomon/internal/readable"
+	"solomon/internal/tooling"
+	"solomon/internal/usage"
+	"solomon/internal/webaccess"
 )
 
 func (r *Runtime) usageContext(ctx context.Context) context.Context {

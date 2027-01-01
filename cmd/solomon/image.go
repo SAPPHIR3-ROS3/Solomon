@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagepreview"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/terminalmedia"
+	"solomon/internal/imagepreview"
+	"solomon/internal/terminalmedia"
 )
 
 // This standalone path runs before config, authentication, desktop or daemon

@@ -6,10 +6,10 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/openai/openai-go/v2"
 	"github.com/openai/openai-go/v2/shared"
+	"solomon/internal/tooling"
 )
 
 type RemoteTool struct {

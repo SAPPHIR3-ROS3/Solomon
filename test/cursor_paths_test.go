@@ -3,7 +3,7 @@ package test
 import (
 	"testing"
 
-	cursorint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/cursor"
+	cursorint "solomon/internal/integrations/cursor"
 )
 
 func TestDefaultBaseURL(t *testing.T) {

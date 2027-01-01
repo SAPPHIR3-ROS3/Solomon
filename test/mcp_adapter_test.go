@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
+	"solomon/internal/mcp"
 )
 
 func TestExposedToolNameSanitizesAndFallsBack(t *testing.T) {

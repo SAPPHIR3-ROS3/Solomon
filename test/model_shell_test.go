@@ -10,11 +10,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/prompt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"solomon/internal/agent/tools"
+	"solomon/internal/config"
+	"solomon/internal/prompt"
+	"solomon/internal/tooling"
+	"solomon/internal/usage"
 )
 
 func TestModelShellIgnoresLoginShell(t *testing.T) {

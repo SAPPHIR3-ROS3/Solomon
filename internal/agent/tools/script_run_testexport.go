@@ -3,7 +3,7 @@ package tools
 import (
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
+	"solomon/internal/approvalwait"
 )
 
 func SetScriptPromotionForTest(started func(promote func())) func() {

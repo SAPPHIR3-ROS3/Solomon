@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/multiline"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/repl/editor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/replcomplete"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/slash"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"solomon/internal/agent/commands"
+	"solomon/internal/agent/runtime/multiline"
+	"solomon/internal/agent/runtime/repl/editor"
+	"solomon/internal/agent/runtime/replcomplete"
+	"solomon/internal/agent/slash"
+	"solomon/internal/logging"
 
 	readline "github.com/chzyer/readline"
 )

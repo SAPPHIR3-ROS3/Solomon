@@ -10,10 +10,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands/connect"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/catalog"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	"solomon/internal/agent/commands/connect"
+	"solomon/internal/catalog"
+	"solomon/internal/config"
+	"solomon/internal/paths"
 )
 
 type slashCatalogPrefetch struct {

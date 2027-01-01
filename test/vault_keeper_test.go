@@ -14,13 +14,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/vaultsvc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault/keeper"
+	"solomon/cmd/solomonh/vaultsvc"
+	"solomon/internal/config"
+	"solomon/internal/networkhttp"
+	"solomon/internal/server"
+	"solomon/internal/updater"
+	"solomon/internal/vault"
+	"solomon/internal/vault/keeper"
 )
 
 const (

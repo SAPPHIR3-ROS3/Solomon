@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/secureinput"
+	"solomon/internal/secureinput"
 )
 
 const maxSecretAnswer = 32 << 10

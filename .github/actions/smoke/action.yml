@@ -163,58 +163,6 @@ runs:
         $app = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Solomon'
         if ($app.DisplayName -ne 'Solomon') { throw 'Solomon missing from Windows apps' }
 
-    - name: Verify go install completes the desktop package (macOS / Linux)
-      if: runner.os != 'Windows'
-      shell: bash
-      env:
-        RELEASE_TAG: ${{ env.RELEASE_TAG }}
-      run: |
-        set -euo pipefail
-        export GOBIN="$RUNNER_TEMP/go-install-bin"
-        mkdir -p "$GOBIN"
-        for attempt in $(seq 1 15); do
-          if go install "github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomon@${RELEASE_TAG}"; then break; fi
-          if [[ "$attempt" == 15 ]]; then exit 1; fi
-          sleep 2
-        done
-        # The source on GitHub must be the one Go recorded for this version.
-        GOPROXY=direct GOMODCACHE="$RUNNER_TEMP/go-direct" go mod download "github.com/SAPPHIR3-ROS3/Solomon/v2026@${RELEASE_TAG}"
-        "$GOBIN/solomon" init
-        "$GOBIN/solomon" version
-        if [[ "$(uname -s)" == Darwin ]]; then
-          desktop="$HOME/Applications/Solomon.app/Contents/MacOS/solomon-desktop"
-          marker="$HOME/Applications/.solomon-desktop.install.json"
-        else
-          desktop="$GOBIN/solomon-desktop"
-          marker="$desktop.install.json"
-          grep -Fq "$desktop" "$HOME/.local/share/applications/solomon.desktop"
-        fi
-        [[ -x "$desktop" && "$(jq -r .cli "$marker")" == "$GOBIN/solomon" ]]
-
-    - name: Verify go install completes the desktop package (Windows)
-      if: runner.os == 'Windows'
-      shell: pwsh
-      env:
-        RELEASE_TAG: ${{ env.RELEASE_TAG }}
-      run: |
-        $env:GOBIN = Join-Path $env:RUNNER_TEMP 'go-install-bin'
-        New-Item -ItemType Directory -Force -Path $env:GOBIN | Out-Null
-        for ($attempt = 1; $attempt -le 15; $attempt++) {
-          go install "github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomon@$env:RELEASE_TAG"
-          if ($LASTEXITCODE -eq 0) { break }
-          if ($attempt -eq 15) { throw 'go install failed' }
-          Start-Sleep -Seconds 2
-        }
-        & (Join-Path $env:GOBIN 'solomon.exe') init
-        if ($LASTEXITCODE -ne 0) { throw 'First-launch desktop setup failed' }
-        & (Join-Path $env:GOBIN 'solomon.exe') version
-        if ($LASTEXITCODE -ne 0) { throw 'First-launch desktop setup failed' }
-        $desktop = Join-Path $env:GOBIN 'solomon-desktop.exe'
-        if (-not (Test-Path -LiteralPath "$desktop.install.json")) { throw 'Desktop setup missing' }
-        $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Solomon\Solomon.lnk'
-        $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
-        if ($shortcut.TargetPath -ne $desktop) { throw 'go install did not register the GUI' }
-
     - id: asset_meta_unix
       name: Resolve release asset name (macOS / Linux)
       if: runner.os != 'Windows'
@@ -264,6 +212,28 @@ runs:
         "$exe" version
         "$exe" version --binary | grep -Fx "$RELEASE_TAG"
 
+    - name: Verify the first launch completes the desktop package (macOS / Linux)
+      if: runner.os != 'Windows'
+      shell: bash
+      env:
+        ASSET_NAME: ${{ steps.asset_meta_unix.outputs.asset }}
+      run: |
+        set -euo pipefail
+        export GOBIN="$RUNNER_TEMP/first-launch-bin"
+        mkdir -p "$GOBIN"
+        cp "$RUNNER_TEMP/$ASSET_NAME" "$GOBIN/solomon"
+        "$GOBIN/solomon" init
+        "$GOBIN/solomon" version
+        if [[ "$(uname -s)" == Darwin ]]; then
+          desktop="$HOME/Applications/Solomon.app/Contents/MacOS/solomon-desktop"
+          marker="$HOME/Applications/.solomon-desktop.install.json"
+        else
+          desktop="$GOBIN/solomon-desktop"
+          marker="$desktop.install.json"
+          grep -Fq "$desktop" "$HOME/.local/share/applications/solomon.desktop"
+        fi
+        [[ -x "$desktop" && "$(jq -r .cli "$marker")" == "$GOBIN/solomon" ]]
+
     - id: asset_meta_windows
       name: Resolve release asset name (Windows)
       if: runner.os == 'Windows'
@@ -297,6 +267,26 @@ runs:
         }
         & $exe version
         if (@(& $exe version --binary) -cnotcontains $env:RELEASE_TAG) { throw "$env:ASSET_NAME is not $env:RELEASE_TAG" }
+
+    - name: Verify the first launch completes the desktop package (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      env:
+        ASSET_NAME: ${{ steps.asset_meta_windows.outputs.asset }}
+      run: |
+        $env:GOBIN = Join-Path $env:RUNNER_TEMP 'first-launch-bin'
+        New-Item -ItemType Directory -Force -Path $env:GOBIN | Out-Null
+        $exe = Join-Path $env:GOBIN 'solomon.exe'
+        Copy-Item -LiteralPath (Join-Path $env:RUNNER_TEMP $env:ASSET_NAME) -Destination $exe
+        & $exe init
+        if ($LASTEXITCODE -ne 0) { throw 'First-launch desktop setup failed' }
+        & $exe version
+        if ($LASTEXITCODE -ne 0) { throw 'First-launch desktop setup failed' }
+        $desktop = Join-Path $env:GOBIN 'solomon-desktop.exe'
+        if (-not (Test-Path -LiteralPath "$desktop.install.json")) { throw 'Desktop setup missing' }
+        $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Solomon\Solomon.lnk'
+        $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+        if ($shortcut.TargetPath -ne $desktop) { throw 'The first launch did not register the GUI' }
 
     - name: Try the signed solomonh helper and the vault
       shell: bash

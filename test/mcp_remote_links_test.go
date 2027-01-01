@@ -9,9 +9,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
+	"solomon/internal/mcp"
+	"solomon/internal/webaccess"
 )
 
 func TestRemoteMCPArgumentsCheckLinks(t *testing.T) {

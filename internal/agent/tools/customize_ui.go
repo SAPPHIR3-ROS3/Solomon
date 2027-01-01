@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/guicustom"
 	"github.com/openai/openai-go/v2"
+	"solomon/internal/guicustom"
 )
 
 const customizeUIDescription = "Use when the user asks to personalize Solomon's own interface. action=dev automatically exports editable sources matching the installed version, installs frontend dependencies, and activates hot reload without restarting the daemon or interrupting chats/terminals. Optional directory reuses existing GUI sources. Edit the returned dev_directory with file tools to implement the requested design. Never stop/restart Solomon from its own chat. action=normal restores the bundled interface while preserving custom files; action=status inspects the active frontend. Requires Node.js and npm."

@@ -14,8 +14,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"solomon/internal/childproc"
+	"solomon/internal/usage"
 )
 
 const gitIdentityKeys = `^(user|author|committer)\.(name|email)$`

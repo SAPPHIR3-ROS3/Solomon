@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mcp"
+	"solomon/internal/config"
+	"solomon/internal/mcp"
 )
 
 func TestConfigurationFilesOpenToOthersAreClosed(t *testing.T) {

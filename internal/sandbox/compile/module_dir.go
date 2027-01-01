@@ -1,21 +1,20 @@
 package compile
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
-	"runtime/debug"
 	"strconv"
 	"strings"
 
-	solomon "github.com/SAPPHIR3-ROS3/Solomon/v2026"
+	"solomon"
 )
 
-const SolomonModulePath = "github.com/SAPPHIR3-ROS3/Solomon/v2026"
+const SolomonModulePath = "solomon"
 
+// ModuleDir returns the source checkout that this binary was built from.
 func ModuleDir() (string, error) {
 	if p := strings.TrimSpace(os.Getenv("SOLOMON_MODULE_ROOT")); p != "" {
 		root, err := validateModuleRoot(p)
@@ -28,11 +27,7 @@ func ModuleDir() (string, error) {
 	if callerErr == nil {
 		return callerRoot, nil
 	}
-	stubRoot, stubErr := moduleRootFromStub()
-	if stubErr == nil {
-		return stubRoot, nil
-	}
-	return "", fmt.Errorf("resolve module dir: %s not found (caller: %v; stub: %w); for a local build, set SOLOMON_MODULE_ROOT to its source checkout", SolomonModulePath, callerErr, stubErr)
+	return "", fmt.Errorf("resolve module dir: %s not found (%w); set SOLOMON_MODULE_ROOT to its source checkout", SolomonModulePath, callerErr)
 }
 
 func validateModuleRoot(dir string) (string, error) {
@@ -103,93 +98,6 @@ func goModDeclaresModule(content, want string) bool {
 		return mod == want
 	}
 	return false
-}
-
-func moduleRootFromStub() (string, error) {
-	version, err := solomonModuleVersion()
-	if err != nil {
-		return "", err
-	}
-	if err := checkGoToolchain(); err != nil {
-		return "", err
-	}
-	stubDir, err := ensureOrchestrateStub(version)
-	if err != nil {
-		return "", err
-	}
-	cmd, err := goCommand("list", "-m", "-f", "{{.Dir}}", SolomonModulePath)
-	if err != nil {
-		return "", err
-	}
-	cmd.Dir = stubDir
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if err != nil {
-		detail := strings.TrimSpace(stderr.String())
-		if detail == "" {
-			detail = strings.TrimSpace(string(out))
-		}
-		if detail != "" {
-			return "", fmt.Errorf("orchestrate stub go list: %w: %s", err, detail)
-		}
-		return "", fmt.Errorf("orchestrate stub go list: %w", err)
-	}
-	root := strings.TrimSpace(string(out))
-	if root == "" {
-		return "", errors.New("go list returned empty module dir")
-	}
-	return validateModuleRoot(root)
-}
-
-func solomonModuleVersion() (string, error) {
-	info, ok := debug.ReadBuildInfo()
-	if !ok {
-		return "", errors.New("no build info")
-	}
-	v := strings.TrimSpace(info.Main.Version)
-	if v == "" || v == "(devel)" {
-		return "", errors.New("devel build without local module tree")
-	}
-	if i := strings.IndexByte(v, '+'); i >= 0 {
-		v = v[:i]
-	}
-	return v, nil
-}
-
-func ensureOrchestrateStub(version string) (string, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", err
-	}
-	dir := filepath.Join(home, ".solomon", "cache", "orchestrate-stub")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return "", err
-	}
-	want := fmt.Sprintf("module solomon.orchestrate.stub\n\ngo %s\n\nrequire %s %s\n", RequiredGoVersion(), SolomonModulePath, version)
-	goMod := filepath.Join(dir, "go.mod")
-	refresh := true
-	if b, err := os.ReadFile(goMod); err == nil && string(b) == want {
-		refresh = false
-	}
-	if refresh {
-		if err := os.WriteFile(goMod, []byte(want), 0o600); err != nil {
-			return "", err
-		}
-	}
-	cmd, err := goCommand("mod", "download", SolomonModulePath+"@"+version)
-	if err != nil {
-		return "", err
-	}
-	cmd.Dir = dir
-	if out, err := cmd.CombinedOutput(); err != nil {
-		msg := strings.TrimSpace(string(out))
-		if msg != "" {
-			return "", fmt.Errorf("orchestrate stub go mod download: %w: %s", err, msg)
-		}
-		return "", fmt.Errorf("orchestrate stub go mod download: %w", err)
-	}
-	return dir, nil
 }
 
 // RequiredGoVersion reads the go directive embedded from Solomon's go.mod. Orchestrate programs build against

@@ -15,10 +15,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/acp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
+	"solomon/cmd/solomonh/agentpermissions"
+	"solomon/internal/acp"
+	"solomon/internal/config"
+	"solomon/internal/llm"
 )
 
 type planRunner struct{ savedRunner }

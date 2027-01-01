@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/acp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/cievents"
+	"solomon/internal/acp"
+	"solomon/internal/agent/cievents"
 )
 
 type sink struct {

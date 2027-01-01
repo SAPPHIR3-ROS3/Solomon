@@ -12,10 +12,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"solomon/internal/config"
+	"solomon/internal/isolation"
+	serverruntime "solomon/internal/server"
+	"solomon/internal/usage"
 )
 
 func writeSandboxConfig(t *testing.T, home, content string) string {

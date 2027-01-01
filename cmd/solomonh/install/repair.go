@@ -9,9 +9,9 @@ import (
 	"os"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/service"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
+	"solomon/cmd/solomonh/agentpermissions"
+	"solomon/cmd/solomonh/service"
+	"solomon/internal/vault"
 )
 
 func Repair(ctx context.Context) error {

@@ -7,8 +7,8 @@ import (
 	"sync"
 	"unsafe"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"golang.org/x/sys/windows"
+	"solomon/internal/logging"
 )
 
 // windowsTraverseCapability is in every sandbox token. Solomon grants it only

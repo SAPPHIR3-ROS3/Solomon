@@ -7,11 +7,11 @@ import (
 	"strconv"
 	"strings"
 
-	cursorint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/cursor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/versionkey"
+	cursorint "solomon/internal/integrations/cursor"
+	"solomon/internal/versionkey"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsapi"
+	"solomon/internal/config"
+	"solomon/internal/modelsapi"
 )
 
 type ListedModel struct {

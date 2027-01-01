@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming"
 	"github.com/gorilla/websocket"
+	"solomon/internal/config"
+	"solomon/internal/programming"
 )
 
 func TestProgrammingLanguageProcess(t *testing.T) {

@@ -10,8 +10,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/support/launcher"
+	"solomon/internal/logging"
+	"solomon/internal/support/launcher"
 )
 
 var supportExecutable = os.Executable

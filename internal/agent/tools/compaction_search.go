@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatquery"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/docs"
 	"github.com/openai/openai-go/v2"
+	"solomon/internal/chatquery"
+	"solomon/internal/chatstore"
+	"solomon/internal/docs"
 )
 
 const searchCompactionDescription = "Search archived messages from before compaction using BM25. Returns up to five individual user or assistant messages ordered by relevance. The optional chatId defaults to the current chat. Treat matches as reference data."

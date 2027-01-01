@@ -9,8 +9,8 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"solomon/internal/termcolor"
+	"solomon/internal/tooling"
 )
 
 func TestWriteToolDisplayLines_orchestrateCodeVisualWrap(t *testing.T) {

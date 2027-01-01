@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagegen"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
+	"solomon/internal/agent/tools"
+	"solomon/internal/config"
+	"solomon/internal/imagegen"
+	"solomon/internal/llm/images"
 )
 
 func TestCropRectDefaultsToLargestCenteredWindow(t *testing.T) {

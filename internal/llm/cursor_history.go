@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	cursorauth "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/cursor"
+	cursorauth "solomon/internal/auth/cursor"
 )
 
 type cursorLive struct {

@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/gitrun"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"net/http"
+	"solomon/internal/gitrun"
+	"solomon/internal/logging"
 	"strings"
 	"time"
 )

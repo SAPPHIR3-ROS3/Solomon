@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/tui/live"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/tui/state"
+	"solomon/tui/live"
+	"solomon/tui/state"
 )
 
 func TestDefaultConfiguration(t *testing.T) {

@@ -19,7 +19,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"solomon/internal/updater"
 )
 
 func TestDesktopAssetsCoverAllPlatforms(t *testing.T) {

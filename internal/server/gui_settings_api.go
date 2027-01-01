@@ -7,12 +7,12 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory/capture"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory/meaning"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"solomon/internal/agent/commands"
+	"solomon/internal/config"
+	"solomon/internal/logging"
+	"solomon/internal/memory/capture"
+	"solomon/internal/memory/meaning"
+	"solomon/internal/updater"
 )
 
 func guiSettingsHandler(updateSettingsChanged func()) http.HandlerFunc {

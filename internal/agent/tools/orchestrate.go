@@ -8,12 +8,12 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/mediaartifact"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sandbox/compile"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
 	"github.com/openai/openai-go/v2"
+	"solomon/internal/llm/images"
+	"solomon/internal/logging"
+	"solomon/internal/mediaartifact"
+	"solomon/internal/sandbox/compile"
+	"solomon/internal/tooling"
 )
 
 func signatureOrchestrate(source, intent string) {}

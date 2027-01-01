@@ -8,8 +8,8 @@ import (
 	"os/exec"
 	"path/filepath"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/installprogress"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/processconsole"
+	"solomon/internal/installprogress"
+	"solomon/internal/processconsole"
 )
 
 var finish func(failed bool)

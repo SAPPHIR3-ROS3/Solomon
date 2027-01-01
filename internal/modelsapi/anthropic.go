@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelreasoning"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/versionkey"
+	"solomon/internal/modelreasoning"
+	"solomon/internal/versionkey"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/anthropic/claude"
 	sdk "github.com/anthropics/anthropic-sdk-go"
+	"solomon/internal/auth/anthropic/claude"
 )
 
 var claudeSubPriorityKeywords = []string{"mythos", "fable", "opus", "sonnet", "haiku"}

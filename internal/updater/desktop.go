@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/musl"
 	"github.com/gofrs/flock"
+	"solomon/internal/musl"
 )
 
 var desktopStableTag = regexp.MustCompile(`^v[0-9]{4}\.[0-9]+\.[0-9]+$`)

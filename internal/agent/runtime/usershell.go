@@ -2,15 +2,15 @@ package agentruntime
 
 import (
 	"context"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	"os"
 	"path/filepath"
+	"solomon/internal/logging"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/multiline"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/repl/shellhist"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"solomon/internal/agent/runtime/multiline"
+	"solomon/internal/agent/runtime/repl/shellhist"
+	"solomon/internal/agent/tools"
+	"solomon/internal/tooling"
 )
 
 func (r *Runtime) releaseTTYForSubprocess() func() {

@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/desktopgit"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/desktopgit"
+	"solomon/internal/server"
 )
 
 func TestGitReadsWithoutExecutableReportNonRepository(t *testing.T) {

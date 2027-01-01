@@ -60,6 +60,6 @@ test('allows manual selection after automatic detection', () => {
   assert.equal(target.textContent, tabs[0].attributes['data-cmd']);
   assert.equal(panel['aria-labelledby'], tabs[0].id);
   tabs[0].listeners.keydown({ key: 'End', preventDefault() {} });
-  assert.equal(target.textContent, tabs[2].attributes['data-cmd']);
-  assert.equal(tabs[2].focused, true);
+  assert.equal(target.textContent, tabs.at(-1).attributes['data-cmd']);
+  assert.equal(tabs.at(-1).focused, true);
 });

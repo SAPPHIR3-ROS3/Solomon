@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/lifecycle"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/lifecycle"
+	serverruntime "solomon/internal/server"
 )
 
 func TestNeedsStoppedPreparation(t *testing.T) {

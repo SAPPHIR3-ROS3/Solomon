@@ -1,9 +1,9 @@
 package test
 
 import (
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
 	"os"
 	"path/filepath"
+	"solomon/internal/config"
 	"strings"
 	"testing"
 )

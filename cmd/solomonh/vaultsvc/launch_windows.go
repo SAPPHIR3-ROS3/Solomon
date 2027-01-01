@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"unsafe"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
 	"golang.org/x/sys/windows"
+	"solomon/internal/vault"
 )
 
 // daemonDirSDDL: administrators and SYSTEM own the protected daemon copies;

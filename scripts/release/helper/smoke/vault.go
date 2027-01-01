@@ -21,14 +21,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/install"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/service"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
 	"github.com/gofrs/flock"
+	"solomon/cmd/solomonh/agentpermissions"
+	"solomon/cmd/solomonh/install"
+	"solomon/cmd/solomonh/service"
+	"solomon/internal/config"
+	"solomon/internal/paths"
+	"solomon/internal/updater"
+	"solomon/internal/vault"
 )
 
 const (

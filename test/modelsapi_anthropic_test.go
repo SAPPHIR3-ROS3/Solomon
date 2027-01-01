@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/modelsapi"
+	"solomon/internal/modelsapi"
 )
 
 func TestListAnthropic_MockHTTP(t *testing.T) {

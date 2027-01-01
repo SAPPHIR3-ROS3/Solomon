@@ -12,8 +12,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/embedding"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/neural"
+	"solomon/internal/embedding"
+	"solomon/internal/neural"
 )
 
 const realEmbeddingModelEnv = "SOLOMON_TEST_EMBEDDING_MODEL"

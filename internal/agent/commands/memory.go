@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory/console"
+	"solomon/internal/memory/console"
 )
 
 func Memory(d Deps, parts []string) error {

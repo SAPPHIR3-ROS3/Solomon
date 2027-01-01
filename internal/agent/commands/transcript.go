@@ -7,11 +7,11 @@ import (
 	"io"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/checkpoint"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/terminalmedia"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
+	"solomon/internal/chatstore"
+	"solomon/internal/checkpoint"
+	"solomon/internal/termcolor"
+	"solomon/internal/terminalmedia"
+	"solomon/internal/tooling"
 )
 
 func WriteLabeledTranscript(out io.Writer, msgs []chatstore.Message, model string, showUsage bool, scope terminalmedia.WidgetScope) {

@@ -9,12 +9,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/imagegen"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/llm/images"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/widgets"
+	"solomon/internal/config"
+	"solomon/internal/imagegen"
+	"solomon/internal/llm"
+	"solomon/internal/llm/images"
+	"solomon/internal/logging"
+	"solomon/internal/widgets"
 )
 
 const generateImageDescription = "Generate one image from a prompt, optionally editing or guided by local reference images. Uses the default image model chosen in the model picker's Image tab (or, when unset, the first available image model, preferring the chat model's provider) unless provider/model are given; call listImageModels to see alternatives. The image is kept in this conversation, not in the project, and Path is a chat:// path that only readFile, copyFile, cropImage, createWidget, exportMedia and References understand. Use exportMedia only when the user or the task needs the file in the project or elsewhere. Optional aspectRatio (one of 1:1, 16:9, 9:16, 4:3, 3:4, 3:2, 2:3, 21:9, 9:21, 2:1, 1:2, 5:4, 4:5; omit to let the provider decide; some providers only approximate it, compare the returned width and height) and quality (low, medium, high, auto). The image is previewed in the tool call; to show images inside your reply, pass their paths to createWidget. ImageRequest fields: Prompt, Provider, Model, References []string, AspectRatio, Quality. ImageResult fields: Path, Provider, Model, SizeBytes, Width, Height."

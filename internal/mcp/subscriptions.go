@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
+	"solomon/internal/approvalwait"
+	"solomon/internal/logging"
 )
 
 // Subscribe subscribes to updates for a resource. For MCP July servers the

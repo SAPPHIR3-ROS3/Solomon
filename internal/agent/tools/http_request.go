@@ -1,9 +1,9 @@
 package tools
 
 import (
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"solomon/internal/config"
+	"solomon/internal/networkhttp"
+	"solomon/internal/webaccess"
 
 	"context"
 	"encoding/base64"

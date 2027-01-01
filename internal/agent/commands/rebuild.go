@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/sourcebuild"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"solomon/internal/config"
+	"solomon/internal/sourcebuild"
+	"solomon/internal/updater"
 )
 
 const rebuildUsage = "usage: /rebuild [directory] [--now] | /rebuild status | /rebuild history"

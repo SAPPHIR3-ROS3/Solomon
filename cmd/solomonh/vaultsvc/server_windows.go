@@ -10,8 +10,8 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
 	"golang.org/x/sys/windows"
+	"solomon/internal/vault"
 )
 
 // pipeSDDL: SYSTEM and administrators full, authenticated users read/write,

@@ -12,11 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	cursorint "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/cursor"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault"
+	"solomon/internal/config"
+	cursorint "solomon/internal/integrations/cursor"
+	"solomon/internal/logging"
+	"solomon/internal/paths"
+	"solomon/internal/vault"
 )
 
 // Secrets for Solomon processes other than the daemon (terminal REPL, the

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/search"
+	"solomon/internal/search"
 )
 
 type searchMCPToolCallerTestDouble struct {

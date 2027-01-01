@@ -3,9 +3,9 @@ package main
 import (
 	"slices"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/vault/keeper"
+	"solomon/internal/paths"
+	serverruntime "solomon/internal/server"
+	"solomon/internal/vault/keeper"
 )
 
 // useDaemonSecrets lets every Solomon process but the daemon and the vault

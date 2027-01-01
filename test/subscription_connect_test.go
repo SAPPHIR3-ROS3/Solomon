@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
+	"solomon/internal/auth/openai/codex"
+	"solomon/internal/config"
 )
 
 type subscriptionTestTransport func(*http.Request) (*http.Response, error)

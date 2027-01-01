@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webaccess"
+	"solomon/internal/agent/tools"
+	"solomon/internal/approvalwait"
+	"solomon/internal/tooling"
+	"solomon/internal/webaccess"
 )
 
 func TestApprovalWaitPausesTimeout(t *testing.T) {

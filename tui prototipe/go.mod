@@ -3,7 +3,7 @@ module solomon-tui-prototypes
 go 1.24.0
 
 require (
- github.com/SAPPHIR3-ROS3/Solomon/v2026/tui v0.0.0
+ solomon/tui v0.0.0
 	github.com/charmbracelet/bubbletea v1.3.10
 	github.com/charmbracelet/lipgloss v1.1.0
 )
@@ -28,4 +28,4 @@ require (
 	golang.org/x/text v0.3.8 // indirect
 )
 
-replace github.com/SAPPHIR3-ROS3/Solomon/v2026/tui => ../tui
+replace solomon/tui => ../tui

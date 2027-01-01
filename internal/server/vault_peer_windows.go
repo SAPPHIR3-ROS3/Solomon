@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/agentpermissions"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server/tcppeer"
 	"golang.org/x/sys/windows"
+	"solomon/cmd/solomonh/agentpermissions"
+	"solomon/internal/server/tcppeer"
 )
 
 // vaultPeerIsCurrentUser finds the process on the client end of a loopback

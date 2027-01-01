@@ -14,7 +14,7 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/webbridge/tunnel"
+	"solomon/internal/webbridge/tunnel"
 )
 
 const relayPasswordEnv = "SOLOMON_WEB_RELAY_PASSWORD"

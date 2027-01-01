@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhealth"
+	"solomon/internal/config"
+	"solomon/internal/networkhealth"
 )
 
 type ResilientBackend struct {

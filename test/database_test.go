@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/database"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/project"
+	"solomon/internal/database"
+	"solomon/internal/logging"
+	"solomon/internal/paths"
+	"solomon/internal/project"
 )
 
 func TestDatabaseKindsAndBackup(t *testing.T) {

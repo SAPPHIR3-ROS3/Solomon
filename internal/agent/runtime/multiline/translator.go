@@ -8,8 +8,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/clipboard"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
+	"solomon/internal/clipboard"
+	"solomon/internal/termcolor"
 )
 
 const softNewlineRune = '\u2063'

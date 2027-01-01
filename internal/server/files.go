@@ -4,15 +4,15 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/clipboard"
 	"net/http"
 	"os"
 	"path/filepath"
+	"solomon/internal/clipboard"
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	"solomon/internal/chatstore"
+	"solomon/internal/paths"
 )
 
 func attachIncomingFiles(projectID string, sess *chatstore.Session, content string, files []incomingImage) (string, error) {

@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"solomon/internal/isolation"
+	"solomon/internal/usage"
 )
 
 const sharedPathEnv = "SOLOMON_TEST_SHARED_PATH"

@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	agentruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/replcomplete"
+	agentruntime "solomon/internal/agent/runtime"
+	"solomon/internal/agent/runtime/replcomplete"
 )
 
 func TestReplComplete_slashCommandPrefix(t *testing.T) {

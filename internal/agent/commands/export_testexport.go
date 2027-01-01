@@ -4,7 +4,7 @@ import (
 	"io"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
+	"solomon/internal/chatstore"
 )
 
 func ExportChatBasenameForTest(sess *chatstore.Session) string {

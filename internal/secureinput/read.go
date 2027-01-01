@@ -9,7 +9,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/fifolock"
+	"solomon/internal/fifolock"
 )
 
 const (

@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tokcount"
 	"github.com/gofrs/flock"
+	"solomon/internal/logging"
+	"solomon/internal/paths"
+	"solomon/internal/tokcount"
 )
 
 func NewPlaceholderChatID(t time.Time) string {

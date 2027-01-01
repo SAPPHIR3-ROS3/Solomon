@@ -24,7 +24,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/clipboard"
+	"solomon/internal/clipboard"
 )
 
 func TestNativeX11Clipboard(t *testing.T) {

@@ -7,8 +7,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	"solomon/internal/chatstore"
+	"solomon/internal/paths"
 
 	"github.com/openai/openai-go/v2"
 )

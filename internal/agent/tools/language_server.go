@@ -13,11 +13,11 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming/broker"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming/session"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"solomon/internal/config"
+	"solomon/internal/programming"
+	"solomon/internal/programming/broker"
+	"solomon/internal/programming/session"
+	"solomon/internal/usage"
 )
 
 const languageServerDescription = "Query the project's installed language server for semantic code intelligence and refactoring. Prefer it to text search for definitions, references, callers, types, and renames. Actions: definition, declaration, typeDefinition, implementation, references, incomingCalls, outgoingCalls, supertypes, subtypes, hover, signature, completion, symbols (one file), workspaceSymbols (query plus path or language), diagnostics (file or directory), rename (newName), format (file or line range), codeActions (list; kind filters, for example quickfix or source.organizeImports), codeAction (one action, selected by title or kind), status (project languages and their servers). Lines and columns are 1-based and count characters. Point at a symbol with symbol plus line, line plus column, or symbol alone for its declaration in the file. rename, format and codeAction only preview their edits unless apply is true. Incomplete=true means that the server was still indexing: retry before trusting missing results. Without a usable server, definition, declaration, implementation (not in Go), references, incomingCalls, hover, signature, symbols and workspaceSymbols return text matches marked Approximate=true with source \"text search\": check them before relying on them. rename then only previews: it lists every occurrence of the name with its kind (declaration, code, comment) and line, never applies, and leaves you to check and edit each one. Whole-file Go formatting falls back to the built-in Go formatter if the server is unavailable; preview still does not write. Other diagnostics and format errors name the installed commands to run instead. The other actions fail. Servers are never installed automatically and keep running between calls."

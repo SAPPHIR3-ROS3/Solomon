@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/programming/session"
+	"solomon/internal/config"
+	"solomon/internal/programming"
+	"solomon/internal/programming/session"
 )
 
 var sessions = session.NewPool()

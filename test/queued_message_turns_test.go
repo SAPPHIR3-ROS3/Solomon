@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runs"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/agent/runs"
+	serverruntime "solomon/internal/server"
 )
 
 func TestInboxKeepsPostedMessagesWhenTheTurnEnds(t *testing.T) {

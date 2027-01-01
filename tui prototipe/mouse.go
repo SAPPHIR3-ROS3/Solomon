@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/tui/interaction"
 	tea "github.com/charmbracelet/bubbletea"
+	"solomon/tui/interaction"
 )
 
 func clickZone(id, body string) string { return interaction.Mark(id, body) }

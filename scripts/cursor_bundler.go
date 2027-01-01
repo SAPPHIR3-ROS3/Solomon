@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/multiline"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/installprogress"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	"solomon/internal/agent/runtime/multiline"
+	"solomon/internal/installprogress"
+	"solomon/internal/paths"
+	"solomon/internal/updater"
 )
 
 type lineIO struct{}

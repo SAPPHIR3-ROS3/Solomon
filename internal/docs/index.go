@@ -6,8 +6,8 @@ import (
 	"strings"
 	"sync"
 
-	docscorpus "github.com/SAPPHIR3-ROS3/Solomon/v2026/docs"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	docscorpus "solomon/docs"
+	"solomon/internal/logging"
 )
 
 const (

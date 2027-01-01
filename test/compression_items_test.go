@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/compression"
+	"solomon/internal/compression"
 )
 
 var omittedItems = regexp.MustCompile(`^\[\.\.\. (\d+) items omitted, lines (\d+)-(\d+) \.\.\.\]$`)

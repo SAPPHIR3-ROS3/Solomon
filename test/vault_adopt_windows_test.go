@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomonh/vaultsvc"
+	"solomon/cmd/solomonh/vaultsvc"
 )
 
 // startFakeDaemon runs a system program from <root>\<digest>\solomon.exe.

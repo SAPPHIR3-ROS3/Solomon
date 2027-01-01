@@ -7,12 +7,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/filelocks"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runs"
-	agenttools "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/tools"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/approvalwait"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/tooling"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/usage"
+	"solomon/internal/agent/filelocks"
+	"solomon/internal/agent/runs"
+	agenttools "solomon/internal/agent/tools"
+	"solomon/internal/approvalwait"
+	"solomon/internal/tooling"
+	"solomon/internal/usage"
 )
 
 func TestApprovalAfterTheLimitDoesNotFireItAgain(t *testing.T) {

@@ -1,9 +1,9 @@
 package test
 
 import (
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/memory"
 	"os"
 	"path/filepath"
+	"solomon/internal/memory"
 	"testing"
 )
 

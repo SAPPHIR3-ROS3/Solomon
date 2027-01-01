@@ -6,9 +6,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex"
 	"github.com/openai/openai-go/v2"
 	"github.com/openai/openai-go/v2/option"
+	"solomon/internal/auth/openai/codex"
 )
 
 func TestChatGPTSubMiddlewareAddsCodexHeadersToImageRoutes(t *testing.T) {

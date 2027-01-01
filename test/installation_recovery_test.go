@@ -13,9 +13,9 @@ import (
 	"strings"
 	"testing"
 
-	servercli "github.com/SAPPHIR3-ROS3/Solomon/v2026/cmd/solomon/server"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/updater"
+	servercli "solomon/cmd/solomon/server"
+	serverruntime "solomon/internal/server"
+	"solomon/internal/updater"
 )
 
 func TestDaemonRecoversMissingCorruptAndStaleState(t *testing.T) {

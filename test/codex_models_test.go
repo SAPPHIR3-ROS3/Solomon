@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex"
+	"solomon/internal/auth/openai/codex"
 )
 
 func TestCodexListModels_MockHTTP(t *testing.T) {

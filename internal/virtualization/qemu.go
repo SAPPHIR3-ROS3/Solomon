@@ -13,7 +13,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/virtualization/qemu"
+	"solomon/internal/virtualization/qemu"
 )
 
 type qemuEngine struct{}

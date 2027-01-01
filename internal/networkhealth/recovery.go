@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/fifolock"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"solomon/internal/fifolock"
+	"solomon/internal/logging"
 )
 
 const reuseLifetime = 30 * time.Second

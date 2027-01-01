@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/isolation"
+	"solomon/internal/isolation"
 )
 
 // Windows PowerShell 5.1 ignores HTTPS_PROXY by itself.

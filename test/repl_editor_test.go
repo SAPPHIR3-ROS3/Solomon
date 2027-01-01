@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/repl"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runtime/replcomplete"
+	"solomon/internal/agent/runtime/repl"
+	"solomon/internal/agent/runtime/replcomplete"
 )
 
 func TestInputHistoryPrevNextKeepsDraft(t *testing.T) {

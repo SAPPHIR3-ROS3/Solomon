@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"testing"
 
-	cursorauth "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/cursor"
 	"google.golang.org/protobuf/encoding/protowire"
+	cursorauth "solomon/internal/auth/cursor"
 )
 
 // Decode the wire independently of the handwritten protobuf encoder.

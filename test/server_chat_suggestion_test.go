@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/openai/codex"
-	serverruntime "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/server"
+	"solomon/internal/auth/openai/codex"
+	serverruntime "solomon/internal/server"
 )
 
 func setForTest[T any](t *testing.T, target *T, value T) {

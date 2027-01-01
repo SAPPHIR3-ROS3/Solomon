@@ -9,9 +9,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhealth"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkpolicy"
+	"solomon/internal/networkhealth"
+	"solomon/internal/networkhttp"
+	"solomon/internal/networkpolicy"
 )
 
 const endpoint = "https://solomon-reports.sapphir3ros3.workers.dev/reports"

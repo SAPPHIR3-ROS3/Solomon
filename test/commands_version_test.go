@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands"
+	"solomon/internal/agent/commands"
 )
 
 func TestVersionStringSourceStamps(t *testing.T) {
@@ -17,7 +17,7 @@ func TestVersionStringSourceStamps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const prefix = "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/commands."
+	const prefix = "solomon/internal/agent/commands."
 	commit := strings.Repeat("a", 40)
 	cleanTree := strings.Repeat("b", 40)
 	for _, tc := range []struct {

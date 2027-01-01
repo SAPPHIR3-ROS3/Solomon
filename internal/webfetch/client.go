@@ -6,8 +6,8 @@ import (
 	"net/http/cookiejar"
 	"sync"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
+	"solomon/internal/config"
+	"solomon/internal/networkhttp"
 )
 
 const (

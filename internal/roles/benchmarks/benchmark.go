@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/roles"
+	"solomon/internal/paths"
+	"solomon/internal/roles"
 )
 
 func normalizeModelID(id string) string {

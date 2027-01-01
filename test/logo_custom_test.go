@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logo"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
+	"solomon/internal/logo"
+	"solomon/internal/termcolor"
 )
 
 func TestWelcomeLogoOverride(t *testing.T) {

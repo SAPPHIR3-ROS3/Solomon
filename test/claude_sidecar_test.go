@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	authclaude "github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/auth/anthropic/claude"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/config"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/integrations/claude"
 	"github.com/gofrs/flock"
+	authclaude "solomon/internal/auth/anthropic/claude"
+	"solomon/internal/config"
+	"solomon/internal/integrations/claude"
 )
 
 func TestClaudeSidecarSourcesResolveFromRepo(t *testing.T) {

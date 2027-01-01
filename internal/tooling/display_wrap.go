@@ -7,10 +7,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/checkpoint"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/termcolor"
 	"github.com/charmbracelet/x/ansi"
 	"golang.org/x/term"
+	"solomon/internal/checkpoint"
+	"solomon/internal/termcolor"
 )
 
 var orchestrateGutterRE = regexp.MustCompile(`^\s*\d+ `)

@@ -5,9 +5,9 @@ import (
 	"slices"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/filelocks"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/agent/runs"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/chatstore"
+	"solomon/internal/agent/filelocks"
+	"solomon/internal/agent/runs"
+	"solomon/internal/chatstore"
 )
 
 func (r *Runtime) withOwnRuns(ctx context.Context, sess *chatstore.SubSession) (context.Context, func()) {

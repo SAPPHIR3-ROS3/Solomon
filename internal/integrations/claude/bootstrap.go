@@ -16,10 +16,10 @@ import (
 	"strings"
 	"time"
 
-	sidecarsrc "github.com/SAPPHIR3-ROS3/Solomon/v2026/integrations/claude"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/childproc"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
 	"github.com/gofrs/flock"
+	sidecarsrc "solomon/integrations/claude"
+	"solomon/internal/childproc"
+	"solomon/internal/paths"
 )
 
 // runtimeDir extracts the embedded sidecar into Solomon home so installed

@@ -3,16 +3,16 @@ package codex
 import (
 	"context"
 	"encoding/json"
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/networkhttp"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
+	"solomon/internal/networkhttp"
 	"sync"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/paths"
+	"solomon/internal/paths"
 )
 
 // CodexVersionRegistryURL returns metadata for npm's stable latest tag.

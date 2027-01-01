@@ -9,14 +9,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SAPPHIR3-ROS3/Solomon/v2026/internal/logging"
+	"solomon/internal/logging"
 )
 
 type Options struct {
-	Source     string
-	ModuleRoot string
-	CacheDir   string
-	MCPTools   []MCPToolBinding
+	Source   string
+	CacheDir string
+	MCPTools []MCPToolBinding
 }
 
 func BuildWASM(opts Options) ([]byte, error) {
@@ -26,15 +25,7 @@ func BuildWASM(opts Options) ([]byte, error) {
 	if err := checkGoToolchain(); err != nil {
 		return nil, err
 	}
-	modRoot := opts.ModuleRoot
-	if modRoot == "" {
-		var err error
-		modRoot, err = ModuleDir()
-		if err != nil {
-			return nil, err
-		}
-	}
-	modRoot, err := filepath.Abs(modRoot)
+	modRoot, err := SDKModuleDir()
 	if err != nil {
 		return nil, err
 	}
@@ -72,17 +63,9 @@ func BuildWASM(opts Options) ([]byte, error) {
 		}
 	}
 	outPath := filepath.Join(slotDir, "script.wasm")
-	// A child module path permits internal SDK imports without placing files or
-	// overlays inside Solomon's module tree (Go rejects overlays in GOMODCACHE).
-	goMod := fmt.Sprintf("module %s/orchestrate\n\ngo %s\n\nrequire %s v2026.0.0\n\nreplace %s => %q\n", SolomonModulePath, RequiredGoVersion(), SolomonModulePath, SolomonModulePath, modRoot)
+	// A child module path permits internal SDK imports.
+	goMod := fmt.Sprintf("module %s/orchestrate\n\ngo %s\n\nrequire %s v0.0.0\n\nreplace %s => %q\n", SolomonModulePath, RequiredGoVersion(), SolomonModulePath, SolomonModulePath, modRoot)
 	if err := os.WriteFile(filepath.Join(slotDir, "go.mod"), []byte(goMod), 0o600); err != nil {
-		return nil, err
-	}
-	if sums, err := os.ReadFile(filepath.Join(modRoot, "go.sum")); err == nil {
-		if err := os.WriteFile(filepath.Join(slotDir, "go.sum"), sums, 0o600); err != nil {
-			return nil, err
-		}
-	} else if !os.IsNotExist(err) {
 		return nil, err
 	}
 	cmd, err := goCommand("build", "-mod=mod", "-o", outPath, ".")
