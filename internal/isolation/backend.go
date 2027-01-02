@@ -123,7 +123,7 @@ func Available(ctx context.Context) []Backend {
 		group.Go(func() {
 			probe, cancel := context.WithTimeout(ctx, 3*time.Second)
 			defer cancel()
-			if _, err := childproc.CommandContext(probe, item.Name, "info").Output(); err != nil {
+			if err := childproc.CommandContext(probe, item.Name, "info").Run(); err != nil {
 				item.Reason = "Runtime is not installed or its service is unavailable"
 				return
 			}
