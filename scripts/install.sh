@@ -182,7 +182,7 @@ ui_paint() {
   local -a frame_lines
   trap 'stopped=1' TERM
   trap '' INT
-  while (( ! stopped )) && kill -0 "$$" 2>/dev/null; do
+  while (( ! stopped )) && [[ ! -e "$UI_DIR/stop" ]] && kill -0 "$$" 2>/dev/null; do
     if [[ -e "$UI_DIR/pause" ]]; then
       if (( ! paused )); then
         paused=1
@@ -231,6 +231,7 @@ ui_paint() {
 
 ui_stop_painter() {
   [[ -n "$UI_PAINTER" ]] || return 0
+  : >"$UI_DIR/stop"
   kill -TERM "$UI_PAINTER" 2>/dev/null || true
   wait "$UI_PAINTER" 2>/dev/null || true
   UI_PAINTER=""
@@ -259,7 +260,7 @@ ui_step() {
   UI_INDEX=$((UI_INDEX + 1))
   UI_NOTE="" UI_SKIPPED="" UI_STARTED=$SECONDS
   UI_OFFSET="$(wc -l <"$UI_LOG" | tr -d ' ')"
-  rm -f "$UI_DIR/error" "$UI_DIR/warnings" "$UI_DIR/download" "$UI_DIR/pause"
+  rm -f "$UI_DIR/error" "$UI_DIR/warnings" "$UI_DIR/download" "$UI_DIR/pause" "$UI_DIR/stop"
   ui_measure
   ui_paint &
   UI_PAINTER=$!
