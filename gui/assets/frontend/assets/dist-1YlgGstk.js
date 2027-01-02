@@ -1,0 +1,1 @@
+import{r as e,t}from"./vendor~index-YNlVRrsZ.js";t();export{e as sankey};

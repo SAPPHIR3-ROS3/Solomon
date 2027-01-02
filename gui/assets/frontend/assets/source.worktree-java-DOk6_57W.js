@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-CGguqr29.js";var t;function e(){return(e=n((()=>{t=`{"scopeName":"source.worktree-java","patterns":[{"include":"source.java"}],"name":"cursor:source.worktree-java"}`})))()}e();export{t as default};

@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-CGguqr29.js";var t;function e(){return(e=n((()=>{t=`{"scopeName":"source.worktree-terraform-vars","patterns":[{"include":"source.hcl.terraform"}],"name":"cursor:source.worktree-terraform-vars"}`})))()}e();export{t as default};

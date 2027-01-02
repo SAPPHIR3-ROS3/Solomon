@@ -1,0 +1,1 @@
+import{n as e,t}from"./vendor~index-BF15ZIS6.js";t();export{e as eventmodeling};

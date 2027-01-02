@@ -1,0 +1,1 @@
+import{r as e,t}from"./vendor~index-CjM2g9Ep.js";t();export{e as ishikawa};

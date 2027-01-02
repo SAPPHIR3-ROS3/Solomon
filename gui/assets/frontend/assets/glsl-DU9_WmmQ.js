@@ -1,0 +1,1 @@
+import{n as e,t}from"./glsl-BhB0MJ5D.js";e();export{t as default};

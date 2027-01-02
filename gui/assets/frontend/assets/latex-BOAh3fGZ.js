@@ -1,0 +1,1 @@
+import{n as e,t}from"./vendor~typst~org~latex-B7fbO1ZM.js";t();export{e as default};

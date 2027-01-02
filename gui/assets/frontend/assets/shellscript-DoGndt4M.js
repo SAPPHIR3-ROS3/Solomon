@@ -1,0 +1,1 @@
+import{n as e,t}from"./shellscript-D6RJg4ui.js";t();export{e as default};

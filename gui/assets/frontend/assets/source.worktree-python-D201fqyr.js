@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-CGguqr29.js";var t;function e(){return(e=n((()=>{t=`{"scopeName":"source.worktree-python","patterns":[{"include":"source.python"}],"name":"cursor:source.worktree-python"}`})))()}e();export{t as default};

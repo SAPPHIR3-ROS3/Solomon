@@ -1,0 +1,1 @@
+import{n as e,t}from"./vendor~objective-cpp-Ceqj7fJZ.js";t();export{e as default};

@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-CGguqr29.js";function t(n,t){return{x:n.x-t,y:n.y-t,width:n.width+2*t,height:n.height+2*t}}function e(){return(e=n((()=>{})))()}export{e as n,t};

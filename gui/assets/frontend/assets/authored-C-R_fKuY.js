@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-CGguqr29.js";import{g as t,l as e}from"./style-TCFO14l0.js";function r(n){let t=n.themeVariables,r=new Set;if(typeof t!=`object`||!t)return r;for(let[n,i]of Object.entries(t))typeof i==`string`&&e(i)!==void 0&&r.add(n);return r}function i(){return(i=n((()=>{t()})))()}export{i as n,r as t};

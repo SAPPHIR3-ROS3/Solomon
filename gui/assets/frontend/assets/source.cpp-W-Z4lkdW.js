@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-CGguqr29.js";var t,e;function r(){return(r=n((async()=>{if(!(t=await fetch(`/assets/syntax-source.cpp-DmNP4laA.json`)).ok)throw Error(`Unable to load syntax grammar: `+t.status);e=await t.text()})))()}await r();export{e as default};

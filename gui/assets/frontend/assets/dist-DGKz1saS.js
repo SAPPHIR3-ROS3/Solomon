@@ -1,0 +1,1 @@
+import{n as e,t}from"./vendor~index-Ddq1Yvvq.js";t();export{e as block};

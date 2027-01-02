@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-CGguqr29.js";var t;function e(){return(e=n((()=>{t=`{"scopeName":"source.worktree-rust","patterns":[{"include":"source.rust"}],"name":"cursor:source.worktree-rust"}`})))()}e();export{t as default};

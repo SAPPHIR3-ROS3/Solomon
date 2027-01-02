@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-CGguqr29.js";function t(n,t,e){if(t.layout!==`grid`)return n;let r=n=>{let t=e(n.id);return t===void 0||t===n.id?n:{...n,placement:{...n.placement,key:t}}};return{...n,nodes:n.nodes.map(r),groups:n.groups.map(r)}}function e(){return(e=n((()=>{})))()}export{t as n,e as t};

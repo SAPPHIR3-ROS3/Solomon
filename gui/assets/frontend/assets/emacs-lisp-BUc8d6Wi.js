@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-CGguqr29.js";var t,e;function r(){return(r=n((async()=>{if(!(t=await fetch(`/assets/syntax-emacs-lisp-BOBk1XdM.json`)).ok)throw Error(`Unable to load syntax grammar: `+t.status);e=await t.json()})))()}await r();export{e as default};

@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-CGguqr29.js";var t;function e(){return(e=n((()=>{t=`{"scopeName":"source.worktree-ruby","patterns":[{"include":"source.ruby"}],"name":"cursor:source.worktree-ruby"}`})))()}e();export{t as default};

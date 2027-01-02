@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-CGguqr29.js";var t,e;function r(){return(r=n((()=>{t=class extends Error{},e=new t})))()}export{r as n,e as t};

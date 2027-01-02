@@ -1,0 +1,1 @@
+import{n as e,t}from"./vendor~wikitext-D0CMFA48.js";t();export{e as default};

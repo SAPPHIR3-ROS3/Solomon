@@ -1,0 +1,1 @@
+import"./jsx-runtime-6aFtm5x-.js";import{n as e,t}from"./app~CustomizationPage-TyVkWtpX.js";e();export{t as CustomizationPage};

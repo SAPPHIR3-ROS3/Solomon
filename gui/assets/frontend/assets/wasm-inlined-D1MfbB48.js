@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-CGguqr29.js";async function t(n){let t=await fetch(`/assets/oniguruma-Du5pRr7Y.wasm`);if(!t.ok)throw Error(`Unable to load syntax engine: `+t.status);let{instance:e}=await WebAssembly.instantiate(await t.arrayBuffer(),n);return e.exports}function e(){return(e=n((()=>{})))()}e();export{t as default,t as getWasmInstance};

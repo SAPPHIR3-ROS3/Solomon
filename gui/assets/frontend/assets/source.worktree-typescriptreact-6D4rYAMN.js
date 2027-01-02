@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-CGguqr29.js";var t;function e(){return(e=n((()=>{t=`{"scopeName":"source.worktree-typescriptreact","patterns":[{"include":"source.tsx"}],"name":"cursor:source.worktree-typescriptreact"}`})))()}e();export{t as default};

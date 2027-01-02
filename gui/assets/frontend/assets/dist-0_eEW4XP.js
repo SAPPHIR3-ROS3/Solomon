@@ -1,0 +1,1 @@
+import{r as e,t}from"./vendor~index-DV9E44Pn.js";t();export{e as requirement};

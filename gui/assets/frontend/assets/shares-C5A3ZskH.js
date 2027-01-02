@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-CGguqr29.js";function t(n){let t=0,e=0;for(let r of n)t+=r,r>e&&(e=r);if(Number.isFinite(t))return{unit:1,sum:t};let r=0;for(let t of n)r+=t/e;return{unit:e,sum:r}}function e(){return(e=n((()=>{})))()}export{t as n,e as t};

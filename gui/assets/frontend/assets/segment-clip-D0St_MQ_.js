@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-CGguqr29.js";function t({x:n,y:t},{x:e,y:r},{x0:i,y0:a,x1:o,y1:s}){let c=0,l=1;for(let[u,d]of[[-e,n-i],[e,o-n],[-r,t-a],[r,s-t]])if(u===0){if(d<0)return}else u<0?c=Math.max(c,d/u):l=Math.min(l,d/u);return c<=l?[c,l]:void 0}function e(){return(e=n((()=>{})))()}export{e as n,t};

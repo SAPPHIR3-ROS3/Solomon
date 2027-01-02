@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-CGguqr29.js";var t,e;function r(){return(r=n((()=>{t=(n,t=16)=>`slot(bkgColorArray, ${n}, mix(background, borderColorArray${n}, ${t}%))`,e=n=>`slot(borderColorArray, ${n}, nodeBorder)`})))()}export{e as n,t as r,r as t};

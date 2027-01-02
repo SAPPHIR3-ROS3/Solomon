@@ -1,0 +1,1 @@
+import{r as e,t}from"./vendor~index-Do8fWzlc.js";t();export{e as usecase};

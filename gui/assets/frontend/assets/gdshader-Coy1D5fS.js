@@ -1,0 +1,1 @@
+import{n as e,t}from"./gdshader-DWerdrtu.js";e();export{t as default};

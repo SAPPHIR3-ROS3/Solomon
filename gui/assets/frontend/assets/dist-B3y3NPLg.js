@@ -1,0 +1,1 @@
+import{n as e,t}from"./vendor~index-CyIkGPCK.js";t();export{e as architecture};

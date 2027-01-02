@@ -1,0 +1,1 @@
+import{r as e,t}from"./vendor~index-pHN7Sfcq.js";t();export{e as xychart};

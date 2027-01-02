@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-CGguqr29.js";import{r,t}from"./tokens-DhprfdCH.js";function e(n,r){n.recovering();let e=n.start,i=e;for(;n.kind!==t.EOF&&r[n.kind]!==1;)i=n.end,n.next();return{start:e,end:i}}function i(){return(i=n((()=>{r()})))()}export{e as n,i as t};

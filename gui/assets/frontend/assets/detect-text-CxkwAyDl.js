@@ -1,0 +1,3 @@
+import{n}from"./rolldown-runtime-CGguqr29.js";function t(n,t,e,r={}){let i=``,a=t;for(let{range:t}of e.directives)t.end<=a||(i+=n.slice(a,Math.max(a,t.start)),a=t.end);i+=n.slice(a);let o=``,s=0;for(let n=i.indexOf(`%%`);n>=0;n=i.indexOf(`%%`,s)){let t=i.indexOf(`
+`,n);if(t<0&&r.keepLastLineComment)break;let e=i.lastIndexOf(`
+`,n)+1;o+=i.slice(s,e)+i.slice(e,n).trimEnd(),s=t<0?i.length:t}return s===0?i:o+i.slice(s)}function e(n,e,r){let i=n.slice(e),a=i.includes(`%%`),o;return s=>s(i)||a&&s(o??=t(n,e,r,{keepLastLineComment:!0}))}function r(){return(r=n((()=>{})))()}export{e as n,r,t};

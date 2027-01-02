@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-CGguqr29.js";function t(n,t,e,r){let i=e===0?1/0:n/Math.abs(e),a=r===0?1/0:t/Math.abs(r);return Math.min(i,a)}function e(){return(e=n((()=>{})))()}export{e as n,t};

@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-CGguqr29.js";var t,e;function r(){return(r=n((()=>{t=[`borderColorArray`,`bkgColorArray`,`cScale`,`cScaleInv`,`cScaleLabel`,`seriesColorArray`,`plotColorArray`,`git`,`gitInv`,`gitBranchLabel`],e=RegExp(`^(${t.join(`|`)})(0|[1-9]\\d?)$`)})))()}export{t as n,r,e as t};

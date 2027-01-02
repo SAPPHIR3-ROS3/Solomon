@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-CGguqr29.js";var t,e,r,i,a;function o(){return(o=n((()=>{t={Bold:1,Italic:2,Mono:4,Sub:8,Sup:16,Underline:32,Strike:64},e=1.2,r=new WeakSet,i=n=>(r.add(n),n),a=n=>r.has(n)})))()}export{i as a,a as i,t as n,o as r,e as t};

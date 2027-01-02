@@ -1,0 +1,1 @@
+import{n as e,t}from"./app~text.searchResult-BK9JSAFr.js";t();export{e as default};

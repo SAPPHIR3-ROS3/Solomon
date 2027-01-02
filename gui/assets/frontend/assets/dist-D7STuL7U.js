@@ -1,0 +1,1 @@
+import{r as e,t}from"./vendor~index-DDDuIvjK.js";t();export{e as kanban};
