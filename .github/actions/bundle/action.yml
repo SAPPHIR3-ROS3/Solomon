@@ -12,6 +12,9 @@ runs:
         frontend() {
           go run ./scripts/npm_deps gui && npm --prefix gui run build && go run scripts/gui_bundle.go
         }
+        mkdir -p "$RUNNER_TEMP/bundle"
+        go build -o "$RUNNER_TEMP/bundle/" ./scripts/npm_deps
+        go build -o "$RUNNER_TEMP/bundle/" scripts/cursor_bundler.go
         cursor & cursor=$!
         frontend
         wait "$cursor"
